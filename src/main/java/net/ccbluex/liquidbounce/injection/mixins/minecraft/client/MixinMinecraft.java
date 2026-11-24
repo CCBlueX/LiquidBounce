@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.client;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReceiver;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -253,13 +254,14 @@ public abstract class MixinMinecraft {
     }
 
     /**
-     * Keeps the game loop going behind {@link ErrorScreen} when an error leaves a frame early.
+     * Keeps the game loop going behind {@link ErrorScreen} when an error leaves a frame early. Around the frame, not
+     * its call in {@code run}: loaded into a running game, the client never sees {@code run} again.
      */
-    @WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runTick(Z)V"))
-    private void keepRunningForErrorScreen(Minecraft instance, boolean advanceGameTime, Operation<Void> original) {
+    @WrapMethod(method = "runTick")
+    private void keepRunningForErrorScreen(boolean advanceGameTime, Operation<Void> original) {
         ErrorScreen.markLoopRunning();
         try {
-            original.call(instance, advanceGameTime);
+            original.call(advanceGameTime);
         } catch (Throwable throwable) {
             ErrorScreen.recover(throwable);
         }
