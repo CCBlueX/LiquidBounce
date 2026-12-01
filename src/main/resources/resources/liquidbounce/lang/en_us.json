@@ -74,6 +74,8 @@
   "liquidbounce.command.client.theme.invalidProtocol": "Invalid URL protocol \"%s\", only http(s) is allowed.",
   "liquidbounce.command.client.theme.localhostOnly": "For security reasons, only localhost URLs are allowed.",
   "liquidbounce.command.client.theme.themeNotFound": "No theme found with name \"%s\"!",
+  "liquidbounce.command.come.description": "Walks to your FreeCam position with AutoWalk.",
+  "liquidbounce.command.come.notInFreeCam": "You must be in FreeCam to use this command.",
   "liquidbounce.command.config.date.days": "%s days ago",
   "liquidbounce.command.config.date.today": "today",
   "liquidbounce.command.config.date.week": "1 week ago",

@@ -56,6 +56,7 @@ import net.ccbluex.liquidbounce.features.command.commands.client.liquidchat.Comm
 import net.ccbluex.liquidbounce.features.command.commands.client.marketplace.CommandMarketplace
 import net.ccbluex.liquidbounce.features.command.commands.deeplearn.CommandModels
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCenter
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCome
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCoordinates
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
@@ -168,6 +169,7 @@ object CommandManager : EventListener {
         register(CommandAutoAccount)
         register(CommandCenter)
         register(CommandGoto)
+        register(CommandCome)
         register(CommandFollow)
         register(CommandHelp)
         register(CommandRemoteView)
