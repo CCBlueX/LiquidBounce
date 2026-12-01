@@ -77,17 +77,23 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         var player = Minecraft.getInstance().player;
         var rotation = RotationManager.INSTANCE.getCurrentRotation();
         var configurable = RotationManager.INSTANCE.getActiveRotationTarget();
-
-        float z = KeyboardInput.calculateImpulse(input.getForwards(), input.getBackwards());
-        float x = KeyboardInput.calculateImpulse(input.getLeft(), input.getRight());
-
-        if (configurable == null || configurable.getMovementCorrection() != MovementCorrection.SILENT
-                || rotation == null || player == null) {
+        var bdsView = RotationManager.INSTANCE.getBdsViewRotation();
+        if (player == null) {
             return input;
         }
 
-        float deltaYaw = player.getYRot() - rotation.yRot();
+        float deltaYaw;
+        if (bdsView != null) {
+            deltaYaw = bdsView.yaw() - player.getYRot();
+        } else if (configurable != null && configurable.getMovementCorrection() == MovementCorrection.SILENT
+                && rotation != null) {
+            deltaYaw = player.getYRot() - rotation.yRot();
+        } else {
+            return input;
+        }
 
+        float z = KeyboardInput.calculateImpulse(input.getForwards(), input.getBackwards());
+        float x = KeyboardInput.calculateImpulse(input.getLeft(), input.getRight());
         float newX = x * Mth.cos(deltaYaw * DEG_TO_RAD) - z *
                 Mth.sin(deltaYaw * DEG_TO_RAD);
         float newZ = z * Mth.cos(deltaYaw * DEG_TO_RAD) + x *

@@ -91,6 +91,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     // Rotation
     private val rotations = tree(KillAuraRotationsValueGroup)
     private val pointTracker = tree(PointTracker(this))
+    private val aimingRotation: Rotation
+        get() = RotationManager.currentRotation?.takeUnless { rotations.usesBdsMovementCorrection } ?: player.rotation
 
     private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 
@@ -193,11 +195,15 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             return@tickHandler
         }
 
+        if (rotations.usesBdsMovementCorrection && RotationManager.currentRotation != null) {
+            return@tickHandler
+        }
+
         val rotation = (if (rotations.rotationTiming == ON_TICK) {
             findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
         } else {
             null
-        } ?: RotationManager.currentRotation ?: player.rotation).normalize()
+        } ?: aimingRotation).normalize()
 
         val crosshairTarget = when {
             raycast != TRACE_NONE -> {
@@ -392,7 +398,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
      */
     private fun findRotation(entity: Entity, range: Float, wallsRange: Float): RotationWithVector? {
         if (rotations.lazyRotation) {
-            val currentRotation = RotationManager.currentRotation ?: player.rotation
+            val currentRotation = aimingRotation
             val currentHit = isLookingAtEntity(
                 fromEntity = player,
                 toEntity = entity,

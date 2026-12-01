@@ -20,11 +20,24 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 
-object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura, combatSpecific = true) {
+object KillAuraRotationsValueGroup : RotationsValueGroup(
+    ModuleKillAura,
+    MovementCorrection.SILENT,
+    combatSpecific = true,
+    movementCorrections = MovementCorrection.entries.toSet(),
+) {
 
-    val rotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
+    private val configuredRotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
     val aimThroughWalls by boolean("ThroughWalls", false)
+
+    val usesBdsMovementCorrection: Boolean
+        get() = movementCorrection == MovementCorrection.BDS
+
+    // OnTick can send a turn and a restore before the bridge emits the next movement frame.
+    val rotationTiming: KillAuraRotationTiming
+        get() = if (usesBdsMovementCorrection) KillAuraRotationTiming.NORMAL else configuredRotationTiming
 
     /**
      * When enabled, if current rotation can still raytrace the target, skip rotating.

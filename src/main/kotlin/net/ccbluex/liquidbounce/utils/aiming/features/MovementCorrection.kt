@@ -49,6 +49,11 @@ enum class MovementCorrection(override val tag: String) : Tagged {
     /**
      * Corrects movement by changing the actual look direction of the player.
      */
-    CHANGE_LOOK("ChangeLook")
+    CHANGE_LOOK("ChangeLook"),
+
+    /**
+     * Keeps the view independent of the player's look and maps keys into the look used by Bedrock physics.
+     */
+    BDS("BDS")
 
 }

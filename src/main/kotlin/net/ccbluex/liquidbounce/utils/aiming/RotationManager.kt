@@ -61,6 +61,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.toVec3f
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
@@ -112,6 +113,19 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     var lastRotation: Rotation? = null
         private set
 
+    private class BdsView(val player: LocalPlayer, var rotation: Rotation)
+
+    private var bdsView: BdsView? = null
+
+    val bdsViewRotation: Rotation?
+        get() = bdsView?.takeIf { it.player === mc.player }?.rotation
+
+    fun turnBdsView(cursorDeltaX: Double, cursorDeltaY: Double): Boolean {
+        val view = bdsView?.takeIf { it.player === mc.player } ?: return false
+        view.rotation = RotationUtil.applyMouseTurnDelta(view.rotation, cursorDeltaX, cursorDeltaY)
+        return true
+    }
+
     // currentRotation of the previous tick. Unlike lastRotation it outlives a reset by one tick, so the
     // F5 model turns back to the vanilla rotation instead of snapping to it.
     private var lastModelRotation: Rotation? = null
@@ -152,6 +166,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         currentRotation = null
         lastRotation = null
         lastModelRotation = null
+        bdsView = null
         actualServerRotation = Rotation.ZERO
         theoreticalServerRotation = Rotation.ZERO
     }
@@ -213,7 +228,10 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
         rotationTargetHandler.request(
             RequestHandler.Request(
-                if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
+                when (plan.movementCorrection) {
+                    MovementCorrection.CHANGE_LOOK, MovementCorrection.BDS -> 1
+                    else -> plan.ticksUntilReset
+                },
                 priority,
                 provider,
                 plan
@@ -244,9 +262,43 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     @Suppress("CognitiveComplexMethod", "NestedBlockDepth")
     fun update() {
         lastModelRotation = currentRotation
-        val playerRotation = player.rotation
-        val activeRotationTarget = this.activeRotationTarget ?: return
         val rotationTarget = this.rotationTarget
+
+        val view = bdsView?.takeIf { it.player === mc.player }
+        val canAimBds = rotationTarget?.movementCorrection == MovementCorrection.BDS &&
+            isRotatingAllowed(rotationTarget) && !player.isPassenger && !player.isSleeping
+        if (!canAimBds) {
+            bdsView = null
+            view?.let {
+                it.player.setRotation(it.rotation.copy(isNormalized = true))
+                it.player.setOldRot()
+                lastRotation = null
+            }
+        }
+
+        if (rotationTarget?.movementCorrection == MovementCorrection.BDS) {
+            // StackAnvil reads the player's look during physics and when sending the completed movement frame.
+            if (currentRotation != null) {
+                currentRotation = null
+            }
+            previousRotationTarget = null
+            if (canAimBds) {
+                val fromRotation = player.rotation
+                bdsView = view ?: BdsView(player, fromRotation)
+                player.setRotation(rotationTarget.towards(fromRotation, isResetting = false))
+                lastRotation = fromRotation
+                rotationTarget.whenReached?.invoke()
+            }
+            rotationTargetHandler.tick()
+            return
+        }
+
+        val activeRotationTarget = rotationTarget ?: previousRotationTarget
+        if (activeRotationTarget == null) {
+            lastRotation = null
+            return
+        }
+        val playerRotation = player.rotation
 
         // Prevents any rotation changes when inventory is opened
         if (isRotatingAllowed(activeRotationTarget)) {

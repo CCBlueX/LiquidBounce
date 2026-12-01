@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeLook;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleNoFov;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSmoothCamera;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleZoom;
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -73,6 +74,18 @@ public abstract class MixinCamera {
     @Shadow
     @Final
     private Minecraft minecraft;
+
+    @ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"))
+    private float useBdsViewYaw(float original) {
+        var rotation = RotationManager.INSTANCE.getBdsViewRotation();
+        return this.entity == this.minecraft.player && rotation != null ? rotation.yaw() : original;
+    }
+
+    @ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"))
+    private float useBdsViewPitch(float original) {
+        var rotation = RotationManager.INSTANCE.getBdsViewRotation();
+        return this.entity == this.minecraft.player && rotation != null ? rotation.pitch() : original;
+    }
 
     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", shift = At.Shift.AFTER))
     private void hookFreeCamModifiedPosition(float partialTicks, CallbackInfo ci) {

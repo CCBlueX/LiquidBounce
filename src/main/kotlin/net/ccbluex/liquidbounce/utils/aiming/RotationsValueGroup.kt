@@ -38,11 +38,23 @@ import net.minecraft.world.entity.Entity
  * Configurable to configure the dynamic rotation engine
  */
 @AddonApi
-open class RotationsValueGroup(
+open class RotationsValueGroup internal constructor(
     owner: EventListener,
-    movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    combatSpecific: Boolean = false
+    movementCorrection: MovementCorrection,
+    combatSpecific: Boolean,
+    movementCorrections: Set<MovementCorrection>,
 ) : ValueGroup("Rotations") {
+
+    constructor(
+        owner: EventListener,
+        movementCorrection: MovementCorrection = MovementCorrection.SILENT,
+        combatSpecific: Boolean = false,
+    ) : this(
+        owner,
+        movementCorrection,
+        combatSpecific,
+        MovementCorrection.entries.filterTo(linkedSetOf()) { it != MovementCorrection.BDS || it == movementCorrection },
+    )
 
     private val angleSmooth = modes(owner, "AngleSmooth", 0) {
         val linearAngleSmooth = LinearAngleSmooth(it)
@@ -60,7 +72,7 @@ open class RotationsValueGroup(
     private val shortStop = if (combatSpecific) tree(ShortStopRotationProcessor(owner)) else null
     private val fail = if (combatSpecific) tree(FailRotationProcessor(owner)) else null
 
-    private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
+    internal val movementCorrection by enumChoice("MovementCorrection", movementCorrection, movementCorrections)
     private val resetThreshold by float("ResetThreshold", 2f, 1f..180f)
     private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
 

@@ -83,19 +83,21 @@ fun getDirectionalInputForDegrees(
 
 /** The yaw the movement keys act relative to: the rotation under strict movement correction, else the view. */
 fun inputFrameYaw(): Float {
+    RotationManager.bdsViewRotation?.let { return it.yaw }
     val strict = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.STRICT
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
 /** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
 fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
-    val rotation = RotationManager.currentRotation
-    if (rotation == null || RotationManager.activeRotationTarget?.movementCorrection != MovementCorrection.SILENT) {
+    val silent = RotationManager.currentRotation != null &&
+        RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
+    if (!silent && RotationManager.bdsViewRotation == null) {
         return DirectionalInput(forward.toFloat(), strafe.toFloat())
     }
 
-    // Silent correction reads the keys relative to the camera at frameYaw and turns them onto the rotation.
-    val delta = (frameYaw - rotation.yaw) * Mth.DEG_TO_RAD
+    // The keyboard reads the keys in the camera frame before turning them into the movement frame.
+    val delta = (frameYaw - RotationManager.movementYaw) * Mth.DEG_TO_RAD
     val cos = Mth.cos(delta.toDouble())
     val sin = Mth.sin(delta.toDouble())
     for (z in -1..1) {
