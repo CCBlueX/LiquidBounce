@@ -34,6 +34,7 @@ import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
 import net.minecraft.world.item.TridentItem
@@ -47,6 +48,15 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     private val rotations = RotationsValueGroup(this)
     private val throughWalls by boolean("ThroughWalls", true)
 
+    /**
+     * The rotation computed on the previous tick for releasing on the current tick (since `serverRotation`
+     * sent to the server before `RELEASE_USE_ITEM` comes from the previous tick's target).
+     */
+    internal var expectedReleaseRotation: Rotation? = null
+        private set
+    private var lastPlannedTargetId: Int? = null
+    private var lastPlannedRotation: Rotation? = null
+
     init {
         tree(targetTracker)
         tree(rotations)
@@ -55,6 +65,8 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
 
     @Suppress("unused")
     private val tickRepeatable = handler<GameTickEvent> {
+        // Ensure the server-position tracker is initialized and subscribed
+        AutoBowServerPositionTracker
         targetTracker.reset()
 
         // Should check if player is using bow
@@ -64,6 +76,9 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         val activeItem = activeStack?.item
 
         if (activeItem !is BowItem && activeItem !is TridentItem && activeItem !is CrossbowItem) {
+            expectedReleaseRotation = null
+            lastPlannedTargetId = null
+            lastPlannedRotation = null
             return@handler
         }
 
@@ -79,10 +94,42 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult
         }
-        targetTracker.selectFirst { enemy ->
-            rotation = calculator.calculateAngleForEntity(trajectoryDescriptor.trajectoryInfo, enemy)
+        val selectedEnemy = targetTracker.selectFirst { enemy ->
+            if (activeItem is BowItem && AutoBowEnshuuFeature.enabled && enemy is Player) {
+                val eval = AutoBowEnshuuFeature.solveAimForTarget(
+                    trajectoryDescriptor.trajectoryInfo,
+                    enemy,
+                    throughWalls,
+                )
+                if (eval != null) {
+                    if (!throughWalls && !eval.hittable) {
+                        return@selectFirst false
+                    }
+                    rotation = eval.rotation
+                    return@selectFirst true
+                }
+                if (!AutoBowEnshuuFeature.fallbackToStandard) {
+                    return@selectFirst false
+                }
+            }
+            val compensatedExtrap = AutoBowServerPositionTracker.extrapolateForBowRelease(enemy)
+            rotation = calculator.calculateAngleFor(
+                projectileInfo = trajectoryDescriptor.trajectoryInfo,
+                sourcePos = player.eyePosition,
+                targetPosFunction = compensatedExtrap,
+                targetShape = enemy.dimensions,
+            )
             rotation != null
-        } ?: return@handler
+        } ?: run {
+            expectedReleaseRotation = null
+            lastPlannedTargetId = null
+            lastPlannedRotation = null
+            return@handler
+        }
+
+        expectedReleaseRotation = if (lastPlannedTargetId == selectedEnemy.id) lastPlannedRotation else null
+        lastPlannedTargetId = selectedEnemy.id
+        lastPlannedRotation = rotation
 
         RotationManager.setRotationTarget(
             rotation!!,

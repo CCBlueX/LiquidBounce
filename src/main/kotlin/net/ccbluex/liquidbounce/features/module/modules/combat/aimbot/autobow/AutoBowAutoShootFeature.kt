@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.utils.entity.useItem
 import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
+import net.ccbluex.liquidbounce.utils.math.toDegrees
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.world.InteractionHand
@@ -44,6 +45,8 @@ import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TridentItem
+import kotlin.math.atan
+import kotlin.math.min
 
 object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot", true) {
 
@@ -93,6 +96,11 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             }
 
         val usingItemStack = player.usingItemOrNull ?: player.getItemInHand(usingItemHand)
+        val enshuuVerdict = if (usingItemStack.item is BowItem) {
+            AutoBowEnshuuFeature.evaluateAutoShoot(AutoBowAimbotFeature.targetTracker.target, player.ticksUsingItem)
+        } else {
+            AutoBowEnshuuFeature.AutoShootVerdict.USE_STANDARD
+        }
 
         when (usingItemStack.item) {
             is CrossbowItem -> {
@@ -103,9 +111,17 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
                 }
             }
 
-            is BowItem -> {
-                if (player.ticksUsingItem < charged + getChargedRandom()) {
-                    return@handler
+            is BowItem -> when (enshuuVerdict) {
+                AutoBowEnshuuFeature.AutoShootVerdict.BLOCK,
+                AutoBowEnshuuFeature.AutoShootVerdict.WAIT -> return@handler
+                AutoBowEnshuuFeature.AutoShootVerdict.SHOOT -> {
+                    // Full 20-tick draw and RL decision already verified
+                }
+                AutoBowEnshuuFeature.AutoShootVerdict.USE_STANDARD,
+                AutoBowEnshuuFeature.AutoShootVerdict.USE_STANDARD_TIMING_HITTABLE -> {
+                    if (player.ticksUsingItem < charged + getChargedRandom()) {
+                        return@handler
+                    }
                 }
             }
 
@@ -122,22 +138,36 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             return@handler
         }
 
-        if (requiresHypotheticalHit) {
+        val skipLegacyHypothetical = enshuuVerdict == AutoBowEnshuuFeature.AutoShootVerdict.SHOOT ||
+            enshuuVerdict == AutoBowEnshuuFeature.AutoShootVerdict.USE_STANDARD_TIMING_HITTABLE
+
+        if (requiresHypotheticalHit && !skipLegacyHypothetical) {
             val hypotheticalHit = getHypotheticalHit()
 
             if (hypotheticalHit == null || !hypotheticalHit.shouldBeAttacked()) {
                 return@handler
             }
         } else if (AutoBowAimbotFeature.enabled) {
-            if (AutoBowAimbotFeature.targetTracker.target == null) {
-                return@handler
-            }
-
+            val target = AutoBowAimbotFeature.targetTracker.target ?: return@handler
             val targetRotation = RotationManager.activeRotationTarget ?: return@handler
 
-            val aimDifference = RotationManager.serverRotation.directionAngleTo(targetRotation.rotation)
+            val serverRot = RotationManager.serverRotation
+            val currentDiff = serverRot.directionAngleTo(targetRotation.rotation)
+            val releaseRot = AutoBowAimbotFeature.expectedReleaseRotation
+            val aimDifference = if (releaseRot != null) {
+                min(currentDiff, serverRot.directionAngleTo(releaseRot))
+            } else {
+                currentDiff
+            }
 
-            if (aimDifference > aimThreshold) {
+            // Cap angular threshold by the target's angular half-width so long-range shots
+            // do not release while smoothed rotations still trail outside the hitbox.
+            val dist = player.eyePosition.distanceTo(AutoBowServerPositionTracker.uninterpolatedPosition(target))
+                .coerceAtLeast(1.0)
+            val hitboxHalfAngleDeg = atan((target.bbWidth * 0.5 + 0.15) / dist).toDegrees().toFloat()
+            val effectiveThreshold = min(aimThreshold, hitboxHalfAngleDeg.coerceAtLeast(0.5F))
+
+            if (aimDifference > effectiveThreshold) {
                 return@handler
             }
         }
