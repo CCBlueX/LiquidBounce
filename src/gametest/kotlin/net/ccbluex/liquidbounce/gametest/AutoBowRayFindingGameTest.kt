@@ -165,7 +165,45 @@ class AutoBowRayFindingGameTest : SingleplayerGameTest({
     check(results.size == scenarios.size) {
         "Expected ${scenarios.size} evaluated scenarios, got ${results.size}"
     }
+    assertNoRegressions(results)
 })
+
+private val MIN_HITS_BY_CATEGORY: Map<ScenarioCategory, Int> = mapOf(
+    ScenarioCategory.STATIONARY to 22,
+    ScenarioCategory.MOVING to 15,
+    ScenarioCategory.MOVING_HARD to 9,
+    ScenarioCategory.MOVING_SHOOTER to 0,
+    ScenarioCategory.CHARGE_LEVELS to 11,
+    ScenarioCategory.OBSTACLES_SOLVABLE to 14,
+    ScenarioCategory.OBSTACLES_HARD to 10,
+    ScenarioCategory.EXTREME to 5,
+)
+
+private fun assertNoRegressions(results: List<ScenarioResult>) {
+    val regressions = mutableListOf<String>()
+
+    for ((category, minHits) in MIN_HITS_BY_CATEGORY) {
+        val catResults = results.filter { it.scenario.category == category }
+        val stdHits = catResults.count { it.standardOutcome == ShotOutcome.HIT }
+        val verHits = catResults.count { it.verifiedOutcome == ShotOutcome.HIT }
+        if (stdHits < minHits) {
+            regressions += "${category.label} (Standard): $stdHits/${catResults.size} < min $minHits"
+        }
+        if (verHits < minHits) {
+            regressions += "${category.label} (VerifyHitResult): $verHits/${catResults.size} < min $minHits"
+        }
+    }
+
+    val blockedResults = results.filter { !it.scenario.category.solvable }
+    val blockedTn = blockedResults.count { it.verifiedOutcome == ShotOutcome.TRUE_NEGATIVE }
+    if (blockedTn < blockedResults.size) {
+        regressions += "Obstacles (Blocked) rejection: $blockedTn/${blockedResults.size} < ${blockedResults.size}"
+    }
+
+    check(regressions.isEmpty()) {
+        "AutoBow ray-finding regression detected:\n" + regressions.joinToString("\n")
+    }
+}
 
 private fun GameTestScope.buildShooterPlatform(anchor: BlockPos) {
     onIntegratedServer { level ->

@@ -108,7 +108,16 @@ class AutoBowEmpiricalGameTest : SingleplayerGameTest({
         clearPlatform(anchor)
         logEmpiricalReport(obs1Results, obs2Results)
 
-        check(obs1Results.isNotEmpty() && obs2Results.isNotEmpty())
+        val frontHits = obs1Results.count { it.pickedFront }
+        check(frontHits == obs1Results.size) {
+            "Observation 1 regression: only $frontHits/${obs1Results.size} picked FRONT target"
+        }
+
+        val obs2Hits = obs2Results.count { it.hit }
+        check(obs2Hits == obs2Results.size) {
+            val missed = obs2Results.filter { !it.hit }.joinToString { "${it.name} (latErr=${it.signedLateralError})" }
+            "Observation 2 regression: only $obs2Hits/${obs2Results.size} hits; missed: $missed"
+        }
     }
 })
 
