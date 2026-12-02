@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.events.PlayerPostTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.SprintEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
@@ -58,6 +59,7 @@ import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
@@ -65,12 +67,14 @@ import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
 import net.ccbluex.liquidbounce.utils.inventory.isInContainerScreen
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FINAL_DECISION
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
@@ -103,6 +107,11 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     internal val raycast by enumChoice("Raycast", TRACE_ALL)
     internal val criticalsSelectionMode by enumChoice("Criticals", CriticalsSelectionMode.SMART)
     private val keepSprint by boolean("KeepSprint", true)
+    private val bdsSprint by boolean("BDSSprint", false)
+    private val usesBdsSprint: Boolean
+        get() = bdsSprint && isBedrockConnection
+
+    private var bedrockSprintStopPlayer: LocalPlayer? = null
 
     // Inventory Handling
     internal val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
@@ -127,6 +136,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     override fun onDisabled() {
         targetTracker.reset()
+        bedrockSprintStopPlayer = null
         failedHits.clear()
         KillAuraNotifyWhenFail.failedHitsIncrement = 0
     }
@@ -235,9 +245,32 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     @Suppress("unused")
     private val sprintHandler = handler<SprintEvent> { event ->
-        if (shouldBlockSprinting && (event.source == SprintEvent.Source.MOVEMENT_TICK ||
-                event.source == SprintEvent.Source.INPUT)) {
+        if (event.source != SprintEvent.Source.NETWORK && !usesBdsSprint && shouldBlockSprinting) {
             event.sprint = false
+        }
+    }
+
+    @Suppress("unused")
+    private val bedrockSprintHandler = handler<SprintEvent>(priority = FINAL_DECISION) { event ->
+        if (event.source != SprintEvent.Source.NETWORK && usesBdsSprint &&
+            (bedrockSprintStopPlayer === player || shouldBlockSprinting)) {
+            event.sprint = false
+        }
+    }
+
+    @Suppress("unused")
+    private val bedrockSprintResetHandler = handler<PlayerPostTickEvent> {
+        bedrockSprintStopPlayer = null
+    }
+
+    private fun attackWithSprintControl(target: Entity) {
+        val preserveSprint = keepSprint && !shouldBlockSprinting
+        val attackPlayer = player
+        val wasSprintingOnBedrock = !preserveSprint && attackPlayer.isSprinting && usesBdsSprint
+        val attacked = attackEntity(target, SwingMode.DO_NOT_HIDE, preserveSprint)
+        // Carry the attack's sprint stop through movement and its input sample.
+        if (attacked && wasSprintingOnBedrock && !attackPlayer.isSprinting) {
+            bedrockSprintStopPlayer = attackPlayer
         }
     }
 
@@ -297,7 +330,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                 }
 
                 // Attack enemy
-                attackEntity(target, SwingMode.DO_NOT_HIDE, keepSprint && !shouldBlockSprinting)
+                attackWithSprintControl(target)
                 range.update()
                 KillAuraNotifyWhenFail.failedHitsIncrement = 0
                 KillAuraAutoBlock.hasBlockedSinceAttack = false
