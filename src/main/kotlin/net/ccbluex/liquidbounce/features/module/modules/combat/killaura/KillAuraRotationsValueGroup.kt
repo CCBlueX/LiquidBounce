@@ -21,19 +21,20 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 
 object KillAuraRotationsValueGroup : RotationsValueGroup(
     ModuleKillAura,
     MovementCorrection.SILENT,
     combatSpecific = true,
-    movementCorrections = MovementCorrection.entries.toSet(),
 ) {
 
     private val configuredRotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
     val aimThroughWalls by boolean("ThroughWalls", false)
 
-    val usesBdsMovementCorrection: Boolean
-        get() = movementCorrection == MovementCorrection.BDS
+    override val usesBdsMovementCorrection: Boolean
+        get() = isBedrockConnection &&
+            (movementCorrection == MovementCorrection.SILENT || movementCorrection == MovementCorrection.STRICT)
 
     // OnTick can send a turn and a restore before the bridge emits the next movement frame.
     val rotationTiming: KillAuraRotationTiming

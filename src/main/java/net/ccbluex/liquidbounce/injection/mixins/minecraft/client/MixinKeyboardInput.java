@@ -51,7 +51,8 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         var sprintEvent = new SprintEvent(directionalInput, original.sprint(), SprintEvent.Source.INPUT);
         EventManager.INSTANCE.callEvent(sprintEvent);
         var sprint = sprintEvent.getSprint()
-                && (RotationManager.INSTANCE.getBdsViewRotation() == null || directionalInput.getForwards());
+                && (RotationManager.INSTANCE.getBdsViewRotation() == null
+                || (directionalInput.getForwards() && !directionalInput.getBackwards()));
 
         // Store the untransformed input for later use
         this.untransformed = new Input(
@@ -89,7 +90,10 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         float x = KeyboardInput.calculateImpulse(input.getLeft(), input.getRight());
 
         if (bdsView != null) {
-            return MovementUtilsKt.snapBdsDirectionalInput(x, z, bdsView.yaw() - player.getYRot());
+            if (configurable != null && configurable.getMovementCorrection() == MovementCorrection.SILENT) {
+                return MovementUtilsKt.snapBdsDirectionalInput(x, z, bdsView.yaw() - player.getYRot());
+            }
+            return input;
         }
 
         if (configurable == null || configurable.getMovementCorrection() != MovementCorrection.SILENT

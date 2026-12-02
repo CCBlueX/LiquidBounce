@@ -96,8 +96,10 @@ fun getDirectionalInputForDegrees(
 
 /** The yaw the movement keys act relative to: the rotation under strict movement correction, else the view. */
 fun inputFrameYaw(): Float {
-    RotationManager.bdsViewRotation?.let { return it.yaw }
     val strict = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.STRICT
+    RotationManager.bdsViewRotation?.let { bdsView ->
+        return if (strict) player.yRot else bdsView.yaw
+    }
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
@@ -119,19 +121,21 @@ fun snapBdsDirectionalInput(x: Float, z: Float, deltaYaw: Float): DirectionalInp
 
 /** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
 fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
-    RotationManager.bdsViewRotation?.let { bdsView ->
+    val movementCorrection = RotationManager.activeRotationTarget?.movementCorrection
+    val bdsView = RotationManager.bdsViewRotation
+    if (movementCorrection != MovementCorrection.SILENT ||
+        (bdsView == null && RotationManager.currentRotation == null)
+    ) {
+        return DirectionalInput(forward.toFloat(), strafe.toFloat())
+    }
+
+    if (bdsView != null) {
         return shiftBdsOctant(
             forward = forward.toFloat(),
             strafe = strafe.toFloat(),
             deltaYaw = bdsView.yaw - player.yRot,
             inverse = true,
         )
-    }
-
-    val silent = RotationManager.currentRotation != null &&
-        RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
-    if (!silent) {
-        return DirectionalInput(forward.toFloat(), strafe.toFloat())
     }
 
     // The keyboard reads the keys in the camera frame before turning them into the movement frame.

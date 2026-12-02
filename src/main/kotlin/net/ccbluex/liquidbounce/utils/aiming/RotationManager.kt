@@ -96,9 +96,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     val activeRotationTarget: RotationTarget?
         get() = when {
-            bdsViewRotation != null && rotationTarget?.movementCorrection != MovementCorrection.BDS ->
+            bdsViewRotation != null && rotationTarget?.usesBdsMovementCorrection != true ->
                 previousRotationTarget ?: rotationTarget
-            currentRotation != null && rotationTarget?.movementCorrection == MovementCorrection.BDS ->
+            currentRotation != null && rotationTarget?.usesBdsMovementCorrection == true ->
                 previousRotationTarget ?: rotationTarget
             else -> rotationTarget ?: previousRotationTarget
         }
@@ -298,7 +298,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         if (!allowedToUpdate()) {
             return
         }
-        if (plan.movementCorrection == MovementCorrection.BDS && isBdsUnavailable()) {
+        if (plan.usesBdsMovementCorrection && isBdsUnavailable()) {
             return
         }
 
@@ -340,7 +340,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private fun clearUnavailableBdsView(view: BdsView?) {
         bdsView = null
         bdsCompletedFrameRotation = null
-        if (previousRotationTarget?.movementCorrection == MovementCorrection.BDS) {
+        if (previousRotationTarget?.usesBdsMovementCorrection == true) {
             previousRotationTarget = null
         }
         if (view != null) {
@@ -370,13 +370,13 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         if (bdsView != null && view == null) {
             bdsView = null
             bdsCompletedFrameRotation = null
-            if (previousRotationTarget?.movementCorrection == MovementCorrection.BDS) {
+            if (previousRotationTarget?.usesBdsMovementCorrection == true) {
                 previousRotationTarget = null
             }
         }
 
         val cannotUseBds = isBdsUnavailable()
-        if (rotationTarget != null && rotationTarget.movementCorrection != MovementCorrection.BDS) {
+        if (rotationTarget != null && !rotationTarget.usesBdsMovementCorrection) {
             return if (view != null && !cannotUseBds) {
                 !handoffBdsToManaged(view, rotationTarget)
             } else {
@@ -388,7 +388,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         }
 
         val activeBdsTarget = rotationTarget
-            ?: previousRotationTarget?.takeIf { it.movementCorrection == MovementCorrection.BDS && view != null }
+            ?: previousRotationTarget?.takeIf { it.usesBdsMovementCorrection && view != null }
             ?: return false
 
         when {
@@ -457,7 +457,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     fun update() {
         lastModelRotation = currentRotation
         if (isBdsUnavailable()) {
-            rotationTargetHandler.removeIf { it.movementCorrection == MovementCorrection.BDS }
+            rotationTargetHandler.removeIf { it.usesBdsMovementCorrection }
         }
         val rotationTarget = this.rotationTarget
         if (handleBdsUpdate(rotationTarget)) {

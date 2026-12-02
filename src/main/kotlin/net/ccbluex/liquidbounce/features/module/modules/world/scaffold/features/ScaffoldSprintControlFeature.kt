@@ -33,7 +33,6 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
 
     private val clientMode by enumChoice("Client", SprintMode.DO_NOT_CHANGE)
     private val serverMode by enumChoice("Server", SprintMode.DO_NOT_CHANGE)
-    private val bdsSprint by boolean("BDSSprint", false)
 
     private enum class SprintMode(override val tag: String) : Tagged {
 
@@ -71,15 +70,15 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
 
     private var wasPlaced = false
 
-    private val usesBdsSprint: Boolean
-        get() = bdsSprint && ModuleScaffold.technique.activeMode == ScaffoldExpandTechnique && isBedrockConnection
+    private val usesBedrockSprint: Boolean
+        get() = ModuleScaffold.technique.activeMode == ScaffoldExpandTechnique && isBedrockConnection
 
     /**
      * We want to sprint omnidirectional because we are walking
      * backwards or sideways to place blocks.
      */
     val allowOmnidirectionalSprint
-        get() = running && clientMode == SprintMode.FORCE_SPRINT && !usesBdsSprint
+        get() = running && clientMode == SprintMode.FORCE_SPRINT && !usesBedrockSprint
 
     @Suppress("unused")
     private val gameTickHandler = handler<GameTickEvent>(
@@ -95,14 +94,14 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
     private val sprintHandler = handler<SprintEvent>(
         priority = EventPriorityConvention.MODEL_STATE
     ) { event ->
-        val useBdsSprint = usesBdsSprint
+        val useBedrockSprint = usesBedrockSprint
 
         if (event.source != SprintEvent.Source.NETWORK) {
-            event.sprint = sprintInput(event, clientMode, useBdsSprint)
+            event.sprint = sprintInput(event, clientMode, useBedrockSprint)
         }
 
         // On Bedrock, local movement determines the sprint transitions for Expand.
-        if (!useBdsSprint && event.source != SprintEvent.Source.MOVEMENT_TICK) {
+        if (!useBedrockSprint && event.source != SprintEvent.Source.MOVEMENT_TICK) {
             event.sprint = sprintInput(event, serverMode)
         }
     }
@@ -110,10 +109,10 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
     private fun sprintInput(
         event: SprintEvent,
         mode: SprintMode,
-        useBdsSprint: Boolean = false,
+        useBedrockSprint: Boolean = false,
     ): Boolean = when (mode) {
         SprintMode.DO_NOT_CHANGE -> event.sprint
-        SprintMode.FORCE_SPRINT -> if (useBdsSprint) {
+        SprintMode.FORCE_SPRINT -> if (useBedrockSprint) {
             val isInput = event.source == SprintEvent.Source.INPUT
             val direction = if (isInput) event.directionalInput else DirectionalInput(player.input.keyPresses)
             direction.forwards && !direction.backwards && (isInput || event.sprint)
@@ -122,7 +121,7 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
         }
         SprintMode.FORCE_NO_SPRINT -> false
         SprintMode.NO_SPRINT_ON_PLACE -> !wasPlaced && event.sprint
-        SprintMode.NO_SPRINT_ON_GROUND -> !player.onGround() && (!useBdsSprint || event.sprint)
+        SprintMode.NO_SPRINT_ON_GROUND -> !player.onGround() && (!useBedrockSprint || event.sprint)
     }
 
     fun onBlockPlacement() {

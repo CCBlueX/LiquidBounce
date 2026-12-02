@@ -1565,7 +1565,6 @@ public final class net/ccbluex/liquidbounce/utils/aiming/data/Rotation : java/la
 }
 
 public final class net/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection : java/lang/Enum, net/ccbluex/liquidbounce/config/types/list/Tagged {
-	public static final field BDS Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 	public static final field CHANGE_LOOK Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 	public static final field OFF Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 	public static final field SILENT Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;

@@ -37,19 +37,19 @@ import net.minecraft.world.entity.Entity
  */
 @AddonApi
 @Suppress("LongParameterList")
-class RotationTarget @JvmOverloads constructor(
+class RotationTarget internal constructor(
     val rotation: Rotation,
-    var entity: Entity? = null,
+    var entity: Entity?,
     /**
      * The rotation processors which are being used to calculate the next rotation.
      * This list should start with [net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.AngleSmooth]
      * and then continue with other processors like [ShortStopRotationProcessor] and [FailFocus].
      */
-    val processors: List<RotationProcessor> = emptyList(),
+    val processors: List<RotationProcessor>,
     /**
      * The ticks until reset defines the amount of ticks until we are rotating back.
      */
-    val ticksUntilReset: Int = 1,
+    val ticksUntilReset: Int,
     /**
      * The reset threshold defines the threshold at which we are going to reset the aim plan.
      * The threshold is being calculated by the distance between the current rotation and the rotation we want to aim.
@@ -57,17 +57,40 @@ class RotationTarget @JvmOverloads constructor(
      * TODO: Replace this with a fixed check that checks if our current mouse movement
      *   outperforms the threshold.
      */
-    val resetThreshold: Float = 1f,
+    val resetThreshold: Float,
     /**
      * Consider if the inventory is open or not. If the inventory is open, we might not want to continue updating.
      */
-    val considerInventory: Boolean = false,
-    val movementCorrection: MovementCorrection = MovementCorrection.SILENT,
+    val considerInventory: Boolean,
+    val movementCorrection: MovementCorrection,
     /**
      * What should be done if the target rotation has been reached. Can be `null`.
       */
-    val whenReached: RestrictedSingleUseAction? = null
+    val whenReached: RestrictedSingleUseAction?,
+    internal val usesBdsMovementCorrection: Boolean,
 ) {
+
+    @JvmOverloads
+    constructor(
+        rotation: Rotation,
+        entity: Entity? = null,
+        processors: List<RotationProcessor> = emptyList(),
+        ticksUntilReset: Int = 1,
+        resetThreshold: Float = 1f,
+        considerInventory: Boolean = false,
+        movementCorrection: MovementCorrection = MovementCorrection.SILENT,
+        whenReached: RestrictedSingleUseAction? = null,
+    ) : this(
+        rotation,
+        entity,
+        processors,
+        ticksUntilReset,
+        resetThreshold,
+        considerInventory,
+        movementCorrection,
+        whenReached,
+        usesBdsMovementCorrection = false,
+    )
 
     /**
      * Calculates the next rotation to aim at.

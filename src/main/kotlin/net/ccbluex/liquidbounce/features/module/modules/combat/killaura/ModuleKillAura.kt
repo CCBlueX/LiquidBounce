@@ -107,9 +107,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     internal val raycast by enumChoice("Raycast", TRACE_ALL)
     internal val criticalsSelectionMode by enumChoice("Criticals", CriticalsSelectionMode.SMART)
     private val keepSprint by boolean("KeepSprint", true)
-    private val bdsSprint by boolean("BDSSprint", false)
-    private val usesBdsSprint: Boolean
-        get() = bdsSprint && isBedrockConnection
 
     private var bedrockSprintStopPlayer: LocalPlayer? = null
 
@@ -245,14 +242,14 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     @Suppress("unused")
     private val sprintHandler = handler<SprintEvent> { event ->
-        if (event.source != SprintEvent.Source.NETWORK && !usesBdsSprint && shouldBlockSprinting) {
+        if (event.source != SprintEvent.Source.NETWORK && !isBedrockConnection && shouldBlockSprinting) {
             event.sprint = false
         }
     }
 
     @Suppress("unused")
     private val bedrockSprintHandler = handler<SprintEvent>(priority = FINAL_DECISION) { event ->
-        if (event.source != SprintEvent.Source.NETWORK && usesBdsSprint &&
+        if (event.source != SprintEvent.Source.NETWORK && isBedrockConnection &&
             (bedrockSprintStopPlayer === player || shouldBlockSprinting)) {
             event.sprint = false
         }
@@ -266,7 +263,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     private fun attackWithSprintControl(target: Entity) {
         val preserveSprint = keepSprint && !shouldBlockSprinting
         val attackPlayer = player
-        val wasSprintingOnBedrock = !preserveSprint && attackPlayer.isSprinting && usesBdsSprint
+        val wasSprintingOnBedrock = !preserveSprint && attackPlayer.isSprinting && isBedrockConnection
         val attacked = attackEntity(target, SwingMode.DO_NOT_HIDE, preserveSprint)
         // Carry the attack's sprint stop through movement and its input sample.
         if (attacked && wasSprintingOnBedrock && !attackPlayer.isSprinting) {
