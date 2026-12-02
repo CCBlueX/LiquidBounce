@@ -61,41 +61,35 @@ object CommandCome : CommandRegistrar {
             return cameraPos
         }
 
+        val level = world
         val start = BlockPos.containing(cameraPos)
-        if (!world.hasChunkAt(start.x, start.z)) {
+        if (start.y <= level.minY || !level.hasChunkAt(start.x, start.z)) {
             return cameraPos
         }
 
-        val terrain = Terrain.live(world)
+        val terrain = Terrain.live(level)
         if (terrain.isStandable(start.toAgent()) || terrain.isStandable(start.above().toAgent())) {
             return cameraPos
         }
 
-        val inOpenAir = world.getFluidState(start).isEmpty &&
-            world.getBlockState(start).getCollisionShape(world, start).isEmpty
+        val inOpenAir = level.getFluidState(start).isEmpty &&
+            level.getBlockState(start).getCollisionShape(level, start).isEmpty
         if (!inOpenAir) {
             return cameraPos
         }
 
-        return scanGroundBelow(terrain, start) ?: cameraPos
-    }
-
-    private fun scanGroundBelow(terrain: Terrain, start: BlockPos): Vec3? {
         val top = start.below()
-        val minY = world.minY
-        if (top.y < minY) {
-            return null
-        }
-
-        for (cursor in BlockPos.betweenCornersInDirection(top, top.atY(minY), Direction.DOWN.unitVec3)) {
-            if (terrain.isStandable(cursor.toAgent()) || !world.getFluidState(cursor).isEmpty) {
-                return Vec3.atBottomCenterOf(cursor)
+        val column = BlockPos.betweenCornersInDirection(top, top.atY(level.minY), Direction.DOWN.unitVec3)
+        return level.findBlocksIn(column)
+            .findFirst { pos, state ->
+                // Stop at obstructions even when the pathfinder can't stand there.
+                terrain.isStandable(pos.toAgent()) ||
+                    !state.fluidState.isEmpty ||
+                    !state.getCollisionShape(level, pos).isEmpty
             }
-            if (!world.getBlockState(cursor).getCollisionShape(world, cursor).isEmpty) {
-                return null
-            }
-        }
-        return null
+            .filter { terrain.isStandable(it.toAgent()) || !level.getFluidState(it).isEmpty }
+            .map(Vec3::atBottomCenterOf)
+            .orElse(cameraPos)
     }
 
 }
