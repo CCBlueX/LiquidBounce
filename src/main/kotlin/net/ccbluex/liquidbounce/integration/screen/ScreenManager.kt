@@ -42,6 +42,7 @@ import net.ccbluex.liquidbounce.integration.backend.BrowserSelectionScreen
 import net.ccbluex.liquidbounce.integration.backend.browser.Browser
 import net.ccbluex.liquidbounce.integration.backend.browser.BrowserState
 import net.ccbluex.liquidbounce.integration.backend.browser.IntegrationBrowserSettings
+import net.ccbluex.liquidbounce.integration.backend.isBrowserDisabled
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomSharedMinecraftScreen
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraftScreen
@@ -67,6 +68,9 @@ import kotlin.time.Duration.Companion.seconds
 object ScreenManager : EventListener {
 
     private val logger = clientLogger("ScreenManager")
+
+    // Chromium's net error of an aborted load
+    private const val ERR_ABORTED = -3
 
     /**
      * The main browser will constantly be updated to display the current screen.
@@ -111,7 +115,7 @@ object ScreenManager : EventListener {
         // We currently proceed to go to the Minecraft Title Screen
         //   until this times out. [ErrorHandler.fatal] will kill the game anyway.
         if (waitMatchesWithTimeout<GameTickEvent>(timeout = 30.seconds) {
-                browser.isInitialized && browser.state.isCompleted
+                browser.isInitialized && browser.state.isCompleted && !browser.state.isAborted
             } == null) {
             val stage = when {
                 !browser.isInitialized -> "the browser was never created"
@@ -138,6 +142,9 @@ object ScreenManager : EventListener {
                 if (theme != null && theme != ThemeManager.theme) {
                     update()
                 }
+
+                // A world that was open before the browser opens no screen that would show the HUD
+                ModuleHud.reopen()
             }
             // Try ONCE MORE.
             is BrowserState.Failure if (allowTryOnceMore) -> {
@@ -160,6 +167,13 @@ object ScreenManager : EventListener {
             )
         }
     }
+
+    /**
+     * A load that another load took the place of, which reports for itself. A busy render thread lets the page's
+     * first load start before the browser loads it again once created.
+     */
+    private val BrowserState.isAborted
+        get() = this is BrowserState.Failure && errorCode == ERR_ABORTED
 
     @Suppress("unused")
     fun openScreen(name: String) {
@@ -322,6 +336,11 @@ object ScreenManager : EventListener {
         }
     }
 
+    /**
+     * Without a browser to show ours, the game's screens stay.
+     */
+    private val hasClientScreens get() = !ClientInteropServer.isSkipping && !isBrowserDisabled
+
     private fun handleCurrentScreen(screen: Screen?): Boolean {
         // We check against mc.gui.screen(), not screen, because somehow this works.
         if (mc.gui.screen() is TaskProgressScreen) {
@@ -332,7 +351,7 @@ object ScreenManager : EventListener {
             return false
         }
 
-        if (ClientInteropServer.isSkipping) {
+        if (!hasClientScreens) {
             return if (screen is CustomSharedMinecraftScreen) {
                 val original = screen.originalScreen
                 if (original is CustomSharedMinecraftScreen) {
