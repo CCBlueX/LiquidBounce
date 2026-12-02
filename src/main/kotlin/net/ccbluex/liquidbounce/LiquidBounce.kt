@@ -492,7 +492,10 @@ object LiquidBounce : EventListener {
 
         // Unregister all event listener and stop all running tasks
         ChunkScanner.stopThread()
-        FontManager.closeGlyphManager()
+        // The shutdown hook runs on another thread, and the exiting process takes the GPU objects along
+        if (RenderSystem.isOnRenderThread()) {
+            FontManager.closeGlyphManager()
+        }
         EventManager.unregisterAll()
 
         // Shutdown HTTP server
