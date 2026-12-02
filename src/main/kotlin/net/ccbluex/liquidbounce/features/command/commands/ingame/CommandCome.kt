@@ -31,8 +31,8 @@ import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeCam
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
+import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
 /**
@@ -56,40 +56,36 @@ object CommandCome : CommandRegistrar {
         }
     }
 
-    private fun resolveTarget(cameraPos: Vec3): Vec3 {
+    /**
+     * Where to walk to for a camera at [cameraPos]: the top of what it looks down at, water in the way included, or
+     * the position itself when the player gets there flying anyway.
+     */
+    internal fun resolveTarget(cameraPos: Vec3): Vec3 {
         if (player.abilities.flying || ModuleFly.running || player.isFallFlying) {
             return cameraPos
         }
 
         val level = world
-        val start = BlockPos.containing(cameraPos)
-        if (start.y <= level.minY || !level.hasChunkAt(start.x, start.z)) {
+        val hit = level.clip(
+            ClipContext(
+                cameraPos,
+                Vec3(cameraPos.x, level.minY.toDouble(), cameraPos.z),
+                ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.ANY,
+                player,
+            ),
+        )
+        if (hit.type != HitResult.Type.BLOCK) {
             return cameraPos
         }
 
-        val terrain = Terrain.live(level)
-        if (terrain.isStandable(start.toAgent()) || terrain.isStandable(start.above().toAgent())) {
-            return cameraPos
+        // The feet rest on top of what is in the way, or float in the water there
+        val feet = hit.blockPos.above()
+        return when {
+            Terrain.live(level).isStandable(feet.toAgent()) -> Vec3.atBottomCenterOf(feet)
+            !level.getFluidState(hit.blockPos).isEmpty -> Vec3.atBottomCenterOf(hit.blockPos)
+            else -> cameraPos
         }
-
-        val inOpenAir = level.getFluidState(start).isEmpty &&
-            level.getBlockState(start).getCollisionShape(level, start).isEmpty
-        if (!inOpenAir) {
-            return cameraPos
-        }
-
-        val top = start.below()
-        val column = BlockPos.betweenCornersInDirection(top, top.atY(level.minY), Direction.DOWN.unitVec3)
-        return level.findBlocksIn(column)
-            .findFirst { pos, state ->
-                // Stop at obstructions even when the pathfinder can't stand there.
-                terrain.isStandable(pos.toAgent()) ||
-                    !state.fluidState.isEmpty ||
-                    !state.getCollisionShape(level, pos).isEmpty
-            }
-            .filter { terrain.isStandable(it.toAgent()) || !level.getFluidState(it).isEmpty }
-            .map(Vec3::atBottomCenterOf)
-            .orElse(cameraPos)
     }
 
 }

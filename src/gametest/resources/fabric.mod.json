@@ -11,6 +11,7 @@
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
+      "net.ccbluex.liquidbounce.gametest.CommandComeGameTest",
       "net.ccbluex.liquidbounce.gametest.CommandGameTest",
       "net.ccbluex.liquidbounce.gametest.ConfigPersistenceGameTest",
       "net.ccbluex.liquidbounce.gametest.MarketplaceCommandGameTest",
