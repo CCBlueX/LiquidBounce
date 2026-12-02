@@ -159,11 +159,18 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         if (isInInventoryScreen && !ignoreOpenInventory || shouldResetTarget) {
             // Reset current target
             targetTracker.reset()
+            if (!rotations.usesBdsMovementCorrection) {
+                RotationManager.clearBdsRotation(this)
+            }
             return@handler
         }
 
         // Update the current target tracker to make sure you attack the best enemy
         updateTarget()
+
+        if (!rotations.usesBdsMovementCorrection) {
+            RotationManager.clearBdsRotation(this)
+        }
 
         // Update Auto Weapon
         ModuleAutoWeapon.onTarget(targetTracker.target)

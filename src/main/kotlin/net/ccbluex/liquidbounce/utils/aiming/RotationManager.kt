@@ -82,11 +82,14 @@ private const val BDS_RESET_PROGRESS_EPSILON = 1.0E-6f
 @Suppress("TooManyFunctions")
 object RotationManager : ValueGroup("RotationManager"), EventListener {
 
+    private val activeRequest
+        get() = rotationTargetHandler.getActiveRequest()
+
     /**
      * Our final target rotation. This rotation is only used to define our current rotation.
      */
     private val rotationTarget
-        get() = rotationTargetHandler.getActiveRequestValue()
+        get() = activeRequest?.value
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
 
     @Suppress("unused")
@@ -127,6 +130,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private class BdsView(
         val player: LocalPlayer,
         var rotation: Rotation,
+        var provider: EventListener?,
         var stalledResetTicks: Int = 0,
     )
 
@@ -365,7 +369,17 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return true
     }
 
-    private fun handleBdsUpdate(rotationTarget: RotationTarget?): Boolean {
+    internal fun clearBdsRotation(owner: EventListener) {
+        rotationTargetHandler.removeIf { it.provider.isOwnedBy(owner) && it.value.usesBdsMovementCorrection }
+        val view = bdsView?.takeIf { it.provider?.isOwnedBy(owner) == true } ?: return
+        if (rotationTarget != null) {
+            return
+        }
+        clearUnavailableBdsView(view.takeIf { it.player === mc.player })
+    }
+
+    private fun handleBdsUpdate(activeRequest: RequestHandler.Request<RotationTarget>?): Boolean {
+        val rotationTarget = activeRequest?.value
         val view = bdsView?.takeIf { it.player === mc.player }
         if (bdsView != null && view == null) {
             bdsView = null
@@ -393,8 +407,13 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
         when {
             cannotUseBds -> clearUnavailableBdsView(view)
-            isRotatingAllowed(activeBdsTarget) ->
-                stepBdsRotation(rotationTarget, activeBdsTarget, view, isResetting = rotationTarget == null)
+            isRotatingAllowed(activeBdsTarget) -> stepBdsRotation(
+                rotationTarget = rotationTarget,
+                provider = activeRequest?.provider,
+                activeBdsTarget = activeBdsTarget,
+                view = view,
+                isResetting = rotationTarget == null,
+            )
         }
 
         rotationTargetHandler.tick()
@@ -403,6 +422,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     private fun stepBdsRotation(
         rotationTarget: RotationTarget?,
+        provider: EventListener?,
         activeBdsTarget: RotationTarget,
         view: BdsView?,
         isResetting: Boolean,
@@ -413,7 +433,11 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             currentRotation = null
         }
 
-        val activeView = view ?: BdsView(player, player.rotation).also { bdsView = it }
+        val activeView = view?.also {
+            if (provider != null) {
+                it.provider = provider
+            }
+        } ?: BdsView(player, player.rotation, provider).also { bdsView = it }
         val fromRotation = previousManaged ?: player.rotation
         if (previousManaged != null) {
             player.yRot = previousManaged.yaw
@@ -457,12 +481,14 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     fun update() {
         lastModelRotation = currentRotation
         if (isBdsUnavailable()) {
-            rotationTargetHandler.removeIf { it.usesBdsMovementCorrection }
+            rotationTargetHandler.removeIf { it.value.usesBdsMovementCorrection }
         }
-        val rotationTarget = this.rotationTarget
-        if (handleBdsUpdate(rotationTarget)) {
+        val activeRequest = this.activeRequest
+        if (handleBdsUpdate(activeRequest)) {
             return
         }
+
+        val rotationTarget = activeRequest?.value
 
         val activeRotationTarget = rotationTarget ?: previousRotationTarget
         if (activeRotationTarget == null) {
@@ -739,6 +765,12 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     override val running: Boolean
         get() = inGame
 
+}
+
+private tailrec fun EventListener.isOwnedBy(owner: EventListener): Boolean {
+    if (this === owner) return true
+    val parent = parent() ?: return false
+    return parent.isOwnedBy(owner)
 }
 
 internal fun resolveMovementYaw(
