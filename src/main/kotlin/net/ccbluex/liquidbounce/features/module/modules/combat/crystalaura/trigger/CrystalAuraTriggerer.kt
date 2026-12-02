@@ -34,8 +34,10 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.trigg
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.network.MixinClientPacketListener
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.network.MixinMultiPlayerGameMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
-import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
 
 // TODO no duplicate place and break options per tick in both place and break
@@ -56,9 +58,10 @@ object CrystalAuraTriggerer : ValueGroup("Triggers"), EventListener, MinecraftSh
      */
     val offThread by boolean("Off-Thread", true)
 
-    private val service = Executors.newSingleThreadExecutor {
+    // The thread ends while idle, so none is left once the client unloads
+    private val service = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, LinkedBlockingQueue()) {
         Thread(it, "CrystalAuraTriggerer").apply { isDaemon = true }
-    }
+    }.apply { allowCoreThreadTimeOut(true) }
 
     /**
      * The currently executed placement task.

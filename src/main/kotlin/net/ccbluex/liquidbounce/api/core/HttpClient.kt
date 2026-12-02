@@ -221,6 +221,16 @@ object HttpClient {
     @JvmStatic
     fun Call.sendAsync(): CompletableFuture<Response> = enqueueAsFuture()
 
+    /**
+     * Ends the calls, threads and connections every client of ours shares, for a client that unloads.
+     */
+    internal fun shutdown() {
+        defaultClient.dispatcher.cancelAll()
+        defaultClient.dispatcher.executorService.shutdown()
+        defaultClient.connectionPool.evictAll()
+        defaultClient.cache?.close()
+    }
+
 }
 
 enum class HttpMethod {

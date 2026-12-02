@@ -85,6 +85,11 @@ class ErrorHandler private constructor(
     }
 
     private fun exitWithMessage(): Nothing {
+        // The game is not ours to end: a load that throws is refused, and anything else fails alone
+        if (LiquidBounce.hasStartedLate) {
+            throw error
+        }
+
         if (buildAndShowMessage()) {
             browseUrl(ISSUE_URL)
         }

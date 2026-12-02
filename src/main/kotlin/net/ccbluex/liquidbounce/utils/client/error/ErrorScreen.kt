@@ -227,6 +227,14 @@ class ErrorScreen private constructor(
         fun keeps(screen: Any?) = current.let { it != null && it !== screen }
 
         /**
+         * Lets the game replace the error screen again, for a client that unloads.
+         */
+        internal fun dismiss() {
+            current = null
+            fallback = null
+        }
+
+        /**
          * Shows the error instead of the game and never returns, unless the game loop is not running yet
          * or the screen does not come up in time.
          *

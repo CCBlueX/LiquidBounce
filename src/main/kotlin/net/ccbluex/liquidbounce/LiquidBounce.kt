@@ -28,6 +28,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.future.future
 import kotlinx.coroutines.internal.isMissing
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -109,6 +110,7 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.minecraft.server.packs.resources.ReloadableResourceManager
 import java.io.InputStream
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import kotlin.time.Duration.Companion.seconds
@@ -178,6 +180,12 @@ object LiquidBounce : EventListener {
         private set
 
     /**
+     * Whether ModLoader loaded the client into a game that was already running, which it has to leave running.
+     */
+    var hasStartedLate = false
+        internal set
+
+    /**
      * Creates an [net.minecraft.resources.Identifier] starts with [CLIENT_NAME].
      *
      * Warning: Use [clientIdentifier] to prevent silent `<clinit>` invocation
@@ -206,17 +214,19 @@ object LiquidBounce : EventListener {
     fun resourceToString(path: String): String =
         resource(path).use { it.readText() }
 
+    private var initialization: CompletableFuture<Void?>? = null
+
     /**
      * Initializes the client, called when
-     * we reached the last stage of the splash screen.
+     * we reached the last stage of the splash screen. Later calls get the same initialization.
      *
      * The thread should be the main render thread.
      */
     @OptIn(InternalCoroutinesApi::class)
-    private fun initializeClient(
+    internal fun initializeClient(
         workerDispatcher: CoroutineDispatcher,
         renderThreadDispatcher: CoroutineDispatcher,
-    ): CompletableFuture<Void?> = CoroutineScope(
+    ): CompletableFuture<Void?> = initialization ?: CoroutineScope(
         renderThreadDispatcher + CoroutineName("$CLIENT_NAME Initializer")
     ).future<Void?> {
         if (isInitialized) {
@@ -260,7 +270,13 @@ object LiquidBounce : EventListener {
         isInitialized = true
         logger.info("$CLIENT_NAME has been successfully initialized.")
         null
+    }.also {
+        initialization = it
     }.exceptionally { throwable ->
+        // Cancelled by the shutdown
+        if (throwable is CancellationException) {
+            return@exceptionally null
+        }
         ErrorHandler.fatal(throwable, additionalMessage = "$CLIENT_NAME initializer")
     }
 
@@ -483,7 +499,9 @@ object LiquidBounce : EventListener {
     /**
      * Shuts down the client. This will save all configurations and stop all running tasks.
      */
-    private fun shutdownClient() {
+    internal fun shutdownClient() {
+        // An initialization still running stops where it is
+        initialization?.cancel(true)
         if (!isInitialized) {
             return
         }
@@ -498,11 +516,6 @@ object LiquidBounce : EventListener {
         }
         EventManager.unregisterAll()
 
-        // Shutdown HTTP server
-        ioScope.launch {
-            ClientInteropServer.stop()
-        }
-
         AddonManager.notifyStopping()
 
         // Save all configurations
@@ -510,6 +523,11 @@ object LiquidBounce : EventListener {
 
         // Shutdown browser
         BrowserBackendManager.stop()
+
+        // After the browser it serves, and waited for, as a client that unloads takes its classes along
+        runBlocking {
+            ClientInteropServer.stop()
+        }
     }
 
     /**

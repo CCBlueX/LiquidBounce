@@ -92,7 +92,15 @@ object DeepLearningEngine {
 
         logger.info("Initializing engine...")
         val engine = withContext(Dispatchers.IO) {
-            Engine.getInstance()
+            // DJL finds its engines through the thread's class loader, which is the game's when it loaded us late
+            val thread = Thread.currentThread()
+            val contextClassLoader = thread.contextClassLoader
+            thread.contextClassLoader = DeepLearningEngine::class.java.classLoader
+            try {
+                Engine.getInstance()
+            } finally {
+                thread.contextClassLoader = contextClassLoader
+            }
         }
         val name = engine.engineName
         val version = engine.version
