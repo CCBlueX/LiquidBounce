@@ -41,6 +41,19 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.roundToInt
 
+private const val BDS_OCTANT_DEGREES = 45f
+
+private val BDS_OCTANT_INPUTS = arrayOf(
+    DirectionalInput.FORWARDS,
+    DirectionalInput.FORWARDS_RIGHT,
+    DirectionalInput.RIGHT,
+    DirectionalInput.BACKWARDS_RIGHT,
+    DirectionalInput.BACKWARDS,
+    DirectionalInput.BACKWARDS_LEFT,
+    DirectionalInput.LEFT,
+    DirectionalInput.FORWARDS_LEFT,
+)
+
 /**
  * Returns the yaw difference the position is from the player position
  *
@@ -88,11 +101,36 @@ fun inputFrameYaw(): Float {
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
+private fun shiftBdsOctant(
+    forward: Float,
+    strafe: Float,
+    deltaYaw: Float,
+    inverse: Boolean,
+): DirectionalInput {
+    val index = BDS_OCTANT_INPUTS.indexOf(DirectionalInput(forward, strafe))
+    if (index < 0) return DirectionalInput.NONE
+    val offset = if (deltaYaw.isFinite()) (Mth.wrapDegrees(deltaYaw) / BDS_OCTANT_DEGREES).roundToInt() else 0
+    val signedOffset = if (inverse) -offset else offset
+    return BDS_OCTANT_INPUTS[(index + signedOffset).mod(BDS_OCTANT_INPUTS.size)]
+}
+
+fun snapBdsDirectionalInput(x: Float, z: Float, deltaYaw: Float): DirectionalInput =
+    shiftBdsOctant(forward = z, strafe = x, deltaYaw = deltaYaw, inverse = false)
+
 /** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
 fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
+    RotationManager.bdsViewRotation?.let { bdsView ->
+        return shiftBdsOctant(
+            forward = forward.toFloat(),
+            strafe = strafe.toFloat(),
+            deltaYaw = bdsView.yaw - player.yRot,
+            inverse = true,
+        )
+    }
+
     val silent = RotationManager.currentRotation != null &&
         RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
-    if (!silent && RotationManager.bdsViewRotation == null) {
+    if (!silent) {
         return DirectionalInput(forward.toFloat(), strafe.toFloat())
     }
 

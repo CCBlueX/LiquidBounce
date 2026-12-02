@@ -85,6 +85,11 @@ class RotationTarget @JvmOverloads constructor(
         return process(currentRotation, rotation)
     }
 
+    internal fun towardsResetTarget(currentRotation: Rotation, targetRotation: Rotation): Rotation {
+        entity = null
+        return process(currentRotation, targetRotation)
+    }
+
     private fun process(currentRotation: Rotation, targetRotation: Rotation): Rotation {
         var targetRotation = targetRotation
 

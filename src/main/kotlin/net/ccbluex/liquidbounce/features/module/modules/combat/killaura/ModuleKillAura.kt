@@ -199,11 +199,15 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             return@tickHandler
         }
 
-        val rotation = (if (rotations.rotationTiming == ON_TICK) {
-            findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
+        val rotation = if (rotations.usesBdsMovementCorrection) {
+            RotationManager.bdsCompletedFrameRotation ?: return@tickHandler
         } else {
-            null
-        } ?: aimingRotation).normalize()
+            (if (rotations.rotationTiming == ON_TICK) {
+                findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
+            } else {
+                null
+            } ?: aimingRotation).normalize()
+        }
 
         val crosshairTarget = when {
             raycast != TRACE_NONE -> {

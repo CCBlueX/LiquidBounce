@@ -191,3 +191,17 @@ data class Rotation @JvmOverloads constructor(
     }
 
 }
+
+internal fun Rotation.normalizeWithGcd(from: Rotation, gcd: Double): Rotation {
+    if (isNormalized || gcd <= 0.0) return this
+
+    val diff = from.rotationDeltaTo(this)
+    val g1 = (diff.deltaYaw / gcd).roundToInt() * gcd
+    val g2 = (diff.deltaPitch / gcd).roundToInt() * gcd
+
+    return Rotation(
+        from.yaw + g1.toFloat(),
+        (from.pitch + g2.toFloat()).coerceIn(-90f, 90f),
+        isNormalized = true,
+    )
+}

@@ -41,6 +41,10 @@ class RequestHandler<T> {
         currentTick = 0L
     }
 
+    internal fun removeIf(predicate: (T) -> Boolean) {
+        activeRequests.removeIf { predicate(it.request.value) }
+    }
+
     fun request(request: Request<T>) {
         // we remove all requests provided by module on new request
         activeRequests.removeIf { it.request.provider === request.provider }

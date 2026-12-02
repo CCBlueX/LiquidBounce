@@ -45,6 +45,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.protocol.game.*;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -270,6 +271,32 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
         var prevRotation = new Rotation(player.getYRot(), player.getXRot(), true);
         original.call(packet);
         applyNoRotateSet(prevRotation, player);
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z", shift = At.Shift.AFTER))
+    private void syncBdsViewOnPosition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        boolean syncView = !ModuleNoRotateSet.INSTANCE.getRunning()
+                || Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen;
+        RotationManager.INSTANCE.onServerRotationApplied(
+            packet.change().yRot(),
+            packet.change().xRot(),
+            packet.relatives().contains(Relative.Y_ROT),
+            packet.relatives().contains(Relative.X_ROT),
+            syncView
+        );
+    }
+
+    @Inject(method = "handleRotatePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setOldRot()V", shift = At.Shift.AFTER))
+    private void syncBdsViewOnRotation(ClientboundPlayerRotationPacket packet, CallbackInfo ci) {
+        boolean syncView = !ModuleNoRotateSet.INSTANCE.getRunning()
+                || Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen;
+        RotationManager.INSTANCE.onServerRotationApplied(
+            packet.yRot(),
+            packet.xRot(),
+            packet.relativeY(),
+            packet.relativeX(),
+            syncView
+        );
     }
 
     /**
