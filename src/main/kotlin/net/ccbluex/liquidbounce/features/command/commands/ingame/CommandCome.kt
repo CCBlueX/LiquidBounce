@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleFreeCam
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.world.phys.Vec3
 
 /**
@@ -80,15 +81,19 @@ object CommandCome : CommandRegistrar {
     }
 
     private fun scanGroundBelow(terrain: Terrain, start: BlockPos): Vec3? {
-        var cursor = start.below()
-        while (cursor.y >= world.minY) {
+        val top = start.below()
+        val minY = world.minY
+        if (top.y < minY) {
+            return null
+        }
+
+        for (cursor in BlockPos.betweenCornersInDirection(top, top.atY(minY), Direction.DOWN.unitVec3)) {
             if (terrain.isStandable(cursor.toAgent()) || !world.getFluidState(cursor).isEmpty) {
                 return Vec3.atBottomCenterOf(cursor)
             }
             if (!world.getBlockState(cursor).getCollisionShape(world, cursor).isEmpty) {
                 return null
             }
-            cursor = cursor.below()
         }
         return null
     }
