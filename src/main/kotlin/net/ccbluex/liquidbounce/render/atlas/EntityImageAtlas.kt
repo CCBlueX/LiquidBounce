@@ -58,7 +58,7 @@ object EntityImageAtlas : EventListener {
 
     @Suppress("unused")
     private val resourceReloadHandler = suspendHandler<ResourceReloadEvent>(
-        behavior = SuspendHandlerBehavior.CancelPrevious,
+        behavior = SuspendHandlerBehavior.Exclusive.LatestWins,
     ) {
         tickUntil { inGame }
         atlas = EntityTextureRenderer().render().await()
@@ -129,7 +129,7 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity
         state.outlineColor = 0
         val scale = rect.height * 0.72F / max(entity.bbHeight, entity.bbWidth * 1.5F)
 
-        withTile(rect) {
+        withTile(rect) { renderArea ->
             translate(
                 rect.x + rect.width * 0.5F,
                 rect.y + rect.height * 0.88F,
@@ -140,7 +140,7 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity
             val cameraState = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState
             mc.entityRenderDispatcher.submit(state, cameraState, 0.0, 0.0, 0.0, this, submitNodeStorage)
             featureRenderDispatcher.prepareFrame(submitNodeStorage).use { frame ->
-                createRenderPass().use { pass ->
+                createRenderPass(renderArea).use { pass ->
                     RenderSystem.bindDefaultUniforms(pass)
                     FeatureRenderDispatcher.renderAllFeatures(pass, frame)
                 }
