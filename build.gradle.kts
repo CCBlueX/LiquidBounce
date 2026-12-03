@@ -102,11 +102,14 @@ loom {
 // Client game tests: `src/gametest` is a separate source set/mod, never part of the main jar.
 // Run with `./gradlew runClientGameTest`. Headless, SDL needs EGL, since Xvfb has no sRGB GLX visual:
 // `SDL_VIDEO_FORCE_EGL=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest`
-// `-PgameTestNavigation=false` skips the slow navigation tests.
+// `-PgameTestNavigation=false` skips the slow navigation tests. The client starts without the browser, theme, deep
+// learning, LiquidChat, Discord and API requests, which none of its tests need; `-PgameTestFull` starts them too.
 //
-// `LiquidBounceGameTest`s play on the game test server (https://github.com/CCBlueX/gametest) with GAMETEST_API_TOKEN,
-// or on a server of one's own at GAMETEST_SERVER_ADDRESS. GAMETEST_SERVER_ANTICHEAT picks the anticheat;
-// `LocalGameTest`s run only without it. `-PgameTestServerOnly=Harness,Sprint` runs only those tests.
+// A test's class says where it plays. `ServerGameTest`s play on the game test server (https://github.com/CCBlueX/gametest)
+// with GAMETEST_API_TOKEN, or on a server of one's own at GAMETEST_SERVER_ADDRESS, against the anticheat in
+// GAMETEST_SERVER_ANTICHEAT. Without it, `SingleplayerGameTest`s play on the integrated server and `ClientGameTest`s
+// need no world.
+// `-PgameTestServerOnly=Harness,Sprint` runs only those tests.
 fabricApi {
     configureTests {
         createSourceSet = true
@@ -124,9 +127,19 @@ val gametestHarness: SourceSet = sourceSets.create("gametestHarness") {
     runtimeClasspath += sourceSets.main.get().output
 }
 
+// `-PgameTestSchematics=<dir>` runs the client with Litematica, and AutoBuild's schematic test builds every
+// .litematic file in that directory
+val gameTestSchematics: String? = providers.gradleProperty("gameTestSchematics").orNull
+
 dependencies {
     "gametestHarnessImplementation"(libs.gametest.harness)
     "gametestImplementation"(libs.gametest.harness)
+    "gametestCompileOnly"(libs.litematica)
+    "gametestCompileOnly"(libs.malilib)
+    if (gameTestSchematics != null) {
+        "gametestRuntimeOnly"(libs.litematica)
+        "gametestRuntimeOnly"(libs.malilib)
+    }
 }
 
 configurations.named(gametestHarness.compileClasspathConfigurationName) {
@@ -158,7 +171,7 @@ tasks.named<ProcessResources>(gametestHarness.processResourcesTaskName) {
 val gameTestLibraries = gradle.gradleUserHomeDir.resolve("liquidbounce-gametest")
 
 loom.runs.named("clientGameTest") {
-    // Keeps the vanilla screens the test API waits for; the browser still starts. Drop it to test the theme UI.
+    // Keeps the vanilla screens the test API waits for while -PgameTestFull starts the theme
     systemProperties.put("net.ccbluex.liquidbounce.ui.basicMode", "true")
     systemProperties.put("net.ccbluex.liquidbounce.browser.libraries", gameTestLibraries.resolve("mcef").path)
     systemProperties.put("net.ccbluex.liquidbounce.deeplearning.engines", gameTestLibraries.resolve("djl").path)
@@ -169,12 +182,21 @@ loom.runs.named("clientGameTest") {
     providers.gradleProperty("gameTestServerOnly").orNull?.let {
         systemProperties.put("gametest.only", it)
     }
+    gameTestSchematics?.let {
+        systemProperties.put("net.ccbluex.liquidbounce.gametest.schematics", file(it).absolutePath)
+    }
+    // Add-on test runs set none of these and keep the browser and theme
+    if (!providers.gradleProperty("gameTestFull").map { it != "false" }.getOrElse(false)) {
+        for (part in listOf("browser", "interop", "deeplearning", "chat", "api", "discord")) {
+            systemProperties.put("net.ccbluex.liquidbounce.$part.skip", "true")
+        }
+    }
 }
 
 tasks.named("runClientGameTest") {
     // A game that cannot start may wait on an error dialog forever. The server tests wait up to two minutes for
-    // a game test server that is restarting, and up to three for a free session.
-    timeout = Duration.ofMinutes(30)
+    // a game test server that is restarting, and up to three for a free session. Building schematics takes longer.
+    timeout = Duration.ofMinutes(if (gameTestSchematics != null) 120 else 30)
 }
 
 dependencies {
@@ -230,6 +252,11 @@ dependencies {
     include(libs.liquidbounce.cef)
     localRuntime(libs.liquidbounce.cef) { isTransitive = false }
 
+    // Minecraft Agent: player simulation and navigation. Its types are part of the client's API, so add-ons get it
+    // through the POM.
+    api(libs.bundles.minecraft.agent)
+    include(libs.bundles.minecraft.agent)
+
     // Ktor Server
     jij(libs.ktor.server.core)
     jij(libs.ktor.server.cio)
@@ -278,6 +305,7 @@ tasks.processResources {
     }
 
     val modVersion = providers.gradleProperty("mod_version")
+    val modEdition = providers.gradleProperty("mod_edition")
     val minecraftVersion = providers.gradleProperty("mod_mc_version")
     val fabricVersion = libs.versions.fabric.api
     val loaderVersion = libs.versions.fabric.loader
@@ -301,6 +329,7 @@ tasks.processResources {
     val contributors = provider { contributorsJson }
 
     inputs.property("version", modVersion)
+    inputs.property("edition", modEdition)
     inputs.property("minecraft_version", minecraftVersion)
     inputs.property("fabric_version", fabricVersion)
     inputs.property("loader_version", loaderVersion)
@@ -313,6 +342,7 @@ tasks.processResources {
         expand(
             mapOf(
                 "version" to modVersion.get(),
+                "edition" to modEdition.get(),
                 "minecraft_version" to minecraftVersion.get(),
                 "fabric_version" to fabricVersion.get(),
                 "loader_version" to loaderVersion.get(),
@@ -515,7 +545,7 @@ tasks.jar {
 }
 
 val publishVersion: String = providers.gradleProperty("publish.version").orNull ?: run {
-    val base = "${providers.gradleProperty("mod_version").get()}+${libs.versions.minecraft.get()}"
+    val base = "${providers.gradleProperty("mod_version").get()}+${libs.versions.minecraft.asProvider().get()}"
     val isRelease = providers.environmentVariable("GITHUB_EVENT_NAME").orNull == "release"
 
     if (isRelease) base else "$base-SNAPSHOT"
