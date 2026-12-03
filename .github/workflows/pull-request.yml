@@ -1,0 +1,58 @@
+name: Pull request
+
+on:
+  pull_request_target:
+    branches: [ main ]
+    types: [ opened, edited, reopened, synchronize ]
+
+permissions: {}
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ai-usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    steps:
+      - name: Check the AI usage section
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+
+          body=$(tr -d '\r' <<< "$BODY")
+          field() {
+            sed -n "s/^- $1:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p" <<< "$body" | tail -n 1
+          }
+          agent=$(field Agent)
+          review=$(field Review)
+
+          fail() {
+            echo "::error::$1"
+            printf '%s\n' \
+              'End the pull request body with:' \
+              '' \
+              '### AI usage' \
+              '' \
+              '- Agent: Claude Code (claude-opus-5-5)' \
+              '- Review: reviewed' \
+              '' \
+              'Agent: the tool and model that wrote code in this pull request, or none.' \
+              'Review: none (no agent wrote code), reviewed (you read the diff in an IDE and ran the change in game)' \
+              'or automated (an agent wrote and opened it, nobody read or ran it).'
+            exit 1
+          }
+
+          if ! grep -qx '### AI usage' <<< "$body" || [[ -z $agent || -z $review ]]; then
+            fail 'The pull request body has no complete AI usage section.'
+          fi
+          case ${review,,} in
+            none|reviewed|automated) ;;
+            *) fail 'Review has to be none, reviewed or automated.' ;;
+          esac
+          if [[ ${agent,,} == none && ${review,,} != none || ${agent,,} != none && ${review,,} == none ]]; then
+            fail 'Agent and Review disagree: both are none when no agent wrote code, neither otherwise.'
+          fi
