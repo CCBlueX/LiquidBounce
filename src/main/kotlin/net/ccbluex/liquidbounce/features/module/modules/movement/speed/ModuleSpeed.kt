@@ -46,6 +46,7 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.speed.modes.ver
 import net.ccbluex.liquidbounce.features.module.modules.movement.speed.modes.vulcan.SpeedVulcan286
 import net.ccbluex.liquidbounce.features.module.modules.movement.speed.modes.vulcan.SpeedVulcan288
 import net.ccbluex.liquidbounce.features.module.modules.movement.speed.modes.vulcan.SpeedVulcan286Ground
+import net.ccbluex.liquidbounce.features.module.modules.movement.speed.modes.rewound.SpeedRewound
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -86,7 +87,9 @@ object ModuleSpeed : ClientModule("Speed", ModuleCategories.MOVEMENT) {
         SpeedIntave14(modeValueGroup),
         SpeedIntave14Fast(modeValueGroup),
 
-        SpeedMatrix7(modeValueGroup)
+        SpeedMatrix7(modeValueGroup),
+
+        SpeedRewound(modeValueGroup)
     )
 
     val modes = choices("Mode", 0, this::initializeSpeeds).apply(::tagBy)

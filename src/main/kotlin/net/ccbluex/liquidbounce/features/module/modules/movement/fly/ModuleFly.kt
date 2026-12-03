@@ -33,6 +33,8 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.FlyVa
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.fireball.FlyFireball
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.grim.FlyGrim2373
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.grim.FlyGrim2359
+import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.rewound.FlyRewound
+import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.rewound.FlyRewoundSetback
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.cubecraft.FlyCubeCraft20240310
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.cubecraft.FlyCubeCraft20240420
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.cubecraft.FlyCubeCraft20251226
@@ -84,7 +86,10 @@ object ModuleFly : ClientModule("Fly", ModuleCategories.MOVEMENT, aliases = list
             FlyCubeCraft20251226,
 
             FlyVerusB3896Damage,
-            FlyVerusB3896Flat
+            FlyVerusB3896Flat,
+
+            FlyRewound,
+            FlyRewoundSetback
         )
     ).apply { tagBy(this) }
 

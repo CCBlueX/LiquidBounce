@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.core.HttpMethod
+import net.ccbluex.liquidbounce.config.autoconfig.AutoConfig
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
 import net.ccbluex.liquidbounce.features.command.arguments.MultiSelectArgumentType
@@ -98,18 +99,18 @@ object ConfigLoadCommand {
         }
 
         val item = findConfig(input)
-        val revisionId = item.liveRevisionId ?: throw CommandException(t("load.noRevision", variable(item.name)))
-        val result = request { ConfigTracker.load(item, revisionId, modules) }
+        val revision = item.liveRevision ?: throw CommandException(t("load.noRevision", variable(item.name)))
+        val result = request { ConfigTracker.load(item, revision.id, modules) }
         chat(regular(t("load.loaded", variable(item.name))))
         reportInstalled(result)
     }
 
     private suspend fun CmdI18n.loadFromUrl(url: String, modules: Set<ClientModule>) {
         request {
-            val source = withContext(Dispatchers.IO) {
-                HttpClient.request(url, HttpMethod.GET).body.string()
+            val config = withContext(Dispatchers.IO) {
+                HttpClient.request(url, HttpMethod.GET).body.charStream().let(AutoConfig::readAutoConfig)
             }
-            ConfigTracker.loadExternal(source, modules)
+            ConfigTracker.loadExternal(config, modules)
         }
         chat(regular(t("load.loaded", variable(url))))
     }
