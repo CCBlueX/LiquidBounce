@@ -5,7 +5,6 @@
     import Module from "./Module.svelte";
     import type {KeyboardKeyEvent, ModuleToggleEvent} from "../../integration/events";
     import {fade} from "svelte/transition";
-    import {quintOut} from "svelte/easing";
     import {
         gridSize,
         highlightModuleName,
@@ -17,7 +16,7 @@
     import {setItem} from "../../integration/persistent_storage";
 
     export let category: string;
-    export let modules: TModule[];
+    export let modules: TModule[] = [];
     export let panelIndex: number;
     export let icon: string | undefined = undefined;
 
@@ -251,7 +250,7 @@
         class="panel"
         style="left: {panelConfig.left}px; top: {panelConfig.top}px; z-index: {panelConfig.zIndex};"
         bind:this={panelElement}
-        transition:fade|global={{duration: 200, easing: quintOut}}
+        transition:fade|global={{duration: 150}}
 >
     <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div
@@ -280,9 +279,11 @@
             on:transitionend={handleModulesTransitionEnd}
             bind:this={modulesElement}
     >
-        {#each modules as {name, enabled, description, aliases} (name)}
-            <Module {name} {enabled} {description} {aliases}/>
-        {/each}
+        <slot>
+            {#each modules as {name, enabled, description, aliases} (name)}
+                <Module {name} {enabled} {description} {aliases}/>
+            {/each}
+        </slot>
     </div>
 </div>
 
@@ -317,7 +318,7 @@
   }
 
   .modules {
-    transition: max-height 300ms ease;
+    transition: max-height 180ms cubic-bezier(0.23, 1, 0.32, 1);
     scroll-behavior: smooth;
     max-height: 0;
     overflow-y: auto;
@@ -352,7 +353,7 @@
         content: "";
         position: absolute;
         background-color: var(--clickgui-panel-toggle-icon-color);
-        transition: transform 0.4s ease-out;
+        transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
         top: 0;
         left: 50%;
         width: 2px;
@@ -364,7 +365,7 @@
         content: "";
         position: absolute;
         background-color: var(--clickgui-panel-toggle-icon-color);
-        transition: transform 0.4s ease-out;
+        transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
         top: 50%;
         left: 0;
         width: 100%;
