@@ -17,42 +17,43 @@ jobs:
     timeout-minutes: 2
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     steps:
-      - name: Check the AI usage section
+      - name: Check the AI usage boxes
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
 
-          body=$(tr -d '\r' <<< "$BODY")
-          field() {
-            sed -n "s/^- $1:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p" <<< "$body" | tail -n 1
-          }
-          agent=$(field Agent)
-          review=$(field Review)
+          none='No agent wrote code'
+          reviewed='Agent wrote code, I read the diff in my IDE and ran it in game'
+          automated='Agent wrote code, nobody read or ran it'
 
           fail() {
             echo "::error::$1"
             printf '%s\n' \
-              'End the pull request body with:' \
+              'End the pull request body with these boxes, exactly one of them ticked ([x]):' \
               '' \
-              '### AI usage' \
+              "- [ ] $none" \
+              "- [ ] $reviewed:" \
+              "- [ ] $automated:" \
               '' \
-              '- Agent: Claude Code (claude-opus-5-5)' \
-              '- Review: reviewed' \
+              'After an agent box, name the tool and model that wrote code, several separated by commas:' \
               '' \
-              'Agent: the tool and model that wrote code in this pull request, or none.' \
-              'Review: none (no agent wrote code), reviewed (you read the diff in an IDE and ran the change in game)' \
-              'or automated (an agent wrote and opened it, nobody read or ran it).'
+              "- [x] $reviewed: Claude Code (claude-opus-5-5)"
             exit 1
           }
 
-          if ! grep -qx '### AI usage' <<< "$body" || [[ -z $agent || -z $review ]]; then
-            fail 'The pull request body has no complete AI usage section.'
-          fi
-          case ${review,,} in
-            none|reviewed|automated) ;;
-            *) fail 'Review has to be none, reviewed or automated.' ;;
-          esac
-          if [[ ${agent,,} == none && ${review,,} != none || ${agent,,} != none && ${review,,} == none ]]; then
-            fail 'Agent and Review disagree: both are none when no agent wrote code, neither otherwise.'
+          ticked=0
+          while IFS= read -r line; do
+            case $line in
+              "- [x] $none"|"- [x] $reviewed:"?*|"- [x] $automated:"?*)
+                ticked=$((ticked + 1))
+                ;;
+              "- [x] $reviewed:"|"- [x] $automated:")
+                fail 'The ticked box names no agent.'
+                ;;
+            esac
+          done < <(sed 's/[[:space:]]*$//; s/^- \[X\] /- [x] /' <<< "$BODY")
+
+          if [[ $ticked -ne 1 ]]; then
+            fail "Exactly one of the three boxes has to be ticked, found $ticked."
           fi

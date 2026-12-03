@@ -223,8 +223,8 @@ internal object XLegit : Mode("Legit") {
   `feat(AntiBot)`), a part of it (`feat(Render/2D)`), or a lowercase area (`interop`, `render`, `ci`). The subject
   names what changed in 2 to 6 words, under 50 characters: no "with ..." clause, no "and ..." list, no adjectives. No
   body unless the subject leaves the reader guessing.
-- AI use is named in two places only: the `### AI usage` section of a pull request and the `Agent:` line of an issue.
-  No `Co-Authored-By:` trailer for an AI tool, no session trailer and no "Generated with ..." line, in commits and in
+- AI use is named in two places only: the boxes that end a pull request and the `Agent:` line of an issue. No
+  `Co-Authored-By:` trailer for an AI tool, no session trailer and no "Generated with ..." line, in commits and in
   pull requests. Code and docs never mention AI.
 - Branches: `feat/...`, `fix/...`, `refactor/...`, `chore/...`, one concern each. Never force-push a branch with an
   open pull request: push a new commit, it is squash-merged anyway. Commit and push only when asked.
@@ -236,21 +236,20 @@ internal object XLegit : Mode("Legit") {
   `@AddonApi` is shown as one code block of the calls.
 - Not in the body: feature essays, how it works inside, how it was tested, "try it" steps, file or setting
   inventories, tables of what changed. Bold only for a warning. No em dashes, no marketing words.
-- Every pull request body ends with this section, a maintainer's too. The `ai-usage` check fails without it, and
-  `.github/pull_request_template.md` has it:
+- Every pull request body ends with these boxes, exactly one ticked, a maintainer's too. The `ai-usage` check fails
+  otherwise. `.github/pull_request_template.md` has them; a pull request opened from the command line does not get
+  the template, so add them.
 
   ```markdown
-  ### AI usage
-
-  - Agent: Claude Code (claude-opus-5-5)
-  - Review: reviewed
+  - [ ] No agent wrote code
+  - [x] Agent wrote code, I read the diff in my IDE and ran it in game: Claude Code (claude-opus-5-5)
+  - [ ] Agent wrote code, nobody read or ran it:
   ```
 
-  `Agent` is the tool and model that wrote code in the pull request, or `none`. `Review` is `none` (no agent wrote
-  code), `reviewed` (the author read the diff in an IDE and ran the change in game) or `automated` (an agent wrote and
-  opened it, nobody read or ran it).
-- An agent fills the section in about itself: its own tool and model, and `automated` unless the person it works for
-  says they read the diff and ran the change.
+  After an agent box come the tools and models that wrote code, several separated by commas. The second box holds
+  only when the author read the whole diff and ran the change.
+- An agent ticks for itself: its own tool and model, and the third box unless the person it works for says they read
+  the diff and ran the change.
 - Unfinished work is a draft with `> [!WARNING]` and what is missing on top, plus a `### What's left` checklist.
 - An issue is one problem: one bug that was reproduced in the running game on the latest build, or one feature
   request. No audits, no lists of findings, no possible bugs from reading code that nobody ran. An agent that found a
@@ -258,8 +257,8 @@ internal object XLegit : Mode("Legit") {
 - Issue title: the problem as a user meets it, in one line, without tags, counts or commit hashes. Body: what
   happens, what was expected, the steps, version and log, as the issue form asks. Without the log it stays under 20
   lines; long output goes into `<details>`.
-- An issue an agent wrote ends with one line naming the tool and model, as in a pull request:
-  `Agent: Claude Code (claude-opus-5-5)`. Nothing else about the agent goes into the issue.
+- An issue an agent wrote ends with one line naming the tool and model: `Agent: Claude Code (claude-opus-5-5)`.
+  Nothing else about the agent goes into the issue.
 - Not in an issue, a comment or a review: how it was found, statistics, severity essays, disclaimers, checklists for
   maintainers to tick, offers of more material. Say the one thing, with file and line where it helps. The wording
   rules for pull request bodies hold here too.

@@ -1,11 +1,18 @@
-
-
-### AI usage
-
 <!--
-Agent: the tool and model that wrote code in this pull request, or none.
-Review: none (no agent wrote code), reviewed (you read the diff in an IDE and ran the change in game)
-or automated (an agent wrote and opened it, nobody read or ran it).
+Guidelines:
+- Title: the commit subject this lands as, type(Scope): subject, for example feat(AntiBot): tab list grace period.
+- One concern per pull request.
+- Start with one or two sentences: what changes for the user, and why.
+- Then only what a reader would otherwise miss (a renamed setting, a config or protocol change), as a numbered list
+  of at most five points.
+- Add a screenshot of every visible change, and a clip when something moves.
+- Leave out how it works inside, how it was tested and which files changed.
+- Tick exactly one box below. After an agent box, name the tool and model that wrote code, several separated by
+  commas.
 -->
-- Agent:
-- Review:
+
+
+
+- [ ] No agent wrote code
+- [ ] Agent wrote code, I read the diff in my IDE and ran it in game:
+- [ ] Agent wrote code, nobody read or ran it:
