@@ -326,8 +326,8 @@ internal object XLegit : Mode("Legit") {
 - CI on a pull request: `verify-pr` (`./gradlew build`), `gametest` for `local`, `vanilla` and `grim`, and `ai-usage`
   (`.github/workflows/pull-request.yml`), which reads the pull request body. Navigation game tests only run when the
   pull request touches navigation code. Pushes to `main` build without tests and detekt.
-- `pull-request.yml` runs on `pull_request_target`, with the base branch's rights: it never checks out or runs the pull
-  request's code, and the body only reaches the script as an environment variable.
+- `pull-request.yml` runs on `pull_request`, since GitHub blocks `pull_request_target` on public repositories. It
+  checks out nothing, and the body only reaches the script as an environment variable.
 - No coverage tooling and no coverage threshold.
 - Verify with the real thing before calling a change done: `./gradlew build`, its test, the game. Say what was not run.
 - A new CI job gets `timeout-minutes`, a task that starts the game a Gradle `timeout`.
