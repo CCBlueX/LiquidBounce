@@ -22,6 +22,7 @@ import com.mojang.blaze3d.Blaze3D
 import net.ccbluex.liquidbounce.LiquidBounce.CLIENT_NAME
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
+import net.fabricmc.loader.api.FabricLoader
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 import java.net.URI
@@ -39,6 +40,8 @@ val inGame: Boolean
 
 inline val clientStartDurationMs: Long
     get() = System.currentTimeMillis() - mc.clientStartTimeMs
+
+val isLunarClient: Boolean = FabricLoader.getInstance().javaClass.name.startsWith("com.moonsworth.")
 
 /**
  * Open uri in browser

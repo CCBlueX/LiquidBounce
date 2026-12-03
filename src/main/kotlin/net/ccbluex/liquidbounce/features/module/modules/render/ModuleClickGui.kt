@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.integration.screen.ScreenManager
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomSharedMinecraftScreen
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraftScreen
 import net.ccbluex.liquidbounce.utils.client.inGame
+import net.ccbluex.liquidbounce.utils.client.isLunarClient
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.OBJECTION_AGAINST_EVERYTHING
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_STATE
 
@@ -51,8 +52,12 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_
  */
 
 @AddonApi
-object ModuleClickGui :
-    ClientModule("ClickGUI", ModuleCategories.RENDER, bind = InputConstants.KEY_RSHIFT, disableActivation = true) {
+object ModuleClickGui : ClientModule(
+    "ClickGUI",
+    ModuleCategories.RENDER,
+    bind = if (isLunarClient) InputConstants.KEY_RCONTROL else InputConstants.KEY_RSHIFT,
+    disableActivation = true
+) {
 
     override val running get() = true
 
