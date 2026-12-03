@@ -110,10 +110,26 @@ object AutoConfig {
      */
     fun readAutoConfig(reader: Reader): JsonObject {
         val text = reader.use { it.readLimited() }
-        return publicGson.newJsonReader(Reader.of(text)).use {
-            it.nestingLimit = MAX_CONFIG_DEPTH
-            it.parseTree().asJsonObject
+        require(text.nestingDepth() <= MAX_CONFIG_DEPTH) { "Config nests deeper than $MAX_CONFIG_DEPTH levels" }
+        return publicGson.newJsonReader(Reader.of(text)).use { it.parseTree().asJsonObject }
+    }
+
+    private fun String.nestingDepth(): Int {
+        var depth = 0
+        var deepest = 0
+        var isInString = false
+        var isEscaped = false
+        for (char in this) {
+            when {
+                isEscaped -> isEscaped = false
+                isInString && char == '\\' -> isEscaped = true
+                char == '"' -> isInString = !isInString
+                isInString -> {}
+                char == '{' || char == '[' -> deepest = maxOf(deepest, ++depth)
+                char == '}' || char == ']' -> depth--
+            }
         }
+        return deepest
     }
 
     private fun Reader.readLimited() = buildString {
