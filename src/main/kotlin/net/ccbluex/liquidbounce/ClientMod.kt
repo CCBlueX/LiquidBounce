@@ -41,7 +41,7 @@ import net.minecraft.server.packs.resources.ReloadableResourceManager
  * Starts the client when ModLoader loads it into a running game, whose [net.minecraft.client.Minecraft]
  * constructor already ran past the mixins that start it at launch, and takes all of it out again on unload.
  */
-class LateStart : RuntimeMod {
+class ClientMod : RuntimeMod {
 
     override fun load(mod: LoadedMod) {
         LiquidBounce.hasStartedLate = true
