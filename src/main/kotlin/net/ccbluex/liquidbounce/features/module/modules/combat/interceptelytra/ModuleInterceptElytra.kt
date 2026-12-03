@@ -30,7 +30,7 @@ import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
-import net.ccbluex.liquidbounce.utils.entity.PositionExtrapolation
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.lastPos
 import net.ccbluex.liquidbounce.utils.entity.ping
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
@@ -274,7 +274,7 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
 
             // Extrapolating from the observed (lagged) state over delay plus flight time equals
             // leading the anchor by the same amount, so SIMULATED shares the lag compensation.
-            PredictionMode.SIMULATED -> PositionExtrapolation.getBestForEntity(target)
+            PredictionMode.SIMULATED -> PlayerSimulationCache.extrapolate(target)
                 .getPositionInTicks(lagTicks + flightTicks)
         }
 
