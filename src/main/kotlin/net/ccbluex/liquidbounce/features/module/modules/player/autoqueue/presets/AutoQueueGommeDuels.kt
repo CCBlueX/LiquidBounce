@@ -25,7 +25,7 @@ import net.ccbluex.liquidbounce.event.events.NotificationEvent
 import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.sequenceHandler
 import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitSeconds
+import net.ccbluex.liquidbounce.event.waitMillis
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.features.module.modules.player.autoqueue.ModuleAutoQueue
@@ -62,7 +62,7 @@ object AutoQueueGommeDuels : Mode("GommeDuels") {
         super.enable()
     }
 
-    /** Ticks left before the next look at the situation, after a notice, the Duels NPC or the head. */
+    /** Ticks left before the next look at the situation, after a notice or the head. */
     private var cooldownLeft = 0
 
     val repeatable = tickHandler {
@@ -121,13 +121,13 @@ object AutoQueueGommeDuels : Mode("GommeDuels") {
             notification("AutoPlay", "Match won", NotificationEvent.Severity.INFO)
             inMatch = false
 
-            waitSeconds(2)
+            waitMillis(2000)
             network.sendChat(winMessage)
         } else if (ev.message.contains("Du wurdest von") && ev.message.contains("getötet")) {
             notification("AutoPlay", "Match lost", NotificationEvent.Severity.INFO)
             inMatch = false
 
-            waitSeconds(2)
+            waitMillis(2000)
             network.sendChat(loseMessage)
         }
     }
@@ -140,7 +140,7 @@ object AutoQueueGommeDuels : Mode("GommeDuels") {
         cooldownLeft = 0
     }
 
-    private fun handleLobbySituation() {
+    private suspend fun handleLobbySituation() {
         inMatch = false
 
         val duelsEntity = world.entityGetter.firstOrNull(EntityTypes.ARMOR_STAND) {
@@ -160,7 +160,7 @@ object AutoQueueGommeDuels : Mode("GommeDuels") {
             notification("AutoPlay", "Interacted with Duels NPC", NotificationEvent.Severity.INFO)
         }
 
-        cooldownLeft = 5 * 20
+        waitMillis(5000)
     }
 
     private suspend fun handleDuelsSituation() {

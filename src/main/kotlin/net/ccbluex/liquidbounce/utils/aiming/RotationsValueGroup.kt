@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.features.addon.UnstableAddonApi
 import net.ccbluex.liquidbounce.utils.aiming.aim.AiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -69,13 +70,13 @@ open class RotationsValueGroup(
         considerInventory: Boolean = false,
         surface: Surface? = null,
         tolerance: Float = 0f,
-    ) = toRotationTarget(rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance)
+        isRehearsed: Boolean = false,
+    ) = toRotationTarget(rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed)
 
     /**
      * A target with these settings; leave out the axis the module does not care about.
      */
     @AddonApi
-    @JvmOverloads
     @Suppress("LongParameterList")
     fun toRotationTarget(
         yaw: Float? = null,
@@ -84,6 +85,7 @@ open class RotationsValueGroup(
         considerInventory: Boolean = false,
         surface: Surface? = null,
         tolerance: Float = 0f,
+        isRehearsed: Boolean = false,
     ) = RotationTarget(
         yaw,
         pitch,
@@ -94,11 +96,24 @@ open class RotationsValueGroup(
         movementCorrection,
         surface,
         tolerance,
+        isRehearsed,
     )
 
     /**
-     * Ticks it takes at least to turn from the rotation the server has to [rotation].
+     * Ticks it takes about to turn from [from], by default the rotation the server has, to [rotation], a goal of
+     * [kind] [size] degrees across.
      */
-    fun calculateTicks(rotation: Rotation) = aim.activeMode.ticksToReach(RotationManager.actualServerRotation, rotation)
+    fun calculateTicks(
+        rotation: Rotation,
+        kind: AimGoal.Kind = AimGoal.Kind.BLOCK,
+        from: Rotation = RotationManager.actualServerRotation,
+        size: Float = 0f,
+    ) = aim.activeMode.ticksToReach(from, AimGoal(rotation, size, size, false, kind))
+
+    /** Ticks it takes about to turn from the rotation the server has onto [target], as large as it is. */
+    fun calculateTicks(target: RotationTarget): Int {
+        val from = RotationManager.actualServerRotation
+        return target.aim?.ticksToReach(from, RotationManager.aimGoal(from, target)) ?: 0
+    }
 
 }

@@ -28,13 +28,16 @@ import com.mojang.brigadier.tree.CommandNode
 import com.mojang.brigadier.tree.LiteralCommandNode
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.ints.IntList
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.features.command.CommandManager.getDispatcher
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.deepestExecutableContext
 import net.ccbluex.liquidbounce.features.command.brigadier.offset
+import net.ccbluex.liquidbounce.features.command.commands.client.CommandAddon
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandBind
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandBinds
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandClear
@@ -45,7 +48,6 @@ import net.ccbluex.liquidbounce.features.command.commands.client.CommandHelp
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandHide
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandLocalConfig
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandPanic
-import net.ccbluex.liquidbounce.features.command.commands.client.CommandAddon
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandTargets
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandToggle
 import net.ccbluex.liquidbounce.features.command.commands.client.CommandValue
@@ -56,6 +58,7 @@ import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCenter
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCoordinates
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandRemoteView
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandSay
@@ -67,7 +70,6 @@ import net.ccbluex.liquidbounce.features.command.commands.ingame.creative.Comman
 import net.ccbluex.liquidbounce.features.command.commands.ingame.creative.CommandItemRename
 import net.ccbluex.liquidbounce.features.command.commands.ingame.creative.CommandItemSkull
 import net.ccbluex.liquidbounce.features.command.commands.ingame.creative.CommandItemStack
-import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
 import net.ccbluex.liquidbounce.features.command.commands.ingame.fakeplayer.CommandFakePlayer
 import net.ccbluex.liquidbounce.features.command.commands.ingame.teleport.CommandPlayerTeleport
 import net.ccbluex.liquidbounce.features.command.commands.ingame.teleport.CommandTeleport
@@ -80,12 +82,11 @@ import net.ccbluex.liquidbounce.features.command.commands.translate.CommandAutoT
 import net.ccbluex.liquidbounce.features.command.commands.translate.CommandTranslate
 import net.ccbluex.liquidbounce.features.misc.SelfDestruct
 import net.ccbluex.liquidbounce.lang.translation
-import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.math.levenshtein
 import net.ccbluex.liquidbounce.utils.text.asPlainText
 import net.ccbluex.liquidbounce.utils.text.asText
 import net.ccbluex.liquidbounce.utils.text.joinToText
-import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidbounce.utils.math.levenshtein
 import net.ccbluex.liquidbounce.utils.text.textOf
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
@@ -108,7 +109,7 @@ import kotlin.math.min
 object CommandManager : EventListener {
 
     @AddonApi
-    object GlobalSettings : ValueGroup("Commands") {
+    object GlobalSettings : ValueGroup("CommandManager", aliases = listOf("Commands")) {
 
         /**
          * The prefix of the commands.
@@ -344,7 +345,7 @@ object CommandManager : EventListener {
             throw mapParseFailure(
                 parse,
                 tokens.first(),
-                usage = buildUsage(parse.context.build(lowered)),
+                usage = getDispatcher().buildUsage(parse.context.build(lowered)),
                 unknownHints = unknownCommandHints(tokens.first()),
             )
         }
@@ -358,7 +359,7 @@ object CommandManager : EventListener {
             // there is no matching subcommand to delegate to.
             throw CommandException(
                 translation("liquidbounce.commandManager.invalidUsage", tokens.first()),
-                usageInfo = buildUsage(context)
+                usageInfo = getDispatcher().buildUsage(context)
             )
         }
 
@@ -399,19 +400,6 @@ object CommandManager : EventListener {
                 )
             }
         }
-    }
-
-    /**
-     * Builds the usage lines for a command context, based on the Brigadier tree
-     * ([CommandDispatcher.getSmartUsage]).
-     */
-    private fun buildUsage(context: CommandContext<ClientCommandSource>): List<Component> {
-        val lastNode = context.nodes.lastOrNull()?.node ?: return emptyList()
-        val commandPath = context.nodes.joinToString(" ") { it.node.name }
-
-        return getDispatcher().getSmartUsage(lastNode, ClientCommandSource)
-            .values
-            .map { usage -> "$commandPath $usage".asPlainText() }
     }
 
     /**
@@ -659,4 +647,28 @@ internal fun mapParseFailure(
                 usageInfo = usage,
             )
     }
+}
+
+/**
+ * Builds the usage lines for a command context, based on the Brigadier tree
+ * ([CommandDispatcher.getSmartUsage]).
+ *
+ * An alias is a redirecting literal without children of its own: whatever follows it is
+ * parsed into a child context rooted at the redirect target ([CommandDispatcher.parse]).
+ * Both levels therefore have to be walked, and usage for a node that only redirects has to
+ * come from the node it redirects to, or an alias reports no usage at all.
+ */
+internal fun CommandDispatcher<ClientCommandSource>.buildUsage(
+    context: CommandContext<ClientCommandSource>,
+): List<Component> {
+    val parsedNodes = generateSequence(context) { it.child }
+        .flatMap { it.nodes.asSequence() }
+        .map { it.node }
+        .toList()
+    val lastNode = parsedNodes.lastOrNull() ?: return emptyList()
+    val commandPath = parsedNodes.joinToString(" ") { it.name }
+
+    return getSmartUsage(lastNode.redirect ?: lastNode, ClientCommandSource)
+        .values
+        .map { usage -> "$commandPath $usage".asPlainText() }
 }
