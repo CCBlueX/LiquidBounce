@@ -34,5 +34,5 @@ fun <T> Response.bodyAsJson(gson: Gson, type: TypeToken<T>): T = use {
 }
 
 fun Response.bodyToFile(file: File) = use {
-    file.sink().use(it.body.source()::readAll)
+    file.outputStream().sink().use(it.body.source()::readAll)
 }

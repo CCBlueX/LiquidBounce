@@ -32,7 +32,7 @@ internal fun Buffer.asRequestBody(mediaType: MediaType) = object : RequestBody()
     override fun contentType() = mediaType
     override fun contentLength(): Long = size
     override fun writeTo(sink: BufferedSink) {
-        sink.writeAll(this@asRequestBody.copy())
+        sink.writeAll(this@asRequestBody.clone())
     }
 }
 

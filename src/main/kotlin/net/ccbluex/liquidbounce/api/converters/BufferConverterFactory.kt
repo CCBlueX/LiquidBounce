@@ -37,7 +37,7 @@ object BufferConverterFactory : Converter.Factory() {
         retrofit: Retrofit
     ): Converter<*, RequestBody>? = if (type == Buffer::class.java) {
         Converter<Buffer, _> {
-            it.copy().asRequestBody(HttpClient.MediaTypes.OCTET_STREAM)
+            it.clone().asRequestBody(HttpClient.MediaTypes.OCTET_STREAM)
         }
     } else {
         null

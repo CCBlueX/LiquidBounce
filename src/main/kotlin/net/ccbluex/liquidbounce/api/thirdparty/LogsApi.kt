@@ -25,10 +25,10 @@ import net.ccbluex.liquidbounce.api.core.HttpMethod
 import net.ccbluex.liquidbounce.api.core.bodyAsJson
 import net.ccbluex.liquidbounce.utils.client.mc
 import okhttp3.FormBody
-import okio.FileSystem
-import okio.Path.Companion.toOkioPath
-import okio.buffer
 import kotlin.io.path.div
+import kotlin.io.path.fileSize
+import kotlin.io.path.inputStream
+import kotlin.io.path.isRegularFile
 
 /**
  * Shares logs through logs.liquidbounce.net.
@@ -43,11 +43,15 @@ object LogsApi {
      * The end of `latest.log` that fits into one upload, or null without a log.
      */
     suspend fun readLatestLog(): String? = withContext(Dispatchers.IO) {
-        val path = (mc.gameDirectory.toPath() / "logs" / "latest.log").toOkioPath()
-        val size = FileSystem.SYSTEM.metadataOrNull(path)?.size ?: return@withContext null
+        val path = mc.gameDirectory.toPath() / "logs" / "latest.log"
+        if (!path.isRegularFile()) {
+            return@withContext null
+        }
+        val size = path.fileSize()
         val skipped = (size - MAX_LOG_BYTES).coerceAtLeast(0L)
-        var content = FileSystem.SYSTEM.openReadOnly(path).use { handle ->
-            handle.source(skipped).buffer().use { it.readUtf8(size - skipped) }
+        var content = path.inputStream().use { input ->
+            input.skipNBytes(skipped)
+            input.readNBytes((size - skipped).toInt()).decodeToString()
         }
 
         if (skipped > 0) {
