@@ -20,6 +20,8 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.render;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.PerspectiveEvent;
@@ -79,12 +81,14 @@ public abstract class MixinCamera {
         ModuleFreeCam.INSTANCE.applyCameraPosition(this.entity, partialTicks);
     }
 
-    @ModifyArgs(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
-    private void hookFreeCamModifiedRotation(Args args, @Local(argsOnly = true, name = "partialTicks") float partialTicks) {
+    @WrapOperation(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V"))
+    private void hookFreeCamModifiedRotation(Camera instance, float yRot, float xRot, Operation<Void> original,
+                                             @Local(argsOnly = true, name = "partialTicks") float partialTicks) {
         if (this.entity == this.minecraft.player && ModuleFreeCam.PositionState.INSTANCE.getAvailable()) {
             final Rotation rot = ModuleFreeCam.PositionState.INSTANCE.interpolateRot(partialTicks);
-            args.set(0, rot.yaw());
-            args.set(1, rot.pitch());
+            original.call(instance, rot.yaw(), rot.pitch());
+        } else {
+            original.call(instance, yRot, xRot);
         }
     }
 
