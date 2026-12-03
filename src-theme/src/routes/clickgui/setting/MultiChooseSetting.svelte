@@ -99,7 +99,7 @@
     </div>
 
     {#if expanded}
-        <div class="choices" transition:slide|global={{duration: 200, axis: "y"}}>
+        <div class="choices" transition:slide|global={{duration: 150, axis: "y"}}>
             {#each choices as choice, i (choice)}
                 {@const enabledIndex = getEnabledIndex(choice)}
                 {@const showLeftArrow = cSetting.isOrderSensitive && enabledIndex > 0 && hoveringChoice === i}
