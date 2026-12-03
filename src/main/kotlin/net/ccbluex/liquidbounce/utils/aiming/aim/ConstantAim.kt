@@ -38,10 +38,14 @@ import kotlin.math.min
  * curve for its second, as fast as the turn speeds allow, and Dynamic slows it down by the size of the turn, the
  * distance to the target and whether the view meets it already.
  */
-class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("Linear")) {
+class ConstantAim(
+    parent: ModeValueGroup<*>,
+    horizontalTurnSpeed: ClosedFloatingPointRange<Float> = 180f..180f,
+    verticalTurnSpeed: ClosedFloatingPointRange<Float> = 180f..180f,
+) : Aim("Constant", parent, listOf("Linear")) {
 
-    private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
-    private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
+    private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", horizontalTurnSpeed, 0f..180f, "°/tick")
+    private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", verticalTurnSpeed, 0f..180f, "°/tick")
     private val easeIn by enumChoice("In", Easing.LINEAR, CURVES)
     private val easeOut by enumChoice("Out", Easing.LINEAR, CURVES)
     private val dynamic = tree(Dynamic())
