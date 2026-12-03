@@ -40,7 +40,6 @@ public abstract class MixinOptions {
     private void injectGuiScale(CallbackInfoReturnable<OptionInstance<Integer>> cir) {
         var guiScale = cir.getReturnValue();
         if (guiScale.get() == 0) {
-            // set() validates against Window.calculateScale once the game runs, and mods hooked there read this again
             guiScale.value = 2;
         }
     }

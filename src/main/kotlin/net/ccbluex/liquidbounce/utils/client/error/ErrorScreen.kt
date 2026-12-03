@@ -226,9 +226,6 @@ class ErrorScreen private constructor(
         @JvmStatic
         fun keeps(screen: Any?) = current.let { it != null && it !== screen }
 
-        /**
-         * Lets the game replace the error screen again, for a client that unloads.
-         */
         internal fun dismiss() {
             current = null
             fallback = null

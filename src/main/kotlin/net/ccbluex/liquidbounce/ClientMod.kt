@@ -37,10 +37,6 @@ import net.ccbluex.modloader.api.RuntimeMod
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.server.packs.resources.ReloadableResourceManager
 
-/**
- * Starts the client when ModLoader loads it into a running game, whose [net.minecraft.client.Minecraft]
- * constructor already ran past the mixins that start it at launch, and takes all of it out again on unload.
- */
 class ClientMod : RuntimeMod {
 
     override fun load(mod: LoadedMod) {
@@ -48,24 +44,18 @@ class ClientMod : RuntimeMod {
         try {
             start()
         } catch (e: Throwable) {
-            // ModLoader takes a failed load out without unloading it
             runCatching(::unload).onFailure(e::addSuppressed)
             throw e
         }
     }
 
     private fun start() {
-        // At launch the client turns an automatic GUI scale into 2 on the first read, before the window opens
         mc.options.guiScale()
         mc.resizeGui()
         EventManager.callEvent(SessionEvent(mc.user))
         EventManager.callEvent(ClientStartEvent)
-        // The game already runs the mixins, so the managers and modules have to exist when this returns: the
-        // immediate dispatcher runs the initializer here up to its first wait, the rest follows on the render thread
         val initialization = LiquidBounce.initializeClient(Dispatchers.Default, Dispatchers.Minecraft.immediate)
-        // Throws what failed so far, which refuses the load
         initialization.getNow(null)
-        // For the reload listeners registered on start
         initialization.thenRunAsync({
             if (LiquidBounce.isInitialized) {
                 mc.reloadResourcePacks()
@@ -76,7 +66,6 @@ class ClientMod : RuntimeMod {
     override fun unload() {
         ErrorScreen.dismiss()
         EventManager.callEvent(ClientShutdownEvent)
-        // Events stay off after a self-destruct
         LiquidBounce.shutdownClient()
 
         SelfDestruct.isDestructed = true

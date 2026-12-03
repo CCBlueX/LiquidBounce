@@ -179,9 +179,6 @@ object LiquidBounce : EventListener {
     var isInitialized = false
         private set
 
-    /**
-     * Whether ModLoader loaded the client into a game that was already running, which it has to leave running.
-     */
     var hasStartedLate = false
         internal set
 
@@ -218,7 +215,7 @@ object LiquidBounce : EventListener {
 
     /**
      * Initializes the client, called when
-     * we reached the last stage of the splash screen. Later calls get the same initialization.
+     * we reached the last stage of the splash screen.
      *
      * The thread should be the main render thread.
      */
@@ -273,7 +270,6 @@ object LiquidBounce : EventListener {
     }.also {
         initialization = it
     }.exceptionally { throwable ->
-        // Cancelled by the shutdown
         if (throwable is CancellationException) {
             return@exceptionally null
         }
@@ -500,7 +496,6 @@ object LiquidBounce : EventListener {
      * Shuts down the client. This will save all configurations and stop all running tasks.
      */
     internal fun shutdownClient() {
-        // An initialization still running stops where it is
         initialization?.cancel(true)
         if (!isInitialized) {
             return
@@ -510,7 +505,6 @@ object LiquidBounce : EventListener {
 
         // Unregister all event listener and stop all running tasks
         ChunkScanner.stopThread()
-        // The shutdown hook runs on another thread, and the exiting process takes the GPU objects along
         if (RenderSystem.isOnRenderThread()) {
             FontManager.closeGlyphManager()
         }
@@ -524,7 +518,7 @@ object LiquidBounce : EventListener {
         // Shutdown browser
         BrowserBackendManager.stop()
 
-        // After the browser it serves, and waited for, as a client that unloads takes its classes along
+        // Shutdown HTTP server
         runBlocking {
             ClientInteropServer.stop()
         }

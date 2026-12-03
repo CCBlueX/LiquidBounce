@@ -58,7 +58,6 @@ object CrystalAuraTriggerer : ValueGroup("Triggers"), EventListener, MinecraftSh
      */
     val offThread by boolean("Off-Thread", true)
 
-    // The thread ends while idle, so none is left once the client unloads
     private val service = ThreadPoolExecutor(1, 1, 10L, TimeUnit.SECONDS, LinkedBlockingQueue()) {
         Thread(it, "CrystalAuraTriggerer").apply { isDaemon = true }
     }.apply { allowCoreThreadTimeOut(true) }

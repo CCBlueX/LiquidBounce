@@ -254,8 +254,7 @@ public abstract class MixinMinecraft {
     }
 
     /**
-     * Keeps the game loop going behind {@link ErrorScreen} when an error leaves a frame early. Wraps the method
-     * rather than its call in {@code run}, which a client loaded into the running game never sees changed.
+     * Keeps the game loop going behind {@link ErrorScreen} when an error leaves a frame early.
      */
     @WrapMethod(method = "runTick")
     private void keepRunningForErrorScreen(boolean advanceGameTime, Operation<Void> original) {

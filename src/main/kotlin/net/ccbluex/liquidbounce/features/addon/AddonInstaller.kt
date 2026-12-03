@@ -55,9 +55,7 @@ object AddonInstaller {
 
     /**
      * LiquidLauncher rebuilds the mods folder at every start and stages the add-ons itself, so it is
-     * left alone here. Minecraft's launch profile passes the launcher name as this property. A client
-     * loaded into a running game gets its add-ons from whoever loaded it, and the game's mods folder is
-     * started without the client.
+     * left alone here. Minecraft's launch profile passes the launcher name as this property.
      */
     val launcherManaged = LiquidBounce.hasStartedLate ||
         System.getProperty("minecraft.launcher.brand") == "LiquidLauncher"

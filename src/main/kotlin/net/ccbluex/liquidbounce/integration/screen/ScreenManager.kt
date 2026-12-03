@@ -69,7 +69,6 @@ object ScreenManager : EventListener {
 
     private val logger = clientLogger("ScreenManager")
 
-    // Chromium's net error of an aborted load
     private const val ERR_ABORTED = -3
 
     /**
@@ -143,7 +142,6 @@ object ScreenManager : EventListener {
                     update()
                 }
 
-                // A world that was open before the browser opens no screen that would show the HUD
                 ModuleHud.reopen()
             }
             // Try ONCE MORE.
@@ -168,10 +166,6 @@ object ScreenManager : EventListener {
         }
     }
 
-    /**
-     * A load that another load took the place of, which reports for itself. A busy render thread lets the page's
-     * first load start before the browser loads it again once created.
-     */
     private val BrowserState.isAborted
         get() = this is BrowserState.Failure && errorCode == ERR_ABORTED
 
@@ -336,9 +330,6 @@ object ScreenManager : EventListener {
         }
     }
 
-    /**
-     * Without a browser to show ours, the game's screens stay.
-     */
     private val hasClientScreens get() = !ClientInteropServer.isSkipping && !isBrowserDisabled
 
     private fun handleCurrentScreen(screen: Screen?): Boolean {

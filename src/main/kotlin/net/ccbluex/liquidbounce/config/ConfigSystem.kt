@@ -53,7 +53,7 @@ object ConfigSystem {
     var isFirstLaunch: Boolean = false
         private set
 
-    // Config directory folder, unless the launcher keeps it elsewhere
+    // Config directory folder
     val rootFolder = (
         env("LB_FOLDER", "liquidbounce.folder")?.let(::File) ?: File(mc.gameDirectory, LiquidBounce.CLIENT_NAME)
     ).apply {

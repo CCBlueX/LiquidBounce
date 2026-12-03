@@ -71,9 +71,6 @@ object SelfDestruct {
         disableModules()
     }
 
-    /**
-     * Removes what the client left in the game: its mods in Mod Menu, its sounds and its commands in the chat history.
-     */
     internal fun removeTraces() {
         if (modMenuPresent) {
             for (id in clientModIds) {
