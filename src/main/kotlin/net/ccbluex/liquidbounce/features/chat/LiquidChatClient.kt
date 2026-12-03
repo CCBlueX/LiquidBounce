@@ -51,6 +51,7 @@ import net.ccbluex.liquidbounce.features.cosmetic.ClientAccountManager
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsClientChat
 import net.ccbluex.liquidbounce.lang.LanguageManager
 import net.ccbluex.liquidbounce.lang.translation
+import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.notification
@@ -71,6 +72,8 @@ object LiquidChatClient {
     private const val MALFORMED_LOG_LENGTH = 200
     private val ACCOUNT_RESTORE_TIMEOUT = 15.seconds
 
+    private val isSkipping = env("LB_CHAT_SKIP", "net.ccbluex.liquidbounce.chat.skip")?.toBoolean() ?: false
+
     private val timeFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
 
     private val client = AxochatClient(
@@ -78,6 +81,8 @@ object LiquidChatClient {
         // the API client's interceptor rejects the 101 of the websocket upgrade
         HttpClient.defaultClient,
         malformed = { logger.warn("Malformed LiquidChat packet: {}", it.take(MALFORMED_LOG_LENGTH)) },
+        // public: the chat server looks up the name of this client by it
+        key = "b160f08e7c06e57b129172fe53e1a67c",
     )
 
     private val backoff = Backoff()
@@ -115,6 +120,11 @@ object LiquidChatClient {
      */
     @Synchronized
     fun restart() {
+        if (isSkipping) {
+            logger.warn("Environment variable 'LB_CHAT_SKIP' is set to 'true'.")
+            return
+        }
+
         val previous = connection
         connection = scope.launch {
             previous?.cancelAndJoin()
