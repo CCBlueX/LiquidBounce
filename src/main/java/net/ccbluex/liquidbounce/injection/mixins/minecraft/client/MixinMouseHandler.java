@@ -64,8 +64,12 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     /**
      * Hook mouse button event
      */
-    @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;", shift = At.Shift.BEFORE, ordinal = 0))
+    @Inject(method = "onButton", at = @At("HEAD"))
     private void hookMouseButton(long window, MouseButtonInfo input, int action, CallbackInfo ci) {
+        if (window == 0L || window != this.minecraft.getWindow().handle()) {
+            return;
+        }
+
         final var button = input.button();
         EventManager.INSTANCE.callEvent(new MouseButtonEvent(
                 InputConstants.Type.MOUSE.getOrCreate(button),
@@ -96,8 +100,12 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     /**
      * Hook mouse cursor event
      */
-    @Inject(method = "onMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;isWindowActive()Z", shift = At.Shift.BEFORE, ordinal = 0))
+    @Inject(method = "onMove", at = @At("HEAD"))
     private void hookCursorPos(long handle, double xpos, double ypos, double xrel, double yrel, CallbackInfo ci) {
+        if (handle == 0L || handle != this.minecraft.getWindow().handle()) {
+            return;
+        }
+
         EventManager.INSTANCE.callEvent(new MouseCursorEvent(xpos, ypos));
     }
 

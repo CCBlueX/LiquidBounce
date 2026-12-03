@@ -68,9 +68,12 @@ public abstract class MixinKeyboardHandler {
     /**
      * Hook char event
      */
-    @Inject(method = "charTyped", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;", shift = At.Shift.BEFORE))
+    @Inject(method = "charTyped", at = @At("HEAD"))
     private void hookKeyboardChar(long window, CharacterEvent input, CallbackInfo ci) {
-        // does if (window == this.client.getWindow().getHandle())
+        if (window == 0L || window != this.minecraft.getWindow().handle()) {
+            return;
+        }
+
         EventManager.INSTANCE.callEvent(new KeyboardCharEvent(input.codepoint()));
     }
 
