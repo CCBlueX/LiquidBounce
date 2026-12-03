@@ -1660,8 +1660,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         // With the spray on nothing is swung from where the player happens to stand: the chain walks the server
         // along the target's path first, a position packet and a swing per spot, all inside this tick.
-        if (prediction.enabled && prediction.spray && attackReady() &&
-            engagement.repins <= HOLD_REPINS && sprayAt(target)
+        // The chain exists to cover a target that moves between the swing and its answer. On a still target the
+        // probes collapse onto one spot, so the round would spend packets to reach the place the player is
+        // already aiming at — the same velocity sample `probeSpots` gates its own spacing on.
+        val targetSpeed = aimTrack.velocity()?.length() ?: 0.0
+        if (prediction.enabled && prediction.spray && targetSpeed * targetSpeed > MIN_PREDICT_VELOCITY_SQ &&
+            attackReady() && engagement.repins <= HOLD_REPINS && sprayAt(target)
         ) {
             engagement.repins++
             return
