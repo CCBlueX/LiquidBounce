@@ -93,16 +93,22 @@ Every rule below holds for every contributor and overrides a tool's own defaults
   `xRot`/`yRot`, `deltaMovement`, `onGround`, `tickCount`) and its grammar: a class is the thing (`MoveControl`, the
   qualifier first: `FlyingMoveControl`), a method is a plain verb or state question (`tick()`, `stop()`, `isDone()`,
   `canUse()`), a boolean starts with `is`, `has`, `can` or `should`, a field is a short noun (`speedModifier`). Never
-  reuse the name of a Minecraft class for something else. Existing client names (`world`, `yaw`) stay.
-- No feature glued onto a role word (`<Feature>Client`, `<Feature>Settings`, `<Feature>Dispatcher`): the package already
-  names the feature. No near-synonyms around one concept (`TeleportRoute`, `TeleportPlan`, `TeleportTrip`); when
+  reuse the name of a Minecraft class for something else. Where the client already has a name (`world`,
+  `Rotation.yaw`), new code keeps using it. A setting's property is named after its setting (`autoMace`).
+- `ModuleX`, `CommandX`, `MixinX` (X is the target class), events `XEvent`.
+- Every file and top-level class in a module's folder, subfolders included, starts with the module's name without
+  `Module`, the way modes do: `FlyVanilla`, `KillAuraFightBot`, `ScaffoldMovementPlanner`. Never a bare
+  `Prediction.kt` or `Routing.kt` there: such names fill the IDE's class lookup and nobody can tell them apart.
+- Shared code outside a module's folder (`utils/`, `render/`, `integration/`) is named after the concept it is, not
+  a feature glued onto a role word (`<Feature>Client`, `<Feature>Settings`, `<Feature>Dispatcher`): the package
+  already names the feature. The client's own kinds keep their suffix (`RotationsValueGroup`, `XEvent`,
+  `XFunctions.kt`). No near-synonyms around one concept (`TeleportRoute`, `TeleportPlan`, `TeleportTrip`); when
   variants share a shape, write it once.
 - No `resolve` in new names or KDoc: name a lookup after what it returns (`subscribedItem(input)`).
-- `ModuleX`, `CommandX`, `MixinX` (X is the target class), modes `<Module><Mode>` (`FlyVanilla`), events `XEvent`.
 - `mc`, `player`, `world`, `network`, `interaction` come from `MinecraftShortcuts`; all but `mc` throw outside a game.
 - Module, mode and value names are PascalCase literals (`"AutoRod"`, `"BypassVanillaCheck"`), short nouns and not
   sentences, and are the config keys. Renaming one drops users' saved settings unless the old name is passed as
-  `aliases = listOf("Old")`.
+  `aliases = listOf("Old")`. Removing one drops them: the pull request says so, and its keys leave every locale.
 
 ### Adding things
 
@@ -112,6 +118,7 @@ Module:
 2. Import it and add it to the `builtin` array in `ModuleManager.registerInbuilt()`, under its category comment.
 3. Add `liquidbounce.module.x.description` to `lang/en_us.json` (lowerCamelCase name; startup warns when missing). Chat
    texts are `liquidbounce.module.x.messages.<key>`, read with `message("key")`. Setting names are not translated.
+   Only `en_us.json` needs a key: the other locales fall back to it.
 
 Command:
 
@@ -202,12 +209,14 @@ internal object XLegit : Mode("Legit") {
 - Also forbidden: `LinkedList`, `Stack`, `Vector`, `Hashtable`, `measureTimeMillis`, `GL11.glBindTexture`.
 - Import classes instead of writing qualified names; alias on a clash.
 - Every `.kt` and `.java` file starts with the GPL header (copy it from a neighbour, current year).
-- No code comments in new code. If something seems to need one, say so in the pull request and let a maintainer
-  decide. Existing comments stay and move with their code.
+- No comments in new code: no `//`, no block comment and no KDoc, in Kotlin, Java, tests, the theme and workflows
+  alike. Where something seems to need one, leave it out and say so in a review comment on that line of the pull
+  request; a maintainer decides. A comment the change only moves or edits stays, and a directive
+  (`<!-- svelte-ignore ... -->`) is not a comment.
 - The exception is KDoc on a bypass: `@anticheat`, `@anticheatVersion`, `@testedOn`, `@note`. `@author` sparingly, no
   other tags.
-- No named constant for a value nobody tunes: write the literal where it is used. A constant is for a value several
-  places must agree on, or a real tuning point (a timeout, a limit, a protocol value).
+- No named constant for a value nobody tunes: a value used once is written as a literal where it is used. A constant
+  is for a value more than one place must agree on, or a real tuning point (a timeout, a limit, a protocol value).
 - New Java needs a reason (mixins) and JSpecify nullability annotations.
 - `-Xcollection-literals` and `-Xcompanion-blocks-and-extensions` are enabled, so that syntax in the sources is valid.
 - `@AddonApi` members look unused here and are public API. `checkKotlinAbi` compares them with `api/LiquidBounce.api`.
@@ -215,14 +224,19 @@ internal object XLegit : Mode("Legit") {
   client access only through `src/integration/`. No i18n layer and no linter. `src-theme` is also published on its own,
   so it must build standalone. The client computes and the theme shows: a number on screen arrives by event or REST.
   Reuse the existing components, styles and the icons in `src-theme/public/img/`; no new button styles or color tokens,
-  and never a hand-drawn SVG icon or logo. Ask when nothing fits.
+  and never a hand-drawn SVG icon or logo. Ask when nothing fits; an icon taken from elsewhere needs a maintainer's
+  yes and its source and licence in the pull request. The rules on scope, names and comments hold in the theme too;
+  the column and detekt limits are Kotlin's.
 
 ### Commits, pull requests and issues
 
-- `type(Scope): subject`, subject in lowercase without a period. Scope is the module without `Module` (`fix(Sprint)`,
-  `feat(AntiBot)`), a part of it (`feat(Render/2D)`), or a lowercase area (`interop`, `render`, `ci`). The subject
-  names what changed in 2 to 6 words, under 50 characters: no "with ..." clause, no "and ..." list, no adjectives. No
-  body unless the subject leaves the reader guessing.
+- `type(Scope): subject`, subject in lowercase (names keep their capitals) without a period. Scope is the module the
+  change is for, without `Module` (`fix(Sprint)`, `feat(AntiBot)`), a part of it (`feat(Render/2D)`), or a lowercase
+  area such as `interop`, `render`, `theme`, `command` or `ci`; none only when no single one fits. The subject says
+  what changed in 2 to 6 words and under 50 characters, as a noun phrase (`feat(AntiBot): tab list grace period`) or
+  a short verb phrase (`fix(ResourceSpoofer): respond during configuration phase`): no "with ..." clause, no
+  "and ..." list, no filler adjectives (`improved`, `new`, `better`). A subject that needs a list is two pull
+  requests. No body unless the subject leaves the reader guessing.
 - AI use is named in two places only: the boxes that end a pull request and the `Agent:` line of an issue. No
   `Co-Authored-By:` trailer for an AI tool, no session trailer and no "Generated with ..." line, in commits and in
   pull requests. Code and docs never mention AI.
@@ -230,12 +244,15 @@ internal object XLegit : Mode("Legit") {
   open pull request: push a new commit, it is squash-merged anyway. Commit and push only when asked.
 - Never commit `.env`, credentials, tokens, local run scripts, planning notes or scratch files, and never add a file to
   `.gitignore` to keep it out of a commit.
-- Pull request title: the squash subject, what the change does for a user. Body: one or two sentences on what changed
-  for the user and why, then at most five numbered points a reader would otherwise miss (a renamed setting, a config
-  or protocol change), then a screenshot of every visible change and a clip when something moves. A new or changed
-  `@AddonApi` is shown as one code block of the calls.
+- Pull request title: the squash subject. Body: one or two sentences on what changed for the user and why, then at
+  most five numbered points a reader would otherwise miss (a renamed or removed setting, a config or protocol
+  change), then a screenshot of every visible change and a clip when something moves (a GIF or an uploaded video,
+  not a bare link). A new or changed `@AddonApi` is shown as one code block of the calls. A fixed issue gets
+  `Closes #123` on a line of its own.
 - Not in the body: feature essays, how it works inside, how it was tested, "try it" steps, file or setting
-  inventories, tables of what changed. Bold only for a warning. No em dashes, no marketing words.
+  inventories, notes on which pull request it builds on. A table only for what a reader compares side by side
+  (modes and what each does, benchmark results, light and dark screenshots), never for what changed. Bold only for
+  a warning. No em dashes, no marketing words.
 - Every pull request body ends with these boxes, exactly one ticked, a maintainer's too. The `ai-usage` check fails
   otherwise. `.github/pull_request_template.md` has them; a pull request opened from the command line does not get
   the template, so add them.
@@ -246,10 +263,13 @@ internal object XLegit : Mode("Legit") {
   - [ ] Agent wrote code, nobody read or ran it:
   ```
 
-  After an agent box come the tools and models that wrote code, several separated by commas. The second box holds
-  only when the author read the whole diff and ran the change.
-- An agent ticks for itself: its own tool and model, and the third box unless the person it works for says they read
-  the diff and ran the change.
+  After an agent box come the tools and models that wrote code, several separated by commas. The boxes are about
+  the code, not the text, and cover the whole pull request: every agent that wrote code in it is named, and the
+  second box holds only when the author read the whole diff and ran the change.
+- An agent ticks for the code it changed, deleted lines included: its own tool and model next to the agents the
+  body already names, and the third box unless the person it works for says they read the diff and ran the change.
+  It never guesses what the author used: the author adds that. An agent that changed no code in the pull request
+  ticks nothing for itself and leaves the boxes to the author.
 - Unfinished work is a draft with `> [!WARNING]` and what is missing on top, plus a `### What's left` checklist.
 - An issue is one problem: one bug that was reproduced in the running game on the latest build, or one feature
   request. No audits, no lists of findings, no possible bugs from reading code that nobody ran. An agent that found a
@@ -262,8 +282,8 @@ internal object XLegit : Mode("Legit") {
 - Not in an issue, a comment or a review: how it was found, statistics, severity essays, disclaimers, checklists for
   maintainers to tick, offers of more material. Say the one thing, with file and line where it helps. The wording
   rules for pull request bodies hold here too.
-- `README.md` never takes a change note. This file takes only what the next agent would get wrong; `CLAUDE.md` only
-  imports it.
+- `README.md` never takes a change note. This file takes only what the next agent would get wrong, and a change that
+  makes a sentence here wrong corrects it in the same pull request. `CLAUDE.md` only imports it.
 
 ## Important Files
 

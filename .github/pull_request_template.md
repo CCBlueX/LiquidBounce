@@ -7,8 +7,8 @@ Guidelines:
   of at most five points.
 - Add a screenshot of every visible change, and a clip when something moves.
 - Leave out how it works inside, how it was tested and which files changed.
-- Tick exactly one box below. After an agent box, name the tool and model that wrote code, several separated by
-  commas.
+- Tick exactly one box below, for the code of the whole pull request. After an agent box, name every tool and model
+  that wrote code, separated by commas.
 -->
 
 
