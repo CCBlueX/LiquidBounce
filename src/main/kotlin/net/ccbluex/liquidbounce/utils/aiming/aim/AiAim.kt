@@ -74,14 +74,14 @@ class AiAim(
     private var fellBack = true
     private var notified: ModelStatus? = null
 
-    override fun turn(view: Rotation, goal: AimGoal, fresh: Boolean): RotationDelta {
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         val target = goal.entity as? LivingEntity
         val decision = target?.let { controller.decide(it, model, randomness, prediction) }
         debug(target, view, decision)
         if (decision == null) {
             // Without a decision the history may just be filling up, which is only worth a message if it never ends
             ModelRegistry.status(CombatModels.SLOT, model.id).takeIf { it != ModelStatus.READY }?.let(::notify)
-            val delta = fallback.turn(view, goal, fresh || !fellBack)
+            val delta = fallback.turn(view, goal, isFresh || !fellBack)
             fellBack = true
             return delta
         }
@@ -91,16 +91,16 @@ class AiAim(
         val pitch = (decision.pitch * speed).coerceIn(-maxTurn, maxTurn)
         lastSpeed = max(abs(yaw), abs(pitch)).coerceAtLeast(1f)
         val turned = Rotation(view.yaw + yaw, (view.pitch + pitch).coerceIn(-90f, 90f))
-        val assisted = (assist.activeMode as? Aim)?.turn(turned, goal, fresh)
+        val assisted = (assist.activeMode as? Aim)?.turn(turned, goal, isFresh)
             ?.let { Rotation(turned.yaw + it.deltaYaw, (turned.pitch + it.deltaPitch).coerceIn(-90f, 90f)) }
         return view.rotationDeltaTo(assisted ?: turned)
     }
 
-    override fun ticksToReach(from: Rotation, to: Rotation): Int {
+    override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
         if (fellBack) {
-            return fallback.ticksToReach(from, to)
+            return fallback.ticksToReach(from, goal)
         }
-        val delta = from.rotationDeltaTo(to)
+        val delta = from.rotationDeltaTo(goal.rotation)
         val degrees = max(abs(delta.deltaYaw), abs(delta.deltaPitch))
         if (degrees < RotationUtil.gcd / 2) {
             return 0

@@ -33,9 +33,8 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
-import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
-import net.ccbluex.liquidbounce.utils.entity.FallingPlayer
+import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
@@ -43,6 +42,7 @@ import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.yaw
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -58,7 +58,6 @@ import net.minecraft.world.item.SplashPotionItem
 import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
-import kotlin.math.abs
 
 internal object Pot : StatusEffectBasedBuff("Pot") {
 
@@ -92,7 +91,7 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 return true
             }
 
-            val collisionBlock = FallingPlayer.fromPlayer(player).findCollision(20)?.pos
+            val collisionBlock = player.fallingPlayer().findCollision(20)?.pos
             val isCloseGround = player.y - (collisionBlock?.y ?: 0) <= tillGroundDistance
 
             // Do not check for health pass requirements, because this is already done in the potion check
@@ -158,10 +157,12 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             NORMAL -> {
-                // Only the pitch decides where a splash at the feet lands, so the yaw stays where the player looks
+                // The yaw only turns when the throw was led for a moving player
                 requires { isUsable(slot) }
+                val yaw = rotation.yaw.takeIf { it != player.yRot }
                 rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
                     ModuleAutoBuff.Rotations.toRotationTarget(
+                        yaw = yaw,
                         pitch = rotation.pitch,
                         considerInventory = true,
                         tolerance = 3f,
@@ -210,8 +211,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
      * The potion inherits the player's velocity, so while moving the landing point drifts. We simulate the
      * exact potion trajectory and iteratively adjust the yaw towards the predicted landing spot.
      *
-     * ponytail: pitch stays near vertical and relies on the splash's large radius to cover the player;
-     *   precise landing control / throwing against walls (see #2051) is deferred.
+     * ponytail: only the yaw is adjusted; the pitch is the configured one and relies on the splash's large
+     *   radius to cover the player; precise landing control / throwing against walls (see #2051) is deferred.
      */
     private fun calculateSplashRotation(): Rotation {
         var rotation = Rotation(player.yRot, pitch.random())

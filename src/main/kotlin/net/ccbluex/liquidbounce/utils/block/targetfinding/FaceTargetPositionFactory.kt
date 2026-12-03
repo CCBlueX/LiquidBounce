@@ -140,24 +140,6 @@ object NearestRotationTargetPositionFactory : FaceTargetPositionFactory {
 }
 
 /**
- * The point on the face nearest to the line [look] makes from the eyes: where that look meets the face, if it does.
- * A look that stays the same while the player moves along keeps meeting the faces of a row at the same spot.
- */
-class DirectionTargetPositionFactory(private val look: Rotation) : FaceTargetPositionFactory {
-
-    override fun producePositionOnFace(
-        face: AlignedFace,
-        targetPos: BlockPos,
-        playerLocation: PlayerLocationOnPlacement
-    ): Vec3 = NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(
-        targetPos,
-        trimFace(face),
-        playerLocation.copy(rotation = look),
-    )
-
-}
-
-/**
  * Always targets the point with the nearest rotation angle to the current rotation angle.
  * If you have questions, you have to ask @superblaubeere27 because I am too stupid to explain this without a picture.
  */
@@ -229,6 +211,27 @@ object CenterTargetPositionFactory : FaceTargetPositionFactory {
         targetPos: BlockPos,
         playerLocation: PlayerLocationOnPlacement
     ): Vec3 = face.center
+}
+
+/**
+ * Nearest to the look along the middle of the face, halfway up it: a look sweeping along a row of faces, as a telly
+ * bridger's back at the end of the row, meets each with room on every side. A side face seen from above is a thin band,
+ * and a hand resting near its end misses it.
+ */
+object MidHeightTargetPositionFactory : FaceTargetPositionFactory {
+    override fun producePositionOnFace(
+        face: AlignedFace,
+        targetPos: BlockPos,
+        playerLocation: PlayerLocationOnPlacement
+    ): Vec3 {
+        val trimmed = trimFace(face, 0.3)
+        val nearest = NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(
+            targetPos,
+            trimmed,
+            playerLocation,
+        )
+        return Vec3(nearest.x, (trimmed.from.y + trimmed.to.y) / 2, nearest.z)
+    }
 }
 
 /**
