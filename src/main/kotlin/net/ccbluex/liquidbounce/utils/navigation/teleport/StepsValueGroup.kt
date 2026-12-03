@@ -25,23 +25,11 @@ import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 
 class StepsValueGroup(
-    /**
-     * Whether descending steps claim ground. The option lives with the module that needs it: this group is shared
-     * with `TeleportReach`, which has no such switch.
-     */
     private val claimGroundOnDescent: () -> Boolean = { false },
 ) : ValueGroup("Steps") {
 
     private val length by float("Length", Options.DEFAULT_STEP_LENGTH.toFloat(), 1f..9.5f, "blocks")
     private val pace by enumChoice("Pacing", Pace.BATCHES)
-
-    /**
-     * Packets a tick, used by [Pace.BATCHES] only; the other pacings ignore it.
-     *
-     * Deliberately **not** hidden outside `Batches`: `visibleWhen` works by dropping the value from the
-     * serialised list, and the click GUI does not re-add a setting that disappeared once — it stays
-     * missing after switching back to `Batches` until the game restarts.
-     */
     private val packetsPerTick by int(
         "PerTick", Pacing.DEFAULT_PACKETS_PER_TICK, 1..Route.MAX_PACKETS_PER_TICK, "packets",
     )
@@ -52,10 +40,6 @@ class StepsValueGroup(
         shouldClaimGroundOnDescent = claimGroundOnDescent(),
     )
 
-    /** The pacing name, for diagnostics. */
-    val paceName: String
-        get() = pace.tag
-
     val isBurst: Boolean
         get() = pace == Pace.BURST
 
@@ -64,13 +48,6 @@ class StepsValueGroup(
 
     /** The ticks the packets of [route] take to go out. */
     fun ticks(route: Route) = if (pace == Pace.BATCHES) route.batches(packetsPerTick).size else 1
-
-    /** How many batches [route] goes out in, for the dispatch log. */
-    fun batchCount(route: Route): Int = ticks(route)
-
-    /** The sizes of the batches [route] is cut into, for the per-tick diagnostics. */
-    fun batchSizes(route: Route): IntArray =
-        if (pace == Pace.BATCHES) route.batches(packetsPerTick) else intArrayOf(route.steps.size)
 
     private enum class Pace(override val tag: String) : Tagged {
         BATCHES("Batches"),

@@ -104,7 +104,7 @@ open class TargetSelector(
 
     private val range = rangeValue.register(this)
     private val fov by float("FOV", 180f, 0f..180f)
-    private val hurtTime by int("HurtTime", 10, 0..10)
+    val hurtTime by int("HurtTime", 10, 0..10)
 
     private val priority by multiEnumChoice(
         name = "Priority",
@@ -145,18 +145,8 @@ open class TargetSelector(
         return entities
     }
 
-    /** How much hurt time a candidate may still have; `10` accepts every target. */
-    val hurtTimeLimit: Int
-        get() = hurtTime
-
     open fun validate(entity: LivingEntity) = validate(entity, checkHurtTime = true)
 
-    /**
-     * The same checks, with the hurt-time filter optional. An engagement's liveness passes `false`: a
-     * target that was just hit is still the target, and ending the fight there would cut the hold
-     * sequence short after the first swing. Whether a swing may go out is answered by the caller
-     * against [hurtTimeLimit].
-     */
     open fun validate(entity: LivingEntity, checkHurtTime: Boolean) =
         entity !== player
             && !entity.isRemoved
