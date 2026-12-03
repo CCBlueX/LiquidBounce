@@ -16,21 +16,20 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.injection.mixins.minecraft.registry;
+package net.ccbluex.liquidbounce.utils.client.hotwire
 
-import net.ccbluex.liquidbounce.features.creativetab.CustomCreativeModeTabs;
-import net.minecraft.core.registries.BuiltInRegistries;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import dev.moon.hotwire.api.HotwireApi
+import dev.moon.hotwire.api.ModLifecycleListener
+import net.ccbluex.liquidbounce.config.ConfigSystem
 
-@Mixin(BuiltInRegistries.class)
-public abstract class MixinBuiltInRegistries {
+object HotwireCompatibility {
 
-    @Inject(method = "bootStrap", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/registries/BuiltInRegistries;freeze()V"))
-    private static void injectInitializeTabs(CallbackInfo ci) {
-        CustomCreativeModeTabs.INSTANCE.init();
+    fun storeConfigsBeforeOff() {
+        HotwireApi.getInstance().addLifecycleListener("liquidbounce", object : ModLifecycleListener {
+            override fun prepareOff(ids: List<String>) {
+                ConfigSystem.storeAll()
+            }
+        })
     }
 
 }

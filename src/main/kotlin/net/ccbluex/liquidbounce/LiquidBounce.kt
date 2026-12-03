@@ -94,6 +94,7 @@ import net.ccbluex.liquidbounce.utils.client.ServerObserver
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.clientIdentifier
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
+import net.ccbluex.liquidbounce.utils.client.hotwire.HotwireCompatibility
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.TotemPopTracker
@@ -106,6 +107,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIOR
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.minecraft.server.packs.resources.ReloadableResourceManager
@@ -524,11 +526,17 @@ object LiquidBounce : EventListener {
         }
     }
 
+    private var hasLaunched = false
+
     /**
      * Should be executed to start the client.
      */
     @Suppress("unused")
     private val startHandler = handler<ClientStartEvent> {
+        if (hasLaunched) {
+            return@handler
+        }
+        hasLaunched = true
         runCatching {
             logger.info("Launching $CLIENT_NAME v$clientVersion by $CLIENT_AUTHOR")
             // Print client information
@@ -560,6 +568,10 @@ object LiquidBounce : EventListener {
                 ).thenCompose {
                     ThemeManager.reloader.reload()
                 }
+            }
+
+            if (FabricLoader.getInstance().isModLoaded("hotwire")) {
+                HotwireCompatibility.storeConfigsBeforeOff()
             }
         }.onFailure {
             ErrorHandler.fatal(it, additionalMessage = "Client start")

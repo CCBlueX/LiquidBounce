@@ -21,20 +21,28 @@ package net.ccbluex.liquidbounce.features.creativetab
 import net.ccbluex.liquidbounce.features.creativetab.tabs.ExploitsCreativeModeTab
 import net.ccbluex.liquidbounce.features.creativetab.tabs.HeadsCreativeModeTab
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.client.mc
+import net.fabricmc.api.ModInitializer
 
 /**
  * LiquidBounce Creative Item Groups with useful items and blocks
  *
  * @depends FabricAPI (for page buttons)
  */
-object CustomCreativeModeTabs {
+object CustomCreativeModeTabs : ModInitializer {
 
     private var isInitialized = false
+
+    override fun onInitialize() {
+        if (!mc.isGameLoadFinished) {
+            init()
+        }
+    }
 
     /**
      * Since 1.20 we need to set this up at a more precise timing than just when the client starts.
      */
-    fun init() {
+    private fun init() {
         if (isInitialized) {
             return
         }
