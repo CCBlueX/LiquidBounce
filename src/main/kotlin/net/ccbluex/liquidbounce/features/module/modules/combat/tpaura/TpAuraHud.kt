@@ -330,7 +330,7 @@ internal object TpAuraHud {
         val dim = shown.held
 
         val header = ArrayList<Part>()
-        header += text("TpAura+", if (dim) DIM else TITLE)
+        header += text("TpAura", if (dim) DIM else TITLE)
         if (config.phase) {
             header += text(shown.phase.lowercase(), if (dim) DIM else ACCENT)
         }

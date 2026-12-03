@@ -24,7 +24,13 @@ import net.ccbluex.agent.pathfinder.teleport.Route
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 
-class StepsValueGroup : ValueGroup("Steps") {
+class StepsValueGroup(
+    /**
+     * Whether descending steps claim ground. The option lives with the module that needs it: this group is shared
+     * with `TeleportReach`, which has no such switch.
+     */
+    private val claimGroundOnDescent: () -> Boolean = { false },
+) : ValueGroup("Steps") {
 
     private val length by float("Length", Options.DEFAULT_STEP_LENGTH.toFloat(), 1f..9.5f, "blocks")
     private val pace by enumChoice("Pacing", Pace.BATCHES)
@@ -40,16 +46,10 @@ class StepsValueGroup : ValueGroup("Steps") {
         "PerTick", Pacing.DEFAULT_PACKETS_PER_TICK, 1..Route.MAX_PACKETS_PER_TICK, "packets",
     )
 
-    /**
-     * Sends descending steps as on ground, so the server never banks the fall distance. Off by default, as it
-     * was in the module this grew out of: a strict server reads a descent that claims ground as an invalid move.
-     */
-    private val spoofOnGround by boolean("SpoofOnGround", false)
-
     fun options() = Options(
         stepLength = length.toDouble(),
         pacing = pace.pacing(packetsPerTick),
-        shouldClaimGroundOnDescent = spoofOnGround,
+        shouldClaimGroundOnDescent = claimGroundOnDescent(),
     )
 
     /** The pacing name, for diagnostics. */

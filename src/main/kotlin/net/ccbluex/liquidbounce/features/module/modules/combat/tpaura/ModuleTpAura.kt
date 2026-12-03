@@ -125,12 +125,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val manual = tree(ManualValueGroup())
 
     /** Armed but holding: the route is planned and drawn, nothing leaves until the player acts. */
-    private class ManualValueGroup : ValueGroup("AttackManually", aliases = listOf("ManualAttack")) {
+    private class ManualValueGroup : ValueGroup("AttackManually") {
         val enabled by boolean("Enabled", false)
-        val trigger by enumChoice("Trigger", ManualTrigger.LEFT_CLICK, aliases = listOf("AttackWhen"))
+        val trigger by enumChoice("Trigger", ManualTrigger.LEFT_CLICK)
         val preventExtraAction by boolean("PreventExtraAction", true)
-        val showRoute by boolean("ShowRoute", true, aliases = listOf("ShowPath"))
-        val refreshInterval by int("RefreshInterval", 8, 1..20, "ticks", aliases = listOf("RerouteInterval"))
+        val showRoute by boolean("ShowRoute", true)
+        val refreshInterval by int("RefreshInterval", 8, 1..20, "ticks")
     }
 
     private enum class ManualTrigger(override val tag: String) : Tagged {
@@ -143,9 +143,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val prediction = tree(PredictionValueGroup())
 
     /**
-     * Aiming at where the target will be when the route arrives, as the module this grew out of did: a switch,
-     * then a ceiling for the *measured* flight. The network round trip is added on top of that ceiling, so the
-     * effective lead may exceed it by one ping.
+     * Aiming at where the target will be when the route arrives: a switch, then a ceiling for the *measured*
+     * flight. The network round trip is added on top of that ceiling, so the effective lead may exceed it by one
+     * ping.
      */
     private class PredictionValueGroup : ValueGroup("Prediction") {
         val enabled by boolean("Enabled", true)
@@ -158,13 +158,22 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
          * Covers several future positions in one swing: against a fast flyer a single predicted spot is off by
          * more than the server's reach, and probing them one tick at a time would arrive after it left.
          */
-        val spray by boolean("Spray", false, aliases = listOf("Aggressive"))
+        val spray by boolean("Spray", false)
 
         /** How many probes one round may send; the chain asks for more than it uses. */
         val maxProbes by int("MaxProbes", 8, 2..10, "probes")
 
         /** Draws the probes of the last round: the target's predicted box and the spot tried for it. */
         val previewProbes by boolean("PreviewProbes", true)
+
+        /** Ticks the probe chain covers, from its start onwards. Wider covers more of a fast target's path. */
+        val probeSpan by int("ProbeSpan", 4, 2..8, "ticks")
+
+        /**
+         * Shifts the whole probe chain forward by that many ticks. Measured against a fast target, the probes at
+         * zero and one tick were the ones that never landed; one skips them.
+         */
+        val probeLeadStart by int("ProbeLeadStart", 0, 0..3, "ticks")
 
     }
 
@@ -180,7 +189,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     })
 
     /** Hides the swing from the server only: the client still animates, no punch packet is sent. */
-    private val noSwing by boolean("NoSwing", false, aliases = listOf("AttackWithoutSwing"))
+    private val noSwing by boolean("NoSwing", false)
 
     private val swingMode: SwingMode
         get() = if (noSwing) SwingMode.HIDE_SERVER else SwingMode.DO_NOT_HIDE
@@ -209,30 +218,41 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
      */
     private val attackWithoutLooking by boolean("AttackWithoutLooking", true)
 
+    /**
+     * Lets the module plan its own way home when the library's `undo` gives up. Necessary on servers without an
+     * anticheat, where the library path regularly cannot take the player back and a trip would otherwise strand
+     * them.
+     */
+    private val iReallyWannaGoBack by boolean("IReallyWannaGoBack", false)
+
+    /**
+     * Sends descending steps as on ground, so the server never banks the fall distance. A strict server reads a
+     * descent that claims ground as an invalid move, so this stays off unless the server in question wants it.
+     */
+    private val spoofOnGround by boolean("SpoofOnGround", false)
+
     private val rotations = tree(RotationsValueGroup(this, combatSpecific = true))
-    private val steps = tree(StepsValueGroup())
+    private val steps = tree(StepsValueGroup { spoofOnGround })
     private val sfx = tree(SfxValueGroup())
     private val hud = tree(HudValueGroup())
-    private val debug = tree(DebugValueGroup())
 
     /** Also tries spots in the air around the target, for targets with no standable spot within reach. */
     private val airTargets by targetSelector.boolean("AirTargets", false)
 
     /** One hint per stage, each with its own switch and sound, played at most once a tick. */
-    private class SfxValueGroup : ValueGroup("SoundHints", aliases = listOf("SFXTips")) {
+    private class SfxValueGroup : ValueGroup("SoundHints") {
         val enabled by boolean("Enabled", true)
         val volume by float("Volume", 60f, 0f..100f, "%")
 
-        val pathFinding = tree(hint("PathFinding", "OnPathFinding", false, "block.enchantment_table.use"))
-        val teleport = tree(hint("Teleport", "OnTeleport", false, "entity.enderman.teleport"))
-        val hitSuccess = tree(hint("HitSuccess", "OnHitSuccess", false, "entity.arrow.hit_player"))
-        val hitFail = tree(hint("HitFail", "OnHitFail", true, "entity.villager.trade"))
-        val serverSetback = tree(hint("ServerSetback", "OnServerSetback", true, "entity.villager.no"))
-        val routeFail = tree(hint("RouteFail", "OnRouteFail", true, "block.note_block.bass"))
+        val pathFinding = tree(hint("PathFinding", false, "block.enchantment_table.use"))
+        val teleport = tree(hint("Teleport", false, "entity.enderman.teleport"))
+        val hitSuccess = tree(hint("HitSuccess", false, "entity.arrow.hit_player"))
+        val hitFail = tree(hint("HitFail", true, "entity.villager.trade"))
+        val serverSetback = tree(hint("ServerSetback", true, "entity.villager.no"))
+        val routeFail = tree(hint("RouteFail", true, "block.note_block.bass"))
 
-        /** One hint, named after the stage, keeping the old `On...` name for saved configs. */
-        private fun hint(name: String, legacy: String, enabled: Boolean, sound: String) =
-            SoundValueGroup(name, enabled, sound, aliases = listOf(legacy)) { volume }
+        private fun hint(name: String, enabled: Boolean, sound: String) =
+            SoundValueGroup(name, enabled, sound) { volume }
     }
 
     /** A stage hint: a switch, a sound identifier, and a preview when the identifier changes. */
@@ -260,47 +280,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 level.playSound(player, player.x, player.y, player.z, sound, SoundSource.MASTER, volume * master, 1f)
             }
         }
-    }
-
-    /** Diagnostics only: every stage is written to `logs/tpaura.log` so a failed engagement can be read back. */
-    private class DebugValueGroup : ValueGroup("Debug") {
-        /** Off by default: a log file per session is a diagnostic, not something every user should pay for. */
-        val logValue = boolean("Log", false)
-        val log by logValue
-
-        init {
-            logValue.onChanged { enabled ->
-                if (enabled) {
-                    TpAuraLog.open()
-                } else {
-                    TpAuraLog.close()
-                }
-            }
-        }
-
-        /**
-         * A\* requests per route: more than one splits the search into that many legs, each with its own
-         * expansion budget, which is the only way to widen the library's fixed 8000-node limit.
-         */
-        val segments by int("Segments", 1, 1..3, "requests")
-
-        /**
-         * Lets the module plan its own way home when the library's `undo` gives up. Off by default: the
-         * library path is the behaviour everything else was measured with.
-         */
-        val goBack by boolean("IReallyWannaGoBack", false)
-
-        /**
-         * Ticks the probe chain covers, from the start of the chain onwards. Wider covers more of a fast target's
-         * path at the cost of a sparser chain for the same probe budget.
-         */
-        val probeSpan by int("ProbeSpan", 4, 2..8, "ticks")
-
-        /**
-         * Shifts the whole probe chain forward by that many ticks. Measured against a fast target, the probes
-         * at zero and one tick were the ones that never landed; one skips them.
-         */
-        val probeLeadStart by int("ProbeLeadStart", 0, 0..3, "ticks")
     }
 
     /** Which leg of the advanced return is running. */
@@ -377,17 +356,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         /** Where the whole route begins, so the concatenated points line up with the steps. */
         var start: AgentVec3? = null
 
-        /** Search legs still to run; one unless `Debug → Segments` asks for more. */
-        var segmentsLeft = 1
-
-        /** The running search's preview, to pick a relay the terrain actually lets a route reach. */
+        /** The running search's preview, for the route view. */
         var preview: List<AgentVec3>? = null
-
-        /** How far along the line the next relay sits, shrunk after a leg fails. */
-        var legScale = 1.0
-
-        /** Legs already retried with a nearer relay, so the backoff cannot loop. */
-        var legAttempts = 0
 
         /** Where the route was requested from, to notice a client that ended up somewhere else. */
         var origin: AgentVec3? = null
@@ -450,15 +420,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         while (true) {
             val hurt = hurts.poll() ?: return
             val waiting = awaitingHit
-            dlog(
-                "DMG",
-                TpAuraLog.details(
-                    "packet" to hurt.packet,
-                    "entity" to hurt.id,
-                    "awaiting" to (waiting?.id ?: "none"),
-                    "tick" to ticks,
-                ),
-            )
             if (waiting == null || hurt.id != waiting.id) {
                 continue
             }
@@ -467,15 +428,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             hits++
             TpAuraHud.onResult(true)
             sfx(sfx.hitSuccess, SFX_HIT_OK)
-            dlog(
-                "HIT-CONFIRMED",
-                TpAuraLog.details(
-                    "target" to desc(waiting),
-                    "dist" to fmt(targetDist(waiting)),
-                    "lead" to fmt(leadTicks()),
-                    "rate" to hitRate(),
-                ),
-            )
         }
     }
 
@@ -526,15 +478,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val at = setbackAt
         setbackAt = null
         sfx(sfx.serverSetback, SFX_SETBACK)
-        dlog(
-            "SETBACK",
-            TpAuraLog.details(
-                "lastSent" to (TeleportManager.teleports.serverPosition?.let { fmt(it) } ?: "none"),
-                "server" to (at?.let { fmt(it) } ?: "none"),
-                "client" to fmt(player.position()),
-                "state" to (trip.run?.state ?: "none"),
-            ),
-        )
     }
 
     /** One-shot flag: the HURT-WAIT line is written once per wait, not on every tick of it. */
@@ -566,7 +509,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             }
             if (samples.isEmpty() || samples.last().first != tick) {
                 samples.addLast(tick to entity.position().toAgent())
-                while (samples.size > MAX_SAMPLES) {
+                while (samples.size > 8) {
                     samples.removeFirst()
                 }
             }
@@ -600,7 +543,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 return run[run.size - 1].second.subtract(run[run.size - 2].second)
             }
             val last = run[run.size - 1]
-            val start = run.firstOrNull { last.first - it.first >= SPEED_WINDOW } ?: run.first()
+            val start = run.firstOrNull { last.first - it.first >= 3 } ?: run.first()
             val elapsed = (last.first - start.first).toDouble()
             if (elapsed < 1.0) {
                 return null
@@ -713,7 +656,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val maxReach: Double
         get() = when (reachEra) {
             ReachEra.LEGACY_LOS -> LEGACY_SIGHTED_REACH
-            ReachEra.FLAT -> FLAT_REACH
+            ReachEra.FLAT -> 6.0
             ReachEra.ATTRIBUTE_ONE -> attributeReach + 1.0
             ReachEra.ATTRIBUTE_THREE -> attributeReach + 3.0
         }
@@ -743,38 +686,14 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     override fun onEnabled() {
         reachEra = resolveReachEra()
-        if (debug.log) {
-            TpAuraLog.open()
-        }
-        dlog(
-            "ENABLE",
-            TpAuraLog.details(
-                "range" to fmt(range),
-                "afterAttack" to afterAttack,
-                "hold" to hold,
-                "reach" to fmt(reach),
-                "era" to reachEra,
-                "attribute" to fmt(player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE)),
-                "landingDistance" to landingDistance,
-                "throughWall" to throughWall.enabled,
-                "prediction" to prediction.enabled,
-                "spray" to prediction.spray,
-                "maxProbes" to prediction.maxProbes,
-                "landingSide" to landingSide,
-                "probeLeadStart" to debug.probeLeadStart,
-                "log" to debug.log,
-            ),
-        )
     }
 
     override fun onDisabled() {
-        dlog("DISABLE", TpAuraLog.details("phase" to phase))
         TpAuraHud.reset()
         TeleportManager.teleports.undo(TeleportManager.owner(this))
         reset()
         restUntil = 0
         unreachable.clear()
-        TpAuraLog.close()
     }
 
     @Suppress("unused")
@@ -823,16 +742,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 lastProbeBox = box
                 lastProbeSpots = spots
                 probesUntil = ticks + PROBE_PREVIEW_TICKS
-                if (debug.log && ticks % 40 == 0) {
-                    dlog(
-                        "PROBE-PREVIEW",
-                        TpAuraLog.details(
-                            "n" to spots.size,
-                            "box" to fmt(predictedBox(target).center),
-                            "first" to (spots.firstOrNull()?.let { fmt(it) } ?: "none"),
-                        ),
-                    )
-                }
             }
         }
 
@@ -841,9 +750,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         drainHurts()
         reportSetback()
         expireHitWait()
-        if (ticks % LOG_FLUSH_TICKS == 0) {
-            TpAuraLog.flush()
-        }
 
         when (phase) {
             Phase.IDLE -> engage()
@@ -857,10 +763,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 trip.run?.state != Teleport.State.ACTIVE -> finishReturnLeg()
                 // A leg that never finishes would hold the module in RETURN, where nothing else runs.
                 msSince(returnStartedAt) > RETURN_LEG_TIMEOUT_MS -> {
-                    dlog(
-                        "RETURN-TIMEOUT",
-                        TpAuraLog.details("leg" to returnLeg.name.lowercase(), "ms" to msSince(returnStartedAt)),
-                    )
                     landedFallback()
                 }
             }
@@ -946,14 +848,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         manualTriggered = true
         manualRefreshAt = 0
-        dlog("MANUAL-TRIGGER", TpAuraLog.details("phase" to phase))
         if (manual.preventExtraAction) {
             suppressBinding = actionBinding(manual.trigger)
             suppressUntil = ticks + MANUAL_SUPPRESS_TICKS
-            dlog(
-                "MANUAL-SUPPRESS",
-                TpAuraLog.details("binding" to suppressBinding?.name, "until" to suppressUntil),
-            )
         }
     }
 
@@ -1005,7 +902,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         // (or, with a route that ages, fails to dispatch at all). This is the TpAuraPlus launch gate.
         if (readyAttackTick() == null) {
             if (ticks % 10 == 0) {
-                dlog("ENGAGE-WAIT-COOLDOWN", TpAuraLog.details("progress" to fmt(cooldownProgress())))
             }
             return
         }
@@ -1022,30 +918,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         view.target = target
         aimTarget = target
         manualTriggered = false
-        dlog(
-            "ENGAGE",
-            TpAuraLog.details(
-                "target" to desc(target),
-                "dist" to fmt(targetDist(target, origin.toMinecraft())),
-                "serverPos" to fmt(origin),
-                "onGround" to (TeleportManager.teleports.serverOnGround),
-                "reach" to fmt(reach),
-                "stand" to fmt(standRadius),
-                "slack" to fmt(maxReach - standRadius),
-                "unreachable" to unreachable.size,
-            ),
-        )
 
         if (landingDistance > maxReach - REACH_MARGIN) {
-            dlog(
-                "STAND-CLAMPED",
-                TpAuraLog.details("wanted" to landingDistance, "reach" to fmt(maxReach - REACH_MARGIN)),
-            )
         }
 
         // Manual mode decides when: being in reach is not the trigger, the player's action is.
         if (isInReach(origin.toMinecraft(), target) && (!manual.enabled || manualTriggered)) {
-            dlog("ENGAGE-IN-REACH", TpAuraLog.details("dist" to fmt(targetDist(target, origin.toMinecraft()))))
             startAttack()
             return
         }
@@ -1054,34 +932,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             if (airTargets) attackPositions(target, origin, requireSupport = false) else emptyList()
         }
         if (goals.isEmpty()) {
-            dlog(
-                "ENGAGE-NO-GOALS",
-                TpAuraLog.details(
-                    "target" to desc(target),
-                    "targetY" to fmt(target.position().y),
-                    "targetOnGround" to target.onGround(),
-                    "reach" to fmt(reach),
-                    "margin" to fmt(TARGET_MOVEMENT_MARGIN),
-                ),
-            )
             fail(target, "no-goals")
         } else {
-            dlog(
-                "ENGAGE-GOALS",
-                TpAuraLog.details(
-                    "count" to goals.size,
-                    "first" to goals.first(),
-                    "side" to landingSide,
-                    "tiers" to goals.take(6).map { goal ->
-                        sideTier(
-                            feetOrHover(Terrain.live(world), goal),
-                            predictedBox(target).center.toAgent(),
-                            facingOf(target),
-                        )
-                    },
-                    "facing" to fmt(facingOf(target).toMinecraft()),
-                ),
-            )
             requestRoute(origin, goals)
         }
     }
@@ -1099,10 +951,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         engagement.points.clear()
         engagement.steps.clear()
         engagement.start = origin
-        engagement.segmentsLeft = debug.segments
         engagement.preview = null
-        engagement.legScale = 1.0
-        engagement.legAttempts = 0
         engagement.origin = origin
         engagement.shape = "agent"
 
@@ -1117,33 +966,10 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             engagement.waited = 0
             view.active(planned.route.path.map { it.toMinecraft() })
             view.attackPosition = planned.route.destination.toMinecraft()
-            dlog(
-                "ROUTE-DIRECT",
-                TpAuraLog.details(
-                    "shape" to planned.shape,
-                    "points" to planned.route.points.size,
-                    "steps" to planned.route.steps.size,
-                    "length" to fmt(planned.route.length),
-                    "destination" to planned.route.destination,
-                    "distToTarget" to fmt(targetDist(engagement.target, planned.route.destination.toMinecraft())),
-                    "pacing" to steps.paceName,
-                    "tier" to if (landingSide == LandingSide.ANY) {
-                        0
-                    } else {
-                        sideTier(
-                            planned.route.destination,
-                            predictedBox(engagement.target).center.toAgent(),
-                            facingOf(engagement.target),
-                        )
-                    },
-                    "planMs" to planMs,
-                ),
-            )
             phase = Phase.READY
             launch()
             return
         }
-        dlog("PLAN-MISS", TpAuraLog.details("goals" to goals.size, "planMs" to planMs))
 
         requestAgent(origin, goals)
     }
@@ -1163,35 +989,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             steps.options().shouldClaimGroundOnDescent,
         )
 
-        val relay = if (engagement.segmentsLeft > 1) relayGoal(engagement, origin, goals) else null
-
-        if (relay != null) {
-            dlog(
-                "SEGMENT",
-                TpAuraLog.details(
-                    "left" to engagement.segmentsLeft,
-                    "relay" to relay,
-                    "origin" to fmt(origin),
-                    "dist" to fmt(origin.distanceTo(AgentVec3.atBottomCenterOf(relay))),
-                    "scale" to fmt(engagement.legScale),
-                ),
-            )
-            trip.request(origin, listOf(relay), maxLength = maxLength)
-        } else {
-            dlog(
-                "AGENT-REQUEST",
-                TpAuraLog.details(
-                    "origin" to fmt(origin),
-                    "goals" to goals.size,
-                    "maxLength" to fmt(maxLength),
-                    "pacing" to steps.paceName,
-                    "searchPacing" to "Batches",
-                    "startStandable" to (terrain.check(BlockPos.containing(origin)) == DestinationCheck.VALID),
-                    "straightDist" to fmt(goals.minOf { origin.distanceTo(AgentVec3.atBottomCenterOf(it)) }),
-                ),
-            )
-            trip.request(origin, goals, maxLength = maxLength)
-        }
+        trip.request(origin, goals, maxLength = maxLength)
         searchStartedAt = System.nanoTime()
         searchStartedTick = ticks
         sfx(sfx.pathFinding, SFX_PATH)
@@ -1199,44 +997,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     }
 
     /**
-     * Where a further search leg should stop: the node of the running search's preview that is closest to the
-     * goal — the point the terrain actually lets a route reach — else the far end of a short line.
-     */
-    private fun relayGoal(engagement: Engagement, origin: AgentVec3, goals: List<BlockPos>): BlockPos? {
-        val terrain = Terrain.live(world)
-        val originNode = BlockPos.containing(origin)
-        val goalFeet = goals.map { AgentVec3.atBottomCenterOf(it) }
-
-        // The preview of the last search is the part of the map the route actually reached: the node closest
-        // to the goal is where a further leg can start from.
-        engagement.preview
-            ?.map { BlockPos.containing(it) }
-            ?.filter { it != originNode && terrain.feet(it) != null }
-            ?.minByOrNull { node -> goalFeet.minOf { AgentVec3.atBottomCenterOf(node).distanceToSqr(it) } }
-            ?.let { return it }
-
-        // Nothing to go on yet: walk back along the line and take a spot with room above it, so the next leg
-        // starts in the open rather than under the canopy that blocked this one.
-        val goal = goalFeet.minByOrNull { origin.distanceToSqr(it) } ?: return null
-        val delta = goal.subtract(origin)
-        if (delta.length() * engagement.legScale < SEGMENT_MIN_LENGTH) {
-            return null
-        }
-        val candidates = (1..SEGMENT_TRIES)
-            .map { origin.add(delta.scale(engagement.legScale * (1.0 - it * 0.15))) }
-            .map { BlockPos.containing(it) }
-            .filter { it != originNode }
-
-        return candidates.firstOrNull { node ->
-            terrain.check(node) == DestinationCheck.VALID &&
-                terrain.isClear(terrain.box(AgentVec3(node.x + 0.5, node.y + 1.0, node.z + 0.5)))
-        } ?: candidates.firstOrNull { terrain.feet(it) != null }
-    }
-
-    /**
      * A route without a search, in the order that costs least: straight, step aside and go straight, step aside
-     * and climb, climb from where we stand. Stepping aside first keeps a target behind a tree reachable
-     * without gaining height at all.
+     * and climb, then climb in place. Stepping aside first keeps a target behind a tree reachable without
+     * gaining height at all.
      */
     private fun planRoute(origin: AgentVec3, goals: List<BlockPos>): Planned? {
         val terrain = Terrain.live(world)
@@ -1283,17 +1046,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         // Diagnostics for the case that matters: a goal close enough to touch yet no shape plans. The sweep
         // answer tells whether a block is in the way or the stepping itself refuses the move.
         ordered.firstOrNull()?.let { (_, feet) ->
-            dlog(
-                "PLAN-REJECT",
-                TpAuraLog.details(
-                    "dist" to fmt(origin.distanceTo(feet)),
-                    "feet" to feet,
-                    "origin" to fmt(origin),
-                    "sweep" to terrain.sweep(origin, feet),
-                    "stepLength" to fmt(stepLength),
-                    "goals" to ordered.size,
-                ),
-            )
         }
         return null
     }
@@ -1330,23 +1082,10 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 val trialRoute = Route.plan(terrain, trial, stepLength) ?: return@firstOrNull false
                 firstIllegalStep(terrain, trialRoute) == null
             } ?: run {
-                dlog(
-                    "ROUTE-DETOUR-FAIL",
-                    TpAuraLog.details("shape" to shape, "step" to bad, "at" to fmt(anchor)),
-                )
                 return null
             }
 
             points.add(insertAt, via)
-            dlog(
-                "ROUTE-DETOUR",
-                TpAuraLog.details(
-                    "shape" to shape,
-                    "step" to bad,
-                    "at" to fmt(anchor),
-                    "via" to fmt(via),
-                ),
-            )
         }
         return null
     }
@@ -1387,7 +1126,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         // Nothing to undo when the server never left: planning here only invents a move.
         val gap = from.distanceTo(home)
         if (gap < RETURN_HOME_GAP) {
-            dlog("RETURN-SKIP", TpAuraLog.details("gap" to fmt(gap)))
             return
         }
 
@@ -1398,15 +1136,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         planReturn(from, home)?.let { route ->
             if (dispatchRoute(route, Teleport.Finish.RESYNC) != null) {
                 returnStartedAt = System.nanoTime()
-                dlog(
-                    "RETURN-DISPATCHED",
-                    TpAuraLog.details(
-                        "leg" to "straight",
-                        "packets" to route.steps.size,
-                        "length" to fmt(route.length),
-                        "ms" to msSince(started),
-                    ),
-                )
                 returnGoal = route.destination
                 returnSearching = false
                 phase = Phase.RETURN
@@ -1417,7 +1146,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val retreat = retreatPoint(Terrain.live(world), from, home)
         if (retreat == null) {
             // No spot to fall back to: the search is still the best chance of getting out, straight home.
-            dlog("RETURN-FAILED", TpAuraLog.details("reason" to "no-retreat", "ms" to msSince(started)))
             requestReturnSearch(from, home, ReturnLeg.TO_HOME)
             return
         }
@@ -1446,20 +1174,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         returnSearching = true
         returnStartedAt = System.nanoTime()
         phase = Phase.RETURN
-        dlog(
-            "RETURN-SEARCH",
-            TpAuraLog.details("leg" to leg.name.lowercase(), "from" to fmt(from), "goal" to BlockPos.containing(goal)),
-        )
     }
 
     private fun pollReturn() {
         when (val result = trip.poll()) {
             Outcome.Searching -> {
                 if (msSince(returnStartedAt) > RETURN_SEARCH_TIMEOUT_MS) {
-                    dlog(
-                        "RETURN-TIMEOUT",
-                        TpAuraLog.details("leg" to returnLeg.name.lowercase(), "ms" to msSince(returnStartedAt)),
-                    )
                     landedFallback()
                 }
             }
@@ -1467,48 +1187,17 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             is Outcome.Found -> {
                 val terrain = Terrain.live(world)
                 val route = repairAgentRoute(terrain, result.value)
-                if (debug.log) {
-                    checkRoute(route, "return-" + returnLeg.name.lowercase())
-                }
                 // Dispatched the same way the way out is: the configured pacing decides how the packets go,
                 // so a burst run bursts home too.
                 if (dispatchRoute(route, returnFinish()) == null) {
-                    dlog(
-                        "RETURN-FAILED",
-                        TpAuraLog.details(
-                            "reason" to "dispatch",
-                            "leg" to returnLeg.name.lowercase(),
-                            "routeStart" to route.start,
-                            "serverPos" to (TeleportManager.teleports.serverPosition?.let { fmt(it) } ?: "none"),
-                            "available" to trip.isAvailable,
-                            "onGround" to player.onGround(),
-                        ),
-                    )
                     landedFallback()
                     return
                 }
-                dlog(
-                    "RETURN-DISPATCHED",
-                    TpAuraLog.details(
-                        "leg" to returnLeg.name.lowercase(),
-                        "packets" to route.steps.size,
-                        "length" to fmt(route.length),
-                        "ms" to msSince(returnStartedAt),
-                    ),
-                )
                 returnGoal = route.destination
                 returnSearching = false
                 returnStartedAt = System.nanoTime()
             }
             is Outcome.Failed -> {
-                dlog(
-                    "RETURN-FAILED",
-                    TpAuraLog.details(
-                        "reason" to result.failure.name.lowercase(),
-                        "leg" to returnLeg.name.lowercase(),
-                        "ms" to msSince(returnStartedAt),
-                    ),
-                )
                 landedFallback()
             }
         }
@@ -1522,14 +1211,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             planReturn(from, home)?.let { route ->
                 if (dispatchRoute(route, returnFinish()) != null) {
                     returnStartedAt = System.nanoTime()
-                    dlog(
-                        "RETURN-DISPATCHED",
-                        TpAuraLog.details(
-                            "leg" to "home-straight",
-                            "packets" to route.steps.size,
-                            "length" to fmt(route.length),
-                        ),
-                    )
                     returnLeg = ReturnLeg.TO_HOME
                     returnGoal = route.destination
                     returnSearching = false
@@ -1556,7 +1237,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         returnLeg = ReturnLeg.NONE
         returnSearching = false
         if (at != null) {
-            dlog("RETURN-LAND", TpAuraLog.details("at" to fmt(at)))
             GlobalSettingsTeleport.teleport(at.x, at.y, at.z)
         } else {
             trip.comeBack()
@@ -1586,35 +1266,19 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             back += home
         }
         planDetour(terrain, back, step, "return")?.let {
-            dlog(
-                "RETURN-PLANNED",
-                TpAuraLog.details("shape" to "trail", "corners" to back.size, "length" to fmt(it.length), "ms" to msSince(started)),
-            )
             return it
         }
 
         retreatPoint(terrain, from, home)?.let { retreat ->
             planDetour(terrain, listOf(from, retreat, home), step, "return-via")?.let {
-                dlog(
-                    "RETURN-PLANNED",
-                    TpAuraLog.details("shape" to "retreat", "retreat" to fmt(retreat), "length" to fmt(it.length), "ms" to msSince(started)),
-                )
                 return it
             }
         }
 
         val feet = feetOf(terrain, BlockPos.containing(home)) ?: home
         planDetour(terrain, listOf(from, feet), step, "return-straight")?.let {
-            dlog(
-                "RETURN-PLANNED",
-                TpAuraLog.details("shape" to "straight", "length" to fmt(it.length), "ms" to msSince(started)),
-            )
             return it
         }
-        dlog(
-            "RETURN-FAILED",
-            TpAuraLog.details("from" to fmt(from), "home" to fmt(home), "ms" to msSince(started)),
-        )
         return null
     }
 
@@ -1651,7 +1315,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 if (dx == 0 && dz == 0) {
                     continue
                 }
-                for (dy in RETREAT_SCAN_Y downTo -RETREAT_SCAN_Y) {
+                for (dy in 2 downTo -2) {
                     tried++
                     val feet = terrain.feet(origin.offset(dx, dy, dz)) ?: continue
                     // A spot next to where we stand is no retreat: it leaves us inside the same reach.
@@ -1661,15 +1325,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 }
             }
         }
-        dlog(
-            "RETREAT-NONE",
-            TpAuraLog.details(
-                "from" to fmt(from),
-                "home" to fmt(home),
-                "line" to fmt(length),
-                "scanned" to tried,
-            ),
-        )
         return null
     }
 
@@ -1703,91 +1358,28 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         when (val result = trip.poll()) {
             Outcome.Searching -> {
                 if (ticks % 5 == 0) {
-                    dlog("ROUTE-SEARCHING", TpAuraLog.details("origin" to fmt(trip.position)))
                 }
             }
             Outcome.AlreadyThere -> {
-                dlog("ROUTE-ALREADY-THERE")
                 startAttack()
             }
             is Outcome.Found -> {
                 val route = repairAgentRoute(Terrain.live(world), result.value)
                 engagement.points += route.points
                 engagement.steps += route.steps
-                engagement.segmentsLeft--
-                // Another leg only when it would actually shorten the search: a remainder of a few blocks is
-                // cheaper to cover by a straight shape than by another request.
-                val remaining = engagement.goals.minOfOrNull {
-                    route.destination.distanceTo(AgentVec3.atBottomCenterOf(it))
-                } ?: 0.0
-                if (engagement.segmentsLeft > 0 && remaining > SEGMENT_MIN_LENGTH) {
-                    dlog(
-                        "SEGMENT-FOUND",
-                        TpAuraLog.details(
-                            "left" to engagement.segmentsLeft,
-                            "destination" to route.destination,
-                            "points" to engagement.points.size,
-                        ),
-                    )
-                    requestAgent(route.destination, engagement.goals)
-                    return
-                }
-
                 // Legs are stitched into one route: `Teleports` starts a run where the route starts, so a route
                 // that began at a relay would be refused for starting too far from the server position.
                 // The search's own route is trusted here: every step of it was checked against the same sweep
-                // the server uses, while the sampler below is stricter than that and used to discard most of them.
+                // the server uses, while the sampler below is stricter than that.
                 val stitched = stitch(engagement, route)
                 engagement.route = stitched
                 engagement.waited = 0
-                dlog(
-                    "ROUTE-FOUND",
-                    TpAuraLog.details(
-                        "points" to stitched.points.size,
-                        "steps" to stitched.steps.size,
-                        "length" to fmt(stitched.length),
-                        "start" to stitched.start,
-                        "destination" to stitched.destination,
-                        "distToTarget" to fmt(targetDist(engagement.target, stitched.destination.toMinecraft())),
-                        "segments" to debug.segments,
-                        "searchMs" to msSince(searchStartedAt),
-                        "searchTicks" to (ticks - searchStartedTick),
-                    ),
-                )
                 view.active(stitched.path.map { it.toMinecraft() })
                 view.attackPosition = stitched.destination.toMinecraft()
                 phase = Phase.READY
                 launch()
             }
             is Outcome.Failed -> {
-                dlog(
-                    "ROUTE-FAILED",
-                    TpAuraLog.details(
-                        "failure" to result.failure,
-                        "origin" to fmt(trip.position),
-                        "onGround" to player.onGround(),
-                        "target" to desc(engagement.target),
-                        "targetDist" to fmt(targetDist(engagement.target)),
-                        "segments" to debug.segments,
-                        "searchMs" to msSince(searchStartedAt),
-                        "searchTicks" to (ticks - searchStartedTick),
-                    ),
-                )
-                // A leg that failed says the budget or the terrain was too much for it: ask again for a nearer
-                // relay instead of giving the target up. Bounded, so it cannot retry forever.
-                if (debug.segments > 1 && engagement.legAttempts < MAX_LEG_ATTEMPTS) {
-                    engagement.legAttempts++
-                    engagement.legScale *= LEG_BACKOFF
-                    dlog(
-                        "SEGMENT-BACKOFF",
-                        TpAuraLog.details(
-                            "attempt" to engagement.legAttempts,
-                            "scale" to fmt(engagement.legScale),
-                        ),
-                    )
-                    requestAgent(trip.position, engagement.goals)
-                    return
-                }
                 fail(engagement.target, "route-" + result.failure.name.lowercase())
             }
         }
@@ -1797,11 +1389,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private fun launch() {
         val engagement = liveEngagement ?: return leave("target-lost-ready")
         var route = engagement.route ?: return leave("no-route")
-
-        // Diagnostics only: does the line the renderer draws actually pass through blocks the planner swept?
-        if (debug.log) {
-            checkRoute(route, engagement.shape)
-        }
 
         // Armed but holding: keep the plan fresh and the line drawn, and let the player decide when to go.
         if (manual.enabled && !manualTriggered) {
@@ -1828,21 +1415,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             if (route.start.distanceToSqr(player.position().toAgent()) > budget * budget) {
                 return
             }
-            dlog(
-                "LAUNCH-REPLAN",
-                TpAuraLog.details(
-                    "start" to fmt(route.start),
-                    "client" to fmt(player.position()),
-                    "shape" to engagement.shape,
-                ),
-            )
         }
 
         // A previous leg may still be in flight: the library refuses a new dispatch then, and reporting that as
         // a failure left manual mode unable to attack right after a return.
         if (!trip.isAvailable) {
             if (++engagement.idleTicks > ATTACK_PATIENCE) {
-                dlog("LAUNCH-BUSY", TpAuraLog.details("run" to (trip.run?.state ?: "none")))
                 return leave("launch-busy")
             }
             return
@@ -1862,17 +1440,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 return
             }
             if (++engagement.idleTicks > ATTACK_PATIENCE) {
-                dlog(
-                    "LAUNCH-PATIENCE",
-                    TpAuraLog.details("arrival" to arrival, "progress" to fmt(cooldownProgress())),
-                )
                 return leave("launch-patience")
-            }
-            if (debug.log && ticks % 5 == 0) {
-                dlog(
-                    "LAUNCH-WAIT",
-                    TpAuraLog.details("arrival" to arrival, "progress" to fmt(cooldownProgress())),
-                )
             }
             return
         }
@@ -1880,42 +1448,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val finish = if (afterAttack == AfterAttack.RETURN) Teleport.Finish.HOLD else Teleport.Finish.LAND
         val dispatched = dispatchRoute(route, finish)
         if (dispatched == null) {
-            dlog(
-                "DISPATCH-FAILED",
-                TpAuraLog.details(
-                    "finish" to finish,
-                    "arrival" to arrival,
-                    "routeStart" to route.start,
-                    "serverPos" to (TeleportManager.teleports.serverPosition?.let { fmt(it) } ?: "none"),
-                    "available" to trip.isAvailable,
-                    "onGround" to player.onGround(),
-                ),
-            )
             return leave("dispatch-failed")
         }
-        dlog(
-            "DISPATCH",
-            TpAuraLog.details(
-                "finish" to finish,
-                "arrival" to arrival,
-                "points" to route.points.size,
-                "packets" to dispatched.route.steps.size,
-                "batches" to dispatched.batches,
-                "pacing" to steps.paceName,
-                "start" to route.start,
-                "destination" to route.destination,
-                "client" to fmt(player.position()),
-                "spoofGround" to steps.options().shouldClaimGroundOnDescent,
-                "serverGap" to fmt(player.position().distanceTo(trip.position.toMinecraft())),
-                "maxDrop" to fmt(lastMaxDrop),
-                "playerY" to fmt(player.position().y),
-                "feetY" to (Terrain.live(world).feet(BlockPos.containing(player.position().toAgent()))
-                    ?.let { fmt(it.y) } ?: "none"),
-                "columnCheck" to Terrain.live(world).check(BlockPos.containing(player.position().toAgent())),
-                "startSupported" to Terrain.live(world).isSupported(player.position().toAgent()),
-                "goalSupported" to Terrain.live(world).isSupported(route.destination),
-            ),
-        )
         phase = Phase.APPROACH
     }
 
@@ -1930,7 +1464,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
      */
     private fun dispatchRoute(route: Route, finish: Teleport.Finish): Prepared? {
         if (route.steps.isEmpty()) {
-            dlog("DISPATCH-EMPTY", TpAuraLog.details("points" to route.points.size, "finish" to finish))
             return null
         }
         val base = steps.options()
@@ -1942,7 +1475,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                     listOf(Route.Step(route.destination, last.onGround, last.segment)),
                     route.mechanics,
                 )
-                dlog("INSTANT-JUMP", TpAuraLog.details("dist" to fmt(route.length)))
                 Prepared(jump, 1, Options(base.stepLength, Pacing.Batches(1), base.shouldClaimGroundOnDescent))
             }
             steps.isBurst -> {
@@ -1955,7 +1487,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         // Diagnostics: what the server is about to be told, step by step, and how deep this tick drops.
         val shipped = prepared.route
-        logSteps(shipped)
         lastMaxDrop = maxDropPerTick(shipped)
 
         trip.options = prepared.options
@@ -1966,38 +1497,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         return prepared.copy(route = shipped, batches = steps.batchCount(shipped))
     }
 
-
-    /** One line per step: where it goes, how far it rises or falls, and what kind of move it is. */
-    private fun logSteps(route: Route) {
-        if (!debug.log) {
-            return
-        }
-        var previous = route.start
-        for ((index, step) in route.steps.withIndex()) {
-            if (index >= MAX_STEP_LOGS) {
-                dlog("STEP", TpAuraLog.details("i" to "${index + 1}/${route.steps.size}", "rest" to "omitted"))
-                return
-            }
-            val delta = step.position.y - previous.y
-            val kind = when {
-                delta < -1.0E-6 -> "drop"
-                delta > BOUNCE_RISE -> "up"
-                delta > 1.0E-6 -> "bounce"
-                else -> "flat"
-            }
-            dlog(
-                "STEP",
-                TpAuraLog.details(
-                    "i" to "${index + 1}/${route.steps.size}",
-                    "pos" to fmt(step.position),
-                    "dy" to fmt(delta),
-                    "kind" to kind,
-                    "onGround" to step.onGround,
-                ),
-            )
-            previous = step.position
-        }
-    }
 
     /** Deepest cumulative fall inside a single tick, which is what a strict server judges as one move. */
     private fun maxDropPerTick(route: Route): Double {
@@ -2023,54 +1522,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private data class Prepared(val route: Route, val batches: Int, val options: Options)
 
     /**
-     * Walks the route again the way the renderer draws it — straight between two steps — and tests the player's
-     * box at every sample. `Route.plan` validates with the server's axis-by-axis sweep, which can pass a corner
-     * that a straight line visibly cuts through; this tells the two apart, and names the step that does it.
-     */
-    private fun checkRoute(route: Route, shape: String) {
-        val terrain = Terrain.live(world)
-        var previous = route.start
-        var illegal = 0
-
-        for ((index, step) in route.steps.withIndex()) {
-            if (!lineClear(terrain, previous, step.position)) {
-                illegal++
-                if (illegal <= ROUTE_ILLEGAL_LOGS) {
-                    dlog(
-                        "ROUTE-ILLEGAL",
-                        TpAuraLog.details(
-                            "shape" to shape,
-                            "step" to index,
-                            "from" to fmt(previous),
-                            "to" to fmt(step.position),
-                            "dist" to fmt(previous.distanceTo(step.position)),
-                            "dest" to route.destination,
-                            "destCheck" to terrain.check(BlockPos.containing(route.destination)),
-                            "destSupported" to terrain.isSupported(route.destination),
-                        ),
-                    )
-                }
-            }
-            previous = step.position
-        }
-
-        if (illegal > 0) {
-            dlog(
-                "ROUTE-ILLEGAL-SUMMARY",
-                TpAuraLog.details(
-                    "shape" to shape,
-                    "badSteps" to illegal,
-                    "steps" to route.steps.size,
-                    "length" to fmt(route.length),
-                    "start" to route.start,
-                    "destination" to route.destination,
-                ),
-            )
-        }
-    }
-
-    /** Stitches the legs found so far into one route, falling back to the last leg if the corners do not plan. */
-    /**
      * The search compacts its nodes and re-plans them with the full step length, which merges one-block moves
      * into long straight lines that cut corners — through a canopy that means leaves. Re-planning the same
      * corners with a short step keeps the path and lets the detour filter bend around what it still hits.
@@ -2078,26 +1529,13 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private fun repairAgentRoute(terrain: Terrain, route: Route): Route {
         // Full step first: the detour filter needs a route it can plan before it can bend one, and a short
         // step cannot always be swept where the search's own move could.
-        for (step in doubleArrayOf(steps.options().stepLength, min(steps.options().stepLength, AGENT_STEP_MAX), AGENT_STEP)) {
+        for (step in doubleArrayOf(steps.options().stepLength, min(steps.options().stepLength, 3.0), AGENT_STEP)) {
             val repaired = planDetour(terrain, route.points, step, "agent") ?: continue
             if (firstIllegalStep(terrain, repaired) != null) {
                 continue
             }
-            dlog(
-                "ROUTE-REPAIR",
-                TpAuraLog.details(
-                    "steps" to repaired.steps.size,
-                    "length" to fmt(repaired.length),
-                    "was" to route.steps.size,
-                    "step" to fmt(step),
-                ),
-            )
             return repaired
         }
-        dlog(
-            "ROUTE-REPAIR-FAIL",
-            TpAuraLog.details("was" to route.steps.size, "length" to fmt(route.length)),
-        )
         return route
     }
 
@@ -2167,14 +1605,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private fun approach() {
         val state = trip.run?.state ?: return leave("no-run-on-approach")
         if (state != Teleport.State.ACTIVE) {
-            dlog(
-                "APPROACH",
-                TpAuraLog.details(
-                    "state" to state,
-                    "serverPos" to (TeleportManager.teleports.serverPosition?.let { fmt(it) } ?: "none"),
-                    "client" to fmt(player.position()),
-                ),
-            )
         }
         when (state) {
             Teleport.State.ACTIVE -> {}
@@ -2185,12 +1615,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
                 if (searchStartedTick > 0) {
                     val measured = (ticks - searchStartedTick).toDouble()
                     flightAvg = flightAvg * FLIGHT_EMA_KEEP + measured * FLIGHT_EMA_TAKE
-                    dlog(
-                        "LATENCY",
-                        TpAuraLog.details("measured" to fmt(measured), "avg" to fmt(flightAvg)),
-                    )
                 }
-                dlog("ARRIVED", TpAuraLog.details("serverPos" to fmt(trip.position)))
                 startAttack()
             }
             Teleport.State.REJECTED -> rejected()
@@ -2208,14 +1633,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         engagement?.run {
             attacked = false
         }
-        dlog(
-            "START-ATTACK",
-            TpAuraLog.details(
-                "serverPos" to fmt(trip.position),
-                "holdLeft" to engagement?.holdLeft,
-                "dist" to engagement?.let { fmt(targetDist(it.target)) },
-            ),
-        )
         phase = Phase.ATTACK
     }
 
@@ -2233,17 +1650,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         if (target.hurtTime > targetSelector.hurtTimeLimit) {
             if (!hurtWaiting) {
                 hurtWaiting = true
-                dlog(
-                    "HURT-WAIT",
-                    TpAuraLog.details(
-                        "hurtTime" to target.hurtTime,
-                        "limit" to targetSelector.hurtTimeLimit,
-                        "holdLeft" to engagement.holdLeft,
-                    ),
-                )
             }
             if (++engagement.idleTicks > ATTACK_PATIENCE) {
-                dlog("ATTACK-PATIENCE", TpAuraLog.details("waiting" to "hurt-time"))
                 return leave("attack-patience")
             }
             return
@@ -2260,17 +1668,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
 
         if (!isInReach(feet, target)) {
-            dlog(
-                "ATTACK-OUT-OF-REACH",
-                TpAuraLog.details(
-                    "dist" to fmt(targetDist(target, feet)),
-                    "reach" to fmt(reachTo(feet, target)),
-                    "era" to reachEra,
-                    "retries" to engagement.retries,
-                    "holdLeft" to engagement.holdLeft,
-                ),
-            )
-            return if (engagement.retries++ < MAX_RETRIES) replan() else leave("out-of-reach")
+            return if (engagement.retries++ < 2) replan() else leave("out-of-reach")
         }
 
         view.engaged = true
@@ -2280,22 +1678,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             if (attackReady()) {
                 swing = true
             } else {
-                dlog("ATTACK-COOLDOWN", TpAuraLog.details("progress" to fmt(cooldownProgress())))
             }
         } else {
             val clickTick = clicker.isClickTick
             val facing = clickTick && isFacing(player.getEyePositionAt(feet), target)
             val usable = facing && !player.cannotAttackWithItem(player.mainHandItem, 0)
             if (clickTick && !usable) {
-                dlog(
-                    "CLICK-BLOCKED",
-                    TpAuraLog.details(
-                        "facing" to facing,
-                        "itemCooldown" to player.cannotAttackWithItem(player.mainHandItem, 0),
-                        "dist" to fmt(targetDist(target, feet)),
-                        "holdLeft" to engagement.holdLeft,
-                    ),
-                )
             }
             if (usable) {
                 clicker.click {
@@ -2319,20 +1707,10 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             // Swallowed a little past the swing: the press that triggered it is handled by vanilla on the next
             // tick, and clearing the mute here let that press through to spend the cooldown anyway.
             suppressUntil = ticks + MANUAL_SUPPRESS_TAIL
-            dlog(
-                "SWING",
-                TpAuraLog.details(
-                    "target" to desc(target),
-                    "dist" to fmt(targetDist(target, feet)),
-                    "holdLeft" to engagement.holdLeft,
-                ),
-            )
             if (afterAttack == AfterAttack.RETURN && --engagement.holdLeft <= 0) {
-                dlog("HOLD-EXPIRED", TpAuraLog.details("attacked" to engagement.attacked))
                 leave("hold-expired")
             }
         } else if (++engagement.idleTicks > ATTACK_PATIENCE) {
-            dlog("ATTACK-PATIENCE", TpAuraLog.details("waiting" to "cooldown"))
             leave("attack-patience")
         }
     }
@@ -2345,21 +1723,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             if (airTargets) attackPositions(target, origin, requireSupport = false) else emptyList()
         }
         if (goals.isEmpty()) {
-            dlog(
-                "REPLAN-NO-GOALS",
-                TpAuraLog.details(
-                    "target" to desc(target),
-                    "origin" to fmt(origin),
-                    "targetY" to fmt(target.position().y),
-                ),
-            )
             return leave("no-goals-on-replan")
         }
 
-        dlog(
-            "REPLAN",
-            TpAuraLog.details("origin" to fmt(origin), "goals" to goals.size),
-        )
         view.engaged = false
         requestRoute(origin, goals)
     }
@@ -2370,20 +1736,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             return
         }
 
-        dlog(
-            "LEAVE",
-            TpAuraLog.details(
-                "reason" to reason,
-                "phase" to phase,
-                "client" to fmt(player.position()),
-                "server" to fmt(trip.position),
-                "gap" to fmt(player.position().distanceTo(trip.position.toMinecraft())),
-            ),
-        )
         // A hold of one swing leaves on the same tick the swing goes out; the hurt packet still has to travel
         // back. Settling here marked every one of those swings a miss before the answer could arrive.
         if (awaitingHit != null && ticks <= hitWaitUntil) {
-            dlog("HIT-DEFERRED", TpAuraLog.details("left" to (hitWaitUntil - ticks)))
         } else {
             settlePendingHit("leave")
         }
@@ -2400,7 +1755,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         // client on the spot. Ask the same question it does, and take over when the answer is no.
         val libViable = returning && libCanComeBack(serverEnd, home)
         val cameBack = if (libViable) trip.comeBack() else false
-        if (!cameBack && returning && debug.goBack) {
+        if (!cameBack && returning && iReallyWannaGoBack) {
             startAdvancedReturn(serverEnd, home)
         }
         if (phase != Phase.RETURN) {
@@ -2419,30 +1774,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         if (phase == Phase.IDLE && origin != null) {
             val gap = player.position().distanceTo(origin.toMinecraft())
             if (gap > STRANDED_GAP) {
-                dlog(
-                    "STRANDED",
-                    TpAuraLog.details(
-                        "reason" to reason,
-                        "gap" to fmt(gap),
-                        "client" to fmt(player.position()),
-                        "origin" to fmt(origin),
-                    ),
-                )
             }
         }
     }
 
     private fun fail(target: LivingEntity, reason: String = "unspecified") {
         sfx(sfx.routeFail, SFX_ROUTE_FAIL)
-        dlog(
-            "FAIL",
-            TpAuraLog.details(
-                "reason" to reason,
-                "target" to desc(target),
-                "targetY" to fmt(target.position().y),
-                "targetOnGround" to target.onGround(),
-            ),
-        )
         unreachable.put(target.id, ticks + UNREACHABLE_TICKS)
         view.invalid()
         view.target = null
@@ -2458,19 +1795,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val engagement = engagement
         val origin = engagement?.origin
         val destination = engagement?.route?.destination
-        dlog(
-            "REJECTED",
-            TpAuraLog.details(
-                "serverPos" to (TeleportManager.teleports.serverPosition?.let { fmt(it) } ?: "none"),
-                "client" to fmt(player.position()),
-                "state" to (trip.run?.state ?: "none"),
-                "shape" to (engagement?.shape ?: "none"),
-                "routeLen" to (engagement?.route?.let { fmt(it.length) } ?: "none"),
-                "destination" to (destination ?: "none"),
-                "distToOrigin" to (origin?.let { fmt(player.position().distanceTo(it.toMinecraft())) } ?: "none"),
-                "isAway" to trip.isAway,
-            ),
-        )
         reset()
         view.invalid()
         restUntil = ticks + SETBACK_REST_TICKS
@@ -2529,7 +1853,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val offset = if (abs(omega) > SHARP_TURN) {
             velocity.scale(travel)
         } else {
-            val turn = (omega * travel * TURN_DAMP / 2.0).coerceIn(-MAX_TURN, MAX_TURN)
+            val turn = (omega * travel * 0.9 / 2.0).coerceIn(-0.7, 0.7)
             rotateY(velocity, turn).scale(travel)
         }
         return target.boundingBox.move(offset.toMinecraft())
@@ -2554,7 +1878,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     /**
      * Closes the swing still waiting for its hurt packet. Every swing has to end in exactly one result: a new
-     * swing used to overwrite the pending one, and the run ended with 126 swings but only 11 results.
+     * swing must not overwrite the pending one, or that result is lost.
      */
     private fun settlePendingHit(reason: String) {
         val waiting = awaitingHit ?: return
@@ -2562,10 +1886,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         misses++
         TpAuraHud.onResult(false)
         sfx(sfx.hitFail, SFX_HIT_FAIL)
-        dlog(
-            "HIT-UNCONFIRMED",
-            TpAuraLog.details("target" to desc(waiting), "reason" to reason, "rate" to hitRate()),
-        )
     }
 
     private fun hitRate(): String {
@@ -2632,45 +1952,31 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     private fun cooldownProgress(): Double = clicker.itemCooldown?.cooldownProgress()?.toDouble() ?: 1.0
 
-    /** One diagnostic line; off with `Debug → Log`. */
-    private fun dlog(event: String, details: String = "") {
-        if (debug.log) {
-            TpAuraLog.log(ticks, event, details)
-        }
-    }
-
-    private fun fmt(value: Number): String = String.format(java.util.Locale.ROOT, "%.2f", value.toDouble())
-
-    private fun fmt(value: AgentVec3): String = "(${fmt(value.x)}, ${fmt(value.y)}, ${fmt(value.z)})"
-
-    private fun fmt(value: Vec3): String = "(${fmt(value.x)}, ${fmt(value.y)}, ${fmt(value.z)})"
-
     private fun desc(target: LivingEntity): String = "#${target.id}:${target.name.string}"
 
     /** Server-truth distance, the same metric [isInReach] uses. */
     private fun targetDist(target: LivingEntity, feet: Vec3 = trip.position.toMinecraft()): Double =
         target.boundingBox.distanceToSqr(player.getEyePositionAt(feet)).let { Math.sqrt(it) }
 
-    /** Whether the rotation the server has hits [target] from [eyes]. */
     /**
-     * Spots along the path of the target, as the module this grew out of built them: the points are spread over
+     * Spots along the path of the target: the points are spread over
      * a span that reaches back as well as forward, because the server still has the target a tick or two behind
      * the picture the client draws. Neighbours stay within two blind reaches of each other, each point is tried
-     * at its own height and one block above, and [DebugValueGroup.probeLeadStart] shifts the whole chain.
+     * at its own height and one block above, and [PredictionValueGroup.probeLeadStart] shifts the whole chain.
      */
     private fun probeSpots(target: LivingEntity, count: Int): List<AgentVec3> {
         val terrain = Terrain.live(world)
         val velocity = aimTrack.velocity()
         val speed = velocity?.length() ?: 0.0
 
-        val spacing = 2.0 * BLIND_REACH * SPRAY_COVERAGE
-        val span = debug.probeSpan.toDouble()
+        val spacing = 2.0 * BLIND_REACH * 0.9
+        val span = prediction.probeSpan.toDouble()
         val steps = if (speed * speed < MIN_PREDICT_VELOCITY_SQ) {
             1
         } else {
             min(max(1, ceil(speed * span / spacing).toInt()), max(1, count / 2))
         }
-        val leadStart = debug.probeLeadStart.toDouble()
+        val leadStart = prediction.probeLeadStart.toDouble()
 
         val candidates = ArrayList<AgentVec3>(count * 2)
         for (step in 0..steps) {
@@ -2692,25 +1998,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             }
         }
 
-        if (debug.log) {
-            val eyes = player.position()
-            dlog(
-                "SPRAY-PLAN",
-                TpAuraLog.details(
-                    "speed" to fmt(speed),
-                    "samples" to aimTrack.size,
-                    "steps" to steps,
-                    "leadStart" to fmt(leadStart),
-                    "leads" to (0..steps).joinToString(",") { fmt(leadStart + span * it / steps) },
-                    "spots" to spots.size,
-                    "max" to count,
-                    "probes" to spots.joinToString(",") {
-                        fmt(sqrt(target.boundingBox.distanceToSqr(it.toMinecraft())))
-                    },
-                    "eyes" to fmt(eyes),
-                ),
-            )
-        }
         return legalHops(spots)
     }
 
@@ -2751,7 +2038,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val engagement = liveEngagement ?: return false
         val spots = probeSpots(target, prediction.maxProbes)
         if (spots.isEmpty()) {
-            dlog("SPRAY-NONE", TpAuraLog.details("dist" to fmt(targetDist(target))))
             return false
         }
 
@@ -2763,17 +2049,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         TpAuraHud.sprayMax = prediction.maxProbes
         for ((index, spot) in spots.withIndex()) {
             val onGround = terrain.isSupported(spot)
-            dlog(
-                "SPRAY",
-                TpAuraLog.details(
-                    "i" to "${index + 1}/${spots.size}",
-                    "spot" to fmt(spot),
-                    "onGround" to onGround,
-                    "targetPos" to fmt(target.position()),
-                    "vel" to fmt(aimTrack.velocity()?.length() ?: 0.0),
-                    "dist" to fmt(targetDist(target)),
-                ),
-            )
             sendPacketSilently(
                 ServerboundMovePlayerPacket.Pos(
                     spot.x,
@@ -2798,16 +2073,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         setAwaiting(target)
         hitWaitUntil = ticks + HIT_CONFIRM_TICKS
         suppressUntil = ticks + MANUAL_SUPPRESS_TAIL
-        dlog(
-            "SPRAY-DONE",
-            TpAuraLog.details(
-                "probes" to spots.size,
-                "dist" to fmt(targetDist(target)),
-                "holdLeft" to engagement.holdLeft,
-            ),
-        )
         if (afterAttack == AfterAttack.RETURN && --engagement.holdLeft <= 0) {
-            dlog("HOLD-EXPIRED", TpAuraLog.details("attacked" to engagement.attacked, "spray" to true))
             leave("hold-expired")
         }
         return true
@@ -2845,7 +2111,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     ): List<BlockPos> {
         val terrain = Terrain.live(world)
         // The configured distance first: a spot further out is legal to swing from, but a moving target leaves it
-        // before the swing lands, which is how every attack used to end up out of range.
+        // before the swing lands.
         var radius = standRadius
         var visible = terrain.reachPositions(box, radius, from, requiresSupport = requireSupport)
         if (visible.isEmpty() && fallbackRadius > radius) {
@@ -2853,14 +2119,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             radius = fallbackRadius
             visible = terrain.reachPositions(box, radius, from, requiresSupport = requireSupport)
             if (visible.isNotEmpty()) {
-                dlog(
-                    "STAND-FALLBACK",
-                    TpAuraLog.details(
-                        "stand" to fmt(standRadius),
-                        "fallback" to fmt(fallbackRadius),
-                        "spots" to visible.size,
-                    ),
-                )
             }
         }
         if (!throughWall.enabled) {
@@ -2897,16 +2155,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val best = tiers.firstOrNull()
         if (best != null && best != lastSideTier) {
             lastSideTier = best
-            dlog(
-                "SIDE-TIER",
-                TpAuraLog.details(
-                    "side" to landingSide,
-                    "best" to best,
-                    "spots" to ranked.size,
-                    "tiers" to tiers.groupingBy { it }.eachCount().toSortedMap(),
-                    "facing" to fmt(facing.toMinecraft()),
-                ),
-            )
         }
         return ranked
     }
@@ -3000,7 +2248,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         for (dx in -radius..radius) {
             for (dz in -radius..radius) {
-                for (dy in -radius - EYE_DEPTH..radius) {
+                for (dy in -radius - 2..radius) {
                     val position = center.offset(dx, dy, dz)
                     val feet = terrain.feet(position) ?: continue
                     if (requireSupport && !terrain.isSupported(feet)) {
@@ -3032,10 +2280,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private const val MIN_STAND = 0.9
     /** Reach without line of sight up to 1.15.2; also the scale the probe spacing is built from. */
     private const val BLIND_REACH = 3.0
-    private const val EYE_DEPTH = 2
     /** Reach with line of sight up to 1.15.2, and the flat budget of the versions that dropped the rule. */
     private const val LEGACY_SIGHTED_REACH = 6.0
-    private const val FLAT_REACH = 6.0
 
     /** Goals tried for a direct route; the nearest ones first, so a blocked direction does not blind the rest. */
     private const val MAX_DIRECT_GOALS = 6
@@ -3043,14 +2289,11 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     /** Cap on the candidate list: the search takes it whole, and a long list only costs planning time. */
     private const val MAX_GOALS = 16
 
-    /** Heights above the higher endpoint tried when the straight line is blocked. */
     /** Highest climb tried above the taller endpoint, one block at a time. */
     private const val MAX_LIFT = 16
 
     /** A straight line is only used when the goal is not higher than this; above it the climb is explicit. */
     private const val MAX_STRAIGHT_RISE = 1.5
-
-    /** Height gains tried after stepping aside: a side step alone often clears what the line above the head does not. */
 
     /** Sideways steps tried before climbing: eight directions at three distances. */
     private val SIDE_OFFSETS: List<Pair<Double, Double>> = buildList {
@@ -3069,21 +2312,10 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     /** Goals the lateral shapes are tried against; the straight shape covers all of them. */
     private const val LATERAL_GOALS = 3
 
-    /** Shortest leg worth splitting a search into, and how many candidates a relay is picked from. */
-    private const val SEGMENT_MIN_LENGTH = 16.0
-    private const val SEGMENT_TRIES = 5
-
-    /** A failed leg is retried with the relay brought closer by this factor, at most this often. */
-    private const val LEG_BACKOFF = 0.6
-    private const val MAX_LEG_ATTEMPTS = 3
-
     /** Cosine beyond which a spot counts as in front of or behind the target. */
     private const val SIDE_DOT = 0.5
 
     /** Probe chain of the spray: how far ahead and behind it reaches, and how densely it covers the path. */
-    private const val PROBE_TICKS = 2.0
-    private const val PROBE_BACK = 2.0
-    private const val SPRAY_COVERAGE = 0.9
 
 
 
@@ -3095,14 +2327,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val PROBE_OUTLINE = Color4b(120, 200, 255, 160)
     private val PROBE_SPOT_FILL = Color4b(93, 202, 165, 60)
     private val PROBE_SPOT_OUTLINE = Color4b(93, 202, 165, 200)
-
-    /** HUD colours, opaque ARGB. */
-    private const val HUD_TEXT = -1
-    private const val HUD_DIM = -5592406
-    private const val HUD_WARN = -22016
-
-    /** How often the buffered log is pushed to disk. */
-    private const val LOG_FLUSH_TICKS = 20
 
     /** How long a return search or a return leg may run before the fallback takes over. */
     private const val RETURN_SEARCH_TIMEOUT_MS = 5_000L
@@ -3119,14 +2343,11 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     /** Step length the search's own route is rebuilt with, so a compacted corner cannot become a long line. */
     private const val AGENT_STEP = 2.0
-    private const val AGENT_STEP_MAX = 3.0
 
     /** Position samples kept per target, and the distances a retreat point is looked for at. */
-    private const val MAX_TRACK = 12
     private val RETREAT_DISTANCES = doubleArrayOf(8.0, 10.0, 12.0, 16.0)
     private const val RETREAT_DIRECTIONS = 8
     private const val RETREAT_SCAN = 8
-    private const val RETREAT_SCAN_Y = 2
 
     /** Below this distance the server never left, so there is nothing to bring back. */
     private const val RETURN_HOME_GAP = 1.0
@@ -3147,28 +2368,15 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     /** Prediction tuning, same numbers as the module this grew out of. */
     private const val MIN_PREDICT_VELOCITY_SQ = 1.0E-4
-    private const val SPEED_WINDOW = 3
     /** Hurts recorded between two ticks; more than this cannot be a confirmation of anything useful. */
     private const val MAX_PENDING_HURTS = 8
 
-    private const val MAX_SAMPLES = 8
-    private const val TURN_DAMP = 0.9
     private const val SHARP_TURN = 0.35
-    private const val MAX_TURN = 0.7
     private const val MIN_LEAD = 1.0
 
     /** The measured flight is a rolling average, so one slow route cannot swing the aim. */
     private const val FLIGHT_EMA_KEEP = 0.6
     private const val FLIGHT_EMA_TAKE = 0.4
-    /** Spacing of the legality samples along a route, and how many offending steps are spelled out. */
-    private const val CHECK_SAMPLE = 0.5
-    private const val ROUTE_ILLEGAL_LOGS = 3
-
-    /** A rise smaller than this, on a descending route, is `appendDrop`'s bounce rather than a climb. */
-    private const val BOUNCE_RISE = 0.25
-
-    /** Steps spelled out per dispatch before the log switches to a summary line. */
-    private const val MAX_STEP_LOGS = 40
 
     /** Sample spacing of the planning check, how often a route may be bent, and how far a detour goes. */
     private const val ILLEGAL_SAMPLE = 0.25
@@ -3184,10 +2392,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     /** Ticks in ATTACK without a swing before the engagement gives up. */
     private const val ATTACK_PATIENCE = 40
-    private const val TARGET_MOVEMENT_MARGIN = 0.4
     private const val ROUTE_DETOUR = 2.0
-    private const val MAX_WAIT = 10
-    private const val MAX_RETRIES = 2
     private const val FAIL_REST_TICKS = 10
     private const val SETBACK_REST_TICKS = 20
     private const val UNREACHABLE_TICKS = 40
