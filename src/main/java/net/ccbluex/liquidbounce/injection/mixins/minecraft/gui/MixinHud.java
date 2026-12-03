@@ -25,7 +25,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.OverlayMessageEvent;
-import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent;
 import net.ccbluex.liquidbounce.event.events.PerspectiveEvent;
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleSwordBlock;
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleReach;
@@ -82,13 +81,10 @@ public abstract class MixinHud {
     protected abstract void extractSlot(GuiGraphicsExtractor context, int x, int y, DeltaTracker tickCounter, Player player, ItemStack stack, int seed);
 
     /**
-     * Hook render hud event at the top layer
+     * Draws the hotbar of a HUD component, above what the overlay render event drew in Gui.
      */
     @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
     private void hookRenderEventStart(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
-        EventManager.INSTANCE.callEvent(new OverlayRenderEvent(context, tickCounter.getGameTimeDeltaPartialTick(false)));
-
-        // Draw after overlay event
         var component = HudComponentManager.getComponentWithTweak(HudComponentTweak.TWEAK_HOTBAR);
         if (component != null && component.getRunning() &&
                 minecraft.gameMode.getPlayerMode() != GameType.SPECTATOR) {

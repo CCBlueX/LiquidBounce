@@ -20,6 +20,8 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.gui;
 
 import net.ccbluex.liquidbounce.LiquidBounce;
 import net.ccbluex.liquidbounce.additions.ScreenAddition;
+import net.ccbluex.liquidbounce.event.EventManager;
+import net.ccbluex.liquidbounce.event.events.ScreenRenderEvent;
 import net.ccbluex.liquidbounce.features.misc.SelfDestruct;
 import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.features.FeatureSilentScreen;
 import net.ccbluex.liquidbounce.features.module.modules.render.DoRender;
@@ -91,9 +93,18 @@ public abstract class MixinScreen implements ScreenAddition {
     }
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"), cancellable = true)
-    private void cancelRenderByChestStealer(CallbackInfo ci) {
+    private void cancelRenderByChestStealer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (LiquidBounce.INSTANCE.isInitialized() && FeatureSilentScreen.INSTANCE.getShouldHide()) {
+            hookScreenRender(graphics, mouseX, mouseY, delta, ci);
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
+    private void hookScreenRender(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (minecraft.gui.screen() == (Object) this && minecraft.gui.overlay() == null) {
+            var partialTicks = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            EventManager.INSTANCE.callEvent(new ScreenRenderEvent(graphics, partialTicks));
         }
     }
 

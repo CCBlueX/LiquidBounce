@@ -28,6 +28,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinGameRendererAccessor;
 import net.ccbluex.liquidbounce.render.engine.BlurEffectRenderer;
 import net.ccbluex.liquidbounce.render.gui.GuiCircleLutAtlas;
 import net.minecraft.client.Minecraft;
@@ -72,7 +73,7 @@ public abstract class MixinGuiRenderer {
     )
     private RenderTarget injectBlurRenderTarget(GameRenderer instance, Operation<RenderTarget> original) {
         BlurEffectRenderer blurEffectRenderer = BlurEffectRenderer.INSTANCE;
-        if (blurEffectRenderer.shouldDrawBlur()) {
+        if (isGameGui() && blurEffectRenderer.shouldDrawBlur()) {
             blurEffectRenderer.setDrawingHudFramebuffer(true);
             return blurEffectRenderer.getOverlayRenderTargetHolder().initAndGet();
         }
@@ -102,9 +103,17 @@ public abstract class MixinGuiRenderer {
         method = "draw", at = @At("RETURN")
     )
     private void afterRenderBlurOverlay(CallbackInfo ci) {
+        if (!isGameGui()) {
+            return;
+        }
         GuiCircleLutAtlas.INSTANCE.resetForNextDraw();
         BlurEffectRenderer.INSTANCE.blitBlurOverlay();
         executeInvertingDraws();
+    }
+
+    @Unique
+    private boolean isGameGui() {
+        return (Object) this == ((MixinGameRendererAccessor) Minecraft.getInstance().gameRenderer).getGuiRenderer();
     }
 
     @Unique

@@ -19,12 +19,13 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.ccbluex.liquidbounce.LiquidBounce;
 import net.ccbluex.liquidbounce.event.EventManager;
+import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent;
 import net.ccbluex.liquidbounce.event.events.ScreenEvent;
-import net.ccbluex.liquidbounce.event.events.ScreenRenderEvent;
 import net.ccbluex.liquidbounce.features.module.modules.movement.inventorymove.ModuleInventoryMove;
 import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.features.FeatureSilentScreen;
 import net.ccbluex.liquidbounce.utils.client.error.ErrorScreen;
@@ -33,11 +34,14 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -51,6 +55,13 @@ public abstract class MixinGui {
 
     @Shadow
     public abstract void setScreen(@Nullable Screen screen);
+
+    @Shadow
+    @Final
+    private Hud hud;
+
+    @Shadow
+    private @Nullable Screen screen;
 
     /**
      * Fixes recursive screen opening,
@@ -113,15 +124,13 @@ public abstract class MixinGui {
             !FeatureSilentScreen.INSTANCE.getShouldHide() || FeatureSilentScreen.INSTANCE.getUnlockCursor();
     }
 
-    /**
-     * Hook screen render event
-     */
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
-        shift = At.Shift.AFTER))
-    public void hookScreenRender(DeltaTracker deltaTracker, boolean shouldRenderLevel, boolean resourcesLoaded,
-        CallbackInfo ci, @Local(name = "graphics") GuiGraphicsExtractor graphics) {
-        EventManager.INSTANCE.callEvent(new ScreenRenderEvent(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
+    @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "NEW", target = "net/minecraft/client/gui/GuiGraphicsExtractor"))
+    private GuiGraphicsExtractor hookOverlayRender(GuiGraphicsExtractor graphics,
+        @Local(argsOnly = true) DeltaTracker deltaTracker, @Local(argsOnly = true, ordinal = 0) boolean shouldRenderLevel) {
+        if (shouldRenderLevel && !hud.isHidden() && !(screen instanceof LevelLoadingScreen)) {
+            EventManager.INSTANCE.callEvent(new OverlayRenderEvent(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
+        }
+        return graphics;
     }
 
     @WrapWithCondition(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V"))
