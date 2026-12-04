@@ -196,3 +196,65 @@ class RegistryMutableListValue<T : MutableList<E>, E>(
         VALUE_TYPE_TO_REGISTRY_NAME[innerValueType] ?: error("Unsupported registry type: $innerValueType")
 
 }
+
+class GroupedRegistryListValue<T : MutableCollection<GroupOrElement<G, E>>, G : ElementGroup, E : Any>(
+    name: String,
+    value: T,
+    @Exclude @ProtocolExclude private val innerValueType: ValueType,
+    @Exclude @ProtocolExclude private val innerType: Class<E>,
+    groups: Collection<G>,
+) : Value<T>(
+    name,
+    defaultValue = value,
+    valueType = if (value is MutableList<*>) ValueType.REGISTRY_MUTABLE_LIST else ValueType.REGISTRY_LIST,
+) {
+
+    @Exclude
+    val registry: String =
+        VALUE_TYPE_TO_REGISTRY_NAME[innerValueType] ?: error("Unsupported registry type: $innerValueType")
+
+    @Exclude
+    val groups = groups.map(::Choice)
+
+    @Exclude @ProtocolExclude
+    private val groupByKey = groups.associateBy { it.key }
+
+    override fun deserializeFrom(gson: Gson, element: JsonElement) {
+        val strings = if (element is JsonArray) element.asList() else listOf(element)
+
+        replace(strings.mapNotNull { json -> parse(json.asString) { gson.fromJson(json, innerType) } })
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun setByString(string: String) {
+        val deserializer = requireNotNull(innerValueType.deserializer) {
+            "Cannot deserialize values of type $innerValueType yet."
+        }
+
+        replace(string.split(',').map { token ->
+            requireNotNull(parse(token) { deserializer.deserializeThrowing(token) as E }) { "Unknown group '$token'" }
+        })
+    }
+
+    private inline fun parse(string: String, element: () -> E?): GroupOrElement<G, E>? =
+        if (string.startsWith('#')) {
+            groupByKey[string]?.let { GroupOrElement.Group(it) }
+        } else {
+            element()?.let { GroupOrElement.Element(it) }
+        }
+
+    private fun replace(entries: List<GroupOrElement<G, E>>) {
+        val current = inner
+        current.clear()
+        current.addAll(entries)
+
+        set(current) { }
+    }
+
+    class Choice(group: ElementGroup) {
+        val value = group.key
+        val name = group.tag
+        val icon = group.icon
+    }
+
+}

@@ -50,7 +50,6 @@ export type ModuleSetting =
     | ListSetting
     | RegistryListSetting
     | ItemListSetting
-    | RegistryMutableListSetting
     | ConfigurableSetting
     | TogglableSetting
     | ColorSetting
@@ -167,10 +166,7 @@ export interface ListSetting extends Setting<string[]> {
 
 export interface RegistryListSetting extends ListSetting {
     registry: string;
-}
-
-export interface RegistryMutableListSetting extends Setting<string[]> {
-    registry: string;
+    groups?: { value: string, name: string, icon: string }[];
 }
 
 export interface ItemListSetting extends ListSetting {
@@ -181,6 +177,8 @@ export interface NamedItem {
     name: string;
     value: string;
     icon: string | undefined;
+    group?: boolean;
+    members?: NamedItem[];
 }
 
 export interface ConfigurableSetting extends Setting<ModuleSetting[]> {
@@ -516,6 +514,11 @@ export interface ClientUser {
 export interface RegistryItem {
     name: string;
     icon: string | undefined;
+}
+
+export interface RegistryRelation {
+    relation: "group" | "parent";
+    relative: string;
 }
 
 export interface Range {
