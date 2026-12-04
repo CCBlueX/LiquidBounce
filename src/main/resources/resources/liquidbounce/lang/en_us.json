@@ -772,6 +772,7 @@
   "liquidbounce.module.rotations.description": "Allows you to see server-sided rotations.",
   "liquidbounce.module.safeWalk.description": "Prevents you from falling down block (as if you were sneaking).",
   "liquidbounce.module.scaffold.description": "Automatically places blocks beneath your feet allowing you to walk across gaps.",
+  "liquidbounce.module.scaffold.messages.andromeda.noCeiling": "Andromeda needs a block right above your head to start. Stand under one, then walk. Without it only the floor is built.",
   "liquidbounce.module.scaffold.messages.hypixelTower.stationaryWarning": "This tower only works only when standing still.",
   "liquidbounce.module.scaffold.messages.hypixelTower.wrongProtocolVersion": "Please use 1.8.x as protocol for this tower to work.",
   "liquidbounce.module.scaffold.messages.telly.slowAim": "Telly needs an aim that turns around in the first ticks of a jump (Human, or Constant at 45 or faster). With this aim it bridges like Backward.",

@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.considerInventory
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingAndromeda
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBackward
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingForward
@@ -49,10 +50,8 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAccelerationFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAutoBlockFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldBlinkFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldCeilingFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldClutchFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldHeadHitterFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldJumpStrafe
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldSpeedLimiterFeature
@@ -138,6 +137,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             ScaffoldBridgingGodBridge,
             ScaffoldBridgingBreezily,
             ScaffoldBridgingTelly,
+            ScaffoldBridgingAndromeda,
         )
     }.apply(::tagBy)
 
@@ -200,8 +200,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         tree(ScaffoldMovementPrediction)
         tree(ScaffoldDownFeature)
         tree(ScaffoldStabilizeMovementFeature)
-        tree(ScaffoldCeilingFeature)
-        tree(ScaffoldHeadHitterFeature)
     }
 
     private val sameYMode by enumChoice("SameY", SameYMode.OFF)
@@ -405,6 +403,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val optimalLine = this.currentOptimalLine
 
         val prediction = ScaffoldBridgingTelly.placementPos { pos, margin -> aimFrom(pos, margin, bestStack) }
+            ?: ScaffoldBridgingAndromeda.placementPos
             ?: ScaffoldMovementPrediction.getPredictedPlacementPos(optimalLine)
         val predictedPos = prediction ?: player.position()
         // Check if the player is probably going to sneak at the predicted position
@@ -800,7 +799,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         isTowering || wasTowering -> towerMode.activeMode.getTargetedPosition(blockPos)
         ScaffoldDownFeature.running && ScaffoldDownFeature.shouldGoDown ->
             blockPos.offset(0, -2, 0)
-        ScaffoldCeilingFeature.running && ScaffoldCeilingFeature.canConstructCeiling() ->
+        ScaffoldBridgingAndromeda.isBuildingCeiling ->
             blockPos.offset(0, 3, 0)
         player.input.keyPresses.jump && (!DirectionalInput(mc.options).isMoving || player.horizontalCollision) ->
             blockPos.offset(0, -1, 0)

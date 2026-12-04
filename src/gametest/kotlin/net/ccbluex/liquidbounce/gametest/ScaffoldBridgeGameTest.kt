@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.gametest
 import net.ccbluex.gametest.harness.ClientGameTest
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.gui.MixinChatComponentAccessor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
@@ -131,6 +132,12 @@ private object ScaffoldBridge {
         val holding = mapOf("AutoBlock/Always" to "true")
         add(Run("Backward", "Constant", Course.STRAIGHT, holding))
         add(Run("Backward", "Constant", Course.TOWER, holding))
+
+        for (aim in listOf("Constant", "Human")) {
+            add(Run("Andromeda", aim, Course.STRAIGHT, hasCeiling = true))
+            add(Run("Andromeda", aim, Course.DIAGONAL, hasCeiling = true))
+        }
+        add(Run("Andromeda", "Constant", Course.STRAIGHT))
     }
 
     private class Run(
@@ -140,6 +147,7 @@ private object ScaffoldBridge {
         val settings: Map<String, String> = emptyMap(),
         val modules: List<String> = emptyList(),
         val isSprinting: Boolean = true,
+        val hasCeiling: Boolean = false,
     ) {
         var placed = 0
         var firstTick = -1
@@ -152,6 +160,9 @@ private object ScaffoldBridge {
         var turned = 0.0
         var sent: Rotation? = null
         var isSecondAttempt = false
+        var floor = 0
+        var ceiling = 0
+        var wasWarned = false
 
         val blocksPerSecond
             get() = if (lastTick > firstTick) {
@@ -163,16 +174,25 @@ private object ScaffoldBridge {
         val degreesPerBlock
             get() = turned / maxOf(placed, 1)
 
+        val isBuilt
+            get() = when {
+                bridging != "Andromeda" -> true
+                hasCeiling -> !wasWarned && minOf(floor, ceiling) >= placed / 3
+                else -> wasWarned && ceiling == 0
+            }
+
         val name
             get() = (listOf(bridging, aim) + settings.map { "${it.key}=${it.value}" }).joinToString(" ")
 
-        fun again() = Run(bridging, aim, course, settings, modules, isSprinting).also { it.isSecondAttempt = true }
+        fun again() = Run(bridging, aim, course, settings, modules, isSprinting, hasCeiling)
+            .also { it.isSecondAttempt = true }
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
             "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps, %.1f degrees a block".format(
                 blocksPerSecond, degreesPerBlock
             ) + settings.entries.joinToString("") { ", ${it.key}=${it.value}" } +
             (if (modules.isEmpty()) "" else ", with other modules") + (if (isSprinting) "" else ", no sprint key") +
+            (if (bridging == "Andromeda") ", floor $floor, ceiling $ceiling, warned $wasWarned" else "") +
             (if (isSecondAttempt) ", second attempt" else "") + (fellAt?.let { ", fell at $it" } ?: "")
     }
 
@@ -214,6 +234,8 @@ private object ScaffoldBridge {
         check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
         val repeated = runs.filter { it.isSecondAttempt }
         check(repeated.size <= 2) { "Scaffold fell on the first attempt:\n" + repeated.joinToString("\n") }
+        val unbuilt = runs.filterNot { it.isBuilt }
+        check(unbuilt.isEmpty()) { "Andromeda missed its floor, ceiling or hint:\n" + unbuilt.joinToString("\n") }
 
         val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
         val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
@@ -244,6 +266,9 @@ private object ScaffoldBridge {
         world.server.runCommand("give @p minecraft:stone $STACK")
         world.server.runCommand("fill -2 ${BRIDGE_Y - 1} -2 40 ${BRIDGE_Y + 15} 40 air")
         world.server.runCommand("setblock 0 ${BRIDGE_Y - 1} 0 minecraft:stone")
+        if (run.hasCeiling) {
+            world.server.runCommand("setblock 0 ${BRIDGE_Y + 2} 0 minecraft:stone")
+        }
         world.server.runCommand("tp @p ${course.x} $BRIDGE_Y ${course.z} ${course.yaw} 0")
         context.waitFor({ client ->
             val player = checkNotNull(client.player)
@@ -253,6 +278,7 @@ private object ScaffoldBridge {
         context.waitTicks(SETTLE_TICKS)
 
         context.onClient { client ->
+            client.gui.hud.chat.clearMessages(false)
             ModuleScaffold.set("Bridging", run.bridging)
             ModuleScaffold.set("Rotations/Aim", run.aim)
             (DEFAULTS + run.settings).forEach { (path, value) -> ModuleScaffold.set(path, value) }
@@ -271,6 +297,7 @@ private object ScaffoldBridge {
                     break
                 }
             }
+            context.onClient { client -> survey(client, run) }
         } finally {
             context.onClient { client ->
                 client.options.keyUp.isDown = false
@@ -281,6 +308,17 @@ private object ScaffoldBridge {
             }
             context.waitTicks(SETTLE_TICKS)
         }
+    }
+
+    private fun survey(client: Minecraft, run: Run) {
+        val level = checkNotNull(client.level)
+        val hint = ModuleScaffold.message("andromeda.noCeiling").string
+        run.wasWarned = (client.gui.hud.chat as MixinChatComponentAccessor).allMessages
+            .any { hint in it.content().string }
+        run.floor = BlockPos.betweenClosed(-2, BRIDGE_Y - 1, -2, 40, BRIDGE_Y - 1, 40)
+            .count { !level.getBlockState(it).isAir }
+        run.ceiling = BlockPos.betweenClosed(-2, BRIDGE_Y + 2, -2, 40, BRIDGE_Y + 2, 40)
+            .count { !level.getBlockState(it).isAir }
     }
 
     private fun sample(client: Minecraft, run: Run, tick: Int): Boolean {

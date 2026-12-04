@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.getTargetedPosition
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.isValidCrosshairTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingAndromeda
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBackward
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingForward
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
@@ -305,7 +306,8 @@ private fun heldLookPos(predictedPos: Vec3, line: Line?): Vec3 {
 
 private fun searchedOffsets() = when {
     ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
-    ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.isPlacingInAir -> BlockPosOffsets.DOWN.offsets
+    ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.isPlacingInAir ||
+        ScaffoldBridgingAndromeda.isBuildingCeiling -> BlockPosOffsets.DOWN.offsets
     else -> BlockPosOffsets.NORMAL.offsets
 }
 
