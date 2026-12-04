@@ -1669,7 +1669,8 @@ public final class net/ccbluex/liquidbounce/utils/aiming/features/MovementCorrec
 }
 
 public final class net/ccbluex/liquidbounce/utils/aiming/projectiles/ProjectileSurface : net/ccbluex/liquidbounce/utils/aiming/data/Surface {
-	public fun <init> (Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
+	public fun <init> (Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;Lnet/ccbluex/agent/simulation/PositionExtrapolation;)V
+	public synthetic fun <init> (Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;Lnet/ccbluex/agent/simulation/PositionExtrapolation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
 	public fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
 }

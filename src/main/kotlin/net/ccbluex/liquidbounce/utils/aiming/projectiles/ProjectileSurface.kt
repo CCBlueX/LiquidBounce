@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.projectiles
 
+import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
@@ -35,14 +36,18 @@ class ProjectileSurface private constructor(
     box: AABB,
     private val projectile: TrajectoryDescriptor,
     private val entity: Entity?,
+    private val motion: PositionExtrapolation?,
 ) : Surface(box, throughWalls = true) {
 
-    constructor(entity: Entity, projectile: TrajectoryDescriptor) : this(entity.boundingBox, projectile, entity)
+    constructor(
+        entity: Entity,
+        projectile: TrajectoryDescriptor,
+        motion: PositionExtrapolation = PlayerSimulationCache.extrapolate(entity),
+    ) : this(entity.boundingBox, projectile, entity, motion)
 
-    constructor(box: AABB, projectile: TrajectoryDescriptor) : this(box, projectile, null)
+    constructor(box: AABB, projectile: TrajectoryDescriptor) : this(box, projectile, null, null)
 
     private val start = entity?.position()
-    private val motion = entity?.let(PlayerSimulationCache::extrapolate)
 
     override fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         val flight = TrajectoryInfoRenderer.getHypotheticalTrajectory(
