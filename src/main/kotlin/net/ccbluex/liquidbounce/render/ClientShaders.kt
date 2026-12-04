@@ -66,6 +66,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         @JvmField
         val ScreenQuad = "screenquad"("shaders/screenquad.vert")
 
+        @JvmField
+        val Torus = "torus"("shaders/torus/torus.vsh")
+
     }
 
     object Fragment : ClientShaders(ShaderType.FRAGMENT) {
@@ -123,6 +126,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
 
         @JvmField
         val HeartSDF = "heart_sdf"("shaders/heart/heart.fsh")
+
+        @JvmField
+        val Torus = "torus"("shaders/torus/torus.fsh")
 
         @JvmField
         val EffectRows = "effect/rows"("shaders/effect/field_rows.frag")

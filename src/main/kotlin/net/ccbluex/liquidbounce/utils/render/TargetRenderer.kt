@@ -43,6 +43,7 @@ import net.ccbluex.liquidbounce.render.drawCustomMesh
 import net.ccbluex.liquidbounce.render.drawGradientCircle
 import net.ccbluex.liquidbounce.render.drawSquareTexture
 import net.ccbluex.liquidbounce.render.drawTexQuad
+import net.ccbluex.liquidbounce.render.drawTorus
 import net.ccbluex.liquidbounce.render.drawTriangle
 import net.ccbluex.liquidbounce.render.engine.font.HorizontalAnchor
 import net.ccbluex.liquidbounce.render.engine.font.VerticalAnchor
@@ -100,6 +101,7 @@ class TargetRenderer(
             TargetRenderAppearance.World.GlowingCircle(owner, it),
             TargetRenderAppearance.World.Ghost(it),
             TargetRenderAppearance.World.Hearts(it),
+            TargetRenderAppearance.World.Torus(owner, it),
             TargetRenderAppearance.Gui.Text(owner, it),
             TargetRenderAppearance.Gui.Arrow(it),
         )
@@ -586,6 +588,33 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
                     return wrappedAngleDiff < minAngleDistance &&
                         abs(heightFactor - other.heightFactor) < minHeightDistance
+                }
+            }
+        }
+
+        class Torus(owner: ToggleableValueGroup, override val parent: ModeValueGroup<*>) : World("Torus") {
+
+            private val radius by float("Radius", 0.8f, 0.2f..2f)
+            private val thickness by float("Thickness", 0.07f, 0.01f..0.5f)
+            private val color by color("Color", Color4b.LIQUID_BOUNCE)
+            private val reflectivity by float("Reflectivity", 0.85f, 0f..1f)
+
+            private val heightMode = modes(owner, "HeightMode", 4) {
+                arrayOf(
+                    HeightMode.Feet(it),
+                    HeightMode.Top(it),
+                    HeightMode.Relative(it),
+                    HeightMode.Health(it),
+                    HeightMode.Animated(it),
+                )
+            }
+
+            override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
+                val height = heightMode.activeMode.getHeight(entity, partialTicks)
+                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+
+                withPositionRelativeToCamera(pos) {
+                    drawTorus(radius, thickness, color, reflectivity)
                 }
             }
         }

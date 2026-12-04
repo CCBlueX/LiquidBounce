@@ -18,18 +18,27 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.render.hitfx
 
+import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
+import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.render.drawTorus
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.render.renderEnvironment
+import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.minecraft.SharedConstants
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
 
 object ModuleHitFX : ClientModule("HitFX", ModuleCategories.RENDER) {
 
@@ -55,6 +64,52 @@ object ModuleHitFX : ClientModule("HitFX", ModuleCategories.RENDER) {
         get() = selfSoundSet.randomOrNull()?.sounds?.randomOrNull()
 
     private val selfSoundSet by multiEnumChoice("SelfSound", HitFXRegistry.BOYKISSER)
+
+    private object Shockwave : ToggleableValueGroup(this, "Shockwave", false) {
+        private val lifetime by int("Lifetime", 400, 100..2000, "ms")
+        private val size by float("Size", 1.5f, 0.2f..5f)
+        private val color by color("Color", Color4b.LIQUID_BOUNCE)
+
+        private class Wave(val pos: Vec3, val rotation: Quaternionf, val spawnTime: Long)
+
+        private val waves = ArrayList<Wave>()
+
+        @Suppress("unused")
+        private val attackHandler = handler<AttackEntityEvent> { event ->
+            val box = event.entity.boundingBox
+            val eye = player.eyePosition
+            val reach = player.lookAngle.scale(eye.distanceTo(box.center) * 2.0)
+            val pos = box.clip(eye, eye.add(reach)).orElseGet { box.clip(eye, box.center).orElse(box.center) }
+            val facing = eye.subtract(pos).normalize().toVector3f()
+
+            val rotation = Quaternionf().rotationTo(0f, 1f, 0f, facing.x, facing.y, facing.z)
+            waves += Wave(pos, rotation, world.gameTime)
+        }
+
+        @Suppress("unused")
+        private val renderHandler = handler<WorldRenderEvent> { event ->
+            fun Wave.progress() = ((world.gameTime - spawnTime) + event.partialTicks) *
+                SharedConstants.MILLIS_PER_TICK / lifetime
+
+            waves.removeIf { it.progress() !in 0f..1f }
+
+            event.renderEnvironment {
+                for (wave in waves) {
+                    val progress = wave.progress()
+                    val spread = 1f - (1f - progress) * (1f - progress)
+
+                    withPositionRelativeToCamera(wave.pos) {
+                        poseStack.rotate(wave.rotation)
+                        drawTorus(size * spread, size * 0.15f * (1f - progress), color, 0.85f)
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        tree(Shockwave)
+    }
 
     private var lastTargetId: Int? = null
 
