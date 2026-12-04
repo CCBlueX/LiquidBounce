@@ -26,7 +26,7 @@
     "client": [
       {
         "adapter": "kotlin",
-        "value": "net.ccbluex.liquidbounce.LiquidBounceKt::enableInRunningGame"
+        "value": "net.ccbluex.liquidbounce.LiquidBounceKt::initInRunningGame"
       }
     ]
   },

@@ -18,13 +18,17 @@
  */
 package net.ccbluex.liquidbounce
 
+import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
 import net.ccbluex.modloader.api.LoadedMod
 import net.ccbluex.modloader.api.RuntimeMod
 
 class ClientMod : RuntimeMod {
 
-    override fun load(mod: LoadedMod) = LiquidBounce.enable()
+    override fun load(mod: LoadedMod) = LiquidBounce.init()
 
-    override fun unload() = LiquidBounce.disable()
+    override fun unload() {
+        EventManager.callEvent(ClientShutdownEvent)
+    }
 
 }

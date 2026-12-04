@@ -52,7 +52,6 @@ import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
 import net.ccbluex.liquidbounce.event.events.ClientStartEvent
 import net.ccbluex.liquidbounce.event.events.ScreenEvent
-import net.ccbluex.liquidbounce.event.events.SessionEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.features.addon.AddonInstaller
@@ -111,6 +110,7 @@ import net.ccbluex.liquidbounce.utils.inventory.EnderChestInventoryTracker
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.io.readText
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_STATE
 import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
@@ -232,7 +232,7 @@ object LiquidBounce : EventListener {
      * The thread should be the main render thread.
      */
     @OptIn(InternalCoroutinesApi::class)
-    internal fun initializeClient(
+    internal fun enable(
         workerDispatcher: CoroutineDispatcher,
         renderThreadDispatcher: CoroutineDispatcher,
     ): CompletableFuture<Void?> = initialization ?: CoroutineScope(
@@ -254,7 +254,7 @@ object LiquidBounce : EventListener {
         prepareGuiStage(renderThreadDispatcher)
 
         // Register shutdown hook in case [ClientShutdownEvent] is not called
-        Runtime.getRuntime().addShutdownHook(Thread(::shutdownClient))
+        Runtime.getRuntime().addShutdownHook(Thread(::disable))
 
         // Check for AMD Vega iGPU
         if (HAS_AMD_VEGA_APU) {
@@ -504,118 +504,123 @@ object LiquidBounce : EventListener {
         logger.info("Fonts: [ ${FontManager.fontFaces.keys.joinToString()} ]")
     }
 
-    /**
-     * Shuts down the client. This will save all configurations and stop all running tasks.
-     */
-    internal fun shutdownClient() {
-        initialization?.cancel(true)
-        if (!isInitialized) {
-            return
-        }
-        isInitialized = false
-        logger.info("Shutting down client...")
-
-        // Unregister all event listener and stop all running tasks
-        ChunkScanner.stopThread()
-        if (RenderSystem.isOnRenderThread()) {
-            FontManager.closeGlyphManager()
-        }
-        EventManager.unregisterAll()
-
-        AddonManager.notifyStopping()
-
-        // Save all configurations
-        ConfigSystem.storeAll()
-
-        // Shutdown browser
-        BrowserBackendManager.stop()
-
-        // Shutdown HTTP server
-        runBlocking {
-            ClientInteropServer.stop()
-        }
-    }
-
     private var hasLaunched = false
 
-    private var enableFailure: Throwable? = null
+    private var launchFailure: Throwable? = null
 
     fun init() {
         if (hasLaunched) {
+            launchFailure?.let { throw it }
             return
         }
         hasLaunched = true
-        runCatching {
-            logger.info("Launching $CLIENT_NAME v$clientVersion by $CLIENT_AUTHOR")
-            // Print client information
-            logger.info("Client Version: $clientVersion ($clientCommit)")
-            logger.info("Client Branch: $clientBranch")
-            logger.info("Operating System: ${System.getProperty("os.name")} (${System.getProperty("os.version")})")
-            logger.info("Java Version: ${System.getProperty("java.version")}")
-            logger.info("Screen Resolution: ${mc.window.screenWidth}x${mc.window.screenHeight}")
-            logger.info("Refresh Rate: ${mc.window.activeVideoMode?.refreshRate} Hz")
-
-            // Initialize event manager
-            EventManager
-
-            // Minecraft Agent's blocks and items, from the frozen registries
-            defineGameTypes()
-
-            // Register resource reloader
-            val resourceManager = mc.resourceManager
-            if (resourceManager is ReloadableResourceManager) {
-                resourceManager.registerReloadListener(ClientResourceReloader)
-                resourceManager.registerReloadListener(ThemeManager.reloader)
-            } else {
-                logger.warn("Failed to register resource reloader!")
-
-                // Run resource reloader directly as fallback
-                initializeClient(
-                    workerDispatcher = Dispatchers.Default,
-                    renderThreadDispatcher = Dispatchers.Main,
-                ).thenCompose {
-                    ThemeManager.reloader.reload()
-                }
-            }
-
-            if (FabricLoader.getInstance().isModLoaded("hotwire")) {
-                HotwireCompatibility.storeConfigsBeforeOff()
-            }
-        }.onFailure {
-            ErrorHandler.fatal(it, additionalMessage = "Client start")
-        }
-    }
-
-    fun enable() {
-        if (hasStartedLate) {
-            enableFailure?.let { throw it }
-            return
-        }
-        hasStartedLate = true
+        hasStartedLate = mc.isGameLoadFinished
         try {
-            mc.options.guiScale()
-            mc.resizeGui()
-            EventManager.callEvent(SessionEvent(mc.user))
-            EventManager.callEvent(ClientStartEvent)
-            val initialization = initializeClient(Dispatchers.Default, Dispatchers.Minecraft.immediate)
-            initialization.getNow(null)
-            initialization.thenRunAsync({
-                if (isInitialized) {
-                    mc.reloadResourcePacks()
-                }
-            }, mc)
+            runCatching(::register).onFailure {
+                ErrorHandler.fatal(it, additionalMessage = "Client start")
+            }
+            if (hasStartedLate) {
+                mc.resizeGui()
+                val initialization = enable(Dispatchers.Default, Dispatchers.Minecraft.immediate)
+                initialization.getNow(null)
+                initialization.thenRunAsync({
+                    if (isInitialized) {
+                        mc.reloadResourcePacks()
+                    }
+                }, mc)
+            }
         } catch (e: Throwable) {
-            enableFailure = e
-            runCatching(::disable).onFailure(e::addSuppressed)
+            launchFailure = e
+            runCatching { EventManager.callEvent(ClientShutdownEvent) }.onFailure(e::addSuppressed)
             throw e
         }
     }
 
-    fun disable() {
-        ErrorScreen.dismiss()
-        EventManager.callEvent(ClientShutdownEvent)
-        shutdownClient()
+    private fun register() {
+        logger.info("Launching $CLIENT_NAME v$clientVersion by $CLIENT_AUTHOR")
+        // Print client information
+        logger.info("Client Version: $clientVersion ($clientCommit)")
+        logger.info("Client Branch: $clientBranch")
+        logger.info("Operating System: ${System.getProperty("os.name")} (${System.getProperty("os.version")})")
+        logger.info("Java Version: ${System.getProperty("java.version")}")
+        logger.info("Screen Resolution: ${mc.window.screenWidth}x${mc.window.screenHeight}")
+        logger.info("Refresh Rate: ${mc.window.activeVideoMode?.refreshRate} Hz")
 
+        // Initialize event manager
+        EventManager
+
+        // Minecraft Agent's blocks and items, from the frozen registries
+        defineGameTypes()
+
+        // Register resource reloader
+        val resourceManager = mc.resourceManager
+        if (resourceManager is ReloadableResourceManager) {
+            resourceManager.registerReloadListener(ClientResourceReloader)
+            resourceManager.registerReloadListener(ThemeManager.reloader)
+        } else {
+            logger.warn("Failed to register resource reloader!")
+
+            // Run resource reloader directly as fallback
+            enable(
+                workerDispatcher = Dispatchers.Default,
+                renderThreadDispatcher = Dispatchers.Main,
+            ).thenCompose {
+                ThemeManager.reloader.reload()
+            }
+        }
+
+        if (FabricLoader.getInstance().isModLoaded("hotwire")) {
+            HotwireCompatibility.storeConfigsBeforeOff()
+        }
+    }
+
+    private var isDisabled = false
+
+    /**
+     * Shuts down the client. This will save all configurations and stop all running tasks.
+     */
+    fun disable() {
+        if (isDisabled) {
+            return
+        }
+        isDisabled = true
+        initialization?.cancel(true)
+        val keepsRunning = mc.isRunning && RenderSystem.isOnRenderThread()
+        if (keepsRunning) {
+            ErrorScreen.dismiss()
+        }
+
+        if (isInitialized) {
+            isInitialized = false
+            logger.info("Shutting down client...")
+
+            // Unregister all event listener and stop all running tasks
+            ChunkScanner.stopThread()
+            if (RenderSystem.isOnRenderThread()) {
+                FontManager.closeGlyphManager()
+            }
+            EventManager.unregisterAll()
+
+            AddonManager.notifyStopping()
+
+            // Save all configurations
+            ConfigSystem.storeAll()
+
+            // Shutdown browser
+            BrowserBackendManager.stop()
+
+            // Shutdown HTTP server
+            runBlocking {
+                ClientInteropServer.stop()
+            }
+        }
+
+        if (keepsRunning) {
+            leaveGame()
+        }
+    }
+
+    private fun leaveGame() {
         SelfDestruct.isDestructed = true
         val classLoader = javaClass.classLoader
         if (mc.gui.overlay()?.javaClass?.classLoader == classLoader) {
@@ -684,7 +689,7 @@ object LiquidBounce : EventListener {
                 .thenCompose {
                     val prepareDispatcher = prepareExecutor.asCoroutineDispatcher()
                     val applyDispatcher = applyExecutor.asCoroutineDispatcher()
-                    initializeClient(
+                    enable(
                         workerDispatcher = prepareDispatcher,
                         renderThreadDispatcher = applyDispatcher,
                     )
@@ -698,14 +703,14 @@ object LiquidBounce : EventListener {
      * Should be executed to stop the client.
      */
     @Suppress("unused")
-    private val shutdownHandler = handler<ClientShutdownEvent> {
-        shutdownClient()
+    private val shutdownHandler = handler<ClientShutdownEvent>(priority = READ_FINAL_STATE) {
+        disable()
     }
 
 }
 
-fun enableInRunningGame() {
+fun initInRunningGame() {
     if (mc.isGameLoadFinished) {
-        LiquidBounce.enable()
+        LiquidBounce.init()
     }
 }
