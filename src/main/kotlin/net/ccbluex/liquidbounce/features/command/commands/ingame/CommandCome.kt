@@ -35,11 +35,6 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
-/**
- * Come Command
- *
- * Walks to the player's current FreeCam position with [ModuleAutoWalk].
- */
 object CommandCome : CommandRegistrar {
 
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
@@ -50,17 +45,13 @@ object CommandCome : CommandRegistrar {
                     throw CommandException(t("notInFreeCam"))
                 }
 
-                ModuleAutoWalk.goTo(resolveTarget(ModuleFreeCam.PositionState.pos))
+                ModuleAutoWalk.goTo(walkTarget(ModuleFreeCam.PositionState.pos))
                 1
             }
         }
     }
 
-    /**
-     * Where to walk to for a camera at [cameraPos]: the top of what it looks down at, water in the way included, or
-     * the position itself when the player gets there flying anyway.
-     */
-    internal fun resolveTarget(cameraPos: Vec3): Vec3 {
+    internal fun walkTarget(cameraPos: Vec3): Vec3 {
         if (player.abilities.flying || ModuleFly.running || player.isFallFlying) {
             return cameraPos
         }
@@ -79,7 +70,6 @@ object CommandCome : CommandRegistrar {
             return cameraPos
         }
 
-        // The feet rest on top of what is in the way, or float in the water there
         val feet = hit.blockPos.above()
         return when {
             Terrain.live(level).isStandable(feet.toAgent()) -> Vec3.atBottomCenterOf(feet)

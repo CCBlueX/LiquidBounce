@@ -26,15 +26,10 @@ import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCome
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
-/**
- * What `.come` walks to for a FreeCam camera: the top of what it looks down at, water in the way included, and the
- * camera itself where the player flies or there is nothing below to walk onto.
- */
 class CommandComeGameTest : SingleplayerGameTest(TestWorld.VOID, {
     run("gamemode survival $playerName")
 
     val y = origin.y
-    // A water pocket and a leaf block beside the stone platform the player starts on
     setBlock(BlockPos(2, y - 2, 0), "minecraft:stone")
     setBlock(BlockPos(2, y - 1, 0), "minecraft:water")
     setBlock(BlockPos(0, y, 1), "minecraft:oak_leaves")
@@ -50,12 +45,11 @@ class CommandComeGameTest : SingleplayerGameTest(TestWorld.VOID, {
     checkTarget("above the leaves", Vec3(0.5, y + 10.0, 1.5), Vec3(0.5, y + 1.0, 1.5))
     checkTarget("above the void", Vec3(20.5, y + 10.0, 20.5), Vec3(20.5, y + 10.0, 20.5))
 
-    // Flying there is no walk at all
     val flying = client { mc ->
         val player = checkNotNull(mc.player)
         player.abilities.flying = true
         try {
-            CommandCome.resolveTarget(Vec3(0.5, y + 10.0, 0.5))
+            CommandCome.walkTarget(Vec3(0.5, y + 10.0, 0.5))
         } finally {
             player.abilities.flying = false
         }
@@ -64,6 +58,6 @@ class CommandComeGameTest : SingleplayerGameTest(TestWorld.VOID, {
 })
 
 private fun GameTestScope.checkTarget(what: String, cameraPos: Vec3, expected: Vec3) {
-    val target = client { CommandCome.resolveTarget(cameraPos) }
+    val target = client { CommandCome.walkTarget(cameraPos) }
     check(target == expected) { "$what: came to $target instead of $expected" }
 }
