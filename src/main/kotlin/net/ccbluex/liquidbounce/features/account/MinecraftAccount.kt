@@ -25,9 +25,12 @@ import com.mojang.authlib.minecraft.SessionService
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService
 import com.mojang.authlib.services.MinecraftServicesEnvironment
 import com.mojang.util.UndashedUuid
+import net.ccbluex.liquidbounce.api.core.HttpException
 import net.ccbluex.liquidbounce.config.gson.util.boolean
 import net.ccbluex.liquidbounce.config.gson.util.obj
 import net.ccbluex.liquidbounce.config.gson.util.string
+import net.lenni0451.commons.httpclient.exceptions.HttpRequestException
+import net.raphimc.minecraftauth.msa.exception.MsaRequestException
 import java.net.Proxy
 import java.util.Optional
 import java.util.UUID
@@ -73,6 +76,12 @@ sealed class MinecraftAccount(val service: AccountService) {
 
     val bans = hashMapOf<String, Ban>()
 
+    internal var isRejected: Boolean = false
+        private set
+
+    open val isInvalid: Boolean
+        get() = isRejected
+
     /** Allows providers using legacy session endpoints to keep Mojang discovery for other services. */
     internal open fun createMinecraftSessionService(service: MinecraftServicesDiscoveryService): SessionService =
         service.createMinecraftSessionService()
@@ -90,25 +99,50 @@ sealed class MinecraftAccount(val service: AccountService) {
      * authentication service that resolves other players' profiles while it is active.
      */
     fun login(): Pair<SessionWithService, MinecraftServicesDiscoveryService> {
-        if (profile == null) {
+        val session = try {
+            createSession()
+        } catch (e: Exception) {
+            recordLoginFailure(e)
+            throw e
+        }
+        isRejected = false
+        return session to mojangAuthentication
+    }
+
+    internal fun recordLoginFailure(error: Exception) {
+        val rejected = when (service) {
+            AccountService.MICROSOFT -> error is MsaRequestException &&
+                error.response.statusCode in 400..401 && error.error == "invalid_grant"
+            AccountService.SESSION -> error is HttpRequestException && error.response.statusCode == 401
+            AccountService.THEALTENING -> error is HttpException && error.code == 401
+            AccountService.CRACKED -> false
+        }
+        if (rejected) {
+            isRejected = true
+        }
+    }
+
+    private fun createSession(): SessionWithService {
+        if (profile == null || (isRejected && this is SessionAccount)) {
             refresh()
         }
 
         val profile = checkNotNull(profile) { "Account '$username' has not been refreshed" }
-        val session = SessionWithService(
+        return SessionWithService(
             profile.name, profile.id, acquireAccessToken(),
             Optional.empty(),
             Optional.of(clientIdentifier),
             service,
         )
-
-        return session to mojangAuthentication
     }
 
     fun toJson(): JsonObject = JsonObject().apply {
         toRawJson(this)
         addProperty("type", service.serialName)
         addProperty("favorite", favorite)
+        if (isRejected) {
+            addProperty("invalid", true)
+        }
         add("bans", JsonObject().apply {
             bans.forEach { (serverName, ban) -> add(serverName, ban.toJson()) }
         })
@@ -170,6 +204,7 @@ sealed class MinecraftAccount(val service: AccountService) {
             }
 
             account.favorite = json.boolean("favorite") == true
+            account.isRejected = account.service.canJoinOnline && json.boolean("invalid") == true
 
             return account
         }

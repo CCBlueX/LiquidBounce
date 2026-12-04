@@ -36,7 +36,6 @@ import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.with
 import net.minecraft.client.multiplayer.ProfileKeyPairManager
-import java.net.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -68,17 +67,27 @@ object AccountManager : Config("Accounts"), EventListener {
             return
         }
 
-        val account = accounts.getOrNull(id) ?: run {
-            EventManager.callEvent(AccountManagerLoginResultEvent(error = "Account not found!"))
-            return
+        try {
+            val account = accounts.getOrNull(id) ?: run {
+                EventManager.callEvent(AccountManagerLoginResultEvent(error = "Account not found!"))
+                return
+            }
+            loginDirectAccount(account)
+        } finally {
+            loggingIn.set(false)
         }
-        loginDirectAccount(account)
-        loggingIn.set(false)
     }
 
     fun loginDirectAccount(account: MinecraftAccount) = try {
         logger.info("Start logging in with username '${account.username}'")
-        val (session, service) = account.login()
+        val wasRejected = account.isRejected
+        val (session, service) = try {
+            account.login()
+        } finally {
+            if (account.isRejected != wasRejected && account in accounts) {
+                ConfigSystem.store(this@AccountManager)
+            }
+        }
 
         // TheAltening tokens cannot be used with Mojang's profile-key API.
         val profileKeys = if (account.service == AccountService.THEALTENING) {
