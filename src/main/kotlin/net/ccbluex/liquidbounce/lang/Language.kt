@@ -45,9 +45,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 fun translation(key: String, vararg args: Any?): MutableComponent =
     MutableComponent.create(LanguageText(key, args))
 
-/**
- * Translations are loaded on the render thread from what is bundled or cached; downloads run off it in [select].
- */
 object LanguageManager : ValueGroup("Language") {
 
     var clientLanguage by enumChoice("ClientLanguage", ClientLanguage.AUTO)
@@ -85,14 +82,10 @@ object LanguageManager : ValueGroup("Language") {
             ?.readJson<HashMap<String, String>>()
     }
 
-    // Published first, so a fix made after this release beats the bundled file.
     private val sources = CopyOnWriteArrayList(listOf(PublishedLanguages, clientTranslations))
 
     private val selection = Mutex()
 
-    /**
-     * The language [select] last made ready, which [ClientLanguageChangedEvent] announced.
-     */
     @Volatile
     private var selectedCode: String? = null
 
@@ -128,9 +121,6 @@ object LanguageManager : ValueGroup("Language") {
         return merged
     }
 
-    /**
-     * Downloads [code] when the published file changed, then announces it once it is loaded.
-     */
     private suspend fun select(code: String) = selection.withLock {
         val isUpdated = PublishedLanguages.download(code)
         if (isUpdated) {
@@ -156,9 +146,6 @@ object LanguageManager : ValueGroup("Language") {
         }
     }
 
-    /**
-     * Minecraft's language under [ClientLanguage.AUTO] also covers languages published after this release.
-     */
     private fun currentLanguageCode(): String {
         clientLanguage.code?.let { return it }
 

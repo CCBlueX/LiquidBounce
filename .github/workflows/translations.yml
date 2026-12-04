@@ -1,6 +1,5 @@
 name: Translations
 
-# Publishes the bundled languages to CCBlueX/Translations, which serves them at i18n.liquidbounce.net.
 on:
   push:
     branches:
