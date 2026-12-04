@@ -107,10 +107,9 @@ class Pursuit(private val random: RandomGenerator) {
         val errorYaw = seenYaw[delay] + goalSpeedYaw * delay * LEAD - viewYaw
         val errorPitch = seenPitch[delay] + goalSpeedPitch * delay * LEAD - viewPitch
 
-        val hold = 0.7f - 0.4f * precision
-        val toleranceYaw = max(width * hold, step / 2)
-        val tolerancePitch = max(height * 0.1f, step / 2)
         val isMoving = hypot(goalSpeedYaw, goalSpeedPitch) >= MOVING
+        val toleranceYaw = max(width * hold(isMoving), step / 2)
+        val tolerancePitch = max(height * 0.1f, step / 2)
         val isLoose = mayTrail(isReached, isMoving)
         val isHeld = isLoose && abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch
         if (isHeld && !isMoving) {
@@ -155,6 +154,8 @@ class Pursuit(private val random: RandomGenerator) {
         return isReached || isMoving && precision < 0.5f && besideFor <= BESIDE
     }
 
+    private fun hold(isMoving: Boolean) = (0.7f - 0.4f * precision) * if (isMoving) 1f else STILL
+
     private fun beyond(error: Float, tolerance: Float) =
         if (abs(error) <= tolerance) 0f else error - sign(error) * tolerance
 
@@ -179,6 +180,7 @@ class Pursuit(private val random: RandomGenerator) {
         const val JUMP = 8f
         const val MOVING = 0.3f
         const val BESIDE = 8
+        const val STILL = 0.4f
         const val PULL = 0.6f
         const val INERTIA = 0.8f
         const val THRUST = 9f
