@@ -3,9 +3,10 @@
     export let icon: string | undefined = undefined;
     export let selected = false;
     export let dimmed = false;
+    export let grayscale = false;
 </script>
 
-<button class="swatch" class:selected class:dimmed title={name} on:click on:mouseenter on:mouseleave>
+<button class="swatch" class:selected class:dimmed class:grayscale title={name} on:click on:mouseenter on:mouseleave>
     {#if icon}
         <img src={icon} alt={name} draggable="false">
     {/if}
@@ -29,6 +30,10 @@
 
     &.dimmed img {
       opacity: 0.35;
+    }
+
+    &.grayscale img {
+      filter: grayscale(1);
     }
 
     img {

@@ -9,7 +9,7 @@
     import SettingButton from "../common/SettingButton.svelte";
     import Switch from "../common/Switch.svelte";
     import Hotbar from "./Hotbar.svelte";
-    import ItemList from "./ItemList.svelte";
+    import SearchableList from "../list/SearchableList.svelte";
     import Limit from "./Limit.svelte";
 
     export let setting: ModuleSetting;
@@ -80,8 +80,8 @@
 
             {#if !slot.ignored}
                 {#key index}
-                    <ItemList values={slot.items} {choices} sortable
-                              on:change={e => setSlot(index, {...slot, items: e.detail})}/>
+                    <SearchableList items={choices} selected={slot.items} sortable
+                                    on:change={e => setSlot(index, {...slot, items: e.detail})}/>
                 {/key}
             {/if}
         </div>

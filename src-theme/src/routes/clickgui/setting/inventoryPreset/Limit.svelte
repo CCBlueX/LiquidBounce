@@ -7,7 +7,7 @@
     import ExpandArrow from "../common/ExpandArrow.svelte";
     import RemovableItem from "../common/RemovableItem.svelte";
     import ValueInput from "../common/ValueInput.svelte";
-    import ItemList from "./ItemList.svelte";
+    import SearchableList from "../list/SearchableList.svelte";
 
     export let limit: PresetLimit;
     export let choices: NamedItem[];
@@ -64,7 +64,7 @@
 
     {#if expanded}
         <div class="nested-settings">
-            <ItemList values={limit.items} {choices} on:change={e => setItems(e.detail)}/>
+            <SearchableList items={choices} selected={limit.items} on:change={e => setItems(e.detail)}/>
         </div>
     {/if}
 </div>
