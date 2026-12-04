@@ -248,10 +248,10 @@ object LiquidBounce : EventListener {
 
         // Initialize managers and features
         Client
-        initializeManagers(renderThreadDispatcher)
-        initializeFeatures()
-        initializeResources(workerDispatcher)
-        prepareGuiStage(renderThreadDispatcher)
+        loadManagers(renderThreadDispatcher)
+        registerFeatures()
+        loadResources(workerDispatcher)
+        startGui(renderThreadDispatcher)
 
         // Register shutdown hook in case [ClientShutdownEvent] is not called
         Runtime.getRuntime().addShutdownHook(Thread(::disable))
@@ -291,7 +291,7 @@ object LiquidBounce : EventListener {
     /**
      * Initializes managers for Event Listener registration.
      */
-    private suspend fun initializeManagers(
+    private suspend fun loadManagers(
         renderThreadDispatcher: CoroutineDispatcher,
     ) = withContext(renderThreadDispatcher) {
         // Config
@@ -341,7 +341,7 @@ object LiquidBounce : EventListener {
     /**
      * Initializes in-built and add-on features.
      */
-    private fun initializeFeatures() {
+    private fun registerFeatures() {
         // Register commands and modules
         CommandManager.registerInbuilt()
         ModuleManager.registerInbuilt()
@@ -355,7 +355,7 @@ object LiquidBounce : EventListener {
      * such as translations, cosmetics, player heads, configs and so on,
      * which do not rely on the main thread.
      */
-    private suspend fun initializeResources(
+    private suspend fun loadResources(
         dispatcher: CoroutineDispatcher,
     ) = withContext(dispatcher) {
         logger.info("Initializing API...")
@@ -431,7 +431,7 @@ object LiquidBounce : EventListener {
      * Prepares the GUI stage of the client.
      * This will load [ThemeManager], as well as the [BrowserBackendManager] and [ClientInteropServer].
      */
-    private suspend fun prepareGuiStage(
+    private suspend fun startGui(
         dispatcher: CoroutineDispatcher
     ) = withContext(dispatcher) {
         RenderSystem.assertOnRenderThread()
@@ -504,16 +504,16 @@ object LiquidBounce : EventListener {
         logger.info("Fonts: [ ${FontManager.fontFaces.keys.joinToString()} ]")
     }
 
-    private var hasLaunched = false
+    private var hasInit = false
 
-    private var launchFailure: Throwable? = null
+    private var initFailure: Throwable? = null
 
     fun init() {
-        if (hasLaunched) {
-            launchFailure?.let { throw it }
+        if (hasInit) {
+            initFailure?.let { throw it }
             return
         }
-        hasLaunched = true
+        hasInit = true
         hasStartedLate = mc.isGameLoadFinished
         try {
             runCatching(::register).onFailure {
@@ -530,7 +530,7 @@ object LiquidBounce : EventListener {
                 }, mc)
             }
         } catch (e: Throwable) {
-            launchFailure = e
+            initFailure = e
             runCatching { EventManager.callEvent(ClientShutdownEvent) }.onFailure(e::addSuppressed)
             throw e
         }
