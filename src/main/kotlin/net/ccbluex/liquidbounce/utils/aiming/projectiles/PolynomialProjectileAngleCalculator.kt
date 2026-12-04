@@ -30,41 +30,58 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.atan
 import kotlin.math.sqrt
 
+internal const val PROJECTILE_SPAWN_Y_OFFSET = -0.10000000149011612
+
 /**
- * Solves this problem by approximating the trajectory as a second degree polynomial. This approximation is good for
- * ~20 ticks.
- *
- * Currently only used as backup
+ * Solves this problem by approximating the trajectory as a second degree polynomial (no air drag).
+ * This approximation is accurate for short flight times (~20 ticks) and zero-drag projectiles.
  */
-object PolynomialProjectileAngleCalculator: ProjectileAngleCalculator {
+object PolynomialProjectileAngleCalculator : ProjectileAngleCalculator {
     override fun calculateAngleFor(
         projectileInfo: TrajectoryInfo,
         sourcePos: Vec3,
         targetPosFunction: PositionExtrapolation,
         targetShape: EntityDimensions
     ): Rotation? {
-        val basePos = targetPosFunction.getPositionInTicks(0.0)
-        val estimatedTicksUntilImpact = basePos.distanceTo(sourcePos) / projectileInfo.initialVelocity
+        val spawnPos = sourcePos.add(0.0, PROJECTILE_SPAWN_Y_OFFSET, 0.0)
+        val centerOffset = Vec3(0.0, targetShape.height * 0.5, 0.0)
+        val velocity = projectileInfo.initialVelocity
+        if (velocity <= 1e-6) {
+            return null
+        }
 
-        val diff: Vec3 = targetPosFunction.getPositionInTicks(estimatedTicksUntilImpact).subtract(sourcePos)
+        // Refine estimated flight time iteratively for moving targets
+        var estimatedTicks = targetPosFunction.getPositionInTicks(0.0)
+            .add(centerOffset)
+            .distanceTo(spawnPos) / velocity
+
+        repeat(2) {
+            val predictedTarget = targetPosFunction.getPositionInTicks(estimatedTicks).add(centerOffset)
+            estimatedTicks = predictedTarget.distanceTo(spawnPos) / velocity
+        }
+
+        val diff = targetPosFunction.getPositionInTicks(estimatedTicks).add(centerOffset).subtract(spawnPos)
+        val gravity = projectileInfo.gravity
+        if (gravity <= 1e-9) {
+            return Rotation.lookingAt(diff, Vec3.ZERO)
+        }
 
         val horizontalDistance = diff.horizontalDistance()
-        val pearlInfo = TrajectoryInfo.GENERIC
-
-        val velocity = pearlInfo.initialVelocity
-        val gravity = pearlInfo.gravity
+        if (horizontalDistance < 1e-4) {
+            return Rotation(0.0f, if (diff.y >= 0.0) -90.0f else 90.0f)
+        }
 
         val velocity2 = velocity * velocity
         val velocity4 = velocity2 * velocity2
         val y = diff.y
 
-        val sqrt = velocity4 - gravity * (gravity * horizontalDistance * horizontalDistance + 2 * y * velocity2)
-
-        if (sqrt < 0) {
+        val discriminant =
+            velocity4 - gravity * (gravity * horizontalDistance * horizontalDistance + 2.0 * y * velocity2)
+        if (discriminant < 0.0) {
             return null
         }
 
-        val pitchRad = atan((velocity2 - sqrt(sqrt)) / (gravity * horizontalDistance))
+        val pitchRad = atan((velocity2 - sqrt(discriminant)) / (gravity * horizontalDistance))
         return Rotation(
             diff.yaw,
             Mth.wrapDegrees(-pitchRad.toDegrees().toFloat())

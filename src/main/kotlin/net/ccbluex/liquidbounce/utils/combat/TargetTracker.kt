@@ -225,11 +225,13 @@ enum class TargetPriority(override val tag: String) : Tagged, Comparator<LivingE
     },
 
     /**
-     * Closest to your crosshair first
+     * Closest to your crosshair first (breaking ties by closest distance so front targets win over back targets)
      */
     DIRECTION("Direction") {
-        override fun compare(o1: LivingEntity, o2: LivingEntity): Int =
-            RotationUtil.crosshairCosToEntity(o2) compareTo RotationUtil.crosshairCosToEntity(o1)
+        override fun compare(o1: LivingEntity, o2: LivingEntity): Int {
+            val cosComparison = RotationUtil.crosshairCosToEntity(o2) compareTo RotationUtil.crosshairCosToEntity(o1)
+            return if (cosComparison != 0) cosComparison else DISTANCE.compare(o1, o2)
+        }
     },
 
     /**

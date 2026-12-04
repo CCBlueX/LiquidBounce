@@ -19,12 +19,30 @@
         configureFlags = (o.configureFlags or [ ]) ++ [ "--without-harfbuzz" ];
       });
 
-      jcef_src = pkgs.fetchFromGitHub {
+      jcef_upstream = pkgs.fetchFromGitHub {
         owner = "CCBlueX";
         repo = "java-cef";
-        rev = "aa20e50dbfb858ea50d3cf405b8202462dd10d96";
-        hash = "sha256-gLDiARy35KixTnS/G8U5NQvm2hjz4yl+O6dgnWNrGMY=";
+        rev = "5f76004a4e7c63342e958c5727587af4bbb62f64";
+        hash = "sha256-rimlfNiXhdzsspfc6IZP4QE7SpPKtEydY5GPNCx1rO0=";
       };
+      # Upstream's default.nix lags behind its own sources: stale hash for the prebuilt CEF binary, and the native
+      # build now also needs pkg-config and glib.
+      jcef_src = pkgs.runCommand "java-cef-src" { } ''
+        cp -r ${jcef_upstream} $out
+        chmod -R +w $out
+        substituteInPlace $out/default.nix \
+          --replace-fail "sha256-8qZCfpYPgAABhLQXvW7ZIcFxU29EiHllB9n+YH2AGXw=" \
+                         "sha256-aMxPi3b2o+3Uxt/+6AGv7CfliXc81/1XVlS2XdlfFYU="
+        substituteInPlace $out/default.nix \
+          --replace-fail "    cmake
+" "    cmake
+    pkg-config
+" \
+          --replace-fail "    boost
+" "    boost
+    glib
+"
+      '';
       jcef = pkgs.callPackage jcef_src { };
       libs = with pkgs; [
         alsa-lib
@@ -48,6 +66,7 @@
         libdrm
         libXext
         libXfixes
+        libXi
         libgbm
         libpulseaudio
         libxcb
@@ -70,6 +89,7 @@
         stdenv.cc.cc.lib
     
         temurin-bin-25
+        vulkan-loader
         wayland
       ];
       # Must come BEFORE the JDK on the library path so the JDK's libfontmanager
@@ -82,7 +102,15 @@
         packages = [ freetype ] ++ libs;
         buildInputs = libs;
 
-        LD_LIBRARY_PATH = "${freetype}/lib:${libraryPath}";
+        # /run/opengl-driver/lib holds the host GPU driver (EGL/GLX/Vulkan ICD).
+        LD_LIBRARY_PATH = "${freetype}/lib:${libraryPath}:/run/opengl-driver/lib";
+        # Minecraft 26.3 creates its OpenGL windows through SDL. On Wayland, SDL (and LWJGL, which prefers EGL there)
+        # use NVIDIA's EGL, whose display turns invalid right after the first context is created
+        # (EGL_BAD_DISPLAY on the next window), so run through XWayland with GLX instead.
+        SDL_VIDEODRIVER = "x11";
+        JAVA_TOOL_OPTIONS = "-Dorg.lwjgl.opengl.contextAPI=native";
+        # The browser's accelerated paint forces EGL on X11, which cannot create a window surface here.
+        LB_BROWSER_DISABLE_ACCELERATION = "true";
         PROVIDED_JCEF_PATH = "${jcef}";
       };
     };

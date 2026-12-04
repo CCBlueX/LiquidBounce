@@ -21,19 +21,23 @@ package net.ccbluex.liquidbounce.utils.aiming.projectiles
 
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.box
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
-import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
-import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
 import net.minecraft.world.entity.EntityDimensions
-import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
+
+private const val POLYNOMIAL_FALLBACK_DISTANCE = 1.0
+private const val POLYNOMIAL_VERIFY_MAX_TICKS = 100
 
 /**
  * Uses the best available implementation of [ProjectileAngleCalculator]
  */
-object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
+object SituationalProjectileAngleCalculator : ProjectileAngleCalculator {
+
+    private fun usePolynomial(projectileInfo: TrajectoryInfo, sourcePos: Vec3, basePos: Vec3): Boolean {
+        return abs(projectileInfo.drag - 1.0) < 1e-6 || basePos.closerThan(sourcePos, POLYNOMIAL_FALLBACK_DISTANCE)
+    }
+
     override fun calculateAngleFor(
         projectileInfo: TrajectoryInfo,
         sourcePos: Vec3,
@@ -42,72 +46,49 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
     ): Rotation? {
         val basePos = targetPosFunction.getPositionInTicks(0.0)
 
-        val actualImplementation = when {
-            // Our flagship implementation is unstable at low distances...
-            basePos.closerThan(sourcePos, 5.0) -> PolynomialProjectileAngleCalculator
-            else -> CydhranianProjectileAngleCalculator
+        val actualImplementation = if (usePolynomial(projectileInfo, sourcePos, basePos)) {
+            PolynomialProjectileAngleCalculator
+        } else {
+            CydhranianProjectileAngleCalculator
         }
 
         return actualImplementation.calculateAngleFor(projectileInfo, sourcePos, targetPosFunction, targetShape)
     }
 
     object VerifyHitResult : ProjectileAngleCalculator {
-        private fun resolveTrajectoryType(projectileInfo: TrajectoryInfo): TrajectoryType {
-            return when {
-                projectileInfo == TrajectoryInfo.POTION -> TrajectoryType.POTION
-                projectileInfo == TrajectoryInfo.EXP_BOTTLE -> TrajectoryType.EXP_BOTTLE
-                projectileInfo == TrajectoryInfo.FISHING_ROD -> TrajectoryType.FISHING_BOBBER
-                projectileInfo == TrajectoryInfo.TRIDENT -> TrajectoryType.TRIDENT
-                projectileInfo == TrajectoryInfo.FIREWORK_ROCKET -> TrajectoryType.FIREWORK_ROCKET
-                projectileInfo == TrajectoryInfo.GENERIC -> TrajectoryType.SNOWBALL
-                projectileInfo.hitboxRadius == TrajectoryInfo.BOW_FULL_PULL.hitboxRadius
-                    && projectileInfo.gravity == TrajectoryInfo.BOW_FULL_PULL.gravity
-                    && projectileInfo.drag == TrajectoryInfo.BOW_FULL_PULL.drag
-                    && projectileInfo.dragInWater == TrajectoryInfo.BOW_FULL_PULL.dragInWater
-                    && projectileInfo.copiesPlayerVelocity == TrajectoryInfo.BOW_FULL_PULL.copiesPlayerVelocity -> {
-                    TrajectoryType.ARROW
-                }
-
-                projectileInfo.gravity == 0.0 && projectileInfo.hitboxRadius >= 1.0 -> {
-                    if (projectileInfo.copiesPlayerVelocity) {
-                        TrajectoryType.FIREBALL
-                    } else {
-                        TrajectoryType.WIND_CHARGE
-                    }
-                }
-
-                else -> TrajectoryType.ARROW
-            }
-        }
-
         override fun calculateAngleFor(
             projectileInfo: TrajectoryInfo,
             sourcePos: Vec3,
             targetPosFunction: PositionExtrapolation,
             targetShape: EntityDimensions
         ): Rotation? {
-            val rotation = SituationalProjectileAngleCalculator
-                .calculateAngleFor(projectileInfo, sourcePos, targetPosFunction, targetShape) ?: return null
-
-            val renderer = TrajectoryInfoRenderer.getHypotheticalTrajectory(
-                simulationOwner = player,
-                trajectoryInfo = projectileInfo,
-                rotation = rotation,
-                trajectoryType = resolveTrajectoryType(projectileInfo),
-            )
-
-            val result = renderer.runSimulation(300)
-            val hit = result.hitResult ?: return null
-
-            val baseTargetPos = targetPosFunction.getPositionInTicks(0.0)
-            val targetBox = targetShape.makeBoundingBox(baseTargetPos)
-
-            return if (hit is EntityHitResult && hit.entity.box.intersects(targetBox)) {
-                rotation
-            } else {
-                null
+            val basePos = targetPosFunction.getPositionInTicks(0.0)
+            if (!usePolynomial(projectileInfo, sourcePos, basePos)) {
+                return CydhranianProjectileAngleCalculator.calculateVerifiedAngleFor(
+                    projectileInfo = projectileInfo,
+                    sourcePos = sourcePos,
+                    targetPosFunction = targetPosFunction,
+                    targetShape = targetShape,
+                )
             }
-        }
 
+            val rotation = PolynomialProjectileAngleCalculator.calculateAngleFor(
+                projectileInfo,
+                sourcePos,
+                targetPosFunction,
+                targetShape,
+            ) ?: return null
+
+            val spawnPos = sourcePos.add(0.0, PROJECTILE_SPAWN_Y_OFFSET, 0.0)
+            val clear = CydhranianProjectileAngleCalculator.verifyCurvedTrajectory(
+                trajectoryInfo = projectileInfo,
+                spawnPos = spawnPos,
+                rotation = rotation,
+                targetPosFunction = targetPosFunction,
+                targetShape = targetShape,
+                maxTicks = POLYNOMIAL_VERIFY_MAX_TICKS,
+            )
+            return if (clear) rotation else null
+        }
     }
 }
