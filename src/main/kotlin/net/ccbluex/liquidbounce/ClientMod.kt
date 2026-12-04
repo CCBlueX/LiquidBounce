@@ -16,21 +16,19 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.injection.mixins.minecraft.registry;
+package net.ccbluex.liquidbounce
 
-import net.ccbluex.liquidbounce.features.creativetab.CustomCreativeModeTabs;
-import net.minecraft.core.registries.BuiltInRegistries;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
+import net.ccbluex.modloader.api.LoadedMod
+import net.ccbluex.modloader.api.RuntimeMod
 
-@Mixin(BuiltInRegistries.class)
-public abstract class MixinBuiltInRegistries {
+class ClientMod : RuntimeMod {
 
-    @Inject(method = "bootStrap", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/registries/BuiltInRegistries;freeze()V"))
-    private static void injectInitializeTabs(CallbackInfo ci) {
-        CustomCreativeModeTabs.INSTANCE.init();
+    override fun load(mod: LoadedMod) = LiquidBounce.init()
+
+    override fun unload() {
+        EventManager.callEvent(ClientShutdownEvent)
     }
 
 }
