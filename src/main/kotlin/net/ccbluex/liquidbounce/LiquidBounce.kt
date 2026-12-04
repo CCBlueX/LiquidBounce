@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.future.future
 import kotlinx.coroutines.internal.isMissing
 import kotlinx.coroutines.launch
@@ -34,8 +35,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ccbluex.agent.v26_3.defineGameTypes
 import net.ccbluex.liquidbounce.api.core.ApiConfig
+import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.core.httpException
 import net.ccbluex.liquidbounce.api.core.ioScope
+import net.ccbluex.liquidbounce.api.core.renderScope
 import net.ccbluex.liquidbounce.api.models.auth.ClientAccount
 import net.ccbluex.liquidbounce.api.services.auth.isInvalidGrant
 import net.ccbluex.liquidbounce.api.services.client.ClientUpdate
@@ -49,6 +52,7 @@ import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
 import net.ccbluex.liquidbounce.event.events.ClientStartEvent
 import net.ccbluex.liquidbounce.event.events.ScreenEvent
+import net.ccbluex.liquidbounce.event.events.SessionEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.features.addon.AddonInstaller
@@ -64,6 +68,7 @@ import net.ccbluex.liquidbounce.features.marketplace.SubscribedItem
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.ConfigTracker
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.MarketplaceConfigs
 import net.ccbluex.liquidbounce.features.misc.FriendManager
+import net.ccbluex.liquidbounce.features.misc.SelfDestruct
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.spoofer.SpooferManager
@@ -83,6 +88,7 @@ import net.ccbluex.liquidbounce.render.atlas.ItemImageAtlas
 import net.ccbluex.liquidbounce.render.engine.BlurEffectRenderer
 import net.ccbluex.liquidbounce.render.gui.ItemStackListRenderer
 import net.ccbluex.liquidbounce.render.gui.indicator.IndicatorRenderer
+import net.ccbluex.liquidbounce.render.splash.Splash
 import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.block.ChunkScanner
@@ -94,6 +100,7 @@ import net.ccbluex.liquidbounce.utils.client.ServerObserver
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.clientIdentifier
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
+import net.ccbluex.liquidbounce.utils.client.error.ErrorScreen
 import net.ccbluex.liquidbounce.utils.client.hotwire.HotwireCompatibility
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -104,10 +111,12 @@ import net.ccbluex.liquidbounce.utils.inventory.EnderChestInventoryTracker
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.io.readText
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
+import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
 import net.fabricmc.loader.api.FabricLoader
+import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.minecraft.server.packs.resources.ReloadableResourceManager
@@ -126,6 +135,7 @@ import net.minecraft.util.Unit as MinecraftUnit
  *
  * @author kawaiinekololis (@team CCBlueX)
  */
+@Suppress("TooManyFunctions")
 object LiquidBounce : EventListener {
 
     /**
@@ -528,13 +538,11 @@ object LiquidBounce : EventListener {
 
     private var hasLaunched = false
 
-    /**
-     * Should be executed to start the client.
-     */
-    @Suppress("unused")
-    private val startHandler = handler<ClientStartEvent> {
+    private var enableFailure: Throwable? = null
+
+    fun init() {
         if (hasLaunched) {
-            return@handler
+            return
         }
         hasLaunched = true
         runCatching {
@@ -576,6 +584,65 @@ object LiquidBounce : EventListener {
         }.onFailure {
             ErrorHandler.fatal(it, additionalMessage = "Client start")
         }
+    }
+
+    fun enable() {
+        if (hasStartedLate) {
+            enableFailure?.let { throw it }
+            return
+        }
+        hasStartedLate = true
+        try {
+            mc.options.guiScale()
+            mc.resizeGui()
+            EventManager.callEvent(SessionEvent(mc.user))
+            EventManager.callEvent(ClientStartEvent)
+            val initialization = initializeClient(Dispatchers.Default, Dispatchers.Minecraft.immediate)
+            initialization.getNow(null)
+            initialization.thenRunAsync({
+                if (isInitialized) {
+                    mc.reloadResourcePacks()
+                }
+            }, mc)
+        } catch (e: Throwable) {
+            enableFailure = e
+            runCatching(::disable).onFailure(e::addSuppressed)
+            throw e
+        }
+    }
+
+    fun disable() {
+        ErrorScreen.dismiss()
+        EventManager.callEvent(ClientShutdownEvent)
+        shutdownClient()
+
+        SelfDestruct.isDestructed = true
+        val classLoader = javaClass.classLoader
+        if (mc.gui.overlay()?.javaClass?.classLoader == classLoader) {
+            mc.gui.setOverlay(null)
+        }
+        SelfDestruct.restoreVanilla()
+        if (mc.gui.screen()?.javaClass?.classLoader == classLoader) {
+            mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
+        }
+        Splash.release()
+        SelfDestruct.removeTraces()
+        SelfDestruct.disableModules()
+
+        (mc.resourceManager as? ReloadableResourceManager)?.listeners?.removeIf {
+            it.javaClass.classLoader == classLoader
+        }
+        ioScope.cancel()
+        renderScope.cancel()
+        HttpClient.shutdown()
+    }
+
+    /**
+     * Should be executed to start the client.
+     */
+    @Suppress("unused")
+    private val startHandler = handler<ClientStartEvent> {
+        init()
     }
 
     @Suppress("unused")
@@ -635,4 +702,10 @@ object LiquidBounce : EventListener {
         shutdownClient()
     }
 
+}
+
+fun enableInRunningGame() {
+    if (mc.isGameLoadFinished) {
+        LiquidBounce.enable()
+    }
 }

@@ -23,8 +23,8 @@ import net.ccbluex.modloader.api.RuntimeMod
 
 class ClientMod : RuntimeMod {
 
-    override fun load(mod: LoadedMod) = LateStart.start()
+    override fun load(mod: LoadedMod) = LiquidBounce.enable()
 
-    override fun unload() = LateStart.stop()
+    override fun unload() = LiquidBounce.disable()
 
 }
