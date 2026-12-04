@@ -42,15 +42,24 @@ open class RotationsValueGroup(
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
     isTimed: Boolean = false,
     hasPoint: Boolean = false,
+    isCombat: Boolean = hasPoint,
 ) : ValueGroup("Rotations") {
 
     private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
         val human = HumanAim(it)
-        if (isTimed) {
-            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human), FlickAim(it), PacketAim(it))
-        } else {
-            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human))
-        }
+        buildList {
+            add(ConstantAim(it, hasPoint))
+            add(human)
+            if (isCombat) {
+                add(HumanAiAim(it, human))
+            }
+            if (isCombat && isTimed) {
+                add(FlickAim(it))
+            }
+            if (isTimed) {
+                add(PacketAim(it))
+            }
+        }.toTypedArray()
     }
 
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
