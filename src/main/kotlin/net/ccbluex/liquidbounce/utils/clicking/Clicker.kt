@@ -126,6 +126,9 @@ open class Clicker<T>(
 
     fun willClickAt(tick: Int = 1) = getClickAmount(tick) > 0
 
+    fun isDueAt(tick: Int) = willClickAt(tick) && itemCooldown?.isCooldownPassed(tick) != false &&
+        !(missCooldown?.get() == true && mc.missTime > tick)
+
     /**
      * Presses consumed by the tick [tick] ticks from now.
      */

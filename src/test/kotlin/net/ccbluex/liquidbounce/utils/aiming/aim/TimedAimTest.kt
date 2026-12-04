@@ -50,6 +50,8 @@ class TimedAimTest {
         assertTrue(aim.shouldTurn({ it == 4 }, 4))
         assertFalse(aim.shouldTurn({ it == 4 }, 2))
         assertTrue(aim.shouldTurn({ it == 1 }, 0))
+        assertTrue(aim.shouldTurn({ it == 1 }, 4))
+        assertFalse(aim.shouldTurn({ false }, 4))
     }
 
 }

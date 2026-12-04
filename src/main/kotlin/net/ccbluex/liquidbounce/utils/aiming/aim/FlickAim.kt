@@ -69,7 +69,7 @@ class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
         return hand.ticksFor(distance, width, flickOr(goal.kind)) - 1
     }
 
-    override fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int) = isDue(max(ticks, 1))
+    override fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int) = (0..max(ticks, 1)).any(isDue)
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean) =
         point.atViewHeight(eyes).takeUnless { isExempt(it.pos) } ?: point

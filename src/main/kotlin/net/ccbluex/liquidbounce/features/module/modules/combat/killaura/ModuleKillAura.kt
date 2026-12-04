@@ -337,7 +337,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                 entity,
                 considerInventory = !ignoreOpenInventory,
                 surface = surface,
-                isDue = clicker::willClickAt,
+                isDue = clicker::isDueAt,
             ),
             Priority.IMPORTANT_FOR_USAGE_2,
             this,
