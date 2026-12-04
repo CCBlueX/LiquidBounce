@@ -30,11 +30,11 @@ import kotlin.math.sin
 /**
  * Holds the look a god bridging player holds the mouse at: back against the movement and 45 degrees towards the middle
  * of the row, or straight back along a diagonal, steeply down. It walks over the edges. Every few blocks a step takes
- * the player past the face before the look meets it, and SafeWalk jumps there: the look places the next block from
+ * the player past the face before the look meets it, and the ledge jumps there: the look places the next block from
  * the jump and one on top of it, which the player comes down on. Along a straight row the player walks beside the
  * middle, as god bridging players do, so that the look crosses the row from as far out and as high up as a jump is.
  */
-object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", "Ledge") {
+object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", walksOverEdges = true) {
 
     /** 1 or -1: the side of straight back the look turns to, and of the row's middle the player walks on. */
     private var side = 1f

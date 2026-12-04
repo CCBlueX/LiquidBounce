@@ -20,9 +20,9 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.bridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldLedgeFeature
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
@@ -32,22 +32,23 @@ import kotlin.math.abs
 import kotlin.math.round
 
 /**
- * How the player bridges: the look scaffold holds, if any, and how an edge stops the player, [safeWalk] by default.
+ * How the player bridges: the look scaffold holds, if any, and whether it walks over the edges, where
+ * [ScaffoldLedgeFeature] then acts instead of SafeWalk.
  */
-sealed class ScaffoldBridging(name: String, safeWalk: String) : Mode(name) {
+sealed class ScaffoldBridging(
+    name: String,
+    aliases: List<String> = emptyList(),
+    walksOverEdges: Boolean = false,
+) : Mode(name, aliases) {
 
     final override val parent: ModeValueGroup<*>
         get() = bridging
 
-    // An edge is only sneaked at while the view lines up, and jumped at once the jump has a block to come down on
-    @Suppress("unused")
-    private val safeWalkMode = modes<Mode>(this, "SafeWalk", { modes -> modes.indexOfFirst { it.name == safeWalk } }) {
-        ModuleSafeWalk.safeWalkChoices(
-            it,
-            ModuleScaffold::shouldStopAtEdge,
-            ModuleScaffold::isLiningUp,
-            ModuleScaffold::canJumpAtEdge,
-        ) { ModuleScaffold.blockCount }
+    internal val ledge = if (walksOverEdges) tree(ScaffoldLedgeFeature(this)) else null
+
+    override fun disable() {
+        ledge?.reset()
+        super.disable()
     }
 
     /** Whether this bridging holds [look] rather than aiming at the face, even before it has one. */

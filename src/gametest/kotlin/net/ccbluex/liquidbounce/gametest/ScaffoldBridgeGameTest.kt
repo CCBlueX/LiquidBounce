@@ -61,7 +61,7 @@ private object ScaffoldBridge {
         TOWER(0.5, 0.5, -90f, jumps = true, walks = false, blocks = 8),
     }
 
-    private val RUNS = listOf("Normal", "Ninja", "GodBridge", "Breezily", "Telly").flatMap { bridging ->
+    private val RUNS = listOf("Blatant", "Ninja", "GodBridge", "Breezily", "Telly").flatMap { bridging ->
         listOf("Constant", "Human").flatMap { aim -> Course.entries.map { course -> Triple(bridging, aim, course) } }
     }
 
@@ -98,7 +98,7 @@ private object ScaffoldBridge {
             context.restoring(ModuleScaffold) {
                 RUNS.mapTo(runs) { (bridging, aim, course) -> bridge(context, world, Run(bridging, aim, course)) }
                 listOf(Course.STRAIGHT, Course.TOWER).mapTo(runs) { course ->
-                    bridge(context, world, Run("Normal", "Constant", course, isAlwaysHolding = true))
+                    bridge(context, world, Run("Blatant", "Constant", course, isAlwaysHolding = true))
                 }
             }
 

@@ -25,31 +25,24 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.getTargetedPosition
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.isValidCrosshairTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingNormal
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.block.outlineShape
 import net.ccbluex.liquidbounce.utils.block.state
-import net.ccbluex.liquidbounce.utils.block.targetfinding.AimMode
-import net.ccbluex.liquidbounce.utils.block.targetfinding.AngleYawTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockOffsetOptions
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTargetFindingOptions
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPosOffsets
-import net.ccbluex.liquidbounce.utils.block.targetfinding.CenterTargetPositionFactory
-import net.ccbluex.liquidbounce.utils.block.targetfinding.DiagonalYawTargetPositionFactory
-import net.ccbluex.liquidbounce.utils.block.targetfinding.EdgePointTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.FaceHandlingOptions
 import net.ccbluex.liquidbounce.utils.block.targetfinding.FaceTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.MidHeightTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.NearestRotationTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlayerLocationOnPlacement
-import net.ccbluex.liquidbounce.utils.block.targetfinding.RandomTargetPositionFactory
-import net.ccbluex.liquidbounce.utils.block.targetfinding.ReverseYawTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.StabilizedRotationTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.Visibility
 import net.ccbluex.liquidbounce.utils.block.targetfinding.findBestBlockPlacementTarget
@@ -104,10 +97,6 @@ internal object ScaffoldPlacement {
 
     private val bridging
         get() = ModuleScaffold.bridging.activeMode
-
-    /** How to aim at the face when the bridging holds no look. */
-    private val aimMode
-        get() = if (bridging === ScaffoldBridgingNormal) ScaffoldBridgingNormal.aimMode else AimMode.STABILIZED
 
     /** Whether the look may meet the clicked face through blocks, and the face may be turned away from the eyes. */
     private val throughWalls
@@ -199,16 +188,16 @@ internal object ScaffoldPlacement {
 
     /**
      * The look [ModuleScaffold.bridging] would rather hold than turn to a point on the face: the look it holds, or
-     * where scaffold aims already for the modes aiming nearest to it. Modes aiming at a point have none.
+     * where scaffold aims already.
      */
-    private fun recommendedLook(): Rotation? = when {
-        bridging.shouldHoldLook -> heldLook
-        aimMode == AimMode.STABILIZED || aimMode == AimMode.NEAREST_ROTATION -> {
-            val view = RotationManager.currentRotation ?: player.rotation
-            // Once the hand has settled near the aim, the view on the mouse grid is what clicks, and it may just miss
-            ModuleScaffold.aim?.takeIf { aim -> view.rotationDeltaLengthTo(aim) > RotationUtil.gcd } ?: view
+    private fun recommendedLook(): Rotation? {
+        if (bridging.shouldHoldLook) {
+            return heldLook
         }
-        else -> null
+
+        val view = RotationManager.currentRotation ?: player.rotation
+        // Once the hand has settled near the aim, the view on the mouse grid is what clicks, and it may just miss
+        return ModuleScaffold.aim?.takeIf { aim -> view.rotationDeltaLengthTo(aim) > RotationUtil.gcd } ?: view
     }
 
     /**
@@ -317,13 +306,14 @@ internal object ScaffoldPlacement {
 
         keptLook?.let { return it }
         val target = target ?: return ScaffoldBridgingTelly.waitingLook()
-        if (ModuleScaffold.visibility == Visibility.VISIBLE_AND_RAYTRACED) {
-            val raycast = traceFromPlayer(rotation = target.rotation)
-            if (raycast.type != HitResult.Type.BLOCK || raycast.blockPos != target.interactedBlockPos) {
-                return null
-            }
+        if (ModuleScaffold.aimAtSpot) {
+            return Rotation.lookingAt(Vec3.atCenterOf(target.placedBlock), player.eyePosition)
         }
-        return target.rotation
+        val isHidden = ModuleScaffold.visibility == Visibility.VISIBLE_AND_RAYTRACED &&
+            traceFromPlayer(rotation = target.rotation).let { raycast ->
+                raycast.type != HitResult.Type.BLOCK || raycast.blockPos != target.interactedBlockPos
+            }
+        return target.rotation.takeUnless { isHidden }
     }
 
     /**
@@ -333,8 +323,12 @@ internal object ScaffoldPlacement {
     val isHoldingLook
         get() = keptLook != null && bridging.shouldHoldLook
 
-    /** What a look has to meet to place [target]: the face it clicks. */
-    fun surface(target: BlockPlacementTarget) = target.surface(throughWalls)
+    /** What a look has to meet to place [target]: the face it clicks, or the spot the block goes to. */
+    fun surface(target: BlockPlacementTarget) = if (ModuleScaffold.aimAtSpot) {
+        Surface(AABB(target.placedBlock), throughWalls = true)
+    } else {
+        target.surface(throughWalls)
+    }
 
     /**
      * The hit a click with [rotation] places [target] with. Through blocks the ray never gets there, so the planned
@@ -342,24 +336,16 @@ internal object ScaffoldPlacement {
      */
     fun hitFor(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? {
         target ?: return null
-        return target.verifyClick(rotation)
-            ?: target.blockHitResult.takeIf { throughWalls && surface(target).isHitBy(player.eyePosition, rotation) }
+        return target.verifyClick(rotation) ?: target.blockHitResult.takeIf {
+            (throughWalls || ModuleScaffold.aimAtSpot) && surface(target).isHitBy(player.eyePosition, rotation)
+        }
     }
 
     private fun facePositionFactory(optimalLine: Line?): FaceTargetPositionFactory = when {
         bridging.shouldHoldLook -> NearestRotationTargetPositionFactory
         // Telly drags along the row looking back down it: on a diagonal the faces of both sides lie in that look
         bridging === ScaffoldBridgingTelly && ModuleScaffold.canPlaceInAir -> MidHeightTargetPositionFactory
-        else -> when (aimMode) {
-            AimMode.CENTER -> CenterTargetPositionFactory
-            AimMode.RANDOM -> RandomTargetPositionFactory
-            AimMode.STABILIZED -> StabilizedRotationTargetPositionFactory(optimalLine)
-            AimMode.NEAREST_ROTATION -> NearestRotationTargetPositionFactory
-            AimMode.REVERSE_YAW -> ReverseYawTargetPositionFactory
-            AimMode.DIAGONAL_YAW -> DiagonalYawTargetPositionFactory
-            AimMode.ANGLE_YAW -> AngleYawTargetPositionFactory
-            AimMode.EDGE_POINT -> EdgePointTargetPositionFactory
-        }
+        else -> StabilizedRotationTargetPositionFactory(optimalLine)
     }
 
 }

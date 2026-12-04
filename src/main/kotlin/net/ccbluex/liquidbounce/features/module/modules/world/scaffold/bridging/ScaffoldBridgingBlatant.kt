@@ -18,18 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldEagleFeature
-import net.ccbluex.liquidbounce.utils.block.targetfinding.AimMode
-
 /**
- * Aims at the face of the next block, at the point [aimMode] picks.
+ * Aims at the face of the next block, at the point on it the view has to turn the least for.
  */
-object ScaffoldBridgingNormal : ScaffoldBridging("Normal", "Sneak") {
-
-    val aimMode by enumChoice("RotationMode", AimMode.STABILIZED)
-
-    init {
-        tree(ScaffoldEagleFeature)
-    }
-
-}
+object ScaffoldBridgingBlatant : ScaffoldBridging("Blatant", listOf("Normal"))

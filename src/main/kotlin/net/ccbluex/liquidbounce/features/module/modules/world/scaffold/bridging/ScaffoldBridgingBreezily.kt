@@ -32,7 +32,7 @@ import net.minecraft.core.Direction
  * forwards over a straight bridge, it taps left and right to stay over the blocks. The taps also slow the player down
  * to where the look meets the face at every block, so no edge needs a sneak or a jump.
  */
-object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", "Ledge") {
+object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", walksOverEdges = true) {
 
     private var lastSideways = 0f
     private var lastAirTime = 0L
@@ -51,7 +51,7 @@ object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", "Ledge") {
         return Rotation(movement + 180f, if (movement % 90f == 0f) 80f else 75.6f)
     }
 
-    // Before SafeWalk's Ledge, which judges the edge by the movement going out
+    // Before the ledge, which judges the edge by the movement going out
     @Suppress("unused")
     private val handleMovementInput = handler<MovementInputEvent>(
         priority = (EventPriorityConvention.SAFETY_FEATURE + 1).toShort()

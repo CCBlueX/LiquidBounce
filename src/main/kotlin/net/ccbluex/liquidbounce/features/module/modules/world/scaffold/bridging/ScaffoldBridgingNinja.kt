@@ -26,7 +26,7 @@ import net.ccbluex.liquidbounce.utils.math.geometry.Line
  * straight back, so the player walks the row with two keys: sneaking, diagonal keys move about 40% faster than one
  * (MC-271065, kept on purpose since 25w04a).
  */
-object ScaffoldBridgingNinja : ScaffoldBridging("Ninja", "Sneak") {
+object ScaffoldBridgingNinja : ScaffoldBridging("Ninja") {
 
     override val shouldHoldLook: Boolean
         get() = true

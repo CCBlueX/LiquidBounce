@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.agent.v26_3.toAgent
+import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
@@ -36,6 +37,7 @@ import net.ccbluex.liquidbounce.event.launchSequence
 import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes.NoFallBlink
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLineSegment
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
@@ -45,10 +47,10 @@ import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.considerInventory
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBlatant
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingGodBridge
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingNinja
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingNormal
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAccelerationFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAutoBlockFeature
@@ -147,21 +149,33 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     val bridging = modes(object : EventListener {
         override fun parent() = ModuleScaffold
 
-        // Not during a catch by [ModuleClutch]: stopping at an edge without sneaking gets flagged by Grim
         override val running: Boolean
             get() = super.running && ModuleClutch.fall == null
     }, "Bridging", listOf("Technique"), { 0 }) {
         arrayOf<ScaffoldBridging>(
-            ScaffoldBridgingNormal,
+            ScaffoldBridgingBlatant,
             ScaffoldBridgingNinja,
             ScaffoldBridgingGodBridge,
             ScaffoldBridgingBreezily,
             ScaffoldBridgingTelly,
         )
     }.apply(::tagBy)
+
+    @Suppress("unused")
+    private val safeWalk = modes<Mode>(object : EventListener {
+        override fun parent() = ModuleScaffold
+
+        // Not during a catch by [ModuleClutch]: stopping at an edge without sneaking gets flagged by Grim
+        override val running: Boolean
+            get() = super.running && ModuleClutch.fall == null && bridging.activeMode.ledge == null
+    }, "SafeWalk", { modes -> modes.indexOfFirst { it.name == "Sneak" } }) {
+        ModuleSafeWalk.safeWalkChoices(it, ::shouldStopAtEdge)
+    }
     internal val visibility by enumChoice("Visibility", Visibility.VISIBLE)
+    internal val aimAtSpot by boolean("AimAtSpot", false)
 
     init {
+        tree(ScaffoldEagleFeature)
         tree(ScaffoldDownFeature)
         tree(ScaffoldStabilizeMovementFeature)
         tree(ScaffoldCeilingFeature)

@@ -51,9 +51,9 @@ import kotlin.math.sign
  * under the jump, the row it jumped off rather than one under the jump unless SameY has it build up. An aim that is not
  * instant lets go of W meanwhile, which keeps the jump short enough for the blocks it gets down. Once the jump comes
  * down on them the view turns forwards again and the next jump follows. While no block
- * [can go down in the air][ModuleScaffold.canPlaceInAir], it bridges like Normal.
+ * [can go down in the air][ModuleScaffold.canPlaceInAir], it bridges like Blatant.
  */
-object ScaffoldBridgingTelly : ScaffoldBridging("Telly", "Sneak") {
+object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
     /** Whether it tellies: the blocks go down in the air, and the view turns round twice a jump. */
     val isTellying: Boolean

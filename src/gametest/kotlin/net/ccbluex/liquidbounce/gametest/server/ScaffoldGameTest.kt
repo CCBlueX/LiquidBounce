@@ -48,7 +48,7 @@ import kotlin.math.hypot
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
     val runs = buildList {
-        for (bridging in listOf("Normal", "Ninja", "GodBridge", "Breezily")) {
+        for (bridging in listOf("Blatant", "Ninja", "GodBridge", "Breezily")) {
             COURSES.forEach { course -> add(Triple(bridging, "Human", course)) }
         }
         // Telly sprints and jumps forwards, straight or diagonal
@@ -56,13 +56,13 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
             COURSES.take(2).forEach { course -> add(Triple("Telly", "Human", course)) }
         }
         // Human leaves a held jump out at the end of the bridge: once with an edge that sneaks, once with Ledge
-        add(Triple("Normal", "Human", JUMPING))
+        add(Triple("Blatant", "Human", JUMPING))
         add(Triple("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            for (bridging in listOf("Normal", "Ninja", "GodBridge", "Breezily", "Telly")) {
+            for (bridging in listOf("Blatant", "Ninja", "GodBridge", "Breezily", "Telly")) {
                 CONSTANT_COURSES.forEach { course -> add(Triple(bridging, "Constant", course)) }
             }
-            add(Triple("Normal", "Constant", JUMPING))
+            add(Triple("Blatant", "Constant", JUMPING))
         }
     }
 

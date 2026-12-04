@@ -51,17 +51,6 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 import java.util.Comparator.comparingDouble
 
-enum class AimMode(override val tag: String) : Tagged {
-    CENTER("Center"),
-    RANDOM("Random"),
-    STABILIZED("Stabilized"),
-    NEAREST_ROTATION("NearestRotation"),
-    REVERSE_YAW("ReverseYaw"),
-    DIAGONAL_YAW("DiagonalYaw"),
-    ANGLE_YAW("AngleYaw"),
-    EDGE_POINT("EdgePoint"),
-}
-
 /**
  * Which faces a placement may click and how it has to see them.
  */
