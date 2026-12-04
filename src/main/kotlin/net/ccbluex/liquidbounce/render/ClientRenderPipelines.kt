@@ -443,6 +443,19 @@ object ClientRenderPipelines {
 
     fun heart(noDepthTest: Boolean) = if (noDepthTest) HeartNoDepthTest else Heart
 
+    @JvmField
+    val Torus = newPipeline("torus") {
+        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withVertexShader(ClientShaders.Vertex.Torus)
+        withFragmentShader(ClientShaders.Fragment.Torus)
+        withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL)
+        withBindGroupLayout {
+            withSampler("Scene")
+        }
+        withDepthStencilState(DepthStencilState.DEFAULT)
+        withCull(true)
+    }
+
     // Special
 
     @JvmField
@@ -456,6 +469,32 @@ object ClientRenderPipelines {
             withSampler("image")
         }
         withUniformBuffer(ClientUniformDefine.CHAMS)
+        withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        withDepthStencilState(optional())
+    }
+
+    val ChamsVisible = newPipeline("chams/visible_blit") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ChamsSplit)
+        withBindGroupLayout {
+            withSampler("entityColor")
+            withSampler("entityDepth")
+            withSampler("sceneDepth")
+        }
+        withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        withDepthStencilState(optional())
+    }
+
+    val ChamsHidden = newPipeline("chams/hidden_silhouette") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ChamsSplit)
+        withShaderDefine("HIDDEN", 1)
+        withBindGroupLayout {
+            withSampler("entityColor")
+            withSampler("entityDepth")
+            withSampler("sceneDepth")
+        }
+        withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
         withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
         withDepthStencilState(optional())
     }
@@ -606,6 +645,28 @@ object ClientRenderPipelines {
         }
         withUniformBuffer(ClientUniformDefine.BLEND)
         withColorTargetState(ColorTargetState.DEFAULT)
+    }
+
+    val ColorGrading = colorGrading("color_grading", hand = false)
+
+    val ColorGradingHand = colorGrading("color_grading/hand", hand = true)
+
+    private fun colorGrading(name: String, hand: Boolean) = newPipeline(name) {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ColorGrading)
+        if (hand) {
+            withShaderDefine("HAND")
+        }
+        withBindGroupLayout {
+            withSampler("InSampler")
+            if (hand) {
+                withSampler("DepthSampler")
+            }
+            withUniformBuffer(ClientUniformDefine.COLOR_GRADING)
+        }
+        withCull(false)
+        withColorTargetState(ColorTargetState.DEFAULT)
+        withDepthStencilState(optional())
     }
 
     /**
