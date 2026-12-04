@@ -110,6 +110,8 @@ object AutoConfig {
      */
     fun readAutoConfig(reader: Reader): JsonObject {
         val text = reader.use { it.readLimited() }
+        // Lunar Client ships Gson 2.11, which lacks JsonReader.setNestingLimit (Gson 2.12+),
+        // so the depth is checked by hand
         val config = publicGson.newJsonReader(Reader.of(text)).use { it.parseTree() }
         require(config.depth() <= MAX_CONFIG_DEPTH) { "The config nests deeper than $MAX_CONFIG_DEPTH levels" }
         return config.asJsonObject
