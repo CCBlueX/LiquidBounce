@@ -20,8 +20,11 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import com.google.gson.JsonParser
 import net.ccbluex.liquidbounce.config.gson.interopGson
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Limit
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.minecraft.world.item.Items
 import kotlin.test.Test
@@ -40,12 +43,11 @@ class InventoryCleanerPresetTest {
         val json = """
             {
                 "hotbar": [
-                    [{"type": "GROUP", "group": "SHIELD"}],
-                    [{"type": "SINGLE", "item": "minecraft:bow"}, {"type": "GROUP", "group": "AXE"}],
-                    [{"type": "IGNORE"}],
-                    []
+                    {"items": ["#shield"], "ignored": false},
+                    {"items": ["minecraft:bow", "#axe"], "ignored": false},
+                    {"items": [], "ignored": true}
                 ],
-                "limits": [{"count": 32, "items": [{"type": "SINGLE", "item": "minecraft:egg"}]}]
+                "limits": [{"count": 32, "items": ["minecraft:egg", "#fishing_rod"]}]
             }
         """
 
@@ -53,16 +55,25 @@ class InventoryCleanerPresetTest {
 
         assertEquals(
             listOf(
-                listOf(Entry.Group(ItemGroup.SHIELD)),
-                listOf(Entry.Single(Items.BOW), Entry.Group(ItemGroup.AXE)),
-                listOf(Entry.Ignore),
-                emptyList(),
+                Slot(listOf(Group(ItemGroup.SHIELD))),
+                Slot(listOf(Element(Items.BOW), Group(ItemGroup.AXE))),
+                Slot(ignored = true),
             ),
             preset.hotbar,
         )
-        assertEquals(32, preset.limits.single().count)
-        assertEquals(listOf(Entry.Single(Items.EGG)), preset.limits.single().items)
+        assertEquals(listOf(Limit(32, listOf(Element(Items.EGG), Group(ItemGroup.ROD)))), preset.limits)
         assertEquals(JsonParser.parseString(json), interopGson.toJsonTree(preset))
+    }
+
+    @Test
+    fun `the theme gets the item groups with the setting`() {
+        val json = interopGson.toJsonTree(InventoryCleanerPresetValue(InventoryCleanerPreset())).asJsonObject
+
+        assertEquals(
+            JsonParser.parseString("""{"value": "#weapon", "name": "Weapon", "icon": "minecraft:netherite_sword"}"""),
+            json["groups"].asJsonArray.first(),
+        )
+        assertEquals(ItemGroup.entries.size, json["groups"].asJsonArray.size())
     }
 
 }

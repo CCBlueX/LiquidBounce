@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.config.gson.adapter.IdentifierWithRegistryAdapte
 import net.ccbluex.liquidbounce.config.gson.adapter.InputBindAdapter
 import net.ccbluex.liquidbounce.config.gson.adapter.InstantAdapter
 import net.ccbluex.liquidbounce.config.gson.adapter.IntRangeAdapter
-import net.ccbluex.liquidbounce.config.gson.adapter.InventoryCleanerPresetEntryAdapter
 import net.ccbluex.liquidbounce.config.gson.adapter.LocalDateAdapter
 import net.ccbluex.liquidbounce.config.gson.adapter.LocalDateTimeAdapter
 import net.ccbluex.liquidbounce.config.gson.adapter.MinecraftAccountAdapter
@@ -61,7 +60,6 @@ import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.account.MinecraftAccount
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset
 import net.ccbluex.liquidbounce.integration.theme.Theme
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponent
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -166,7 +164,6 @@ private fun GsonBuilder.registerCommonTypeAdapters() =
         .registerTypeHierarchyAdapter(EntityType::class.java, IdentifierWithRegistryAdapter.ENTITY_TYPE)
         .registerTypeHierarchyAdapter(Item::class.javaObjectType, IdentifierWithRegistryAdapter.ITEM)
         .registerTypeAdapter(DataComponentPatch::class.java, CodecBasedAdapter.DATA_COMPONENT_PATCH)
-        .registerTypeHierarchyAdapter(InventoryCleanerPreset.Entry::class.java, InventoryCleanerPresetEntryAdapter)
         .registerTypeHierarchyAdapter(SoundEvent::class.javaObjectType, IdentifierWithRegistryAdapter.SOUND_EVENT)
         .registerTypeHierarchyAdapter(MobEffect::class.javaObjectType, IdentifierWithRegistryAdapter.STATUS_EFFECT)
         .registerTypeHierarchyAdapter(MenuType::class.java, IdentifierWithRegistryAdapter.SCREEN_HANDLER)

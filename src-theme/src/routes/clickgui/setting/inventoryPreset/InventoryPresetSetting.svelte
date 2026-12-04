@@ -1,16 +1,12 @@
 <script lang="ts">
-    import type {
-        InventoryPresetSetting,
-        ModuleSetting,
-        NamedItem,
-        PresetItem,
-        RegistryItem,
-    } from "../../../../integration/types";
+    import type {InventoryPresetSetting, ModuleSetting, NamedItem, PresetSlot} from "../../../../integration/types";
     import {createEventDispatcher, onMount} from "svelte";
     import {slide} from "svelte/transition";
     import {setItem} from "../../../../integration/persistent_storage";
-    import {getRegistryItems} from "../../../../integration/rest";
+    import {getRegistryItems, itemTextureUrl} from "../../../../integration/rest";
+    import {convertToSpacedString, spaceSeperatedNames} from "../../../../theme/theme_config";
     import ExpandArrow from "../common/ExpandArrow.svelte";
+    import SettingButton from "../common/SettingButton.svelte";
     import Switch from "../common/Switch.svelte";
     import Hotbar from "./Hotbar.svelte";
     import ItemList from "./ItemList.svelte";
@@ -24,17 +20,23 @@
 
     const dispatch = createEventDispatcher();
 
-    let groups: Record<string, RegistryItem> = {};
-    let choices: NamedItem[] = [];
+    let items: NamedItem[] = [];
     let selected: number | null = null;
     let limitsExpanded = localStorage.getItem(limitsPath) === "true";
 
     $: setItem(limitsPath, limitsExpanded.toString());
+    $: groups = cSetting.groups.map(group => ({
+        value: group.value,
+        name: $spaceSeperatedNames ? convertToSpacedString(group.name) : group.name,
+        icon: itemTextureUrl(group.icon),
+        group: true,
+    }));
+    $: choices = [...groups, ...items];
 
     onMount(async () => {
-        groups = await getRegistryItems("item_group");
-        const items = await getRegistryItems("item");
-        choices = Object.entries({...groups, ...items}).map(([value, {name, icon}]) => ({value, name, icon}));
+        items = Object.entries(await getRegistryItems("item"))
+            .map(([value, {name, icon}]) => ({value, name, icon}))
+            .sort((a, b) => a.value.localeCompare(b.value));
     });
 
     function handleChange() {
@@ -42,13 +44,13 @@
         dispatch("change");
     }
 
-    function setSlot(index: number, items: PresetItem[]) {
-        cSetting.value.hotbar[index] = items;
+    function setSlot(index: number, slot: PresetSlot) {
+        cSetting.value.hotbar[index] = slot;
         handleChange();
     }
 
-    function addLimit(items: PresetItem[]) {
-        cSetting.value.limits = [...cSetting.value.limits, {count: 64, items}];
+    function addLimit() {
+        cSetting.value.limits = [...cSetting.value.limits, {count: 64, items: []}];
         handleChange();
     }
 
@@ -68,18 +70,18 @@
     {#if selected !== null}
         {@const index = selected}
         {@const slot = cSetting.value.hotbar[index]}
-        {@const ignored = slot.some(item => item.type === "IGNORE")}
         <div class="nested-settings slot" in:slide={{duration: 150, axis: "y"}}
              out:slide={{duration: 120, axis: "y"}}>
             <div class="head expanded">
                 <div class="name">{index === 0 ? "Offhand" : `Slot ${index}`}</div>
-                <Switch name="Ignore" value={ignored}
-                        on:change={() => setSlot(index, ignored ? [] : [{type: "IGNORE"}])}/>
+                <Switch name="Ignore" value={slot.ignored}
+                        on:change={() => setSlot(index, {...slot, ignored: !slot.ignored})}/>
             </div>
 
-            {#if !ignored}
+            {#if !slot.ignored}
                 {#key index}
-                    <ItemList items={slot} {choices} {groups} on:change={e => setSlot(index, e.detail)}/>
+                    <ItemList values={slot.items} {choices} sortable
+                              on:change={e => setSlot(index, {...slot, items: e.detail})}/>
                 {/key}
             {/if}
         </div>
@@ -97,10 +99,10 @@
     {#if limitsExpanded}
         <div class="nested-settings">
             {#each cSetting.value.limits as limit, index (limit)}
-                <Limit bind:limit {choices} {groups} on:change={handleChange} on:remove={() => removeLimit(index)}/>
+                <Limit bind:limit {choices} on:change={handleChange} on:remove={() => removeLimit(index)}/>
             {/each}
 
-            <ItemList items={[]} {choices} {groups} label="Add limit" on:change={e => addLimit(e.detail)}/>
+            <SettingButton value="Add limit" on:click={addLimit}/>
         </div>
     {/if}
 </div>

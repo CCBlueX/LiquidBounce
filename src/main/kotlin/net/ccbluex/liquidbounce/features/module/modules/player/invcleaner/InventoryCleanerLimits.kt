@@ -34,7 +34,7 @@ class InventoryCleanerLimits(
             val group = PresetLimitGroup(limit.count..Int.MAX_VALUE, index)
 
             for (item in limit.items) {
-                presetGroups.getOrPut(item.category ?: continue, ::ArrayList).add(group)
+                presetGroups.getOrPut(item.category, ::ArrayList).add(group)
             }
         }
     }

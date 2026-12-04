@@ -27,6 +27,8 @@ import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.PacketEvent
@@ -35,8 +37,8 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.disable
@@ -94,16 +96,16 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
             setPreset {
                 InventoryCleanerPreset(
                     listOf(
-                        listOf(Entry.Group(ItemGroup.SHIELD)),
-                        listOf(Entry.Group(ItemGroup.WEAPON)),
-                        listOf(Entry.Single(Items.BOW)),
-                        listOf(Entry.Group(ItemGroup.PICKAXE)),
-                        listOf(Entry.Group(ItemGroup.AXE)),
-                        emptyList(),
-                        listOf(Entry.Group(ItemGroup.POTION)),
-                        listOf(Entry.Group(ItemGroup.FOOD)),
-                        listOf(Entry.Group(ItemGroup.BLOCK)),
-                        listOf(Entry.Group(ItemGroup.BLOCK)),
+                        Slot(listOf(Group(ItemGroup.SHIELD))),
+                        Slot(listOf(Group(ItemGroup.WEAPON))),
+                        Slot(listOf(Element(Items.BOW))),
+                        Slot(listOf(Group(ItemGroup.PICKAXE))),
+                        Slot(listOf(Group(ItemGroup.AXE))),
+                        Slot(),
+                        Slot(listOf(Group(ItemGroup.POTION))),
+                        Slot(listOf(Group(ItemGroup.FOOD))),
+                        Slot(listOf(Group(ItemGroup.BLOCK))),
+                        Slot(listOf(Group(ItemGroup.BLOCK))),
                     ),
                 )
             }
@@ -177,7 +179,7 @@ private fun GameTestScope.autoBuffRefillFullHotbarDoesNotStarveCleaner() {
     useFastConstraints(ModuleInventoryCleaner)
     client {
         setPreset { preset ->
-            InventoryCleanerPreset(preset.hotbar.withSlot(HotbarItemSlot.SLOT_5, emptyList()), preset.limits)
+            InventoryCleanerPreset(preset.hotbar.withSlot(HotbarItemSlot.SLOT_5, Slot()), preset.limits)
         }
         (ModuleAutoBuff.settings.getValue("Pot") as ToggleableValueGroup).enabled = true
         (ModuleAutoBuff.settings.getValue("Refill") as ToggleableValueGroup).enabled = true
@@ -631,11 +633,11 @@ private fun GameTestScope.fillsSlotAlternativesAndKeepsPresetLimits() {
             InventoryCleanerPreset(
                 preset.hotbar.withSlot(
                     HotbarItemSlot.SLOT_4,
-                    listOf(Entry.Single(Items.ENDER_PEARL), Entry.Group(ItemGroup.THROWABLE)),
+                    Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
                 ),
                 listOf(
-                    InventoryCleanerPreset.Limit(16, listOf(Entry.Single(Items.ENDER_PEARL))),
-                    InventoryCleanerPreset.Limit(64, listOf(Entry.Group(ItemGroup.ARROWS))),
+                    InventoryCleanerPreset.Limit(16, listOf(Element(Items.ENDER_PEARL))),
+                    InventoryCleanerPreset.Limit(64, listOf(Group(ItemGroup.ARROWS))),
                 ),
             )
         }
@@ -666,8 +668,8 @@ private fun setPreset(change: (InventoryCleanerPreset) -> InventoryCleanerPreset
     value.set(change(value.get()))
 }
 
-private fun List<List<Entry>>.withSlot(slot: HotbarItemSlot, entries: List<Entry>) =
-    toMutableList().also { it[slot.ordinal] = entries }
+private fun List<Slot>.withSlot(slot: HotbarItemSlot, target: Slot) =
+    toMutableList().also { it[slot.ordinal] = target }
 
 private fun GameTestScope.useFastConstraints(module: ClientModule) {
     client {

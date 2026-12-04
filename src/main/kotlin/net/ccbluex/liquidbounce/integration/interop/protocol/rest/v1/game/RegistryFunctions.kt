@@ -29,7 +29,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.features.module.ModuleManager
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.interop.forbidden
 import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
@@ -270,12 +269,6 @@ private fun Route.getRegistry() = get {
         "client_module" -> {
             ModuleManager.associate {
                 it.name to RegistryItemOutput(it.name, null)
-            }
-        }
-
-        "item_group" -> {
-            InventoryCleanerPreset.ItemGroup.entries.associate {
-                it.name to RegistryItemOutput(it.displayName, itemIconUrl(BuiltInRegistries.ITEM.getKey(it.icon)))
             }
         }
 

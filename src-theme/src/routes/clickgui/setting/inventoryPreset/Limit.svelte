@@ -1,22 +1,22 @@
 <script lang="ts">
     import "nouislider/dist/nouislider.css";
     import "../nouislider.scss";
-    import type {NamedItem, PresetItem, PresetLimit, RegistryItem} from "../../../../integration/types";
+    import type {NamedItem, PresetLimit} from "../../../../integration/types";
     import noUiSlider, {type API} from "nouislider";
     import {createEventDispatcher, onMount} from "svelte";
     import ExpandArrow from "../common/ExpandArrow.svelte";
+    import RemovableItem from "../common/RemovableItem.svelte";
     import ValueInput from "../common/ValueInput.svelte";
     import ItemList from "./ItemList.svelte";
 
     export let limit: PresetLimit;
     export let choices: NamedItem[];
-    export let groups: Record<string, RegistryItem>;
 
     const dispatch = createEventDispatcher();
 
     let slider: HTMLElement;
     let apiSlider: API;
-    let expanded = false;
+    let expanded = limit.items.length === 0;
 
     onMount(() => {
         apiSlider = noUiSlider.create(slider, {
@@ -41,29 +41,30 @@
     });
 
     $: name = limit.items
-        .map(item => item.type === "SINGLE" ? item.item : item.type === "GROUP" ? item.group : item.type)
         .map(value => choices.find(choice => choice.value === value)?.name ?? value)
         .join(", ");
 
-    function setItems(items: PresetItem[]) {
+    function setItems(items: string[]) {
         limit.items = items;
-        dispatch(items.length > 0 ? "change" : "remove");
+        dispatch("change");
     }
 </script>
 
 <div class="limit">
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="head" on:contextmenu|preventDefault={() => expanded = !expanded}>
-        <div class="name">{name}</div>
-        <ValueInput valueType="int" value={limit.count} on:change={e => apiSlider.set(e.detail.value)}/>
-        <ExpandArrow bind:expanded/>
-    </div>
+    <RemovableItem on:remove={() => dispatch("remove")}>
+        <!-- svelte-ignore a11y-no-static-element-interactions -->
+        <div class="head" on:contextmenu|preventDefault={() => expanded = !expanded}>
+            <div class="name">{name || "Limit"}</div>
+            <ValueInput valueType="int" value={limit.count} on:change={e => apiSlider.set(e.detail.value)}/>
+            <ExpandArrow bind:expanded/>
+        </div>
+    </RemovableItem>
 
     <div bind:this={slider} class="slider"></div>
 
     {#if expanded}
         <div class="nested-settings">
-            <ItemList items={limit.items} {choices} {groups} on:change={e => setItems(e.detail)}/>
+            <ItemList values={limit.items} {choices} on:change={e => setItems(e.detail)}/>
         </div>
     {/if}
 </div>

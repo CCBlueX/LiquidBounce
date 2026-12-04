@@ -62,22 +62,24 @@ export type ModuleSetting =
     | CurveSetting
     | InventoryPresetSetting;
 
-export type PresetItem =
-    | { type: "SINGLE"; item: string }
-    | { type: "GROUP"; group: string }
-    | { type: "IGNORE" };
+export interface PresetSlot {
+    items: string[];
+    ignored: boolean;
+}
 
 export interface PresetLimit {
     count: number;
-    items: PresetItem[];
+    items: string[];
 }
 
 export interface InventoryPreset {
-    hotbar: PresetItem[][];
+    hotbar: PresetSlot[];
     limits: PresetLimit[];
 }
 
-export interface InventoryPresetSetting extends Setting<InventoryPreset> {}
+export interface InventoryPresetSetting extends Setting<InventoryPreset> {
+    groups: { value: string, name: string, icon: string }[];
+}
 
 export type File = string;
 

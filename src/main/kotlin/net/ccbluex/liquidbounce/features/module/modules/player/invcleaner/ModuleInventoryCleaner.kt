@@ -20,12 +20,13 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import net.ccbluex.fastutil.objectIntArrayMapOf
 import net.ccbluex.fastutil.referenceIntArrayMapOf
-import net.ccbluex.liquidbounce.config.types.ValueType
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
 import net.ccbluex.liquidbounce.features.module.modules.player.offhand.ModuleOffhand
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
 import net.ccbluex.liquidbounce.utils.inventory.ArmorItemSlot
@@ -56,22 +57,22 @@ object ModuleInventoryCleaner : ClientModule(
     private val inventoryConstraints = tree(PlayerInventoryConstraints())
 
     private val inventoryPreset by value(
-        "InventoryPreset",
-        InventoryCleanerPreset(
-            listOf(
-                listOf(Entry.Group(ItemGroup.SHIELD)),
-                listOf(Entry.Group(ItemGroup.SWORD), Entry.Group(ItemGroup.WEAPON)),
-                listOf(Entry.Group(ItemGroup.ROD), Entry.Group(ItemGroup.AXE)),
-                listOf(Entry.Single(Items.BOW), Entry.Single(Items.CROSSBOW)),
-                listOf(Entry.Single(Items.GOLDEN_APPLE), Entry.Single(Items.ENCHANTED_GOLDEN_APPLE)),
-                listOf(Entry.Group(ItemGroup.POTION), Entry.Single(Items.WATER_BUCKET)),
-                listOf(Entry.Single(Items.ENDER_PEARL), Entry.Group(ItemGroup.THROWABLE)),
-                listOf(Entry.Group(ItemGroup.BLOCK), Entry.Group(ItemGroup.POTION)),
-                listOf(Entry.Group(ItemGroup.BLOCK)),
-                listOf(Entry.Group(ItemGroup.FOOD)),
+        InventoryCleanerPresetValue(
+            InventoryCleanerPreset(
+                listOf(
+                    Slot(listOf(Group(ItemGroup.SHIELD))),
+                    Slot(listOf(Group(ItemGroup.SWORD), Group(ItemGroup.WEAPON))),
+                    Slot(listOf(Group(ItemGroup.ROD), Group(ItemGroup.AXE))),
+                    Slot(listOf(Element(Items.BOW), Element(Items.CROSSBOW))),
+                    Slot(listOf(Element(Items.GOLDEN_APPLE), Element(Items.ENCHANTED_GOLDEN_APPLE))),
+                    Slot(listOf(Group(ItemGroup.POTION), Element(Items.WATER_BUCKET))),
+                    Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
+                    Slot(listOf(Group(ItemGroup.BLOCK), Group(ItemGroup.POTION))),
+                    Slot(listOf(Group(ItemGroup.BLOCK))),
+                    Slot(listOf(Group(ItemGroup.FOOD))),
+                ),
             ),
         ),
-        ValueType.INVENTORY_PRESET,
     )
 
     private val order by enumChoice("Order", Order.VALUE)
@@ -96,7 +97,7 @@ object ModuleInventoryCleaner : ClientModule(
     private val itemsBlackList by items("ItemsBlacklist", itemSortedSetOf())
     private val throwUnknownItems by boolean("ThrowUnknownItems", false)
 
-    private fun buildSlotTargetMap(): Map<HotbarItemSlot, List<Entry>> =
+    private fun buildSlotTargetMap(): Map<HotbarItemSlot, Slot> =
         HotbarItemSlot.entries.zip(inventoryPreset.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap()
 
     val cleanupTemplateFromSettings: CleanupPlanPlacementTemplate
@@ -109,8 +110,8 @@ object ModuleInventoryCleaner : ClientModule(
             }
 
             val forbiddenSlots = buildSet<ItemSlot> {
-                for ((slot, entries) in slotTargets) {
-                    if (Entry.Ignore in entries) this += slot
+                for ((slot, target) in slotTargets) {
+                    if (target.ignored) this += slot
                 }
 
                 // Disallow tampering with armor slots since auto armor already handles them
@@ -151,7 +152,9 @@ object ModuleInventoryCleaner : ClientModule(
             )
 
             return CleanupPlanPlacementTemplate(
-                slotTargets.mapValues { (_, entries) -> entries.mapNotNull { it.category } },
+                slotTargets.mapValues { (_, target) ->
+                    if (target.ignored) emptyList() else target.items.map { it.category }
+                },
                 itemAmountConstraintProvider = constraintProvider::getConstraints,
                 itemBlacklist = itemsBlackList,
                 forbiddenSlots = forbiddenSlots,
@@ -223,9 +226,9 @@ object ModuleInventoryCleaner : ClientModule(
         val slotTargets = buildSlotTargetMap()
         return Slots.Hotbar.filter { slot ->
             val stack = slot.itemStack
-            val entries = slotTargets[slot].orEmpty()
-            stack.item is ArrowItem && Entry.Ignore !in entries &&
-                Entry.Group(ItemGroup.ARROWS) !in entries && Entry.Single(stack.item) !in entries &&
+            val target = slotTargets[slot] ?: Slot()
+            stack.item is ArrowItem && !target.ignored &&
+                Group(ItemGroup.ARROWS) !in target.items && Element(stack.item) !in target.items &&
                 !InventoryManager.isServerLocked(stack) &&
                 // A shift-click that does not fit leaves the rest behind and would be repeated forever.
                 Slots.Inventory.any { it.itemStack.isEmpty || it.itemStack.canMerge(stack) }

@@ -20,7 +20,8 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Limit
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
@@ -47,7 +48,7 @@ class InventoryCleanerLimitsTest {
     @Test
     fun `a preset limit replaces the module limit of the same category`() {
         val limits = limits(
-            Limit(32, listOf(Entry.Group(ItemGroup.ARROWS))),
+            Limit(32, listOf(Group(ItemGroup.ARROWS))),
             moduleLimits = mapOf(ItemType.ARROW.defaultCategory to 96),
         )
 
@@ -67,7 +68,7 @@ class InventoryCleanerLimitsTest {
 
     @Test
     fun `a preset limit on an item replaces the limits of its categories`() {
-        val limits = limits(Limit(16, listOf(Entry.Single(item))))
+        val limits = limits(Limit(16, listOf(Element(item))))
 
         val constraint = limits.getConstraints(facet(itemCategory(item))).single()
 
@@ -77,7 +78,7 @@ class InventoryCleanerLimitsTest {
 
     @Test
     fun `the items of one preset limit are counted together`() {
-        val limits = limits(Limit(32, listOf(Entry.Single(Items.EGG), Entry.Single(Items.SNOWBALL))))
+        val limits = limits(Limit(32, listOf(Element(Items.EGG), Element(Items.SNOWBALL))))
 
         val egg = limits.getConstraints(facet(itemCategory(Items.EGG))).single()
         val snowball = limits.getConstraints(facet(itemCategory(Items.SNOWBALL))).single()
@@ -88,8 +89,8 @@ class InventoryCleanerLimitsTest {
     @Test
     fun `preset limits are processed in their order and before the others`() {
         val limits = limits(
-            Limit(64, listOf(Entry.Group(ItemGroup.FOOD))),
-            Limit(512, listOf(Entry.Group(ItemGroup.BLOCK))),
+            Limit(64, listOf(Group(ItemGroup.FOOD))),
+            Limit(512, listOf(Group(ItemGroup.BLOCK))),
         )
 
         val first = limits.getConstraints(facet(ItemType.FOOD.defaultCategory)).single()
