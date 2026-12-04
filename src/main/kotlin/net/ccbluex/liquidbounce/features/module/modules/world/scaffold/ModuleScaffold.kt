@@ -141,7 +141,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         tree(ScaffoldMovementPrediction)
     }
 
-    /** How the player bridges. Old configs saved Normal, GodBridge or Breezily as the technique. */
     val bridging = modes(object : EventListener {
         override fun parent() = ModuleScaffold
 
@@ -248,7 +247,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     private var wasTowering: Boolean = false
 
-    /** Whether the next block comes from [ScaffoldExpandFeature]; a tower always builds right under the player. */
     private val isExpanding get() = ScaffoldExpandFeature.running && !isTowering
 
     /**
@@ -263,18 +261,14 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     }
 
-    /** The block scaffold wants to place this tick; null again once it is placed. */
     internal var currentTarget: BlockPlacementTarget? = null
         private set
 
-    /** Whether [currentTarget] waits for the rotation to hit it rather than going down with the view as it is. */
     private var isAimed = false
 
-    /** Where scaffold aimed last, kept over the ticks it has nothing to aim at. */
     internal var aim: Rotation? = null
         private set
 
-    /** Ticks until the next block may go down, counted down at the start of every tick, see [delay]. */
     private var cooldown = 0
 
     private val swingMode by enumChoice("Swing", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
@@ -307,7 +301,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     private var startY = 0
     private var jumps = 0
 
-    /** The block SafeWalk was told goes down in time, which the next tick then places rather than choosing again. */
     private var promised: BlockPlacementTarget? = null
 
     private var nextBlock: Block? = null
@@ -421,7 +414,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val predictedPose = when {
             ScaffoldEagleFeature.running && ScaffoldEagleFeature.shouldEagle(DirectionalInput(player.input)) ->
                 Pose.CROUCHING
-            // Without a prediction the click comes from where the player is, sneaking at the ledge or not
             prediction == null -> player.pose
             else -> Pose.STANDING
         }
@@ -432,7 +424,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val view = RotationManager.currentRotation ?: player.rotation
         val target = findPlacementTarget(predictedPos, predictedPose, optimalLine, bestStack)
-            // On a diagonal the way can ask for the other neighbour by now, and the player already left for this one
             .let { found -> promised?.takeIf { hitFor(it, view) != null } ?: found }
             .also { this.currentTarget = it }
         promised = null
@@ -460,7 +451,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 considerInventory = considerInventory,
                 surface = currentTarget?.let(::surface),
                 tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else bridging.activeMode.tolerance,
-                // Telly's turns round are the rehearsed ones of a telly bridger
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
                 isDue = { currentTarget != null && cooldown <= it },
             ),
@@ -475,7 +465,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     private fun hitFor(target: BlockPlacementTarget?, rotation: Rotation) =
         crosshairTarget(target, rotation)?.takeIf(::isValidCrosshairTarget)
 
-    /** The block to place next, see [aimAt] and [crosshairTarget]. */
     private fun findPlacementTarget(
         predictedPos: Vec3,
         predictedPose: Pose,
@@ -487,14 +476,12 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         else -> ScaffoldPlacement.findTarget(predictedPos, predictedPose, optimalLine, bestStack)
     }
 
-    /** Where scaffold looks to place [target]. */
     private fun aimAt(target: BlockPlacementTarget?): Rotation? = when {
         ModuleClutch.fall != null -> target?.rotation
         isExpanding -> ScaffoldExpandFeature.rotation(target)
         else -> ScaffoldPlacement.rotation(target)
     }
 
-    /** What a look has to meet to place [target], see [crosshairTarget]; nothing for the exact held look. */
     private fun surface(target: BlockPlacementTarget): Surface? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.surface(target) ?: ScaffoldPlacement.surface(target)
         isExpanding -> ScaffoldExpandFeature.surface(target)
@@ -502,18 +489,15 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         else -> ScaffoldPlacement.surface(target)
     }
 
-    /** The hit a click with [rotation] places [target] with, if it does. */
     private fun crosshairTarget(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.hitFor(target, rotation)
         isExpanding -> ScaffoldExpandFeature.hitFor(target, rotation)
         else -> ScaffoldPlacement.hitFor(target, rotation)
     }
 
-    /** Clicks [hit] to place [target]. */
     private fun place(target: BlockPlacementTarget, hit: BlockHitResult, rotation: Rotation) {
         val hand = handToPlaceWith() ?: return
 
-        // Taken before the block changes it
         val previousFallOffPos = currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
 
         doPlacement(hit, rotation, hand, {
@@ -548,42 +532,24 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         ScaffoldSprintControlFeature.onBlockPlacement()
     }
 
-    /** Whether a block went down since Scaffold was enabled; until then the aim may still be turning onto the face. */
     internal var hasStarted = false
         private set
 
-    /** Whether the aim turns around within a tick. */
     internal val hasInstantAim
         get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(180f, 0f), from = Rotation.ZERO) == 0
 
-    /**
-     * Whether a block can go down while the player is in the air, where nothing stops a fall: the bridge has started
-     * and the aim is instant, or Telly turns around in the first ticks of its jumps. A slower aim, or one that has to
-     * find the face anywhere, has the block down too late.
-     */
     internal val canPlaceInAir
         get() = hasStarted && (hasInstantAim || ScaffoldBridgingTelly.running && ScaffoldBridgingTelly.canTurnAround)
 
-    /** Whether the player is in the air above the row it stood on, with an aim too slow to place before it lands. */
     internal val isHopping
         get() = !player.onGround() && !canPlaceInAir && player.y >= placementY + 1
 
-    /**
-     * Whether a jump at an edge, moving with [input], gets a block to come down on: from an aim that follows in the
-     * air, or from a held look that meets the face on the first tick of the jump. The next block then goes on top of
-     * that one, under the player, unless SameY keeps the row.
-     */
     internal fun canJumpAtEdge(input: DirectionalInput): Boolean =
         canPlaceInAir || hasStarted && sameYMode == SameYMode.OFF && bridging.activeMode.shouldHoldLook &&
             currentTarget?.let {
                 ScaffoldPlacement.canPlaceInJump(it, RotationManager.currentRotation ?: player.rotation, input)
             } == true
 
-    /**
-     * A jump off the end of the bridge is left out while no block can go down in the air. Decided before
-     * [ScaffoldStabilizeMovementFeature] steers, which leaves a jumping player alone. A jump against a block is one
-     * up a step, such as a bridge leaves where it jumped at an edge.
-     */
     @Suppress("unused")
     private val jumpHandler = handler<MovementInputEvent>(
         priority = (EventPriorityConvention.MODEL_STATE + 1).toShort()
@@ -595,10 +561,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    /**
-     * A held look puts the blocks of a jump under the player, not ahead of it. In the air the keys are let go until
-     * the jump comes down on the bridge. Not after a hit: where that throws the player is the player's to steer.
-     */
     @Suppress("unused")
     private val hopHandler = handler<MovementInputEvent>(
         priority = EventPriorityConvention.OBJECTION_AGAINST_EVERYTHING
@@ -610,29 +572,20 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    /**
-     * Whether a jump now, or the one under way, comes down where no block is, or so close to an edge that the landing
-     * runs over it. A view that turns steers a silent walk up to half a key step off its way, so then a jump to either
-     * side counts too.
-     */
     internal fun landsOffBridge(input: DirectionalInput): Boolean {
-        // Without a silent view, or with one resting on the held look, the walk goes where the keys say
         val isSteady = RotationManager.currentRotation == null ||
             !isExpanding && ScaffoldPlacement.heldLook != null && !isLiningUp()
         val ways = if (isSteady) floatArrayOf(0f) else floatArrayOf(-30f, 0f, 30f)
         return ways.any { offset ->
-            // Built by hand: asking for SafeWalk here would ask scaffold again. No sneak, which would cut it short
             val simulation = SimulatedPlayer.fromClientPlayer(
                 SimulatedInput(input.toInput(jump = true, sprint = player.isSprinting).toAgent())
             )
             simulation.yRot += offset
-            // A jump that stays on the bridge, or reaches other ground, has landed within a second
             val lands = (1..20).any {
                 simulation.tick()
                 simulation.onGround()
             }
             if (lands) {
-                // The landing carries the player on for a few ticks
                 simulation.input = SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())
                 repeat(3) { simulation.tick() }
             }
@@ -643,14 +596,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     var currentOptimalLine: Line? = null
         private set
 
-    /** The movement the player asks for, before [ScaffoldStabilizeMovementFeature] steers it towards the line. */
     var rawInput = DirectionalInput.NONE
         private set
 
-    /**
-     * Before [ScaffoldStabilizeMovementFeature] steers: the line leads where the keys ask to go, not where the
-     * steering of the last tick went.
-     */
     @Suppress("unused")
     private val rawInputHandler = handler<MovementInputEvent>(
         priority = (EventPriorityConvention.MODEL_STATE + 1).toShort()
@@ -663,22 +611,15 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    /**
-     * Whether an edge has to stop the player: no blocks left, or the next block does not go down before the player,
-     * moving with [input], walks off.
-     */
     internal fun shouldStopAtEdge(input: DirectionalInput): Boolean {
         val target = currentTarget
-        // A click waits out the delay, however well the view meets the face
         if (blockCount <= 0 || target == null || cooldown > 1) {
             return true
         }
         if (ScaffoldRotationValueGroup.isPacket) {
-            // These place with the aim itself, on the tick it clicks
             return aimAt(target)?.let { hitFor(target, it) } == null
         }
         val view = RotationManager.currentRotation ?: player.rotation
-        // A view still turning onto the held look may pass over the face for a tick and be gone by the click
         if (isLiningUp()) {
             return true
         }
@@ -692,11 +633,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         return promised == null
     }
 
-    /**
-     * Whether the view still turns to the look the bridging holds (bridge start, a corner, stop and go), during which
-     * an edge is only sneaked at, see [ScaffoldBridging.look]. A hand that came within the tolerance may still be
-     * settling: until it rests, a click the walk counts on can miss the face.
-     */
     internal fun isLiningUp(): Boolean {
         val look = ScaffoldPlacement.heldLook?.takeUnless { isExpanding } ?: return false
         val view = RotationManager.currentRotation ?: player.rotation
@@ -705,10 +641,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         return abs(angleDifference(view.yaw, look.yaw)) > margin || abs(view.pitch - look.pitch) > margin || moves
     }
 
-    /**
-     * Degrees a hand may rest off the held look. Ending a turn exactly on a 45 degree angle is what Intave's placement
-     * analysis reads as a snap, and the look still places from this far off.
-     */
     private const val HELD_LOOK_TOLERANCE = 1.5f
 
     @Suppress("unused")
@@ -748,15 +680,12 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
 
         if (SimulatePlacementAttempts.enabled) {
-            // The clicker decides on the hit scaffold would place with, falling back to the raw crosshair hit when
-            // there is none: it also fires without a placement target, and on hits scaffold rejected.
             simulatePlacementAttempt(
                 crosshairTarget(target, currentRotation) ?: traceFromPlayer(currentRotation),
                 currentRotation,
             )
         }
 
-        // An aimed target goes down once the rotation hits it, see the rotation update
         if (target == null || isAimed || cooldown > 0) {
             return@handler
         }
@@ -830,10 +759,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             blockPos.offset(0, -2, 0)
         ScaffoldCeilingFeature.running && ScaffoldCeilingFeature.canConstructCeiling() ->
             blockPos.offset(0, 3, 0)
-        // The keys the player holds: Telly lets go of W in the air, which is no standing jump
         player.input.keyPresses.jump && (!DirectionalInput(mc.options).isMoving || player.horizontalCollision) ->
             blockPos.offset(0, -1, 0)
-        // Telly places the row it jumped off, not one under the jump, unless SameY has it build up
         ScaffoldBridgingTelly.running ->
             (if (sameYMode == SameYMode.OFF) SameYMode.ON else sameYMode).getTargetedBlockPos(blockPos)
                 ?: blockPos.offset(0, -1, 0)

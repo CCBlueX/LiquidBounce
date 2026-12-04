@@ -33,17 +33,10 @@ private const val STACK = 64
 private const val SETTLE_TICKS = 10
 private const val SETTLE_TIMEOUT_TICKS = 200
 
-/**
- * Scaffold bridges over the void with every bridging type and either aim and nothing else changed: straight,
- * diagonally, from where a player usually stands, and with the jump key held. It must never let the player fall, and
- * GodBridge and Breezily do not sneak at their edges: GodBridge jumps, Breezily needs neither. Blocks per second, and
- * the ticks it needed a block but placed none, are logged for comparison.
- */
 class ScaffoldBridgeGameTest : ClientGameTest(ScaffoldBridge::test)
 
 private object ScaffoldBridge {
 
-    /** A bridge from the block at the origin: where on it the player stands, looking where, [jumps] with jump held. */
     private enum class Course(
         val x: Double,
         val z: Double,
@@ -55,7 +48,6 @@ private object ScaffoldBridge {
         STRAIGHT(0.5, 0.5, -90f),
         DIAGONAL(0.5, 0.5, -45f),
 
-        // Off the middle of the block and off the diagonal
         OFFSET(0.3, 0.7, -50f),
         JUMPING(0.5, 0.5, -90f, jumps = true),
         TOWER(0.5, 0.5, -90f, jumps = true, walks = false, blocks = 8),
@@ -118,9 +110,6 @@ private object ScaffoldBridge {
             val failed = runs.filter { it.fellAt != null || it.placed < it.course.blocks }
             check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
 
-            // GodBridge and Breezily walk over their edges. Where a step would miss the block GodBridge jumps, and
-            // Breezily's taps keep a straight bridge free of that too. Nothing sneaks but the first block going
-            // down, which lasts a tick or two longer, and a diagonal with Human now and then
             val walked = runs.filter { it.course.walks }
             val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
                 it.aim == "Constant" && it.sneaks > 0 ||
@@ -135,7 +124,6 @@ private object ScaffoldBridge {
         world.server.runCommand("clear @p")
         world.server.runCommand("give @p minecraft:diamond_sword")
         world.server.runCommand("give @p minecraft:stone $STACK")
-        // Every bridge starts from a single block. They all lead to +x and +z, and a jumping one climbs
         world.server.runCommand("fill -2 ${BRIDGE_Y - 1} -2 40 ${BRIDGE_Y + 15} 40 air")
         world.server.runCommand("setblock 0 ${BRIDGE_Y - 1} 0 minecraft:stone")
         world.server.runCommand("tp @p ${course.x} $BRIDGE_Y ${course.z} ${course.yaw} 0")
@@ -176,7 +164,6 @@ private object ScaffoldBridge {
         return run
     }
 
-    /** Records this tick of [run] and whether it is over. */
     private fun sample(client: Minecraft, run: Run, tick: Int): Boolean {
         val player = checkNotNull(client.player)
         val placed = STACK - blocks(client)
@@ -190,14 +177,12 @@ private object ScaffoldBridge {
         } else if (run.firstTick >= 0 && ModuleScaffold.currentTarget != null &&
             player.level().getBlockState(player.blockPosition().below()).isAir
         ) {
-            // Over the gap with a block owed and none placed
             run.waits++
         }
 
         if (run.firstTick >= 0 && player.isShiftKeyDown) {
             run.sneaks++
         }
-        // Leaving the ground upwards
         if (run.firstTick >= 0 && run.wasOnGround && !player.onGround() && player.deltaMovement.y > 0.2) {
             run.jumps++
         }

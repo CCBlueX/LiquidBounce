@@ -104,7 +104,6 @@ object ModuleAutoPearl : ClientModule(
         val velocity = with(data) { Vec3(movement.x, movement.y, movement.z) }
         val pearlPos = with(data) { Vec3(x, y, z) }
 
-        // Simulating against the world is only safe on the client thread
         mc.execute {
             proceedPearl(pearl = entity, velocity = velocity, pearlPos = pearlPos)
         }
@@ -116,7 +115,6 @@ object ModuleAutoPearl : ClientModule(
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
         val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL)
-        // Gives up when the rotation is not there after 20 ticks
         if (itemSlot == null || aimTicksLeft-- < 0) {
             queue.removeFirst()
         } else if (!Rotate.enabled) {
@@ -188,11 +186,6 @@ object ModuleAutoPearl : ClientModule(
 
     private class Throw(val rotation: Rotation, val error: Double, val ticks: Int)
 
-    /**
-     * Simulates every pitch towards [destination] and refines each arc that lands closest locally. Of the arcs
-     * landing within a block of it, the one with the shortest flight wins, so a blocked low arc falls back
-     * to a high one. Without such an arc, the closest one is returned.
-     */
     private fun aimAt(destination: Vec3): Throw? {
         val yaw = destination.subtract(player.eyePosition).yaw
 
@@ -219,7 +212,6 @@ object ModuleAutoPearl : ClientModule(
                 return@mapNotNull null
             }
 
-            // A degree to either side of the coarse pitch, in tenths
             (-10..10)
                 .mapNotNull { step -> simulate(current.rotation.pitch + step * 0.1f) }
                 .minByOrNull { it.error }

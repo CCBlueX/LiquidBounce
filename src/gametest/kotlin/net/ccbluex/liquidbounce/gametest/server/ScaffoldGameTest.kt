@@ -38,24 +38,15 @@ import net.minecraft.world.item.Items
 import kotlin.math.cos
 import kotlin.math.hypot
 
-/**
- * Scaffold bridges over the void on courses a player walks while the anticheats watch: it must never let the player
- * fall, and nothing that watches may object. Human has to pass every anticheat with every bridging type but Telly,
- * whose turns round Intave's placement analysis flags, Constant only those without aim checks. A bridge starts where
- * the last one of its course ended, so all but the first arrive walking, up the steps that bridges with jumps left.
- * Degrees turned per block are logged for comparison.
- */
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
     val runs = buildList {
         for (bridging in listOf("Blatant", "Ninja", "GodBridge", "Breezily")) {
             COURSES.forEach { course -> add(Triple(bridging, "Human", course)) }
         }
-        // Telly sprints and jumps forwards, straight or diagonal
         if (anticheats.none { it == Anticheat.INTAVE }) {
             COURSES.take(2).forEach { course -> add(Triple("Telly", "Human", course)) }
         }
-        // Human leaves a held jump out at the end of the bridge: once with an edge that sneaks, once with Ledge
         add(Triple("Blatant", "Human", JUMPING))
         add(Triple("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
@@ -86,15 +77,10 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     }
     check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
 }) {
-    // Every combination has to pass on its own, a second attempt would hide one that fails now and then
     override val retries get() = 0
     override val violationLevel get() = 0
 }
 
-/**
- * Where a bridge starts and how the player walks it: [keys] held from the start, the camera turned to [turnTo] once
- * [turnAt] blocks are down, the keys let go for two seconds once [stopAt] blocks are.
- */
 private class Course(
     val name: String,
     val start: BlockPos,
@@ -117,13 +103,11 @@ private val COURSES = listOf(
 
 private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(it.keyUp, it.keySprint, it.keyJump) })
 
-/** Constant on rows of its own: behind ten bridges in a row the way back to the start is far enough to be set back. */
 private val CONSTANT_COURSES = listOf(
     Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
 )
 
-/** One bridge, from [stack] planks in the hand. */
 private class Run(val bridging: String, val aim: String, val course: Course, private val stack: Int) {
     var placed = 0
     var fell = false
@@ -131,7 +115,6 @@ private class Run(val bridging: String, val aim: String, val course: Course, pri
     private var last = RotationManager.serverRotation
     private var stoppedAt = -1
 
-    /** Walks the [tick]th tick of the course; whether the bridge is over. */
     fun tick(mc: Minecraft, tick: Int): Boolean {
         val player = checkNotNull(mc.player)
         val now = stack - player.inventory.countItem(Items.OAK_PLANKS)
@@ -148,7 +131,6 @@ private class Run(val bridging: String, val aim: String, val course: Course, pri
         if (stoppedAt >= 0 && tick == stoppedAt + 40) {
             course.keys(mc.options).forEach { key -> key.isDown = true }
         }
-        // A bridge that jumped at its edges left a step each time, and the way to its end leads up them
         if (mc.options.keyJump !in course.keys(mc.options)) {
             mc.options.keyJump.isDown = player.horizontalCollision && player.onGround()
         }
@@ -167,13 +149,11 @@ private class Run(val bridging: String, val aim: String, val course: Course, pri
         if (fell) ", fell" else ""
 }
 
-/** Puts the player at the start of [course], cleared of what a bridge built with jumps may have left there. */
 private fun GameTestScope.toStart(course: Course) {
     fill(course.start.offset(-1, 0, -1), course.start.offset(1, 2, 1), "minecraft:air")
     travel(course.start, yaw = course.yaw)
 }
 
-/** One bridge at the end of the [walk] blocks that earlier ones left on the [course]. */
 private fun GameTestScope.bridge(bridging: String, aim: String, course: Course, walk: Int): Run {
     give("minecraft:oak_planks", 64)
     awaitClient("the blocks") { checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS) >= 64 }
@@ -188,7 +168,6 @@ private fun GameTestScope.bridge(bridging: String, aim: String, course: Course, 
     }
 
     try {
-        // The blocks before the bridge take about 5 ticks each, with the edges on the way
         for (tick in 0 until 500 + walk * 5) {
             ticks(1)
             if (client { run.tick(it, tick) }) {
@@ -203,7 +182,6 @@ private fun GameTestScope.bridge(bridging: String, aim: String, course: Course, 
         }
     }
     if (run.fell) {
-        // Back up before the void takes the player, so the next bridge starts alive
         toStart(course)
     }
     ticks(20)

@@ -36,9 +36,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/**
- * Drives [Looks] the way the rotation update does each tick, with [going] as the rotation that goes out.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LookTest {
 
@@ -136,7 +133,6 @@ class LookTest {
         launch(looks + Guards()) {
             requires { alive }
             module.lookAt(Priority.NORMAL, { yawTarget(90f) }) { going ->
-                // The target dies while the update runs, after the guard was checked for this tick
                 alive = false
                 near(going)
             }

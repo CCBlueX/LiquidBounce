@@ -30,11 +30,6 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.AABB
 import kotlin.math.abs
 
-/**
- * Runs [block] in a new world against a NoAI husk on a crying obsidian floor, where crystals only fit on the obsidian
- * blocks the test sets. The player has Resistance V, so its own crystals never hurt it. The CrystalAura options are
- * restored afterwards.
- */
 fun ClientGameTestContext.inCrystalAuraArena(block: CrystalAuraArena.() -> Unit) = restoring(ModuleCrystalAura) {
     worldBuilder().create().use { world ->
         CrystalAuraArena(this, world.server).apply {
@@ -49,12 +44,10 @@ class CrystalAuraArena(val context: ClientGameTestContext, private val server: T
     lateinit var origin: BlockPos
         private set
 
-    /** In the player's crosshair while it looks at the husk. */
     val a get() = origin.offset(0, -1, 2)
 
     val huskPos get() = origin.offset(0, 0, 3)
 
-    /** Beside the husk, out of the crosshair. */
     val right get() = origin.offset(2, -1, 3)
 
     fun cmd(command: String) = server.runCommand(command)
@@ -111,9 +104,6 @@ class CrystalAuraArena(val context: ClientGameTestContext, private val server: T
 
 }
 
-/**
- * Waits up to [limit] ticks, calling [done] after each, and returns whether it returned `true` once.
- */
 fun ClientGameTestContext.ticksUntil(limit: Int, done: () -> Boolean): Boolean {
     repeat(limit) {
         waitTick()

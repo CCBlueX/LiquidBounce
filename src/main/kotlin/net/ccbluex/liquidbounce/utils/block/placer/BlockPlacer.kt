@@ -346,9 +346,6 @@ class BlockPlacer(
         return false
     }
 
-    /**
-     * Places a block at [pos] by clicking [placementTarget] with [rotation].
-     */
     fun doPlacement(
         isSupport: Boolean,
         pos: BlockPos,

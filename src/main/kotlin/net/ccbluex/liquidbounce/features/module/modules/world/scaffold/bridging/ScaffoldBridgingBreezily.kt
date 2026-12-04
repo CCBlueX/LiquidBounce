@@ -27,11 +27,6 @@ import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.core.Direction
 
-/**
- * Holds the look straight back against the movement and steeply down, and walks over the edges. While the player runs
- * forwards over a straight bridge, it taps left and right to stay over the blocks. The taps also slow the player down
- * to where the look meets the face at every block, so no edge needs a sneak or a jump.
- */
 object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", walksOverEdges = true) {
 
     private var lastSideways = 0f
@@ -47,16 +42,13 @@ object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", walksOverEdges = 
 
     override fun look(): Rotation? {
         val movement = movement() ?: return null
-        // Along a diagonal the face is further away
         return Rotation(movement + 180f, if (movement % 90f == 0f) 80f else 75.6f)
     }
 
-    // Before the ledge, which judges the edge by the movement going out
     @Suppress("unused")
     private val handleMovementInput = handler<MovementInputEvent>(
         priority = (EventPriorityConvention.SAFETY_FEATURE + 1).toShort()
     ) { event ->
-        // On a diagonal the taps would steer off the row, which the look meets as it is
         val straight = movement()?.let { it % 90f == 0f } ?: false
         if (!straight || !event.directionalInput.forwards || player.isShiftKeyDown) {
             return@handler
@@ -68,7 +60,6 @@ object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", walksOverEdges = 
             return@handler
         }
 
-        // The row is the block that carries the player, which at the side of a bridge is not the one under its middle
         val row = player.onPos
         val modX = player.x - row.x
         val modZ = player.z - row.z
@@ -100,8 +91,6 @@ object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", walksOverEdges = 
             }
         }
 
-        // From the first step on: walking straight, every few blocks the player is past the face before the look
-        // meets it
         if (lastSideways == 0f && currentSideways == 0f) {
             currentSideways = 1f
         }

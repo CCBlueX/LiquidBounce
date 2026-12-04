@@ -42,9 +42,6 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Places the first missing block up to [length] blocks ahead in the direction the player looks.
- */
 object ScaffoldExpandFeature : ToggleableValueGroup(ModuleScaffold, "Expand", false) {
 
     private val length by int("Length", 4, 1..10, "blocks")
@@ -75,10 +72,8 @@ object ScaffoldExpandFeature : ToggleableValueGroup(ModuleScaffold, "Expand", fa
         return Rotation.lookingAt(point = blockCenter, from = player.eyePosition)
     }
 
-    /** What a look has to meet to place [target]: the space it fills, seen through whatever is in front of it. */
     fun surface(target: BlockPlacementTarget) = Surface(AABB(target.placedBlock), throughWalls = true)
 
-    /** A block ahead is behind others, so the planned hit stands in once the look meets [surface]. */
     fun hitFor(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? {
         target ?: return null
         return target.verifyClick(rotation)

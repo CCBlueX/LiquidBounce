@@ -38,9 +38,6 @@ private const val THROW_TICKS = 100
 
 private fun splash(potion: String) = "minecraft:splash_potion[potion_contents={potion:\"minecraft:$potion\"}]"
 
-/**
- * AutoBuff's Pot trigger, pitch, mid-air throws, disabling once buffed and the healing-only refill.
- */
 fun InventoryBench.checkAutoBuff() {
     checkHeldTrigger()
     checkPitch()
@@ -50,7 +47,6 @@ fun InventoryBench.checkAutoBuff() {
 }
 
 private fun InventoryBench.checkHeldTrigger() {
-    // Slowness is no wanted effect, only the held trigger throws it
     command("item replace entity @a hotbar.0 with ${splash("slowness")}")
     withModule(ModuleAutoBuff, { ModuleAutoBuff.set("Pot/Trigger", "Held") }) {
         waitUntil(THROW_TICKS, { "the held slowness potion was not thrown" }) {
@@ -65,7 +61,6 @@ private fun InventoryBench.checkPitch() {
         var horizontalSpeed = 0.0
         var yawTurned = 0f
         waitUntil(THROW_TICKS, { "no potion was thrown" }) {
-            // A splash at the feet only needs the pitch; the yaw has to stay where the player looks
             yawTurned = max(yawTurned, context.fromClient { client ->
                 RotationManager.currentRotation?.let { view ->
                     abs(angleDifference(view.yaw, checkNotNull(client.player).yRot))
@@ -77,7 +72,6 @@ private fun InventoryBench.checkPitch() {
             }
             horizontalSpeed > 0.0
         }
-        // Straight down leaves 0.17 blocks a tick sideways, a level throw 0.47
         check(horizontalSpeed > 0.35) { "the potion flew $horizontalSpeed blocks a tick sideways" }
         check(yawTurned < 1e-3f) { "AutoBuff turned the yaw by $yawTurned degrees" }
     }
@@ -89,7 +83,6 @@ private fun InventoryBench.checkMidAir() {
         ModuleAutoBuff.set("Pot/MidAir/Delay", "1..1")
         ModuleAutoBuff.set("Rotations/OnUse", "true")
     }) {
-        // Far above TillGroundDistance, so the potions would otherwise wait for the landing
         command("execute as @a at @s run tp @s ~ ~10 ~")
         command("item replace entity @a hotbar.0 with ${splash("swiftness")}")
         command("item replace entity @a hotbar.1 with ${splash("strength")}")

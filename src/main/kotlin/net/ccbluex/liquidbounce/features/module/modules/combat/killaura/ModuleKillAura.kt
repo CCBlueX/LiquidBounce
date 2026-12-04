@@ -167,9 +167,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
     }
 
-    /**
-     * [aimed] tells whether this tick's rotation was asked for, and [aimedHit] is what the rotation going out attacks.
-     */
     @Suppress("CognitiveComplexMethod")
     private fun fight(aimed: Boolean, aimedHit: EntityHitResult?) {
         if (player.isDeadOrDying || player.isSpectator) {
@@ -351,9 +348,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         return true
     }
 
-    /**
-     * What an attack with [rotation] hits: the entity in the crosshair as [raycast] picks it, else [target].
-     */
     private fun attackHit(target: Entity, rotation: Rotation): EntityHitResult? {
         val entity = when (raycast) {
             TRACE_NONE -> null

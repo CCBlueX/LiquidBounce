@@ -109,7 +109,6 @@ object ModuleEasyPearl :
             return@handler
         }
 
-        // The pearl goes once the rotation towards the target is ready
         if (getTargetRotation(hitResult.location) == null) {
             return@handler
         }

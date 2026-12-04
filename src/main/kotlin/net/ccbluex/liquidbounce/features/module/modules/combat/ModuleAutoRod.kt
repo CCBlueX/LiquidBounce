@@ -164,7 +164,6 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         RotationManager.setRotationTarget(
             rotations.toRotationTarget(
                 rotation,
-                // Only a straight throw has a surface; without one the entity's box would become it
                 entity = target.takeIf { surface != null },
                 considerInventory = false,
                 surface = surface,
@@ -172,7 +171,6 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
             Priority.IMPORTANT_FOR_USAGE_1,
             this
         ) { going ->
-            // A cast of the player's own is pulled like one of ours
             if (fishingBobberEntity != null || going.directionAngleTo(rotation) <= aimOffThreshold) {
                 rodUse = launchSequence(rodUse) { useRod(target) }
             }
@@ -233,7 +231,6 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         LINEAR("Linear"),
         PROJECTILE("Projectile");
 
-        /** The rotation to throw the rod with, and the box it meets when the throw flies straight. */
         fun apply(target: LivingEntity): Pair<Rotation, Surface?>? = when (this) {
             LINEAR -> {
                 val eyes = player.eyePosition

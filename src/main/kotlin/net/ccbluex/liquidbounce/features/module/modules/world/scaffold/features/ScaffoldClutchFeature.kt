@@ -69,7 +69,6 @@ internal object ScaffoldClutchFeature {
         // at, for the next tick to click from where the player is by then
         now?.takeIf { it.allowedClick(RotationManager.serverRotation) != null }?.let { return it }
 
-        // An aim that takes a while to turn starts before the click is possible, as long as it gets there in time
         for (tick in fall.indices) {
             val ahead = target(fall[tick], fall.subList(tick + 1, fall.size), bestStack) ?: continue
             return ahead.takeIf { tick == 0 || tick <= ScaffoldRotationValueGroup.calculateTicks(it.rotation) }
@@ -127,10 +126,6 @@ internal object ScaffoldClutchFeature {
     fun hitFor(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? =
         if (aimsAhead) target?.allowedClick(RotationManager.serverRotation) else target?.verifyClick(rotation)
 
-    /**
-     * What a look has to point at to place [target]: the whole block it clicks, see [allowedClick]. As a target of
-     * that size, a hand flicks onto it no slower than onto any other.
-     */
     fun surface(target: BlockPlacementTarget): Surface? = target.interactedBlockPos
         .takeIf { aimsAhead && !it.outlineShape.isEmpty }
         ?.let { Surface.of(it, throughWalls = true) }

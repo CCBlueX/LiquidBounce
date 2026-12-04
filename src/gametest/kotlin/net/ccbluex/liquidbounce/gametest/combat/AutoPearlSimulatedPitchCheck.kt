@@ -30,14 +30,10 @@ import kotlin.math.hypot
 private const val FLIGHT_TIMEOUT_TICKS = 200
 private const val THROW_TIMEOUT_TICKS = 30
 
-/**
- * AutoPearl: the simulated pitch lands next to the enemy's pearl, and a blocked low arc falls back to a high one.
- */
 fun CombatScene.checkAutoPearlSimulatedPitch() {
     val free = flightAfterPearlFrom(at(0.0, 1.5, 3.0))
     check(free.isLowArc) { "AutoPearl: took a high arc with a free low one" }
 
-    // A wall in front blocks the low arc
     val x = Mth.floor(origin.x)
     val y = Mth.floor(origin.y)
     val z = Mth.floor(origin.z)
@@ -53,12 +49,8 @@ fun CombatScene.checkAutoPearlSimulatedPitch() {
     context.onClient { ModuleAutoPearl.enabled = false }
 }
 
-/**
- * Enables AutoPearl, launches an enemy pearl from [from] and returns our flight, which has to land next to theirs.
- */
 private fun CombatScene.flightAfterPearlFrom(from: Vec3): Flight {
     startAutoPearl()
-    // Let the pearls in the hotbar arrive before the enemy pearl is launched
     context.waitTicks(PEARL_TICKS)
 
     val (ours, theirs) = followPearl(from)
@@ -69,17 +61,10 @@ private fun CombatScene.flightAfterPearlFrom(from: Vec3): Flight {
 }
 
 private class Flight(val startVelocity: Vec3, val landing: Vec3) {
-    /**
-     * Rises less steeply than 45 degrees.
-     */
     val isLowArc: Boolean
         get() = abs(startVelocity.y) < hypot(startVelocity.x, startVelocity.z)
 }
 
-/**
- * Launches an ownerless pearl from [from] and follows it and the pearl we throw after it until both land.
- * Returns our flight (start velocity and landing) and theirs.
- */
 private fun CombatScene.followPearl(from: Vec3): Pair<Flight?, Flight?> {
     val enemyId = onServer { server ->
         val level = server.overworld()

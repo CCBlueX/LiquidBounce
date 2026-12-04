@@ -25,10 +25,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.Vec3
 
-/**
- * Looking at an obsidian block beside the husk, the CrystalAura Crosshair rotation mode places and breaks a crystal
- * there without rotating, although the block in front of the husk would deal more damage.
- */
 class CrystalAuraCrosshairGameTest : ClientGameTest({ context ->
     context.inCrystalAuraArena {
         cmd("setblock ${pos(right)} obsidian")
@@ -44,7 +40,6 @@ class CrystalAuraCrosshairGameTest : ClientGameTest({ context ->
         configure("RotationMode" to "Crosshair")
         context.onClient { ModuleCrystalAura.enabled = true }
 
-        // the next crystal can replace a broken one before a tick samples the gap, so follow the first one
         var first: Int? = null
         val broken = context.ticksUntil(TIMEOUT) {
             check(crystalsOn(a) == 0) { "Crosshair mode placed on a block the player does not look at" }

@@ -103,10 +103,6 @@ fun raytraceBlockRotation(
     )
 }
 
-/**
- * The first block from [candidates] whose face is reachable within the given ranges, with the target that aims at it,
- * or null if none is reachable. [throughWalls] lets the view meet the block behind others.
- */
 fun selectBlockTarget(
     eyePosition: Vec3,
     range: Float,

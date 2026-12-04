@@ -51,17 +51,11 @@ import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 import java.util.Comparator.comparingDouble
 
-/**
- * Which faces a placement may click and how it has to see them.
- */
 enum class Visibility(override val tag: String) : Tagged {
-    /** Faces turned towards the eyes, aimed at only while the ray reaches them first. */
     VISIBLE_AND_RAYTRACED("VisibleAndRaytraced"),
 
-    /** Faces turned towards the eyes. */
     VISIBLE("Visible"),
 
-    /** Any face, also one turned away or behind blocks: looked at and clicked through them. */
     NOT_VISIBLE("NotVisible"),
 }
 
@@ -342,9 +336,6 @@ fun findBestBlockPlacementTarget(pos: BlockPos, options: BlockPlacementTargetFin
     return null
 }
 
-/**
- * The placement a click with [rotation] from [eyes] makes, if it puts [stack] at one of [positions].
- */
 fun placementTargetClickedBy(
     rotation: Rotation,
     eyes: Vec3,

@@ -68,37 +68,26 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.hypot
 import kotlin.math.round
 
-/** Blocks a predicted click has to land inside the edges of its face, see [ScaffoldPlacement.canPlaceInTime]. */
 private const val FACE_MARGIN = 0.03
 
-/** Ticks ahead a kept look may still place the next block, see [ScaffoldPlacement.findTarget]. */
 private const val HOLD_TICKS = 3
 
-/** Ticks a held look may leave the player standing at an edge before scaffold aims at the face instead. */
 private const val STALL_TICKS = 3
 
-/**
- * Where scaffold puts the next block while it bridges, and where on it [ModuleScaffold.bridging] recommends to look.
- */
 internal object ScaffoldPlacement {
 
-    /** The look scaffold keeps this tick because it places the next block now or soon, see [findTarget]. */
     private var keptLook: Rotation? = null
 
-    /** The look the bridging holds this tick, see [ScaffoldBridging.look]. */
     var heldLook: Rotation? = null
         private set
 
-    /** Ticks the player has stood without the kept held look placing anything. */
     private var stalledTicks = 0
 
-    /** The stack [findTarget] last looked for a placement with. */
     private var stack = ItemStack.EMPTY
 
     private val bridging
         get() = ModuleScaffold.bridging.activeMode
 
-    /** Whether the look may meet the clicked face through blocks, and the face may be turned away from the eyes. */
     private val throughWalls
         get() = ModuleScaffold.visibility == Visibility.NOT_VISIBLE || ScaffoldDownFeature.shouldGoDown
 
@@ -109,11 +98,6 @@ internal object ScaffoldPlacement {
         ScaffoldBridging.reset()
     }
 
-    /**
-     * The best placement for the block the player needs, unless the look [ModuleScaffold.bridging] recommends to hold
-     * makes one that does as well: a bridging player keeps the mouse still for as long as each click still puts the
-     * next block down.
-     */
     fun findTarget(
         predictedPos: Vec3,
         predictedPose: Pose,
@@ -126,13 +110,11 @@ internal object ScaffoldPlacement {
         val position = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
         val offsets = when {
             ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
-            // In the air Telly's eyes can be two blocks past the end of the row on a diagonal
             ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.placementPos != null ->
                 BlockPosOffsets.DOWN.offsets
             else -> BlockPosOffsets.NORMAL.offsets
         }
         val priorityComparator = if (optimalLine != null) {
-            // Prioritize the block that is closest to the line
             BlockPlacementTargetFindingOptions.leastBlockDistanceToLine(optimalLine)
         } else {
             BlockPlacementTargetFindingOptions.leastBlockDistanceToPos(position)
@@ -145,8 +127,6 @@ internal object ScaffoldPlacement {
             PlayerLocationOnPlacement(
                 position = position,
                 pose = predictedPose,
-                // Nearest to the held look, Telly's look back down the row, or to where scaffold aims rather than to a
-                // view still turning there
                 rotation = heldLook ?: ScaffoldBridgingTelly.waitingLook() ?: ModuleScaffold.aim
                     ?: RotationManager.serverRotation,
             ),
@@ -154,19 +134,16 @@ internal object ScaffoldPlacement {
         val needed = getTargetedPosition(position.toBlockPos())
         val best = findBestBlockPlacementTarget(needed, searchOptions)
         if (best == null) {
-            // Nothing to place: a held look stays rather than going back to the camera
             keptLook = heldLook
             return null
         }
         val look = recommendedLook() ?: return best
 
-        // Without a click that puts the block itself down, any block next to it brings it in reach as well
         val positions = if (best.placedBlock == needed) {
             listOf(needed)
         } else {
             Direction.Plane.HORIZONTAL.map(needed::relative) + best.placedBlock
         }
-        // A hand rests a little off the look it holds, and the view is what clicks
         val clicking = if (bridging.shouldHoldLook && !ModuleScaffold.isLiningUp()) {
             RotationManager.currentRotation ?: player.rotation
         } else {
@@ -174,9 +151,7 @@ internal object ScaffoldPlacement {
         }
         val now = placementTargetClickedBy(clicking, player.eyePosition, bestStack, positions)
             ?.takeIf { isValidCrosshairTarget(it.blockHitResult) }
-        // The velocity keeps the input's push while an edge holds the player back, the position does not move
         val moved = hypot(player.x - player.xo, player.z - player.zo)
-        // Below 0.01 blocks a tick the player counts as standing
         stalledTicks = if (now == null && player.onGround() && moved < 0.01) {
             stalledTicks + 1
         } else {
@@ -186,26 +161,15 @@ internal object ScaffoldPlacement {
         return now ?: best
     }
 
-    /**
-     * The look [ModuleScaffold.bridging] would rather hold than turn to a point on the face: the look it holds, or
-     * where scaffold aims already.
-     */
     private fun recommendedLook(): Rotation? {
         if (bridging.shouldHoldLook) {
             return heldLook
         }
 
         val view = RotationManager.currentRotation ?: player.rotation
-        // Once the hand has settled near the aim, the view on the mouse grid is what clicks, and it may just miss
         return ModuleScaffold.aim?.takeIf { aim -> view.rotationDeltaLengthTo(aim) > RotationUtil.gcd } ?: view
     }
 
-    /**
-     * Whether [look] stays although it does not place right now. A held look meets the face at the latest where
-     * SafeWalk stops the player, so it stays on the ground until the player stood there for [STALL_TICKS], and through
-     * a hop, where a slow aim would not be back in time. Any other look stays only while it places one of the next
-     * ticks.
-     */
     private fun shouldKeepLook(look: Rotation, stack: ItemStack, positions: List<BlockPos>) =
         if (bridging.shouldHoldLook) {
             (player.onGround() || ModuleScaffold.isHopping) && stalledTicks < STALL_TICKS
@@ -213,11 +177,6 @@ internal object ScaffoldPlacement {
             canPlaceSoon(look, stack, positions)
         }
 
-    /**
-     * Whether [rotation] puts [stack] at one of [positions] from where [simulation] is in one of its next [ticks]
-     * ticks while still on the ground. If that's at the edge, SafeWalk holds the player there until it does. [safely]
-     * only counts a click that lands clear of the face's edges and leaves the player standing on a block.
-     */
     private fun canPlaceSoon(
         rotation: Rotation,
         stack: ItemStack,
@@ -243,29 +202,16 @@ internal object ScaffoldPlacement {
         return false
     }
 
-    /**
-     * Whether [rotation] puts [target] down before the player, moving on with [input] without sneaking, leaves the
-     * ground. Only a view that reached the aim, or rests on the look the bridging holds, stays the same over those
-     * ticks. A look meets a face a few hundredths of a block from its edge, so the walk is simulated as the rotation
-     * turns it.
-     */
     fun canPlaceInTime(target: BlockPlacementTarget, rotation: Rotation, input: DirectionalInput): Boolean {
         val held = ModuleScaffold.aim?.let { aim -> rotation.rotationDeltaLengthTo(aim) <= RotationUtil.gcd } == true
         if (!held && !bridging.shouldHoldLook) {
             return false
         }
-        // Scaffold leaves a jump off the bridge out while no block can go down in the air. SafeWalk is not asked,
-        // which would ask scaffold again
         val jumps = player.input.keyPresses.jump && ModuleScaffold.canPlaceInAir
         val simulation = SimulatedPlayer.fromClientPlayer(input, jumps)
         return canPlaceSoon(rotation, stack, listOf(target.placedBlock), simulation, safely = true)
     }
 
-    /**
-     * Whether [rotation], held through a jump from here with [input], builds what the jump comes down on: [target]
-     * on its first tick, where the lifted eyes meet the face from further out than they do walking, and a block on top
-     * of it while the player is above that, in the place it comes down.
-     */
     fun canPlaceInJump(target: BlockPlacementTarget, rotation: Rotation, input: DirectionalInput): Boolean {
         val simulation = SimulatedPlayer.fromClientPlayer(input, jump = true)
         simulation.tick()
@@ -275,10 +221,8 @@ internal object ScaffoldPlacement {
         if (!places) {
             return false
         }
-        // Scaffold lets go of the keys in the air, and 8 ticks on the jump is back down at the height of the top block
         simulation.input = SimulatedInput(DirectionalInput.NONE.toInput().toAgent())
         val reach = rotation.directionVector.scale(player.blockInteractionRange())
-        // The upper side of the block the first tick places, without its edges
         val below = AABB(target.placedBlock).inflate(-FACE_MARGIN, 0.0, -FACE_MARGIN)
         var meetsTop = false
         repeat(8) {
@@ -299,7 +243,6 @@ internal object ScaffoldPlacement {
                     if (player.xRot < 45f) 45f else player.xRot
                 )
 
-                // Turned to rather than let go of, which would wait out a reaction first
                 ScaffoldBridgingTelly.ResetMode.RESET -> player.rotation
             }
         }
@@ -316,24 +259,15 @@ internal object ScaffoldPlacement {
         return target.rotation.takeUnless { isHidden }
     }
 
-    /**
-     * Whether scaffold keeps the look the bridging holds, which is where to look exactly. A kept aim of the other modes
-     * is only somewhere on the face, and the hand may rest anywhere it still meets it.
-     */
     val isHoldingLook
         get() = keptLook != null && bridging.shouldHoldLook
 
-    /** What a look has to meet to place [target]: the face it clicks, or the spot the block goes to. */
     fun surface(target: BlockPlacementTarget) = if (ModuleScaffold.aimAtSpot) {
         Surface(AABB(target.placedBlock), throughWalls = true)
     } else {
         target.surface(throughWalls)
     }
 
-    /**
-     * The hit a click with [rotation] places [target] with. Through blocks the ray never gets there, so the planned
-     * hit stands in for it once [rotation] meets [surface].
-     */
     fun hitFor(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? {
         target ?: return null
         return target.verifyClick(rotation) ?: target.blockHitResult.takeIf {
@@ -343,17 +277,12 @@ internal object ScaffoldPlacement {
 
     private fun facePositionFactory(optimalLine: Line?): FaceTargetPositionFactory = when {
         bridging.shouldHoldLook -> NearestRotationTargetPositionFactory
-        // Telly drags along the row looking back down it: on a diagonal the faces of both sides lie in that look
         bridging === ScaffoldBridgingTelly && ModuleScaffold.canPlaceInAir -> MidHeightTargetPositionFactory
         else -> StabilizedRotationTargetPositionFactory(optimalLine)
     }
 
 }
 
-/**
- * Whether the predicted click lands at least [FACE_MARGIN] inside the edges of its face. A prediction that only
- * grazes the face often misses for real, and the player walks off without SafeWalk stepping in.
- */
 private fun BlockPlacementTarget.isWellInsideFace(): Boolean {
     val bounds = interactedBlockPos.outlineShape.bounds()
     val local = blockHitResult.location.subtract(Vec3.atLowerCornerOf(interactedBlockPos))
@@ -363,10 +292,6 @@ private fun BlockPlacementTarget.isWellInsideFace(): Boolean {
     }
 }
 
-/**
- * Whether the player stands on a block at [position] once [placed] is down. Along a diagonal a held look often
- * places the block beside the player's way first, and the one under the player would come a tick too late.
- */
 private fun canStandAt(position: Vec3, placed: BlockPos): Boolean {
     if (!player.wouldBeCloseToFallOff(position)) {
         return true
@@ -375,12 +300,6 @@ private fun canStandAt(position: Vec3, placed: BlockPos): Boolean {
     return feet.intersects(AABB(placed))
 }
 
-/**
- * Where a held look puts the next block down from. Up to two ticks before an edge scaffold predicts from where the
- * player is, whose middle is still over the last block then, and the face of the next one is still turned away from
- * the eyes: without a target scaffold would stop the player there, before the look can meet the face. The player
- * clicks where it leaves the block.
- */
 private fun heldLookPos(predictedPos: Vec3, line: Line?): Vec3 {
     if (line == null || getTargetedPosition(predictedPos.toBlockPos()).state?.isAir != false) {
         return predictedPos

@@ -26,10 +26,6 @@ import net.minecraft.util.Mth
 import net.minecraft.world.level.levelgen.Heightmap
 import kotlin.math.abs
 
-/**
- * Runs [checks] in a survival world with a stone floor around the player at 0.5 y 0.5, facing south. The settings
- * of [modules] are restored afterwards.
- */
 internal fun ClientGameTestContext.combatTest(
     vararg modules: ClientModule,
     checks: (server: TestServerContext, y: Int) -> Unit,
@@ -60,9 +56,6 @@ internal fun summonHusk(context: ClientGameTestContext, server: TestServerContex
 internal fun summonCrystal(context: ClientGameTestContext, server: TestServerContext, y: Int, x: Double, z: Double) =
     summon(context, server, "end_crystal $x $y $z", "ShowBottom:0b,Invulnerable:1b")
 
-/**
- * Summons an entity with [nbt] and waits for the client to see it.
- */
 internal fun summon(context: ClientGameTestContext, server: TestServerContext, what: String, nbt: String): Int {
     val tag = "combat${summonCount++}"
     server.runCommand("summon $what {Tags:[\"$tag\"],$nbt}")

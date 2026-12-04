@@ -60,7 +60,6 @@ class ConstantAimTest {
         return aim
     }
 
-    /** Ticks [this] takes to turn onto [goal] from straight ahead, and the largest yaw step on the way. */
     private fun ConstantAim.turnOnto(goal: AimGoal): Pair<Int, Float> {
         var view = Rotation(0f, 0f)
         var largest = 0f
@@ -75,10 +74,6 @@ class ConstantAimTest {
         error("never got onto ${goal.rotation}")
     }
 
-    /**
-     * Turns to [goal] for as many ticks as [Aim.ticksToReach] predicts and returns the yaw steps, checking that the
-     * prediction counts down each tick and the last tick gets there.
-     */
     private fun ConstantAim.yawSteps(rotation: Rotation = GOAL): List<Float> {
         var view = Rotation(0f, 0f)
         val goal = AimGoal(rotation, 0f, 0f, false)
@@ -86,8 +81,6 @@ class ConstantAimTest {
         val steps = (0 until ticks).map { tick ->
             assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach before tick $tick")
             val step = turn(view, goal, tick == 0)
-            // A caller that runs after the turn still sees the view from before it, as the server does. A tick that
-            // did not move the view cannot be told from the one before it
             if (step.deltaYaw != 0f || step.deltaPitch != 0f) {
                 assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach after tick $tick")
             }
@@ -143,7 +136,6 @@ class ConstantAimTest {
     fun `a dynamic turn goes slower the smaller it is`() {
         val aim = aim(30f, dynamic = true)
         assertEquals(3 to 30f, aim.turnOnto(AimGoal(Rotation(90f, 0f), 0f, 0f, false)))
-        // Angle 0.4: halfway to 90 degrees the turn keeps 0.7 of its speed, 21 degrees a tick
         val (ticks, largest) = aim.turnOnto(AimGoal(Rotation(45f, 0f), 0f, 0f, false))
         assertEquals(3, ticks)
         assertTrue(largest <= 21f + 1e-3f, "$largest")
@@ -157,10 +149,8 @@ class ConstantAimTest {
         fun ticks(reached: Boolean, distance: Float) =
             aim.turnOnto(AimGoal(goal, 4f, 4f, reached, AimGoal.Kind.ENTITY, distance)).first
         assertEquals(3, ticks(false, 3f))
-        // Distance 0.6: 24 degrees a tick halfway between 3 and 6 blocks, 18 from 6 on
         assertEquals(4, ticks(false, 4.5f))
         assertEquals(5, ticks(false, 9f))
-        // OnTarget 0.3: 9 degrees a tick
         assertEquals(10, ticks(true, 3f))
     }
 

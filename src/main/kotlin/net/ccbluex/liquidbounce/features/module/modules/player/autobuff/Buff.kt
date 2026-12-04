@@ -112,9 +112,6 @@ abstract class Buff(
         }
     }
 
-    /**
-     * The hotbar or offhand slot holding the item to use next, closest first.
-     */
     protected open fun findBuffSlot(): HotbarItemSlot? =
         Slots.OffhandWithHotbar.findClosestSlot { isValidItem(it, true) }
 

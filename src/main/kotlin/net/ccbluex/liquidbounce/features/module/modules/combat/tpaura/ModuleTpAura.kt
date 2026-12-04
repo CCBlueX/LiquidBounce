@@ -167,7 +167,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val rotation = raytraceBox(eyes, box, range = reach, wallsRange = 0.0)?.rotation
             ?: Rotation.lookingAt(box.center, eyes)
 
-        // The aim is judged from the client's eyes, so it gets the box as the attacking eyes see it
         val seen = box.inflate(engagement.target.pickRadius.toDouble()).move(player.eyePosition.subtract(eyes))
         RotationManager.setRotationTarget(
             rotations.toRotationTarget(rotation, engagement.target, surface = Surface(seen, throughWalls = true)),

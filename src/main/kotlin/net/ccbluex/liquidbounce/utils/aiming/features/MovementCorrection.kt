@@ -60,17 +60,11 @@ enum class MovementCorrection(override val tag: String) : Tagged {
 
 }
 
-/**
- * The keys [SILENT] presses: the player's keys turned by the angle between where they look and the rotation. A turned
- * direction only replaces the last one once it fits clearly better, so the keys do not flip every tick while the angle
- * hovers around a boundary.
- */
 object SilentMovementKeys {
 
     private var lastInput: DirectionalInput? = null
     private var lastTurned: DirectionalInput? = null
 
-    /** The keys for this tick, where [deltaYaw] is the player's yaw minus the rotation's. */
     fun turn(input: DirectionalInput, deltaYaw: Float): DirectionalInput {
         val turned = peek(input, deltaYaw)
         lastInput = input
@@ -78,7 +72,6 @@ object SilentMovementKeys {
         return turned
     }
 
-    /** What [turn] would give, without remembering it. */
     fun peek(input: DirectionalInput, deltaYaw: Float): DirectionalInput {
         val z = impulse(input.forwards, input.backwards)
         val x = impulse(input.left, input.right)

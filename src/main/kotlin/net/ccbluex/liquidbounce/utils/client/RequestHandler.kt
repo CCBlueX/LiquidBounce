@@ -61,10 +61,6 @@ class RequestHandler<T> {
         return top.request.value
     }
 
-    /**
-     * Fills [into] with the values of all requests that have not expired, highest priority first, starting with the one
-     * [getActiveRequestValue] returns.
-     */
     fun activeRequestValues(into: MutableList<T>) {
         into.clear()
         val top = getActiveRequestValue() ?: return

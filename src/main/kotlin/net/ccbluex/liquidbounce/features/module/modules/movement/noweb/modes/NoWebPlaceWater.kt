@@ -201,7 +201,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
         return UseAction(
             slot = waterSlot,
             rotation = Rotation.lookingAt(point = faceCenter, from = eyes),
-            // Any look clicks the planned face, also through blocks; from inside the web no face can be met
             surface = Surface(webBox, side.takeUnless { webBox.contains(eyes) }, throughWalls = true),
             resolveHitResult = { rayTraceResult ->
                 resolveDirectionalPlacementHitResult(rayTraceResult, webPos, side, fallbackHitResult)
@@ -234,7 +233,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
         return UseAction(
             slot = bucketSlot,
             rotation = Rotation.lookingAt(point = pickupCenter, from = player.eyePosition),
-            // Any look clicks the source block, also through blocks
             surface = Surface.of(pickupPos, throughWalls = true),
             resolveHitResult = { rayTraceResult ->
                 resolvePickupHitResult(rayTraceResult, pickupPos, pickupCenter)

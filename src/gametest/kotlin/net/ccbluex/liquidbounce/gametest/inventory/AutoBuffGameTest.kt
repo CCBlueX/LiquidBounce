@@ -20,9 +20,6 @@ package net.ccbluex.liquidbounce.gametest.inventory
 
 import net.ccbluex.gametest.harness.ClientGameTest
 
-/**
- * AutoBuff options, checked in one survival world.
- */
 class AutoBuffGameTest : ClientGameTest({ context ->
     context.worldBuilder().create().use { world ->
         val bench = InventoryBench(context, world.server)

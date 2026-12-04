@@ -28,10 +28,6 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 
-/**
- * What a view has to meet for its target to count as hit: a ray from the eyes into [box], entering through [face] if
- * one is given, with no block in the way unless [throughWalls].
- */
 @AddonApi
 class Surface @JvmOverloads constructor(
     val box: AABB,
@@ -39,24 +35,20 @@ class Surface @JvmOverloads constructor(
     val throughWalls: Boolean = false,
 ) {
 
-    /** Whether the ray of [rotation] from [eyes] meets this surface. */
     fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         if (box.contains(eyes)) {
             return face == null
         }
 
-        // The vector a click is traced with. directionVector is a few 1e-4 off it and passes an edge on the other side
         val direction = rotation.viewVector
         val reach = eyes.distanceTo(box.center) + box.xsize + box.ysize + box.zsize
         val hit = AABB.clip(listOf(box), eyes, eyes.fma(reach, direction), BlockPos.ZERO) ?: return false
         if (face != null && hit.direction != face) {
             return false
         }
-        // Checked 1e-3 short of the surface, so a block's own face is not in the way
         return throughWalls || hasLineOfSight(eyes, hit.location.fma(-1e-3, direction))
     }
 
-    /** The corners of what has to be hit: [face] of [box], or all of it. */
     val corners: List<Vec3>
         get() = buildList {
             for (x in sides(Direction.Axis.X, box.minX, box.maxX)) {
@@ -77,13 +69,11 @@ class Surface @JvmOverloads constructor(
     @AddonApi
     companion object {
 
-        /** The box an attack on [entity] has to hit. */
         @JvmStatic
         @JvmOverloads
         fun of(entity: Entity, throughWalls: Boolean = false) =
             Surface(entity.boundingBox.inflate(entity.pickRadius.toDouble()), throughWalls = throughWalls)
 
-        /** The outline of the block at [pos], or its [face] of it; a full block where it has no outline. */
         @JvmStatic
         @JvmOverloads
         fun of(pos: BlockPos, face: Direction? = null, throughWalls: Boolean = false): Surface {

@@ -79,7 +79,6 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 return false
             }
 
-            // Mid-air throws follow each other after MidAir's delay instead of waiting for the ground or a splash
             if (isMidAir) {
                 return true
             }
@@ -99,9 +98,6 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
     private val trigger by enumChoice("Trigger", Trigger.NEEDED)
     private val pitch by floatRange("Pitch", 85f..90f, -90f..90f)
 
-    /**
-     * Throws potions while airborne, e.g. before a mace hit.
-     */
     private object MidAir : ToggleableValueGroup(Pot, "MidAir", false) {
         val pitch by float("Pitch", 90f, -90f..90f)
         val delay by intRange("Delay", 2..3, 1..20, "ticks")
@@ -114,14 +110,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
     private val disableWhenBuffed by boolean("DisableWhenBuffed", false)
 
     private enum class Trigger(override val tag: String) : Tagged {
-        /**
-         * Throws a potion once one of its effects is wanted.
-         */
         NEEDED("Needed"),
 
-        /**
-         * Throws the potion in the selected slot, whether or not its effect is wanted.
-         */
         HELD("Held"),
     }
 
@@ -151,7 +141,6 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
         if (ModuleAutoBuff.Rotations.isOnUse) {
             rotation = rotation.normalize()
         } else {
-            // The yaw only turns when the throw was led for a moving player
             requires { isUsable(slot) }
             val yaw = rotation.yaw.takeIf { it != player.yRot }
             rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {

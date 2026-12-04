@@ -331,7 +331,6 @@ internal object ModuleTickBase : ClientModule(
 
             busy = true
             try {
-                // The burst and the hold planned now must not land on a vehicle or while blinking
                 requires { player.vehicle == null }
                 requires { !ModuleBlink.running }
 

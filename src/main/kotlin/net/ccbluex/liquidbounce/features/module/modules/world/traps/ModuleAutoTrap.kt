@@ -59,7 +59,6 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
 
     private var currentPlan: BlockChangeIntent<*>? = null
 
-    /** Ticks of [delay] left after the last placement, planning nothing meanwhile. */
     private var cooldownLeft = 0
 
     private var pendingCombatWaitTicks = 0

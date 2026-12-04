@@ -62,16 +62,10 @@ object LocalPlayerHooks : SimulationHooks {
 fun SimulatedPlayer.Companion.fromClientPlayer(input: SimulatedInput): SimulatedPlayer =
     fromPlayer(player, input, PlayerSimulationCache.isLocalPlayerMoving, LocalPlayerHooks)
 
-/**
- * A simulation of the local player moving on with [keys] as the rotation has it move: silent movement correction
- * turns the keys onto the rotation's yaw and walks along that, up to half a key step off where the keys point. No
- * ledge holds it back, whatever SafeWalk does.
- */
 fun SimulatedPlayer.Companion.fromClientPlayer(keys: DirectionalInput, jump: Boolean): SimulatedPlayer {
     val rotation = RotationManager.currentRotation
     val isSilent = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
     val turned = if (rotation != null && isSilent) SilentMovementKeys.peek(keys, player.yRot - rotation.yaw) else keys
-    // The held key alone does not sprint: walking against the view, movement correction keeps it off
     val input = SimulatedInput(turned.toInput(jump = jump, sprint = player.isSprinting).toAgent())
     val simulation = fromClientPlayer(input)
     simulation.yRot = RotationManager.movementYaw

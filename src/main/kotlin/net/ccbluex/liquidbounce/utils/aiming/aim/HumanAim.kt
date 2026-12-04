@@ -85,7 +85,6 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
         hand.speed = speed
         hand.reaction = reaction
         pursuit.speed = speed
-        // The hand times a movement by how wide the goal is along it
         val width = if (abs(delta.deltaYaw) >= abs(delta.deltaPitch)) goal.width else goal.height
         val ticks = if (goal.kind == AimGoal.Kind.ENTITY) {
             pursuit.ticksFor(distance, width)

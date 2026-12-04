@@ -28,10 +28,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.Item
 
-/**
- * Shared world state for the inventory option checks: one survival player whose inventory and effects are reset
- * between checks, and helpers that read the server's view of it.
- */
 class InventoryBench(val context: ClientGameTestContext, val server: TestServerContext) {
 
     lateinit var origin: BlockPos
@@ -45,9 +41,6 @@ class InventoryBench(val context: ClientGameTestContext, val server: TestServerC
         reset()
     }
 
-    /**
-     * Puts the player back on its spot with an empty inventory, full health and no effects.
-     */
     fun reset() {
         command("clear @a")
         command("effect clear @a")
@@ -78,9 +71,6 @@ class InventoryBench(val context: ClientGameTestContext, val server: TestServerC
 
     fun stackAt(slot: Int) = onServer { it.inventory.getItem(slot).copy() }
 
-    /**
-     * Waits until [condition] holds, failing with [message] after [ticks] ticks.
-     */
     fun waitUntil(ticks: Int, message: () -> String, condition: () -> Boolean): Int {
         repeat(ticks) { tick ->
             if (condition()) {
@@ -92,9 +82,6 @@ class InventoryBench(val context: ClientGameTestContext, val server: TestServerC
         return ticks
     }
 
-    /**
-     * Configures [module] on the client, enables it for [block] and restores its configuration afterwards.
-     */
     fun withModule(module: ClientModule, configure: () -> Unit, block: () -> Unit) {
         try {
             context.restoring(module) {

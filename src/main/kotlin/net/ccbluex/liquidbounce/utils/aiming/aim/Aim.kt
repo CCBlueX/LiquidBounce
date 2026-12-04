@@ -27,10 +27,6 @@ import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 
-/**
- * How the view turns towards a goal. The result is rounded to whole mouse counts afterwards, so the view only ever
- * takes steps a mouse could make.
- */
 @AddonApi
 abstract class Aim(
     name: String,
@@ -38,15 +34,8 @@ abstract class Aim(
     aliases: List<String> = emptyList(),
 ) : Mode(name, aliases) {
 
-    /**
-     * Degrees to turn from [view] this tick. [isFresh] is true when this aim did not turn the view in the tick before,
-     * so whatever it was doing is over.
-     */
     abstract fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta
 
-    /**
-     * Ticks after this one it takes about to turn from [from] onto [goal], 0 if this tick's turn gets there.
-     */
     abstract fun ticksToReach(from: Rotation, goal: AimGoal): Int
 
     open fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int): Boolean = true
@@ -55,11 +44,6 @@ abstract class Aim(
 
 }
 
-/**
- * Where the view has to go: [rotation] is the point to aim at, [width] and [height] the angular size of what has to be
- * hit (0 for the rotation itself), [isReached] whether the view hits it already, [kind] what it is and [distance] how
- * many blocks away from the eyes, 0 for a bare rotation.
- */
 @AddonApi
 class AimGoal @JvmOverloads constructor(
     val rotation: Rotation,
@@ -73,19 +57,12 @@ class AimGoal @JvmOverloads constructor(
 
     @AddonApi
     enum class Kind {
-        /** An entity, which moves on its own and has to be reacted to. */
         ENTITY,
 
-        /** A block, or a direction a module picked: it only moves in sight when the player does. */
         BLOCK,
 
-        /** The player's own camera, once no module turns the view any more. */
         CAMERA,
 
-        /**
-         * A block or direction the player turns to the way he has rehearsed it, as a telly bridger turns round: at
-         * once, quickly, and to where it will be.
-         */
         FLICK,
     }
 

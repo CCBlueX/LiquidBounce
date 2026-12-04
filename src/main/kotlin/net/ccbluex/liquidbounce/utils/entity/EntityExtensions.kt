@@ -263,7 +263,6 @@ val Player.isSlowDueToUsingItem: Boolean
 
 fun Entity.lastRenderPos() = Vec3(this.xOld, this.yOld, this.zOld)
 
-/** Whether a player standing at [position] has no block under it, or less than [margin] of one. */
 fun Player.wouldBeCloseToFallOff(position: Vec3, margin: Double = 0.05): Boolean {
     val hitbox =
         this.dimensions

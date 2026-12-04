@@ -30,38 +30,17 @@ import net.minecraft.world.entity.Entity
 import kotlin.math.abs
 import kotlin.math.max
 
-/**
- * What a module wants the view to do. An axis left null is up to the rotation system: it stays with the player's own
- * view, or with a target that does turn it.
- */
 @AddonApi
 @Suppress("LongParameterList")
 class RotationTarget @JvmOverloads constructor(
     val yaw: Float?,
     val pitch: Float?,
     val entity: Entity? = null,
-    /**
-     * How the view turns; null turns it at once.
-     */
     val aim: Aim? = null,
-    /**
-     * Holds the view while the inventory is open.
-     */
     val considerInventory: Boolean = false,
     val movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    /**
-     * What the view has to meet, with [yaw] and [pitch] as the point on it the module recommends. Defaults to the box
-     * of [entity].
-     */
     val surface: Surface? = null,
-    /**
-     * Degrees [yaw] and [pitch] may be missed by, when there is no [surface].
-     */
     val tolerance: Float = 0f,
-    /**
-     * Whether the player has rehearsed the turn onto it, as a telly bridger his turns round: it starts at once, and
-     * goes quickly to where it will be.
-     */
     val isRehearsed: Boolean = false,
     val isDue: ((ticks: Int) -> Boolean)? = null,
 ) {
@@ -94,19 +73,13 @@ class RotationTarget @JvmOverloads constructor(
         isDue,
     )
 
-    /** The surface to hit, if there is one. */
     val hitSurface: Surface?
         get() = surface ?: entity?.let(Surface::of)
 
-    /** This target's angles, with [otherwise] on an axis it leaves free. */
     fun rotation(otherwise: Rotation) = Rotation(yaw ?: otherwise.yaw, pitch ?: otherwise.pitch)
 
 }
 
-/**
- * Whether [rotation] meets this target: the ray from the player's eyes meets [RotationTarget.hitSurface], or else the
- * turned axes are within [RotationTarget.tolerance], at least half a mouse step.
- */
 internal fun RotationTarget.isMetBy(rotation: Rotation): Boolean {
     hitSurface?.let { surface ->
         return surface.isHitBy(player.eyePosition, rotation)

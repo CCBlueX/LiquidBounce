@@ -32,17 +32,6 @@ import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import kotlin.coroutines.CoroutineContext
 
-/**
- * Asks for the rotation [target] plans, on every tick until the rotation going out meets it, and returns what [hit]
- * makes of that rotation; [hit] returns null while it misses.
- *
- * Resumes within the rotation update of that tick, before modules tick and before the movement packet carries the
- * rotation to the server, so the code after this acts with it the way vanilla acts on a look. That holds for
- * coroutines that are not dispatched, such as the ones of [net.ccbluex.liquidbounce.event.tickHandler].
- *
- * What the run [requires] is checked every tick before [target] plans and once more before this returns. When it
- * fails, the module stops asking for the rotation and the run ends here.
- */
 @AddonApi
 suspend fun <T : Any> EventListener.lookAt(
     priority: Priority,
@@ -56,7 +45,6 @@ suspend fun <T : Any> EventListener.lookAt(
         val looks = context[Looks]
         when {
             looks != null -> looks.add(look)
-            // Within the tick, so a look started before the rotation update asks on that update already
             mc.isSameThread -> RotationManager.looks.add(look)
             else -> mc.execute { RotationManager.looks.add(look) }
         }
@@ -65,19 +53,10 @@ suspend fun <T : Any> EventListener.lookAt(
     return result
 }
 
-/**
- * [lookAt] until the rotation going out meets the target itself: its surface, or else its angles within the tolerance.
- */
 @AddonApi
 suspend fun EventListener.lookAt(priority: Priority, target: () -> RotationTarget): Rotation =
     lookAt(priority, target) { going -> going.takeIf { isMetBy(it) } }
 
-/**
- * The modules waiting in [lookAt]. The rotation update serves them each tick: [request] before it turns the view,
- * [offer] with the rotation it turned to, [settle] once it is done.
- *
- * [lookAt] uses the one in its coroutine context, or the one of [RotationManager] when there is none.
- */
 class Looks : CoroutineContext.Element {
 
     override val key: CoroutineContext.Key<*>
@@ -94,18 +73,12 @@ class Looks : CoroutineContext.Element {
         waiting.add(look)
     }
 
-    /**
-     * Checks the guards and hands the target each look plans for this tick to [submit].
-     */
     fun request(submit: (RotationTarget, priority: Int, provider: EventListener) -> Unit) {
         for (i in 0 until waiting.size) {
             waiting[i].request(submit)
         }
     }
 
-    /**
-     * Tells the looks whose request is among [requests] that [going] goes out this tick.
-     */
     fun offer(going: Rotation, requests: List<RotationTarget>) {
         for (i in 0 until waiting.size) {
             waiting[i].offer(going, requests)
@@ -120,9 +93,6 @@ class Looks : CoroutineContext.Element {
         return isMet
     }
 
-    /**
-     * Resumes the looks that were met or failed. Their code runs right here and may start new looks.
-     */
     fun settle() {
         var i = 0
         while (i < waiting.size) {
@@ -178,9 +148,6 @@ internal class Look<T : Any>(
         return true
     }
 
-    /**
-     * @return true once this look is done
-     */
     fun settle(): Boolean {
         if (!continuation.isActive) {
             return true

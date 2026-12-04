@@ -27,16 +27,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext
 import kotlin.math.abs
 
-/** Every point of the crystal lies beyond this yaw, every point of the husk before it. */
 private const val CRYSTAL_YAW = -10f
 
-/** Looks past the husk, on the side away from the crystal. */
 private const val AWAY_YAW = 20f
 
-/**
- * With a husk straight ahead and a crystal to the left of it, the aimbot turns to the crystal first, to the husk
- * while crystals wait for the use key, and to nothing when crystals are all it may aim at.
- */
 class AimbotCrystalsGameTest : ClientGameTest(AimbotCrystals::test)
 
 private object AimbotCrystals {
@@ -74,9 +68,6 @@ private object AimbotCrystals {
         }
     }
 
-    /**
-     * Use is not held, so there is no crystal to aim at either.
-     */
     private fun checkOnly(context: ClientGameTestContext, server: TestServerContext, y: Int) {
         lookAway(context, server, y)
         context.onClient {

@@ -77,10 +77,6 @@ inline fun EventListener.tickHandler(
     eventHandler()
 }
 
-/**
- * Starts [block] in place, the way [sequenceHandler] does, unless [running] has not finished yet; then that one keeps
- * going and is returned instead. For work started from plain handlers that must not overlap with itself.
- */
 fun EventListener.launchSequence(running: Job?, block: suspend CoroutineScope.() -> Unit): Job {
     if (running?.isActive == true) {
         return running

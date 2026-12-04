@@ -54,10 +54,6 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
     @Suppress("UnusedPrivateProperty")
     private val modes = choices("Mode", 1) { safeWalkChoices(it) } // Default safe mode
 
-    /**
-     * [shouldStop] tells the modes whether an edge has to stop the player moving with the given input at all, Scaffold
-     * says no while it places the next block in time.
-     */
     fun safeWalkChoices(
         mode: ModeValueGroup<Mode>,
         shouldStop: (DirectionalInput) -> Boolean = { true },
@@ -80,9 +76,6 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
     }
 
-    /**
-     * Sneaks at an edge. Anticheats simulate that, while [Safe] holds the player back without sneaking.
-     */
     private class Sneak(
         override val parent: ModeValueGroup<Mode>,
         private val shouldStop: (DirectionalInput) -> Boolean,
@@ -92,10 +85,8 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
         @Suppress("unused")
         val inputHandler = handler<MovementInputEvent>(priority = EventPriorityConvention.SAFETY_FEATURE) { event ->
-            // A jump off the edge is the player's call, and a sneak would only shorten it
             val sneaks = player.onGround() && !event.jump && shouldStop(event.directionalInput) &&
                 player.isCloseToEdge(event.directionalInput)
-            // One tick longer, so it doesn't stand up on the edge it just stopped at
             if (sneaks || sneaked) {
                 event.sneak = true
             }

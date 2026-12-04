@@ -71,9 +71,6 @@ fun raytraceBlock(
     )
 }
 
-/**
- * Where the ray of [rotation] meets the block at [pos], which may lie behind other blocks.
- */
 fun raytraceBlockHit(range: Double, rotation: Rotation, pos: BlockPos): BlockHitResult? {
     val state = pos.state ?: return null
     return raytraceBlock(range, rotation, pos, state)

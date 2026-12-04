@@ -86,9 +86,6 @@ object ModuleCrystalAura : ClientModule(
         )
     }
 
-    /**
-     * Only places on the block and breaks the crystal the player looks at, without rotating.
-     */
     val crosshairOnly
         get() = rotationMode.activeMode is CrosshairRotationMode
 

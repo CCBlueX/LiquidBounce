@@ -136,7 +136,6 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
             return@handler
         }
 
-        // ChangeLook: an aim assist turns the camera itself, and the mouse keeps turning it too
         RotationManager.setRotationTarget(
             RotationTarget(
                 yaw = yaw,

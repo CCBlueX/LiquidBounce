@@ -58,9 +58,6 @@ object CrystalAuraPlaceTargetFactory : MinecraftShortcuts {
         sphere = BlockPos.ZERO.getSortedSphere(getMaxRange())
     }
 
-    /**
-     * Finds the best placement, considering only [only] when it is given.
-     */
     fun updateTarget(excludeIds: IntCollection?, only: BlockPos? = null) {
         // Reset current target
         previousTarget = placementTarget

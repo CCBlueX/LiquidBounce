@@ -33,7 +33,6 @@ private val POSITION = Regex("""\[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d]""
 // The session's max_block_modifications
 private const val FILL_LIMIT = 32768
 
-/** The health of [entity], the player unless another one is selected, as the server has it. */
 fun GameTestScope.health(entity: String = playerName) =
     query("data get entity $entity Health", HEALTH).groupValues[1].toFloat()
 

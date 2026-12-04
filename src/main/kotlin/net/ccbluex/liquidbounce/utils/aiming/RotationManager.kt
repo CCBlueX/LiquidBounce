@@ -91,12 +91,8 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
 
-    /**
-     * The modules waiting in [lookAt] for the view.
-     */
     internal val looks = Looks()
 
-    /** The targets of this tick, most important first. */
     private val requests = ArrayList<RotationTarget>()
     private val packets = ArrayList<RotationTarget>()
     private val packetWatchers = ArrayList<((Rotation) -> Unit)?>()
@@ -297,11 +293,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return true
     }
 
-    /**
-     * Turns the view one tick towards the targets. Each axis follows the most important target that turns it; an axis
-     * no target turns goes back to where the player looks and then follows the mouse. Once both do and no target is
-     * left, the view is handed back.
-     */
     fun update() {
         lastModelRotation = currentRotation
         going = null
@@ -316,7 +307,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
                 turn(target, lead)
             }
         } else {
-            // The aim did not turn the view this tick, so whatever it was doing is over
             lastAim = null
         }
 
@@ -329,7 +319,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val camera = player.rotation
         val yawTarget = requests.firstOrNull { it.yaw != null }
         val pitchTarget = requests.firstOrNull { it.pitch != null }
-        // An axis no target turns returns to the camera, unless the player looks through the view under ChangeLook
         val returns = target.movementCorrection != MovementCorrection.CHANGE_LOOK
         val yawReturns = returns && yawTarget == null
         val pitchReturns = returns && pitchTarget == null
@@ -344,7 +333,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             ?: view.rotationDeltaTo(goal)
         lastAim = aim
 
-        // An axis with nowhere to go stays where it is, whatever noise an aim adds to it
         val yawStays = yawTarget == null && !yawReturns || yawFollowsPlayer
         val pitchStays = pitchTarget == null && !pitchReturns || pitchFollowsPlayer
         val turned = RotationUtil.turnByCounts(
@@ -365,16 +353,11 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         going = next
     }
 
-    /** [last] with the axes that follow the player on the [camera], so an aim finds nothing left to turn on them. */
     private fun followed(last: Rotation, camera: Rotation) = Rotation(
         if (yawFollowsPlayer) last.yaw + angleDifference(camera.yaw, last.yaw) else last.yaw,
         if (pitchFollowsPlayer) camera.pitch else last.pitch,
     )
 
-    /**
-     * [turned] with each returning axis on the [camera] from the tick its turn from [view] reaches it, or passes it
-     * while the player turns it; from then on the axis follows the player.
-     */
     private fun arrived(
         view: Rotation,
         turned: Rotation,
@@ -395,7 +378,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         )
     }
 
-    /** What an aim is given to turn from [view] onto [target] alone. */
     internal fun aimGoal(view: Rotation, target: RotationTarget) = aimGoal(
         view,
         target.rotation(view),
@@ -433,16 +415,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return AimGoal(goal, yawTolerance * 2, pitchTolerance * 2, reached, kind, entity = entity)
     }
 
-    /**
-     * Whether a turn that had [before] degrees to go and has [after] left got to its end, or went past a camera that
-     * [moves]. On one that holds still the hand settles by itself: a sweep cut short on it to the count is a snap.
-     */
     private fun arrives(before: Float, after: Float, step: Float, moves: Boolean) =
         abs(after) < step / 2 || moves && before * after < 0f
 
-    /**
-     * [goal] on [surface], with the yaw and pitch extents of it as seen from [eyes].
-     */
     private fun surfaceGoal(
         goal: Rotation,
         eyes: Vec3,
@@ -470,7 +445,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             maxPitch = max(maxPitch, rotation.pitch)
         }
         val distance = sqrt(surface.box.distanceToSqr(eyes)).toFloat()
-        // Straight above or below the eyes every yaw meets the surface, all the way to the pole
         val isOverEyes = eyes.x in corners.minOf { it.x }..corners.maxOf { it.x } &&
             eyes.z in corners.minOf { it.z }..corners.maxOf { it.z }
         if (isOverEyes) {
@@ -563,10 +537,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         update()
     }
 
-    /**
-     * Resumes the modules whose look was met this tick: after every other first handler, such as the clicker planning
-     * this tick's clicks, and before modules tick and the movement packet goes out.
-     */
     @Suppress("unused")
     private val lookHandler = handler<GameTickEvent>(priority = (FIRST_PRIORITY - 1).toShort()) {
         looks.settle()

@@ -71,9 +71,6 @@ fun TestServerContext.groundY(): Int = computeOnServer<Int, RuntimeException> {
     it.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 8, 8)
 }
 
-/**
- * The option at [path] below this group: names separated by `/`, a mode of a mode group is entered by its name.
- */
 fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
     val group = current as? ValueGroup ?: error("${current.name} has no option $name")
     group.containedValues.firstOrNull { it.name == name }
@@ -81,13 +78,7 @@ fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Val
         ?: error("${group.name} has no option $name")
 }
 
-/**
- * Sets the option at [path], see [option], from its text form.
- */
 fun ValueGroup.set(path: String, value: String) = option(path).setByString(value)
 
-/**
- * Runs [block] on the server thread and returns its result.
- */
 fun <T> TestServerContext.query(block: (MinecraftServer) -> T): T =
     computeOnServer<T, RuntimeException> { block(it) }

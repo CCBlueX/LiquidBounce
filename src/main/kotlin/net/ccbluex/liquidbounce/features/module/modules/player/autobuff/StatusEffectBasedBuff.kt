@@ -75,9 +75,6 @@ abstract class StatusEffectBasedBuff(name: String) : Buff(name) {
 
         operator fun get(statusEffect: Holder<MobEffect>) = values[statusEffect]
 
-        /**
-         * Effects of the enabled potions that last, so they can be active on the player.
-         */
         val lastingEffects
             get() = values.values.filter { it.enabled && it.statusEffect != MobEffects.INSTANT_HEALTH }
                 .map { it.statusEffect }
@@ -88,9 +85,6 @@ abstract class StatusEffectBasedBuff(name: String) : Buff(name) {
     protected fun foundTargetEffect(effect: MobEffectInstance, health: Float) =
         potions[effect.effect]?.isValid(effect, health) ?: false
 
-    /**
-     * Whether every lasting effect of the enabled potions is active on the player.
-     */
     protected val hasAllWantedEffects: Boolean
         get() = potions.lastingEffects.let { wanted -> wanted.isNotEmpty() && wanted.all(player::hasEffect) }
 

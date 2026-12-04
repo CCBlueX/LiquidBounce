@@ -91,15 +91,10 @@ object ScaffoldMovementPlanner {
 
         val lastBlocksLine = fitLinesThroughLastPlacedBlocks()
 
-        // How far the last placed blocks lie along the movement: 1 for a row, 0.7 for the stairs of a diagonal
         val along = lastBlocksLine?.direction?.dot(direction) ?: 0.0
         val lineAnchor = when {
             lastBlocksLine != null && along > 0.9 -> lastBlocksLine.getNearestPointTo(player.position())
-            // The middle of stairs runs through the middle between each two of their blocks. The row those two make
-            // is no line to follow: its nearest point moves along with the player, who then walks straight along
-            // its edge
             lastBlocksLine != null && along > 0.5 -> lastBlocksLine.position
-            // The user probably started a new direction, the current support block is a fresh anchor
             else -> Vec3(
                 supportReference.blockPos.x + 0.5 + supportReference.offsetX,
                 player.position().y,

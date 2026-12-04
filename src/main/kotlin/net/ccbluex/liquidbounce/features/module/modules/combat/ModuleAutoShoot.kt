@@ -163,7 +163,6 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
         RotationManager.setRotationTarget(
             rotations.toRotationTarget(
                 rotation,
-                // Only a straight shot has a surface; without one the entity's box would become it
                 entity = target.takeIf { surface != null },
                 considerInventory = considerInventory,
                 surface = surface,
@@ -240,7 +239,6 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
             }
         };
 
-        /** The rotation to throw with, and the box it meets when the throw flies straight. */
         abstract fun rotationFor(target: LivingEntity): Pair<Rotation, Surface?>?
 
         companion {

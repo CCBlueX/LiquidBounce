@@ -36,9 +36,6 @@ import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 
-/**
- * The rotation settings of a module.
- */
 @AddonApi
 open class RotationsValueGroup(
     owner: EventListener,
@@ -65,9 +62,6 @@ open class RotationsValueGroup(
     fun findPoint(eyes: Vec3, entity: Entity, ticks: Int = 0) =
         checkNotNull(point) { "These rotations aim at no entity" }.findPoint(eyes, entity, ticks)
 
-    /**
-     * A target on both axes, with these settings.
-     */
     @AddonApi
     @JvmOverloads
     @Suppress("LongParameterList")
@@ -83,9 +77,6 @@ open class RotationsValueGroup(
         rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed, isDue,
     )
 
-    /**
-     * A target with these settings; leave out the axis the module does not care about.
-     */
     @AddonApi
     @Suppress("LongParameterList")
     fun toRotationTarget(
@@ -110,10 +101,6 @@ open class RotationsValueGroup(
         isDue,
     )
 
-    /**
-     * Ticks it takes about to turn from [from], by default the rotation the server has, to [rotation], a goal of
-     * [kind] [size] degrees across.
-     */
     fun calculateTicks(
         rotation: Rotation,
         kind: AimGoal.Kind = AimGoal.Kind.BLOCK,
@@ -121,7 +108,6 @@ open class RotationsValueGroup(
         size: Float = 0f,
     ) = aim.activeMode.ticksToReach(from, AimGoal(rotation, size, size, false, kind))
 
-    /** Ticks it takes about to turn from the rotation the server has onto [target], as large as it is. */
     fun calculateTicks(target: RotationTarget): Int {
         val from = RotationManager.actualServerRotation
         return target.aim?.ticksToReach(from, RotationManager.aimGoal(from, target)) ?: 0

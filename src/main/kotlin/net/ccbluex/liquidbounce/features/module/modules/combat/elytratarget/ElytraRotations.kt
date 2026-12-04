@@ -145,7 +145,6 @@ internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
 
         val next = turn(RotationManager.currentRotation ?: player.rotation, calculateRotation(target))
         RotationManager.setRotationTarget(
-            // Turned here and not through [RotationsValueGroup]: these turns are faster than any aim offers
             plan = RotationTarget(
                 rotation = next,
                 entity = target,

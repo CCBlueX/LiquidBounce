@@ -59,10 +59,6 @@ sealed class RotationMode(
 
     abstract fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit)
 
-    /**
-     * With [postMove], waits for the movement packet, which is enough while nothing rotates. Otherwise waits for the
-     * next tick.
-     */
     protected fun afterMovementPacket(key: Any, action: () -> Unit) {
         if (instant) {
             return action()
@@ -119,7 +115,6 @@ class NormalRotationMode(
     override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) {
         val target = rotations.toRotationTarget(rotation, considerInventory = !ignoreOpenInventory, surface = surface)
 
-        // Sent at once, so the server judges it with the rotation it already has
         val found = if (instant) hit(RotationManager.serverRotation) else null
         if (found != null) {
             if (aimAfterInstantAction) {
@@ -168,10 +163,6 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 
 }
 
-/**
- * Never rotates. The action only goes out when [rotate]'s hit holds for the rotation the player already has, so the
- * player's own crosshair decides what gets hit.
- */
 class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
     : RotationMode("Crosshair", modeValueGroup, eventListener) {
 

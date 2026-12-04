@@ -23,9 +23,6 @@ import net.ccbluex.liquidbounce.gametest.onClient
 
 const val PEARL_TICKS = 30
 
-/**
- * Gives the player ender pearls and enables AutoPearl.
- */
 fun CombatScene.startAutoPearl() {
     reset()
     server.runCommand("item replace entity @a hotbar.0 with minecraft:ender_pearl 16")

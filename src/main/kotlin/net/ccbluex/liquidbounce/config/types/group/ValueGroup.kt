@@ -621,9 +621,6 @@ open class ValueGroup @JvmOverloads constructor(
         modesCallback: (ModeValueGroup<T>) -> Array<T>,
     ): ModeValueGroup<T> = modes(eventListener, name, emptyList(), activeCallback, modesCallback)
 
-    /**
-     * Like the other overload; [aliases] are the names the group was saved under before.
-     */
     fun <T : Mode> modes(
         eventListener: EventListener?,
         name: String,

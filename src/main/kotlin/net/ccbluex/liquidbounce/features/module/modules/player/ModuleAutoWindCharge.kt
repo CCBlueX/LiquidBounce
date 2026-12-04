@@ -137,7 +137,6 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
         useHotbarSlotOrOffhand(slot, slotResetDelay.random(), rotation.yaw, rotation.pitch)
     }
 
-    /** Straight down needs no particular yaw; a horizontal boost throws against the direction of the input. */
     private fun throwAngles(): Pair<Float?, Float> {
         if (!HorizontalBoost.enabled || !HorizontalBoost.boostKey.isPressed) {
             return null to 90f

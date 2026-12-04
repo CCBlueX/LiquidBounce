@@ -18,7 +18,4 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-/**
- * Aims at the face of the next block, at the point on it the view has to turn the least for.
- */
 object ScaffoldBridgingBlatant : ScaffoldBridging("Blatant", listOf("Normal"))

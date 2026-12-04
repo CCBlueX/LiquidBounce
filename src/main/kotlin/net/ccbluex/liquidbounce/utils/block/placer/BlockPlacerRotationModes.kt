@@ -45,16 +45,8 @@ sealed class BlockPlacerRotationMode(
 
     val postMove by boolean("PostMove", false)
 
-    /**
-     * Schedules placing a block at [pos] by clicking [placementTarget].
-     *
-     * @return whether no further placement can be scheduled this tick
-     */
     abstract operator fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean
 
-    /**
-     * Called at the start of every rotation update, before anything is scheduled.
-     */
     open fun onTickStart() {}
 
     override val parent: ModeValueGroup<*>
@@ -120,7 +112,6 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
 
     private var placementsDone = 0
 
-    /** Placements scheduled since the last ones went down. */
     private val pending = ArrayList<Placement>()
     private var placing: Job? = null
 
@@ -136,10 +127,6 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
         placementsDone = 0
     }
 
-    /**
-     * Does the pending placements right after the movement packet when [postMove] is set and nothing else rotates,
-     * else at the start of the next tick.
-     */
     private suspend fun placeAfterMovementPacket() {
         try {
             if (postMove) {

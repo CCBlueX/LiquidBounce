@@ -197,11 +197,6 @@ object CenterTargetPositionFactory : FaceTargetPositionFactory {
     ): Vec3 = face.center
 }
 
-/**
- * Nearest to the look along the middle of the face, halfway up it: a look sweeping along a row of faces, as a telly
- * bridger's back at the end of the row, meets each with room on every side. A side face seen from above is a thin band,
- * and a hand resting near its end misses it.
- */
 object MidHeightTargetPositionFactory : FaceTargetPositionFactory {
     override fun producePositionOnFace(
         face: AlignedFace,

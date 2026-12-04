@@ -35,27 +35,18 @@ import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 
-/**
- * Walks over the edge as if nothing was there and only acts on the last tick before leaving it, when
- * [ModuleScaffold.shouldStopAtEdge] says the block won't go down in time: one of the [actions], picked at random, or a
- * sneak while the view still lines up. A jump waits for the tick [ModuleScaffold.canJumpAtEdge] puts a block under it:
- * the player walks on while the block still carries it, else the keys are let go for a tick, and where it would slide
- * off even so, it sneaks. A player who jumps off the edge is left alone.
- */
 internal class ScaffoldLedgeFeature(private val bridging: ScaffoldBridging) : ValueGroup("Ledge"), EventListener {
 
     private enum class Action(override val tag: String) : Tagged {
         JUMP("Jump"),
         SNEAK("Sneak"),
 
-        /** Lets go of the keys, the player still slides a little. */
         STOP_INPUT("StopInput"),
         BACKWARDS("Backwards"),
     }
 
     private val actions by multiEnumChoice("Actions", Action.JUMP, canBeNone = false)
 
-    /** Below this many blocks a jump could leave the player in the air without one, so it sneaks. */
     private val sneakBelowBlocks by int("SneakBelowBlocks", 3, 0..10)
     private val sneakTime by intRange("SneakTime", 1..1, 1..10, suffix = "ticks")
     private var sneakTicks = 0
@@ -77,7 +68,6 @@ internal class ScaffoldLedgeFeature(private val bridging: ScaffoldBridging) : Va
         if (!player.onGround() || event.jump || !event.directionalInput.isMoving) {
             return@handler
         }
-        // Just short of leaving the block counts too: the simulation is off by a little now and then
         if (!leavesBlock(event.directionalInput) || !ModuleScaffold.shouldStopAtEdge(event.directionalInput)) {
             return@handler
         }
@@ -89,7 +79,6 @@ internal class ScaffoldLedgeFeature(private val bridging: ScaffoldBridging) : Va
         }
         val action = when {
             wanted != Action.JUMP || ModuleScaffold.canJumpAtEdge(event.directionalInput) -> wanted
-            // A step on the jump may have its block. Should it not, a sneak still holds on what is left of this one
             !leavesBlock(event.directionalInput, margin = 0.02) -> return@handler
             leavesBlock(DirectionalInput.NONE) -> Action.SNEAK
             else -> Action.STOP_INPUT
@@ -106,7 +95,6 @@ internal class ScaffoldLedgeFeature(private val bridging: ScaffoldBridging) : Va
         }
     }
 
-    /** Whether a tick with [input] held takes the player off the block, or to within [margin] of leaving it. */
     private fun leavesBlock(input: DirectionalInput, margin: Double = 0.05): Boolean {
         val simulation = SimulatedPlayer.fromClientPlayer(
             SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())

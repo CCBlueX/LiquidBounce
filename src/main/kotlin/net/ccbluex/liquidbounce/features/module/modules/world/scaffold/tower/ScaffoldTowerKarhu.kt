@@ -42,7 +42,6 @@ object ScaffoldTowerKarhu : ScaffoldTower("Karhu-2024-05-10", aliases = listOf("
             return@sequenceHandler
         }
 
-        // Belongs to this jump of this player only
         unchanged { player }
         tickUntil { !player.onGround() }
         requires { !player.onGround() }

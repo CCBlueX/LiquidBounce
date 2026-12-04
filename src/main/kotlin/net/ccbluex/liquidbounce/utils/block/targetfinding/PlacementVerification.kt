@@ -99,9 +99,6 @@ fun BlockPlacementTarget.verifyClick(
     }
 }
 
-/**
- * The face a look has to meet to click [this]; [throughWalls] where the click goes through blocks in front of it.
- */
 fun BlockPlacementTarget.surface(throughWalls: Boolean = false) =
     Surface.of(interactedBlockPos, direction, throughWalls)
 
