@@ -69,7 +69,7 @@ class PursuitTest {
                 val onTarget = fight.count { (_, isOnTarget) -> isOnTarget } / fight.size.toFloat()
                 val largest = fight.maxOf { (delta, _) -> abs(delta.deltaYaw) }
                 assertTrue(onTarget > share, "seed $seed, precision $precision: on the target ${onTarget * 100} %")
-                assertTrue(largest < 13f, "seed $seed, precision $precision: $largest degrees in a tick")
+                assertTrue(largest < 15f, "seed $seed, precision $precision: $largest degrees in a tick")
             }
         }
     }

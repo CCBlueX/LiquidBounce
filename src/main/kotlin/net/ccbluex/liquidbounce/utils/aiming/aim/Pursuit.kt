@@ -97,7 +97,7 @@ class Pursuit(private val random: RandomGenerator) {
         if (moodIn-- <= 0) {
             gain = 0.3f + 0.4f * precision + random.nextGaussian().toFloat().coerceIn(-2f, 2f) * 0.1f
             mood = exp(random.nextGaussian().toFloat() * 0.6f).coerceIn(0.4f, 2.5f)
-            moodIn = random.nextInt(10, 41)
+            moodIn = random.nextInt(30, 121)
         }
 
         val delay = min(SIGHT_DELAY, seen - 1)
