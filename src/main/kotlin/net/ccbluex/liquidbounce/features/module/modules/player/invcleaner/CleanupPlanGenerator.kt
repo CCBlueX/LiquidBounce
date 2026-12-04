@@ -176,12 +176,12 @@ class CleanupPlanPlacementTemplate(
 ) {
     val slotRequests: List<SlotRequest> = slotContentMap
         .flatMap { (slot, categories) -> categories.mapIndexed { rank, category -> SlotRequest(slot, rank, category) } }
-        .sortedWith(REQUEST_ORDER)
+        .sortedWith(requestOrder)
 
     class SlotRequest(val slot: ItemSlot, val rank: Int, val category: ItemCategory)
 
     companion {
-        private val REQUEST_ORDER = compareBy<SlotRequest> { it.rank }
+        private val requestOrder = compareBy<SlotRequest> { it.rank }
             .thenByDescending { it.category.subtype is ItemSubtype.SpecificItem }
             .thenByDescending { it.category.type.allocationPriority }
     }
