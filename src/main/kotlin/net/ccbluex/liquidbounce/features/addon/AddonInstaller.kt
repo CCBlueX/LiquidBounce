@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.addon
 
+import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.models.marketplace.MarketplaceItemType
 import net.ccbluex.liquidbounce.features.marketplace.MarketplaceManager
 import net.ccbluex.liquidbounce.features.marketplace.SubscribedItem
@@ -56,7 +57,8 @@ object AddonInstaller {
      * LiquidLauncher rebuilds the mods folder at every start and stages the add-ons itself, so it is
      * left alone here. Minecraft's launch profile passes the launcher name as this property.
      */
-    val launcherManaged = System.getProperty("minecraft.launcher.brand") == "LiquidLauncher"
+    val launcherManaged = LiquidBounce.hasStartedLate ||
+        System.getProperty("minecraft.launcher.brand") == "LiquidLauncher"
 
     internal val minecraft by lazy { versionOf("minecraft") }
 
