@@ -9,6 +9,9 @@ uniform sampler2D overlay;
 layout(std140) uniform BlurData {
     float alphaBlendMin;
     float alphaBlendMax;
+    float saturation;
+    float noise;
+    vec4 tint;
 };
 
 layout(std140) uniform BlurKernelData {
@@ -51,5 +54,10 @@ void main() {
     }
 
     vec3 blurResult = blurred.rgb;
+    float luma = dot(blurResult, vec3(0.2126, 0.7152, 0.0722));
+    blurResult += (blurResult - luma) * (saturation - 1.0);
+    blurResult += (tint.rgb - blurResult) * tint.a;
+    float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    blurResult = clamp(blurResult + grain * noise, 0.0, 1.0);
     fragColor = vec4(blurResult, opacity);
 }

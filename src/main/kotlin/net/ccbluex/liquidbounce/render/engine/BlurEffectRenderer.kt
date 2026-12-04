@@ -31,6 +31,7 @@ import net.ccbluex.liquidbounce.render.ClientUniformDefine
 import net.ccbluex.liquidbounce.render.bindGlobalsUniform
 import net.ccbluex.liquidbounce.render.buffers.CachedUniform
 import net.ccbluex.liquidbounce.render.createRenderPass
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.setPipeline
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.inGame
@@ -58,13 +59,22 @@ object BlurEffectRenderer : MinecraftShortcuts, EventListener {
     private val lastTimeScreenOpened = Chronometer()
     private var wasScreenOpen = false
 
-    private data class BlurBlendUniform(val minAlpha: Float, val maxAlpha: Float)
+    private data class BlurBlendUniform(
+        val minAlpha: Float,
+        val maxAlpha: Float,
+        val saturation: Float,
+        val noise: Float,
+        val tint: Color4b,
+    )
 
     private data class BlurKernelUniform(val sigma: Float, val radius: Int)
 
     private val blurBlendUniform = CachedUniform<BlurBlendUniform>(ClientUniformDefine.GUI_BLUR) { value ->
         putFloat(value.minAlpha)
         putFloat(value.maxAlpha)
+        putFloat(value.saturation)
+        putFloat(value.noise)
+        putVec4(value.tint.r / 255f, value.tint.g / 255f, value.tint.b / 255f, value.tint.a / 255f)
     }
 
     private val blurKernelUniform = CachedUniform<BlurKernelUniform>(ClientUniformDefine.GUI_BLUR_KERNEL) { value ->
@@ -86,8 +96,19 @@ object BlurEffectRenderer : MinecraftShortcuts, EventListener {
         val sigma = getSigma()
         val alphaBlendRange = ModuleHud.Blur.alphaBlendRange
         val kernelRadius = calculateKernelRadius(sigma)
+        val acrylic = ModuleHud.Blur.Acrylic
         val blendUniform = blurBlendUniform.get(
-            BlurBlendUniform(alphaBlendRange.start, alphaBlendRange.endInclusive)
+            if (acrylic.enabled) {
+                BlurBlendUniform(
+                    alphaBlendRange.start,
+                    alphaBlendRange.endInclusive,
+                    acrylic.saturation,
+                    acrylic.noise,
+                    acrylic.tint,
+                )
+            } else {
+                BlurBlendUniform(alphaBlendRange.start, alphaBlendRange.endInclusive, 1.0F, 0.0F, Color4b.TRANSPARENT)
+            }
         )
         val kernelUniform = blurKernelUniform.get(BlurKernelUniform(sigma, kernelRadius))
 

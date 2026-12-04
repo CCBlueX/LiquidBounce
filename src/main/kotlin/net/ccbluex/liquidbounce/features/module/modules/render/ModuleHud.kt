@@ -39,6 +39,7 @@ import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraf
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomOverlay
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
 import net.ccbluex.liquidbounce.integration.theme.component.components.minimap.MinimapHudComponent
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.minecraft.client.gui.screens.DisconnectedScreen
 import net.minecraft.client.gui.screens.LevelLoadingScreen
@@ -121,6 +122,16 @@ object ModuleHud : ClientModule("HUD", ModuleCategories.RENDER, state = true, hi
          * The range in which the blending from not-blurred to blurred occurs.
          */
         val alphaBlendRange by floatRange("AlphaBlendRange", 0.0F..0.75F, 0.0F..1.0F)
+
+        object Acrylic : ToggleableValueGroup(Blur, "Acrylic", enabled = false) {
+            val saturation by float("Saturation", 1.6F, 0.0F..3.0F)
+            val noise by float("Noise", 0.04F, 0.0F..0.2F)
+            val tint by color("Tint", Color4b(255, 255, 255, 0))
+        }
+
+        init {
+            tree(Acrylic)
+        }
     }
 
     @Suppress("unused")

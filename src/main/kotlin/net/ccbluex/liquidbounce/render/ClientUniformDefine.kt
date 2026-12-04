@@ -48,7 +48,7 @@ enum class ClientUniformDefine(val uboName: String, val size: Int) {
         }
     ),
     CHAMS("ChamsData", std140Size { vec2 + vec2 }),
-    GUI_BLUR("BlurData", std140Size { float + float }),
+    GUI_BLUR("BlurData", std140Size { float + float + float + float + vec4 }),
     GUI_BLUR_KERNEL("BlurKernelData", std140Size { repeat(23) { vec4 } + int }),
     BLEND("BlendData", std140Size { vec4 }),
     EFFECT_VIEW("EffectView", std140Size { repeat(4) { vec4 } }),
