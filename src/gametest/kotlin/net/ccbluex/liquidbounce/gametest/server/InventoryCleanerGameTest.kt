@@ -128,6 +128,7 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         inventoryScreenWaitsForPendingContainer()
         fillsSlotAlternativesAndKeepsLayoutLimits()
         startedMergeFinishesWhenCombatStarts()
+        cursorStackFromServerPutDownWithInventoryOpen()
     }
 })
 
@@ -701,6 +702,43 @@ private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
         client { CombatManager.duringCombat = 0 }
         client { it.gui.setScreen(null) }
         configure(constraints, "Requires" to enumSetOf<InventoryRequirements>())
+        disable(ModuleInventoryCleaner)
+    }
+}
+
+private fun GameTestScope.cursorStackFromServerPutDownWithInventoryOpen() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
+    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false") }
+
+    setSlot("inventory.0", "minecraft:string", 32)
+    awaitClient("string in the inventory") { checkNotNull(it.player).inventory.countItem(Items.STRING) == 32 }
+    client { it.gui.setScreen(InventoryScreen(checkNotNull(it.player))) }
+    client { mc ->
+        checkNotNull(mc.gameMode).handleContainerInput(0, 9, 0, ContainerInput.PICKUP, checkNotNull(mc.player))
+    }
+
+    try {
+        enable(ModuleInventoryCleaner)
+        ticks(20)
+        check(client { !checkNotNull(it.player).containerMenu.carried.isEmpty }) {
+            "the stack the player picked up was put down"
+        }
+        client { mc ->
+            checkNotNull(mc.gameMode).handleContainerInput(0, 9, 0, ContainerInput.PICKUP, checkNotNull(mc.player))
+        }
+        awaitCondition("the string put back") { carried("minecraft:string") == 32 }
+
+        setSlot("player.cursor", "minecraft:string", 16)
+        awaitCondition("the stack the server put on the cursor put down") {
+            client { mc ->
+                val player = checkNotNull(mc.player)
+                player.containerMenu.carried.isEmpty && player.inventory.countItem(Items.STRING) == 48
+            }
+        }
+        awaitCondition("the server holding all string") { carried("minecraft:string") == 48 }
+    } finally {
+        client { it.gui.setScreen(null) }
         disable(ModuleInventoryCleaner)
     }
 }
