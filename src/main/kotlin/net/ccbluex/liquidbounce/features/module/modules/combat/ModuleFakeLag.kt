@@ -26,14 +26,14 @@ import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.blink.BlinkManager
 import net.ccbluex.liquidbounce.features.blink.BlinkManager.positions
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.movement.autododge.ModuleAutoDodge
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.notification
-import net.ccbluex.liquidbounce.utils.combat.findEnemy
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.combat.getEntitiesBoxInRange
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.box
 import net.ccbluex.liquidbounce.utils.item.isConsumable
 import net.ccbluex.liquidbounce.utils.kotlin.matchesAny
@@ -67,6 +67,7 @@ object ModuleFakeLag : ClientModule("FakeLag", ModuleCategories.COMBAT) {
     private val mode by enumChoice("Mode", Mode.DYNAMIC).apply { tagBy(this) }
 
     private val flushOn by multiEnumChoice("FlushOn", FlushOn.entries)
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
     private enum class FlushOn(
         override val tag: String,
@@ -97,7 +98,7 @@ object ModuleFakeLag : ClientModule("FakeLag", ModuleCategories.COMBAT) {
 
     @Suppress("unused")
     private val gameTickHandler = handler<GameTickEvent> {
-        isEnemyNearby = world.findEnemy(range) != null
+        isEnemyNearby = customTargets.findEnemy(range) != null
 
         if (ModuleAutoDodge.enabled) {
             val position = positions.firstOrNull() ?: return@handler
@@ -219,7 +220,7 @@ object ModuleFakeLag : ClientModule("FakeLag", ModuleCategories.COMBAT) {
                 // todo: implement if enemy is facing old player position
 
                 val entities = world.getEntitiesBoxInRange(position, range.endInclusive.toDouble()) {
-                    it != player && it.shouldBeAttacked()
+                    it != player && customTargets.shouldAttack(it)
                 }
 
                 // If there are no entities, we don't want to lag.

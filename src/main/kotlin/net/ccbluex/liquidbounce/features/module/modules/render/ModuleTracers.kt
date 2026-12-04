@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.render
 
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.misc.FriendManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -33,8 +34,8 @@ import net.ccbluex.liquidbounce.render.effect.rendering
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.combat.EntityTaggingManager
-import net.ccbluex.liquidbounce.utils.entity.EntitySelectorValueGroup
 import net.ccbluex.liquidbounce.utils.entity.RenderedEntities
 import net.ccbluex.liquidbounce.utils.entity.cameraDistanceSq
 import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
@@ -62,12 +63,12 @@ object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
 
     private val maximumDistance by float("MaximumDistance", 128F, 1F..512F)
 
-    private val entities = tree(EntitySelectorValueGroup())
-
     private val render = rendering(solid = true)
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
+
     override fun onEnabled() {
-        RenderedEntities.subscribe(this)
+        RenderedEntities.subscribe(this, customTargets)
     }
 
     override fun onDisabled() {
@@ -75,7 +76,8 @@ object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
     }
 
     val renderHandler = handler<WorldRenderEvent> { event ->
-        if (RenderedEntities.isEmpty()) {
+        val entities = RenderedEntities.of(customTargets)
+        if (entities.isEmpty()) {
             return@handler
         }
 
@@ -83,11 +85,7 @@ object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
             val eyeVector = Vec3f.eyeVector(camera)
 
             val maxDistanceSq = maximumDistance.sq()
-            for (entity in RenderedEntities) {
-                if (!entities.matches(entity)) {
-                    continue
-                }
-
+            for (entity in entities) {
                 val distanceSq = entity.position().cameraDistanceSq().toFloat()
                 if (distanceSq > maxDistanceSq) {
                     continue

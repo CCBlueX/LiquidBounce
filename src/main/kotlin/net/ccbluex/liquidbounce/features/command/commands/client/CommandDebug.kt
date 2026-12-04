@@ -175,7 +175,10 @@ object CommandDebug : CommandRegistrar {
             }
         })
 
-        add("enemies", publicGson.toJsonTree(GlobalSettingsTarget.combat, EnumSet::class.javaObjectType))
+        add(
+            "enemies",
+            publicGson.toJsonTree(GlobalSettingsTarget.combat.criteria.categories.get(), EnumSet::class.javaObjectType),
+        )
     }
 
 }

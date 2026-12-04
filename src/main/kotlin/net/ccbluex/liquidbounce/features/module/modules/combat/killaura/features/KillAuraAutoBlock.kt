@@ -45,7 +45,6 @@ import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
 import net.ccbluex.liquidbounce.utils.network.releaseUsingItemInTickLoop
 import net.ccbluex.liquidbounce.utils.network.sendHeldItemChange
 import net.ccbluex.liquidbounce.utils.network.sendSwapItemWithOffhand
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.box
 import net.ccbluex.liquidbounce.utils.entity.interactBlock
 import net.ccbluex.liquidbounce.utils.entity.interactBlockLikeVanilla
@@ -405,7 +404,7 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             findEntityInCrosshair(range.interactionRange.toDouble(), rotation, predicate = {
                 when (raycast) {
                     TRACE_NONE -> false
-                    TRACE_ONLYENEMY -> it.shouldBeAttacked()
+                    TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
                     TRACE_ALL -> true
                 }
             })

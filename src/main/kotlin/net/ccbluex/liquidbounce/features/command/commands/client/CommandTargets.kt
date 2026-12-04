@@ -44,10 +44,10 @@ object CommandTargets : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("targets", aliases = listOf("target", "enemies", "enemy")) {
             literal("combat") {
-                targetsChoice("category", GlobalSettingsTarget.combatChoices, "combat")
+                targetsChoice("category", GlobalSettingsTarget.combat.criteria.categories, "combat")
             }
             literal("visual") {
-                targetsChoice("category", GlobalSettingsTarget.visualChoices, "visual")
+                targetsChoice("category", GlobalSettingsTarget.visual.criteria.categories, "visual")
             }
         }
     }

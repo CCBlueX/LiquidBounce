@@ -23,36 +23,24 @@ import net.ccbluex.fastutil.enumSetAllOf
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.utils.combat.Targets
-import java.util.EnumSet
+import net.ccbluex.liquidbounce.utils.combat.TargetsValueGroup
 
 object GlobalSettingsTarget : ValueGroup(
     name = "Targets",
     aliases = listOf("Enemies")
 ) {
 
-    val combatChoices = multiEnumChoice("Combat",
-        default = enumSetOf(
-            Targets.PLAYERS,
-            Targets.HOSTILE,
-            Targets.ANGERABLE,
-            Targets.WATER_CREATURE,
-            Targets.INVISIBLE,
-        ),
-        choices = enumSetAllOf<Targets>().apply { remove(Targets.SELF) },
+    private val default = enumSetOf(
+        Targets.PLAYERS,
+        Targets.HOSTILE,
+        Targets.ANGERABLE,
+        Targets.WATER_CREATURE,
+        Targets.INVISIBLE,
     )
 
-    val visualChoices = multiEnumChoice("Visual",
-        default = enumSetOf(
-            Targets.PLAYERS,
-            Targets.HOSTILE,
-            Targets.ANGERABLE,
-            Targets.WATER_CREATURE,
-            Targets.INVISIBLE,
-        ),
-        choices = enumSetAllOf(),
+    internal val combat = tree(
+        TargetsValueGroup("Combat", default, choices = enumSetAllOf<Targets>().apply { remove(Targets.SELF) })
     )
 
-    inline val combat: EnumSet<Targets> get() = combatChoices.get() as EnumSet
-
-    inline val visual: EnumSet<Targets> get() = visualChoices.get() as EnumSet
+    internal val visual = tree(TargetsValueGroup("Visual", default, choices = enumSetAllOf()))
 }

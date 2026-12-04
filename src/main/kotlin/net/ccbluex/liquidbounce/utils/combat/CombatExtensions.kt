@@ -107,8 +107,8 @@ enum class Targets(override val tag: String) : Tagged {
     FRIENDS("Friends");
 }
 
-private fun Set<Targets>.shouldAttack(entity: Entity): Boolean {
-    if (entity === player || entity.hasPassenger(player)) {
+internal fun Set<Targets>.shouldAttack(entity: Entity, criteria: TargetCriteria? = null): Boolean {
+    if (entity !is Attackable || entity === player || entity.hasPassenger(player)) {
         return false
     }
 
@@ -116,12 +116,13 @@ private fun Set<Targets>.shouldAttack(entity: Entity): Boolean {
 
     return when {
         info.isFriend && Targets.FRIENDS !in this -> false
-        info.classification === EntityTargetClassification.TARGET -> isInteresting(entity, info)
+        info.classification === EntityTargetClassification.TARGET ->
+            isInteresting(entity, info, criteria) && entity.isWithinWorldBorder
         else -> false
     }
 }
 
-private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
+internal fun Set<Targets>.shouldShow(entity: Entity, criteria: TargetCriteria? = null): Boolean {
     if (entity === player || entity.hasPassenger(player)) {
         return Targets.SELF in this &&
             (mc.options.cameraType !== CameraType.FIRST_PERSON || ModuleFreeCam.enabled || ModuleFreeLook.enabled)
@@ -131,7 +132,7 @@ private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
 
     return when {
         info.isFriend && Targets.FRIENDS !in this -> false
-        info.classification !== EntityTargetClassification.IGNORED -> isInteresting(entity, info)
+        info.classification !== EntityTargetClassification.IGNORED -> isInteresting(entity, info, criteria)
         else -> false
     }
 }
@@ -140,7 +141,7 @@ private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
  * Check if an entity is considered a target
  */
 @Suppress("CyclomaticComplexMethod", "ReturnCount")
-private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInfo): Boolean {
+private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInfo, criteria: TargetCriteria?): Boolean {
     // Check if the enemy is living and not dead (or ignore being dead)
     if (suspect !is LivingEntity || !(Targets.DEAD in this || suspect.isAlive)) {
         return false
@@ -151,15 +152,23 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
         return false
     }
 
+    if (suspect is Player) {
+        // Check if enemy is sleeping (or ignore being sleeping)
+        if (suspect === mc.player || suspect.isSleeping && Targets.SLEEPING !in this) {
+            return false
+        }
+
+        if (criteria?.acceptsUsername(suspect.gameProfile.name) == false) {
+            return false
+        }
+    }
+
+    criteria?.listsEntityType(suspect.type)?.let { return it }
+
     // Check if enemy is a player and should be considered as a target
     return when (suspect) {
-        is Player -> when {
-            suspect === mc.player -> false
-            // Check if enemy is sleeping (or ignore being sleeping)
-            suspect.isSleeping && Targets.SLEEPING !in this -> false
-            // Allow targeting friends even when Players is disabled, as long as Friends is enabled
-            else -> Targets.PLAYERS in this || (info.isFriend && Targets.FRIENDS in this)
-        }
+        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
+        is Player -> Targets.PLAYERS in this || (info.isFriend && Targets.FRIENDS in this)
         is WaterAnimal -> Targets.WATER_CREATURE in this
         is AgeableMob, is Bat, is Allay -> Targets.PASSIVE in this
         is ArmorStand -> Targets.ARMOR_STAND in this
@@ -173,13 +182,19 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
 // Extensions
 @AddonApi
 @JvmOverloads
-fun Entity?.shouldBeShown(enemyConf: Set<Targets> = GlobalSettingsTarget.visual) =
-    this?.let { enemyConf.shouldShow(it) } ?: false
+fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
+    this == null -> false
+    enemyConf == null -> GlobalSettingsTarget.visual.criteria.shouldShow(this)
+    else -> enemyConf.shouldShow(this)
+}
 
 @AddonApi
 @JvmOverloads
-fun Entity?.shouldBeAttacked(enemyConf: Set<Targets> = GlobalSettingsTarget.combat) =
-    this is Attackable && enemyConf.shouldAttack(this) && this.isWithinWorldBorder
+fun Entity?.shouldBeAttacked(enemyConf: Set<Targets>? = null) = when {
+    this == null -> false
+    enemyConf == null -> GlobalSettingsTarget.combat.criteria.shouldAttack(this)
+    else -> enemyConf.shouldAttack(this)
+}
 
 /**
  * Mirrors the vanilla server-side invalid attack disconnect checks
@@ -199,7 +214,7 @@ private fun Entity.canBeAttackedWithVanillaPacket() =
 @JvmOverloads
 fun ClientLevel.findEnemy(
     range: ClosedFloatingPointRange<Float>,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
 ) = findEnemy(range.start, range.endInclusive, enemyConf)
 
 /**
@@ -210,7 +225,7 @@ fun ClientLevel.findEnemy(
 fun ClientLevel.findEnemy(
     minRange: Float,
     maxRange: Float,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
 ) = findEnemies(minRange, maxRange, enemyConf)
     .minByOrNull { (_, distSqr) -> distSqr }?.key()
 
@@ -219,14 +234,20 @@ fun ClientLevel.findEnemy(
 fun ClientLevel.findEnemies(
     minRange: Float,
     maxRange: Float,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
+): List<ObjectDoublePair<Entity>> = findEnemies(minRange, maxRange) { it.shouldBeAttacked(enemyConf) }
+
+internal fun ClientLevel.findEnemies(
+    minRange: Float,
+    maxRange: Float,
+    shouldAttack: (Entity) -> Boolean,
 ): List<ObjectDoublePair<Entity>> {
     val minRangeSqr = minRange * minRange
     val maxRangeSqr = maxRange * maxRange
     val result = ArrayList<ObjectDoubleImmutablePair<Entity>>()
 
     getEntitiesInCube(player.eyePosition, maxRange.toDouble()) {
-        it.shouldBeAttacked(enemyConf)
+        shouldAttack(it)
     }.forEach { entity ->
         val distSqr = entity.squaredBoxedDistanceTo(player)
         if (distSqr in minRangeSqr..maxRangeSqr) {

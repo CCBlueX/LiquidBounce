@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTeams
@@ -42,6 +43,7 @@ import net.ccbluex.liquidbounce.render.gui.indicator.IndicatorStyle
 import net.ccbluex.liquidbounce.render.gui.indicator.IndicatorVisibility
 import net.ccbluex.liquidbounce.render.gui.indicator.TextureIndicatorStyle
 import net.ccbluex.liquidbounce.render.gui.indicator.TriangleIndicatorStyle
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.text.asPlayerHead
 import net.ccbluex.liquidbounce.utils.entity.RenderedEntities
 import net.ccbluex.liquidbounce.utils.entity.cameraDistance
@@ -136,6 +138,8 @@ object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = li
         yAxis = "Alpha" axis 0f..1f,
     )
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
+
     private class RadarIndicatorState(
         override val pos: Vec3,
         override val priority: Int,
@@ -183,7 +187,7 @@ object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = li
     }
 
     override fun onEnabled() {
-        RenderedEntities.subscribe(this)
+        RenderedEntities.subscribe(this, customTargets)
         super.onEnabled()
     }
 
@@ -197,7 +201,7 @@ object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = li
         val style = pointerModes.activeMode.style()
         val colorMode = colorModes.activeMode
 
-        for (entity in RenderedEntities) {
+        for (entity in RenderedEntities.of(customTargets)) {
             if (entity === player || (onlyPlayers && entity !is Player)) continue
             if (hideTeammates && ModuleTeams.isInClientPlayersTeam(entity)) continue
 
