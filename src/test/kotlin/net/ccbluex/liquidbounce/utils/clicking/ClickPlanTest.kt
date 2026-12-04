@@ -130,6 +130,13 @@ class ClickPlanTest {
     }
 
     @Test
+    fun `hold clicks every fourth tick`() {
+        val consumed = ClickPlan(HoldClickTiming).run(40)
+
+        assertEquals(List(40) { tick -> if (tick % 4 == 0) 1 else 0 }, consumed.toList())
+    }
+
+    @Test
     fun `presses per tick never exceed the cap`() {
         for (cap in 1..3) {
             val plan = humanPlan(25..30, maxPerTick = cap)
