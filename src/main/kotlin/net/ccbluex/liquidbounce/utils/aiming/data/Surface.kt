@@ -29,13 +29,13 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 
 @AddonApi
-class Surface @JvmOverloads constructor(
+open class Surface @JvmOverloads constructor(
     val box: AABB,
     val face: Direction? = null,
     val throughWalls: Boolean = false,
 ) {
 
-    fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
+    open fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         if (box.contains(eyes)) {
             return face == null
         }

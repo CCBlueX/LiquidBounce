@@ -31,6 +31,8 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
@@ -47,6 +49,7 @@ import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.entity.useItem
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.EggItem
@@ -85,7 +88,6 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
      * shooting.
      */
     private val rotations = tree(RotationsValueGroup(this, hasPoint = true))
-    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
 
     private val swingMode by enumChoice("SwingMode", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
@@ -135,7 +137,7 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
         }
     }
 
-    private fun getRotation(target: LivingEntity, slot: HotbarItemSlot): Pair<Rotation, Surface?>? {
+    private fun getRotation(target: LivingEntity, slot: HotbarItemSlot): Pair<Rotation, Surface>? {
         return GravityType.from(slot).rotationFor(target)
     }
 
@@ -160,17 +162,15 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
         val (rotation, surface) = getRotation(target, slot) ?: return@handler
 
         // Set the rotation with the usage priority of 2.
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                entity = target.takeIf { surface != null },
-                considerInventory = considerInventory,
-                surface = surface,
-            ),
-            Priority.IMPORTANT_FOR_USAGE_2, this
-        ) { going ->
+        val request = rotations.toRotationTarget(
+            rotation,
+            entity = target,
+            considerInventory = considerInventory,
+            surface = surface,
+        )
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_2, this) { going ->
             // Check if we are not aiming at the target yet
-            if (going.directionAngleTo(rotation) > aimOffThreshold) {
+            if (!request.isMetBy(going)) {
                 return@setRotationTarget
             }
 
@@ -219,10 +219,10 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
 
     private enum class GravityType(override val tag: String) : Tagged {
         AUTO("Auto") {
-            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface?>? = null
+            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface>? = null
         },
         LINEAR("Linear") {
-            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface?> {
+            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface> {
                 // On linear we likely don't need to care about gravity,
                 // but instead aim exactly at the hitbox of the target.
                 val eyes = player.eyePosition
@@ -231,15 +231,15 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
             }
         },
         PROJECTILE("Projectile") {
-            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface?>? {
+            override fun rotationFor(target: LivingEntity): Pair<Rotation, Surface>? {
                 return SituationalProjectileAngleCalculator.calculateAngleForEntity(
                     TrajectoryInfo.GENERIC,
                     target
-                )?.let { it to null }
+                )?.let { it to ProjectileSurface(target, TrajectoryDescriptor.SNOWBALL) }
             }
         };
 
-        abstract fun rotationFor(target: LivingEntity): Pair<Rotation, Surface?>?
+        abstract fun rotationFor(target: LivingEntity): Pair<Rotation, Surface>?
 
         companion {
             fun from(slot: HotbarItemSlot): GravityType =

@@ -19,10 +19,6 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
-import net.ccbluex.agent.simulation.Forecast
-import net.ccbluex.agent.simulation.SimulatedArrow
-import net.ccbluex.agent.v26_3.toAgent
-import net.ccbluex.agent.v26_3.toMinecraft
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
@@ -30,16 +26,16 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
-import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.useItem
 import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
-import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
-import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.BowItem
@@ -58,7 +54,6 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         suffix = "ticks"
     )
     private val delayBetweenShots by float("DelayBetweenShots", 0.0F, 0.0F..5.0F, suffix = "s")
-    private val aimThreshold by float("AimThreshold", 1.5F, 1.0F..4.0F, suffix = "°")
     private val requiresHypotheticalHit by boolean("RequiresHypotheticalHit", false)
     private val usePrechargedCrossbow by boolean("UsePrechargedCrossbow", false)
 
@@ -69,10 +64,10 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         forceUncharged = false
     }
 
-    internal fun shootWithAim(going: Rotation, planned: Rotation) {
+    internal fun shootWithAim(request: RotationTarget, going: Rotation) {
         val isShotOnRelease = player.usingItemOrNull?.item.let { it is BowItem || it is TridentItem }
         val sent = if (isShotOnRelease) RotationManager.serverRotation else going
-        if (running && !requiresHypotheticalHit && sent.directionAngleTo(planned) <= aimThreshold) {
+        if (running && !requiresHypotheticalHit && request.isMetBy(sent)) {
             shoot()
         }
     }
@@ -177,65 +172,14 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
     private fun getHypotheticalHit(): Entity? {
         player.usingItemHand ?: return null
-        val rotation = RotationManager.serverRotation
-        val trajectoryInfo = HeldItemTrajectoryResolver
-            .resolveHeldItemPrimaryShot(player, player.activeItem, false)
-            ?.trajectoryInfo
+        val projectile = HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, player.activeItem, false)
             ?: return null
+        val eyes = player.eyePosition
+        val aimed = Line(eyes, player.rotation.directionVector)
 
-        val arrow = SimulatedArrow(
-            world.toAgent(),
-            player.eyePosition.toAgent(),
-            rotation.directionVector.scale(trajectoryInfo.initialVelocity).toAgent(),
-            collideEntities = false
-        )
-
-        val entities = findAndBuildSimulatedEntities()
-
-        for (i in 0 until 40) {
-            val lastPos = arrow.pos.toMinecraft()
-
-            arrow.tick()
-            val pos = arrow.pos.toMinecraft()
-
-            entities.forEach { (entity, simulatedPos) ->
-                val predictedPos = if (entity is AbstractClientPlayer && simulatedPos != null) {
-                    simulatedPos.getSnapshotAt(i).pos
-                } else {
-                    entity.position().fma(i.toDouble(), entity.deltaMovement)
-                }
-
-                val entityBox = entity.boundingBox
-                    .inflate(projectileEntityHitMargin(i).toDouble())
-                    .move(predictedPos.subtract(entity.position()))
-
-                if (entityBox.clip(lastPos, pos).isPresent) {
-                    return entity
-                }
-            }
-        }
-
-        return null
-    }
-
-    /**
-     * @see net.minecraft.world.entity.projectile.ProjectileUtil.computeMargin
-     */
-    private fun projectileEntityHitMargin(tickCount: Int) =
-        ((tickCount - 2) / 20.0F).coerceIn(0.0F, 0.3F)
-
-    private fun findAndBuildSimulatedEntities(): List<Pair<Entity, Forecast?>> {
-        return world.entitiesForRendering().filter { entity ->
-            entity.shouldBeAttacked() &&
-                Line(player.eyePosition, player.rotation.directionVector)
-                    .distanceToSqr(entity.position()) < 10.0 * 10.0
-        }.map { entity ->
-            val simulation = if (entity is AbstractClientPlayer) {
-                PlayerSimulationCache.getSimulationForOtherPlayers(entity)
-            } else {
-                null
-            }
-            Pair(entity, simulation)
+        return world.entitiesForRendering().firstOrNull { entity ->
+            entity.shouldBeAttacked() && aimed.distanceToSqr(entity.position()) < 10.0 * 10.0 &&
+                ProjectileSurface(entity, projectile).isHitBy(eyes, RotationManager.serverRotation)
         }
     }
 

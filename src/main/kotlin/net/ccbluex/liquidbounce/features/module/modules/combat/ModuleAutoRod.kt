@@ -40,6 +40,8 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParame
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
@@ -60,6 +62,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.world.entityGetter
 import net.ccbluex.liquidbounce.utils.world.firstOrNull
@@ -99,7 +102,6 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
     private val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE))
 
     private val rotations = tree(RotationsValueGroup(this, hasPoint = true))
-    private val aimOffThreshold by float("AimOffThreshold", 5f, 2f..10f)
 
     private val swingMode by enumChoice("SwingMode", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
@@ -161,17 +163,9 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         } ?: return@handler
 
         val (rotation, surface) = gravityType.apply(target) ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                entity = target.takeIf { surface != null },
-                considerInventory = false,
-                surface = surface,
-            ),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        ) { going ->
-            if (fishingBobberEntity != null || going.directionAngleTo(rotation) <= aimOffThreshold) {
+        val request = rotations.toRotationTarget(rotation, entity = target, surface = surface)
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, this) { going ->
+            if (fishingBobberEntity != null || request.isMetBy(going)) {
                 rodUse = launchSequence(rodUse) { useRod(target) }
             }
         }
@@ -231,7 +225,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         LINEAR("Linear"),
         PROJECTILE("Projectile");
 
-        fun apply(target: LivingEntity): Pair<Rotation, Surface?>? = when (this) {
+        fun apply(target: LivingEntity): Pair<Rotation, Surface>? = when (this) {
             LINEAR -> {
                 val eyes = player.eyePosition
                 val point = rotations.findPoint(eyes, target, 1)
@@ -241,7 +235,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
             PROJECTILE -> {
                 SituationalProjectileAngleCalculator.calculateAngleForEntity(
                     TrajectoryInfo.FISHING_ROD, target
-                )?.let { it to null }
+                )?.let { it to ProjectileSurface(target, TrajectoryDescriptor.FISHING_BOBBER) }
             }
         }
     }

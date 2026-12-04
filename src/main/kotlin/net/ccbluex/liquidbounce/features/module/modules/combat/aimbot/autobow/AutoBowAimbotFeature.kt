@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAuto
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
@@ -79,17 +80,17 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult
         }
-        targetTracker.selectFirst { enemy ->
+        val target = targetTracker.selectFirst { enemy ->
             rotation = calculator.calculateAngleForEntity(trajectoryDescriptor.trajectoryInfo, enemy)
             rotation != null
         } ?: return@handler
 
         val planned = rotation ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(planned, considerInventory = true),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            ModuleAutoBow,
-        ) { going -> AutoBowAutoShootFeature.shootWithAim(going, planned) }
+        val surface = ProjectileSurface(target, trajectoryDescriptor)
+        val request = rotations.toRotationTarget(planned, considerInventory = true, surface = surface)
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, ModuleAutoBow) { going ->
+            AutoBowAutoShootFeature.shootWithAim(request, going)
+        }
     }
 
 }

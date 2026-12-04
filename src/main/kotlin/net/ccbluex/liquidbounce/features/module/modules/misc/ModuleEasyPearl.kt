@@ -40,6 +40,7 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.isMetBy
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.chat
@@ -51,12 +52,14 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toBlockPos
 import net.ccbluex.liquidbounce.utils.math.toFixed
 import net.ccbluex.liquidbounce.utils.render.WorldToScreen
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.text.withFormat
 import net.minecraft.core.Direction
 import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.RenderShape
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
@@ -67,7 +70,6 @@ import net.minecraft.world.phys.Vec3
  */
 object ModuleEasyPearl :
     ClientModule("EasyPearl", ModuleCategories.MISC, aliases = listOf("PearlHelper", "PearlAssist", "PearlTP")) {
-    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
     private val reachableCheck by boolean("ReachableCheck", true)
     private val rotation = tree(RotationsValueGroup(this))
 
@@ -119,14 +121,16 @@ object ModuleEasyPearl :
 
     @Suppress("unused")
     private val rotationHandler = handler<RotationUpdateEvent> {
-        val aim = targetPosition?.let(::getTargetRotation)
-        if (aim == null) {
+        val position = targetPosition
+        val aim = position?.let(::getTargetRotation)
+        if (position == null || aim == null) {
             targetPosition = null
             return@handler
         }
 
         currentTargetRotation = aim
-        val target = rotation.toRotationTarget(aim, tolerance = aimOffThreshold)
+        val landing = ProjectileSurface(AABB.ofSize(position, 2.0, 2.0, 2.0), TrajectoryDescriptor.ENDER_PEARL)
+        val target = rotation.toRotationTarget(aim, surface = landing)
         RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, this) { going ->
             if (target.isMetBy(going)) {
                 targetPosition = null
