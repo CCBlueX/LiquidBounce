@@ -37,6 +37,12 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.features.blink.BlinkManager
 import net.ccbluex.liquidbounce.features.module.modules.combat.backtrack.ModuleBacktrack
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedSurface
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedView
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawLine
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -77,6 +83,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.Relative
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -97,6 +104,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private val packets = ArrayList<RotationTarget>()
     private val packetWatchers = ArrayList<((Rotation) -> Unit)?>()
     private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
+    private val asked = Reference2ObjectOpenHashMap<EventListener, Asked>()
     private var tickCount = 0L
     private val watchers = Reference2ObjectOpenHashMap<RotationTarget, (Rotation) -> Unit>()
     private val due = ArrayList<(Rotation) -> Unit>()
@@ -175,6 +183,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         packets.clear()
         packetWatchers.clear()
         asks.clear()
+        asked.clear()
         tickCount = 0L
         watchers.clear()
         going = null
@@ -267,6 +276,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
         val hold = if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else holdAfter(pause)
         rotationTargetHandler.request(RequestHandler.Request(hold, priority, provider, plan))
+        if (ModuleDebug.running) {
+            asked[provider] = Asked(plan, priority, tickCount + hold)
+        }
     }
 
     private fun isTurning(target: RotationTarget): Boolean {
@@ -309,6 +321,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         } else {
             lastAim = null
         }
+        if (going == null) {
+            debugGeometry("View") { null }
+        }
 
         rotationTargetHandler.tick()
         tickCount++
@@ -348,9 +363,74 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             return
         }
 
+        debug(target, lead, next)
         previousRotationTarget = target
         looks.offer(next, requests)
         going = next
+    }
+
+    private fun debug(target: RotationTarget, lead: RotationTarget?, view: Rotation) {
+        if (!ModuleDebug.running) {
+            return
+        }
+
+        val eyes = player.eyePosition
+        val goal = lead?.let { aimGoal(view, it) }
+            ?: aimGoal(view, player.rotation, null, null, RotationUtil.gcd.toFloat())
+        val asker = asked.reference2ObjectEntrySet().firstOrNull { it.value.target === target }
+        val surface = lead?.hitSurface?.let { DebuggedSurface(it, eyes, view, goal.rotation) }
+        val isMet = lead?.isMetBy(view)
+        val left = view.rotationDeltaTo(goal.rotation).length()
+
+        debugParameter("Owner") { asker?.let { "${it.key.debugName}, priority ${it.value.priority}" } }
+        debugParameter("Aim") { target.aim?.name ?: "none, turns at once" }
+        debugParameter("State") {
+            val ticks = asker?.let { it.value.expiresAt - tickCount } ?: 1
+            val isFresh = lead !== previousRotationTarget
+            when {
+                lead == null -> "returning to camera"
+                ticks <= 1 -> if (isFresh) "asked this tick" else "held, last tick"
+                isFresh -> "asked this tick, held $ticks ticks"
+                else -> "held, $ticks ticks left"
+            }
+        }
+        debugParameter("Target") { lead?.entity }
+        debugParameter("Surface") {
+            surface?.description ?: lead?.let { "none, rotation within ${it.tolerance}°" } ?: "none"
+        }
+        debugParameter("View") { view }
+        debugParameter("Goal") { goal.rotation }
+        debugParameter("Degrees Left") { left }
+        debugParameter("Ticks Left") { target.aim?.ticksToReach(view, goal) ?: 0 }
+        debugParameter("Due") { lead?.let { it.isDue?.let(::dueTick) ?: "any time" } ?: "none" }
+        debugParameter("Met") { isMet ?: "no request" }
+        debugParameter("Miss") {
+            if (isMet == false) surface?.miss ?: "%.1f° beside the goal".format(Locale.ROOT, left) else "none"
+        }
+        debugGeometry("View") {
+            val color = when (isMet) {
+                true -> DebugColors.MET
+                false -> DebugColors.MISSED
+                null -> Color4b.WHITE
+            }
+            surface ?: DebuggedView(
+                eyes,
+                landing = eyes.fma(4.0, view.viewVector),
+                aimed = eyes.fma(4.0, goal.rotation.viewVector),
+                color,
+            )
+        }
+    }
+
+    private fun dueTick(isDue: (ticks: Int) -> Boolean): String {
+        val ticks = runCatching { (0..20).firstOrNull(isDue) }
+            .getOrElse { return "unknown, ${it.javaClass.simpleName}" }
+        return when (ticks) {
+            null -> "not within 20 ticks"
+            0 -> "now"
+            1 -> "next tick"
+            else -> "in $ticks ticks"
+        }
     }
 
     private fun followed(last: Rotation, camera: Rotation) = Rotation(
@@ -723,3 +803,5 @@ internal fun resolveMovementYaw(
 }
 
 internal fun holdAfter(pause: Long) = if (pause in 2L..20L) pause.toInt() + 1 else 1
+
+private class Asked(val target: RotationTarget, val priority: Int, val expiresAt: Long)

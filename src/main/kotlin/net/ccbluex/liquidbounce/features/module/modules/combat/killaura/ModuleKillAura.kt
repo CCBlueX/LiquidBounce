@@ -42,16 +42,14 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRange
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRangeIndicator
 import net.ccbluex.liquidbounce.features.module.modules.misc.debugrecorder.modes.GenericDebugRecorder
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
+import net.ccbluex.liquidbounce.utils.aiming.utils.debuggedHitPoints
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -71,6 +69,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.EntityHitResult
+import kotlin.math.sqrt
 
 /**
  * KillAura module
@@ -125,6 +124,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         targetTracker.reset()
         failedHits.clear()
         KillAuraNotifyWhenFail.failedHitsIncrement = 0
+        debugGeometry("Point") { null }
+        debugGeometry("Candidates") { null }
     }
 
     @Suppress("unused")
@@ -182,6 +183,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
 
         if (target == null) {
+            debugGeometry("Point") { null }
+            debugGeometry("Candidates") { null }
             val hasUnblocked = KillAuraAutoBlock.stopBlocking()
 
             // Deal with fake swing when there is no target
@@ -228,13 +231,14 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         // Make it seem like we are blocking
         KillAuraAutoBlock.makeSeemBlock()
 
-        debugParameter("Rotation") { rotation }
         debugParameter("Target") { target }
-        debugParameter("Target Hit Result") { attackHitResult?.location }
+        debugParameter("Distance") { sqrt(target.squaredBoxedDistanceTo(player.eyePosition)) }
+        debugParameter("Rotation") { rotation }
 
         val isInRange = ModuleElytraTarget.canIgnoreKillAuraRotations ||
             attackHitResult != null && range.isInRange(pos = attackHitResult.location)
-        debugParameter("Is In Range") { isInRange }
+        debugParameter("Attack Hits") { isInRange }
+        debugParameter("Attack Distance") { attackHitResult?.location?.distanceTo(player.eyePosition) }
 
         // Check if our target is in range, otherwise deal with auto block
         if (!isInRange) {
@@ -256,8 +260,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
             return
         }
-
-        debugParameter("Valid Rotation") { rotation }
 
         val mainHandStack = player.mainHandItem
 
@@ -296,7 +298,9 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             range.interactionRange
         }
 
-        debugParameter("Maximum Range") { maximumRange }
+        debugParameter("Interaction Range") { range.interactionRange }
+        debugParameter("Scan Range") { range.scanRange }
+        debugParameter("Search Range") { maximumRange }
         val squaredMaxRange = maximumRange.sq()
         val squaredNormalRange = range.interactionRange.sq()
 
@@ -377,8 +381,14 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         val eyes = player.eyePosition
         val point = rotations.findPoint(eyes, entity)
 
-        debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
-        debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
+        debugGeometry("Candidates") {
+            debuggedHitPoints(
+                eyes,
+                point.box,
+                ModuleKillAura.range.interactionRange.toDouble(),
+                ModuleKillAura.range.interactionThroughWallsRange.toDouble(),
+            )
+        }
 
         val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
 

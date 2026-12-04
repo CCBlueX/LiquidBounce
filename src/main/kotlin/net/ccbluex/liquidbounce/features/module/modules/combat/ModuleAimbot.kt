@@ -25,10 +25,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
@@ -40,6 +37,7 @@ import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.aiming.utils.debuggedHitPoints
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
@@ -152,6 +150,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     override fun onDisabled() {
         targetTracker.reset()
+        debugGeometry("Point") { null }
+        debugGeometry("Candidates") { null }
     }
 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
@@ -159,8 +159,9 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
             val eyes = player.eyePosition
             val point = pointTracker.findPoint(eyes, entity)
 
-            debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
-            debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
+            debugGeometry("Candidates") {
+                debuggedHitPoints(eyes, point.box, targetTracker.maxRange.toDouble(), wallRange.toDouble())
+            }
 
             val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
             val rotation = raytraceBox(
@@ -175,6 +176,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
             return entity to rotation
         }
 
+        debugGeometry("Point") { null }
+        debugGeometry("Candidates") { null }
         targetTracker.reset()
         return null
     }

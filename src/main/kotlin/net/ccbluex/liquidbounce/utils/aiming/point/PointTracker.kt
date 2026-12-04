@@ -22,6 +22,9 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -75,22 +78,19 @@ class PointTracker(
             predicates.none { predicate -> predicate.predicate(predicateContext, point) }
         }
 
-        parent.debugGeometry("Points") {
-            DebugCollection(points.map { point ->
-                val percentage = calculateDistancePercentage(point, eyes, bestHitVector, worstHitVector)
-                val color = if (point !in pointsWithExempts) {
-                    Color4b.MAGENTA
-                } else {
-                    Color4b.GREEN.interpolateTo(Color4b.RED, percentage)
-                }.fade(1.0f - percentage)
-                DebuggedPoint(point, color, 0.05)
+        val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
+        val isExempt = { point: Vec3 -> predicates.any { it.predicate(predicateContext, point) } }
+        val chosen = aim.activeMode.adjust(PointInsideBox(pos, box), eyes, isExempt)
+
+        parent.debugGeometry("Point") {
+            DebugCollection(buildList<DebuggedGeometry> {
+                add(DebuggedBox(box, Color4b.TRANSPARENT, DebugColors.GOAL))
+                points.filter(isExempt).mapTo(this) { DebuggedPoint(it, DebugColors.EXEMPT, 0.07) }
+                add(DebuggedPoint(chosen.pos, DebugColors.GOAL, 0.1))
             })
         }
 
-        val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
-        return aim.activeMode.adjust(PointInsideBox(pos, box), eyes) { point ->
-            predicates.any { it.predicate(predicateContext, point) }
-        }
+        return chosen
     }
 
     private fun AABB.getPoints(eyes: Vec3) = buildList {
@@ -111,16 +111,6 @@ class PointTracker(
         val distToMin = abs(value - min)
         val distToMax = abs(value - max)
         return if (distToMin > distToMax) min else max
-    }
-
-    // For debug visuals
-    private fun calculateDistancePercentage(point: Vec3, eyes: Vec3, bestHitVector: Vec3,
-                                            worstHitVector: Vec3
-    ): Float {
-        val pointDistance = point.distanceTo(eyes)
-        val bestDistance = bestHitVector.distanceTo(eyes)
-        val worstDistance = worstHitVector.distanceTo(eyes)
-        return ((pointDistance - bestDistance) / (worstDistance - bestDistance)).toFloat().coerceIn(0.0F, 1.0F)
     }
 
 }

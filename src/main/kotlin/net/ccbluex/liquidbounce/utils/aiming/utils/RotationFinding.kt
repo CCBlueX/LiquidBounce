@@ -21,7 +21,10 @@
 package net.ccbluex.liquidbounce.utils.aiming.utils
 
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.FULL_BOX
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -483,6 +486,16 @@ private fun isWithinAllowedRange(
     rangeSquared: Double,
     wallsRangeSquared: Double,
 ): Boolean = distanceSquared < (if (visible) rangeSquared else wallsRangeSquared)
+
+internal fun debuggedHitPoints(eyes: Vec3, box: AABB, range: Double, wallsRange: Double) = DebugCollection(
+    buildList {
+        projectPointsOnBox(eyes, box) { point ->
+            val isVisible = hasLineOfSight(eyes, point)
+            val isHittable = isWithinAllowedRange(eyes.distanceToSqr(point), isVisible, range.sq(), wallsRange.sq())
+            add(DebuggedPoint(point, if (isHittable) DebugColors.MET else DebugColors.MISSED, 0.04))
+        }
+    }
+)
 
 /**
  * Determines if the player is able to see a [AABB], testing up to [maxPoints] points of it.
