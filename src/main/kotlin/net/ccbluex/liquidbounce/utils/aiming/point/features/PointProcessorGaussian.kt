@@ -31,7 +31,8 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import java.security.SecureRandom
 
-internal class PointProcessorGaussian(parent: EventListener) : PointProcessor(parent, "Gaussian", false) {
+internal class PointProcessorGaussian(parent: EventListener) :
+    ToggleableValueGroup(parent, "Gaussian", false), PointProcessor {
 
     companion object {
 

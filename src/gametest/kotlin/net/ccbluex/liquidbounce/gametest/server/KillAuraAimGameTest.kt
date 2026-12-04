@@ -139,10 +139,14 @@ class KillAuraAimGameTest : ServerGameTest({
                 "no aim check caught the Constant aim, see ${server.log}"
             }
         } else {
-            for (dynamic in listOf("false", "true")) {
-                client { KillAuraRotationsValueGroup.set("Aim/Constant/Dynamic/Enabled", dynamic) }
+            for (factors in listOf(listOf("1.0", "1.0", "1.0"), listOf("0.4", "0.6", "0.3"))) {
+                client {
+                    listOf("ShortTurnSpeed", "FarTargetSpeed", "OnTargetSpeed").forEachIndexed { index, name ->
+                        KillAuraRotationsValueGroup.set("Aim/Constant/$name", factors[index])
+                    }
+                }
                 enable(ModuleKillAura)
-                attacks.during("Constant, Dynamic $dynamic", opponent) { fight(600) }
+                attacks.during("Constant, speed factors $factors", opponent) { fight(600) }
                 disable(ModuleKillAura)
             }
             expectNoObjection("the Constant aim", constant)

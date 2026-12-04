@@ -19,8 +19,7 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.point.features
 
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.sq
@@ -30,41 +29,21 @@ import net.minecraft.world.phys.Vec3
  * Lazy Point allows you to set a threshold when the point is going to be updated.
  * If the new point is below this threshold, we return the current point instead
  */
-internal class PointProcessorLazy(parent: EventListener) : PointProcessor(parent, "Lazy", false) {
+internal class PointProcessorDeadzone(parent: ValueGroup) : PointProcessor {
 
-    private val threshold by floatRange(
-        "Threshold",
-        0.1f..0.2f,
-        0.01f..0.4f,
-        "m"
-    ).onChanged { range ->
-        currentThreshold = range.random()
-    }
+    private val deadzone by parent.floatRange("Deadzone", 0f..0f, 0f..0.4f, "m")
 
-    private var currentThreshold: Float = threshold.random()
-    private var currentPoint: PointInsideBox? = null
+    private var radius = 0f
+    private var kept: PointInsideBox? = null
 
     override fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox {
-        val currentPoint = currentPoint ?: run {
-            this.currentPoint = point
+        val kept = kept
+        if (kept == null || point.distanceToSqr(kept) >= radius.sq()) {
+            this.kept = point
+            radius = deadzone.random()
             return point
         }
-
-        val distSqr = point.distanceToSqr(currentPoint)
-        val currentThresholdSqr = currentThreshold.sq()
-        debugParameter("Threshold^2") { currentThresholdSqr }
-        debugParameter("Distance^2") { distSqr }
-
-        // Check if the current point has not reached the minimum threshold to move
-        if (distSqr < currentThresholdSqr) {
-            return currentPoint
-        }
-
-        this.currentPoint = point
-        this.currentThreshold = threshold.random()
-
-        return point
+        return kept
     }
-
 
 }

@@ -10,7 +10,7 @@
  *
  * LiquidBounce is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
@@ -20,15 +20,13 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 
 import net.ccbluex.liquidbounce.config.types.CurveValue.Axis.Companion.axis
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessor
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDeadzone
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussian
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorHeight
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.kotlin.random
@@ -36,9 +34,9 @@ import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector2f
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class ConstantAim(
     parent: ModeValueGroup<*>,
@@ -47,137 +45,136 @@ class ConstantAim(
 
     private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
     private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
-    private var shares: FloatArray? = null
-    private val curve = curve(
-        "Curve",
+    private val acceleration by floatRange("Acceleration", 180f..180f, 1f..180f, "°/tick²")
+    private val speedCurve = curve(
+        "SpeedCurve",
         mutableListOf(Vector2f(0f, 100f), Vector2f(100f, 100f)),
-        xAxis = "Turn" axis 0f..100f,
-        yAxis = "Speed" axis 5f..100f,
-    ).apply { onChanged { shares = null } }
-    private val dynamic = tree(Dynamic())
+        xAxis = "Turn progress (%)" axis 0f..100f,
+        yAxis = "Turn speed (%)" axis 5f..100f,
+    )
+    private val shortTurnSpeed by float("ShortTurnSpeed", 1f, 0.05f..1f, "x")
+    private val farTargetSpeed by float("FarTargetSpeed", 1f, 0.05f..1f, "x")
+    private val onTargetSpeed by float("OnTargetSpeed", 1f, 0.05f..1f, "x")
     private val height = if (hasPoint) tree(PointProcessorHeight(this)) else null
-    private val processors = if (hasPoint) {
-        arrayOf<PointProcessor>(
-            tree(PointProcessorDelay(this)),
-            tree(PointProcessorLazy(this)),
-            tree(PointProcessorGaussian(this)),
-        )
-    } else {
-        emptyArray()
-    }
+    private val delay = if (hasPoint) PointProcessorDelay(this) else null
+    private val deadzone = if (hasPoint) PointProcessorDeadzone(this) else null
+    private val gaussian = if (hasPoint) tree(PointProcessorGaussian(this)) else null
 
     private var turn: Turn? = null
 
-    private inner class Dynamic : ToggleableValueGroup(this, "Dynamic", false) {
-        private val smallTurns by float("Angle", 0.4f, 0.05f..1f, "x")
-
-        private val farTargets by float("Distance", 0.6f, 0.05f..1f, "x")
-
-        private val onTarget by float("OnTarget", 0.3f, 0.05f..1f, "x")
-
-        fun share(degrees: Float, goal: AimGoal): Float {
-            if (!enabled) {
-                return 1f
-            }
-
-            val share = Mth.lerp(min(degrees / 90f, 1f), smallTurns, 1f) *
-                Mth.lerp(((goal.distance - 3f) / 3f).coerceIn(0f, 1f), 1f, farTargets)
-            return if (goal.isReached) share * onTarget else share
-        }
-    }
-
     private inner class Turn(
-        val start: Rotation,
-        val ticks: Int,
+        val origin: Rotation,
         val yawSpeed: Float,
         val pitchSpeed: Float,
-        val pace: Float,
-        val isReached: Boolean,
+        val acceleration: Float,
+        var velocity: RotationDelta,
     ) {
-        var tick = 0
-        var goal = start
+        var from = origin
+        var view = origin
+        var whole = 0f
+        var isDone = false
 
-        var from = start
-        var view = start
-        var step = 0f
+        fun isOver(goal: AimGoal) = isDone && !goal.isReached
 
-        fun continues(view: Rotation, goal: Rotation) = tick < ticks && follows(goal) &&
-            (view == this.view || isAt(view, this.view, RotationUtil.gcd.toFloat()))
+        fun whole(view: Rotation, goal: Rotation, whole: Float) = max(
+            whole,
+            max(origin.rotationDeltaLengthTo(goal), view.rotationDeltaLengthTo(goal)),
+        )
 
-        fun isUnderWay(view: Rotation, goal: Rotation) = tick > 0 && follows(goal) && view != this.view &&
-            isAt(view, from, 1e-3f)
+        fun isAt(view: Rotation) = view == this.view || isAt(view, this.view, RotationUtil.gcd.toFloat())
 
-        private fun follows(goal: Rotation) = this.goal.rotationDeltaLengthTo(goal) <= max(step, pace)
+        fun wasAt(view: Rotation) = isAt(view, from, 1e-3f)
 
         private fun isAt(view: Rotation, other: Rotation, tolerance: Float) =
             abs(angleDifference(view.yaw, other.yaw)) <= tolerance && abs(view.pitch - other.pitch) <= tolerance
 
-        fun toward(view: Rotation, goal: Rotation, nth: Int): RotationDelta {
-            val progress = if (nth >= ticks) 1f else progress(nth.toFloat() / ticks)
-            val path = start.rotationDeltaTo(goal)
-            return view.rotationDeltaTo(start.add(path.deltaPitch * progress, path.deltaYaw * progress))
+        fun step(view: Rotation, goal: AimGoal, velocity: RotationDelta, whole: Float): RotationDelta {
+            val rest = view.rotationDeltaTo(goal.rotation)
+            val length = rest.length()
+            if (length == 0f) {
+                return rest
+            }
+
+            var share = speedCurve.transform((1f - length / whole) * 100f) / 100f *
+                Mth.lerp(min(whole / 90f, 1f), shortTurnSpeed, 1f) *
+                Mth.lerp(((goal.distance - 3f) / 3f).coerceIn(0f, 1f), 1f, farTargetSpeed)
+            if (goal.isReached) {
+                share *= onTargetSpeed
+            }
+
+            val yaw = min(abs(rest.deltaYaw), abs(rest.deltaYaw) / length * yawSpeed * share)
+            val pitch = min(abs(rest.deltaPitch), abs(rest.deltaPitch) / length * pitchSpeed * share)
+            val wanted = RotationDelta(Math.copySign(yaw, rest.deltaYaw), Math.copySign(pitch, rest.deltaPitch))
+            return if (acceleration < 180f) accelerate(velocity, wanted, rest) else wanted
         }
 
-        fun limit(step: RotationDelta) = RotationDelta(
-            step.deltaYaw.coerceIn(-yawSpeed, yawSpeed),
-            step.deltaPitch.coerceIn(-pitchSpeed, pitchSpeed),
-        )
+        private fun accelerate(velocity: RotationDelta, wanted: RotationDelta, rest: RotationDelta): RotationDelta {
+            val brake = min(1f, sqrt(2f * acceleration * rest.length()) / wanted.length().coerceAtLeast(1e-3f))
+            val yaw = wanted.deltaYaw * brake - velocity.deltaYaw
+            val pitch = wanted.deltaPitch * brake - velocity.deltaPitch
+            val limit = min(1f, acceleration / Mth.length(yaw, pitch).coerceAtLeast(1e-3f))
+            return RotationDelta(
+                land(velocity.deltaYaw + yaw * limit, rest.deltaYaw),
+                land(velocity.deltaPitch + pitch * limit, rest.deltaPitch),
+            )
+        }
 
-        fun ticksLeft(view: Rotation, goal: Rotation): Int {
-            var at = view
-            var cut = RotationDelta(0f, 0f)
-            for (next in tick + 1..ticks) {
-                val wanted = toward(at, goal, next)
-                val step = limit(wanted)
-                at = at.add(step.deltaPitch, step.deltaYaw)
-                cut = RotationDelta(wanted.deltaYaw - step.deltaYaw, wanted.deltaPitch - step.deltaPitch)
-            }
+        private fun land(step: Float, rest: Float) = if (step * rest > 0f && abs(step) > abs(rest)) rest else step
 
-            val rest = if (cut.deltaYaw == 0f && cut.deltaPitch == 0f) {
-                0
-            } else {
-                ticks(abs(cut.deltaYaw), abs(cut.deltaPitch), yawSpeed, pitchSpeed)
+        fun turnsOnto(from: Rotation, goal: AimGoal): Int {
+            var view = from
+            var last = velocity
+            var whole = whole
+            repeat(400) { turns ->
+                if (view.rotationDeltaLengthTo(goal.rotation) < 1e-3f) {
+                    return turns
+                }
+
+                whole = whole(view, goal.rotation, whole)
+                last = step(view, goal, last, whole)
+                if (last.length() == 0f) {
+                    return Int.MAX_VALUE / 2
+                }
+                view = view.add(last.deltaPitch, last.deltaYaw)
             }
-            return ticks - tick - 1 + rest
+            return Int.MAX_VALUE / 2
         }
     }
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
-        val target = goal.rotation
-        val turn = this.turn?.takeIf {
-            !isFresh && it.continues(view, target) && (!dynamic.enabled || it.isReached == goal.isReached)
-        } ?: plan(view, goal).also { this.turn = it }
+        val last = turn?.takeIf { !isFresh && it.isAt(view) }
+        val turn = last?.takeUnless { it.isOver(goal) } ?: Turn(
+            view,
+            horizontalTurnSpeed.random(),
+            verticalTurnSpeed.random(),
+            acceleration.random(),
+            last?.velocity ?: RotationDelta(0f, 0f),
+        ).also { this.turn = it }
 
-        turn.tick++
-        val delta = turn.limit(turn.toward(view, target, turn.tick))
-        turn.goal = target
+        turn.whole = turn.whole(view, goal.rotation, turn.whole)
+        val step = turn.step(view, goal, turn.velocity, turn.whole)
         turn.from = view
-        turn.view = view.add(delta.deltaPitch, delta.deltaYaw)
-        turn.step = delta.length()
-        return delta
+        turn.view = view.add(step.deltaPitch, step.deltaYaw)
+        turn.velocity = step
+        turn.isDone = turn.view.rotationDeltaLengthTo(goal.rotation) < 1e-3f
+        return step
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
-        val to = goal.rotation
-        val delta = from.rotationDeltaTo(to)
-        val yaw = abs(delta.deltaYaw)
-        val pitch = abs(delta.deltaPitch)
-        val share = dynamic.share(delta.length(), goal)
-        val yawSpeed = horizontalTurnSpeed.start * share
-        val pitchSpeed = verticalTurnSpeed.start * share
-        if (yaw > 0f && yawSpeed == 0f || pitch > 0f && pitchSpeed == 0f) {
-            return Int.MAX_VALUE / 2
-        }
-
         val turn = turn
-        if (turn != null && turn.isUnderWay(from, to)) {
-            return turn.ticksLeft(turn.view, to) + 1
-        }
-        if (turn != null && turn.continues(from, to)) {
-            return turn.ticksLeft(from, to)
+        if (turn != null && from != turn.view && turn.wasAt(from)) {
+            return turn.turnsOnto(turn.view, goal)
         }
 
-        return ticks(yaw, pitch, yawSpeed, pitchSpeed) - 1
+        val last = turn?.takeIf { it.isAt(from) }
+        val next = last?.takeUnless { it.isOver(goal) } ?: Turn(
+            from,
+            horizontalTurnSpeed.start,
+            verticalTurnSpeed.start,
+            acceleration.start,
+            last?.velocity ?: RotationDelta(0f, 0f),
+        )
+        return max(0, next.turnsOnto(from, goal) - 1)
     }
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
@@ -185,80 +182,12 @@ class ConstantAim(
         if (height?.enabled == true) {
             height.process(point, eyes).takeUnless { isExempt(it.pos) }?.let { adjusted = it }
         }
-        for (processor in processors) {
-            if (processor.enabled) {
-                adjusted = processor.process(adjusted, eyes)
-            }
+        delay?.let { adjusted = it.process(adjusted, eyes) }
+        deadzone?.let { adjusted = it.process(adjusted, eyes) }
+        if (gaussian?.enabled == true) {
+            adjusted = gaussian.process(adjusted, eyes)
         }
         return adjusted
-    }
-
-    private fun plan(view: Rotation, goal: AimGoal): Turn {
-        val delta = view.rotationDeltaTo(goal.rotation)
-        val share = dynamic.share(delta.length(), goal)
-        val yawSpeed = horizontalTurnSpeed.random() * share
-        val pitchSpeed = verticalTurnSpeed.random() * share
-        val ticks = ticks(abs(delta.deltaYaw), abs(delta.deltaPitch), yawSpeed, pitchSpeed)
-        return Turn(view, ticks, yawSpeed, pitchSpeed, delta.length() / ticks, goal.isReached)
-    }
-
-    private fun ticks(yawAngle: Float, pitchAngle: Float, yawSpeed: Float, pitchSpeed: Float): Int {
-        val yaw = if (yawSpeed > 0f) yawAngle else 0f
-        val pitch = if (pitchSpeed > 0f) pitchAngle else 0f
-
-        val slack = 1.0001f
-        val linear = max(
-            if (yaw > 0f) yaw / yawSpeed else 0f,
-            if (pitch > 0f) pitch / pitchSpeed else 0f,
-        )
-        return fewest(max(1, ceil(linear / slack).toInt())) { ticks ->
-            val share = largestShare(ticks) / slack
-            share * yaw <= yawSpeed && share * pitch <= pitchSpeed
-        }
-    }
-
-    private fun largestShare(ticks: Int): Float {
-        var largest = 0f
-        var before = 0f
-        for (tick in 1..ticks) {
-            val now = if (tick == ticks) 1f else progress(tick.toFloat() / ticks)
-            largest = max(largest, abs(now - before))
-            before = now
-        }
-        return largest
-    }
-
-    private inline fun fewest(least: Int, fits: (Int) -> Boolean): Int {
-        if (fits(least)) {
-            return least
-        }
-
-        var low = least
-        var high = least * 2
-        while (!fits(high)) {
-            low = high
-            high *= 2
-        }
-        while (high - low > 1) {
-            val middle = (low + high) / 2
-            if (fits(middle)) high = middle else low = middle
-        }
-        return high
-    }
-
-    private fun progress(time: Float): Float {
-        val shares = shares ?: FloatArray(65).also { shares ->
-            for (sample in 1..64) {
-                shares[sample] = shares[sample - 1] + curve.transform((sample - 0.5f) * 100f / 64)
-            }
-            for (sample in 1..64) {
-                shares[sample] /= shares[64]
-            }
-            this.shares = shares
-        }
-        val at = time.coerceIn(0f, 1f) * 64
-        val sample = min(at.toInt(), 63)
-        return Mth.lerp(at - sample, shares[sample], shares[sample + 1])
     }
 
 }

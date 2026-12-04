@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.point.features
 
+import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
@@ -28,7 +29,8 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.hypot
 import kotlin.math.tan
 
-internal class PointProcessorHeight(parent: EventListener) : PointProcessor(parent, "KeepHeight", true) {
+internal class PointProcessorHeight(parent: EventListener) :
+    ToggleableValueGroup(parent, "KeepHeight", true), PointProcessor {
 
     private val pitch by floatRange("Pitch", 0f..10f, -90f..90f, "°")
     private val margin by float("Margin", 0.05f, 0f..0.5f)

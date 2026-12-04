@@ -19,8 +19,6 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.point.features
 
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.minecraft.world.phys.Vec3
 
@@ -43,7 +41,6 @@ import net.minecraft.world.phys.Vec3
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  *
  */
-abstract class PointProcessor(parent: EventListener, name: String, enabled: Boolean)
-    : ToggleableValueGroup(parent, name, enabled) {
-    abstract fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox
+fun interface PointProcessor {
+    fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox
 }
