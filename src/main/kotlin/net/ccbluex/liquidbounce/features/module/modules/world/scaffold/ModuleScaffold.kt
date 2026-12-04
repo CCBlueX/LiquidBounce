@@ -36,16 +36,14 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes.NoFallBlink
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLineSegment
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.considerInventory
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBlatant
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingDirect
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingExpand
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingGodBridge
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingNinja
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
@@ -55,8 +53,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldCeilingFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldClutchFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldEagleFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldExpandFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldHeadHitterFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldJumpStrafe
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
@@ -70,7 +66,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.Sca
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerNone
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerPulldown
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerVulcan
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -81,7 +76,7 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.targetBlockPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
-import net.ccbluex.liquidbounce.utils.block.targetfinding.Visibility
+import net.ccbluex.liquidbounce.utils.clicking.ClickTechnique
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.Timer
@@ -102,7 +97,6 @@ import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.allEmpty
-import net.ccbluex.liquidbounce.utils.math.topCenter
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
@@ -131,16 +125,6 @@ import kotlin.math.max
 @Suppress("TooManyFunctions")
 object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
-    private val delay by intRange("Delay", 0..0, 0..40, "ticks")
-    private val minDist by float("MinDist", 0.0f, 0.0f..0.25f)
-    private val timer by float("Timer", 1f, 0.01f..10f)
-
-    init {
-        tree(ScaffoldBlockItemSelection)
-        tree(ScaffoldAutoBlockFeature)
-        tree(ScaffoldMovementPrediction)
-    }
-
     val bridging = modes(object : EventListener {
         override fun parent() = ModuleScaffold
 
@@ -148,7 +132,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             get() = super.running && ModuleClutch.fall == null
     }, "Bridging", listOf("Technique"), { 0 }) {
         arrayOf<ScaffoldBridging>(
-            ScaffoldBridgingBlatant,
+            ScaffoldBridgingDirect,
+            ScaffoldBridgingExpand,
             ScaffoldBridgingNinja,
             ScaffoldBridgingGodBridge,
             ScaffoldBridgingBreezily,
@@ -156,26 +141,70 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         )
     }.apply(::tagBy)
 
-    @Suppress("unused")
-    private val safeWalk = modes<Mode>(object : EventListener {
+    /**
+     * Scaffold tower mode
+     */
+    val towerMode = choices("Tower", 0) {
+        arrayOf(
+            ScaffoldTowerNone,
+            ScaffoldTowerMotion,
+            ScaffoldTowerPulldown,
+            ScaffoldTowerKarhu,
+            ScaffoldTowerVulcan,
+            ScaffoldTowerHypixel
+        )
+    }
+
+    internal val safeWalk = modes<Mode>(object : EventListener {
         override fun parent() = ModuleScaffold
 
         // Not during a catch by [ModuleClutch]: stopping at an edge without sneaking gets flagged by Grim
         override val running: Boolean
-            get() = super.running && ModuleClutch.fall == null && bridging.activeMode.ledge == null
-    }, "SafeWalk", { modes -> modes.indexOfFirst { it.name == "Sneak" } }) {
-        ModuleSafeWalk.safeWalkChoices(it, ::shouldStopAtEdge)
+            get() = super.running && ModuleClutch.fall == null
+    }, "SafeWalk", { 0 }) {
+        ModuleSafeWalk.safeWalkChoices(it, object : ModuleSafeWalk.Edge {
+            override val hasActions
+                get() = bridging.activeMode.jumpsAtEdge
+
+            override val shouldSneak
+                get() = isLiningUp() || blockCount < 3
+
+            override fun shouldStop(input: DirectionalInput) = shouldStopAtEdge(input)
+
+            override fun canJump(input: DirectionalInput) = canJumpAtEdge(input)
+        })
     }
-    internal val visibility by enumChoice("Visibility", Visibility.VISIBLE)
-    internal val aimAtSpot by boolean("AimAtSpot", false)
+
+    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this, isTimed = true) {
+
+        val considerInventory by boolean("ConsiderInventory", false)
+        val afterPlace by enumChoice("AfterPlace", AfterPlace.PRE_AIM)
+
+    }
+
+    internal enum class AfterPlace(override val tag: String) : Tagged {
+        PRE_AIM("PreAim"),
+        RESET("Reset"),
+    }
 
     init {
-        tree(ScaffoldEagleFeature)
+        tree(ScaffoldAutoBlockFeature)
+        tree(ScaffoldRotationValueGroup)
+    }
+
+    private val clicker = tree(
+        Clicker(this, mc.options.keyUse, null, maxCps = 100, technique = ClickTechnique.CONSTANT, cps = 20..20)
+    )
+    private val minDist by float("MinDist", 0.0f, 0.0f..0.25f)
+    private val timer by float("Timer", 1f, 0.01f..10f)
+
+    init {
+        tree(ScaffoldBlockItemSelection)
+        tree(ScaffoldMovementPrediction)
         tree(ScaffoldDownFeature)
         tree(ScaffoldStabilizeMovementFeature)
         tree(ScaffoldCeilingFeature)
         tree(ScaffoldHeadHitterFeature)
-        tree(ScaffoldExpandFeature)
     }
 
     private val sameYMode by enumChoice("SameY", SameYMode.OFF)
@@ -224,20 +253,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     }
 
-    /**
-     * Scaffold tower mode
-     */
-    val towerMode = choices("Tower", 0) {
-        arrayOf(
-            ScaffoldTowerNone,
-            ScaffoldTowerMotion,
-            ScaffoldTowerPulldown,
-            ScaffoldTowerKarhu,
-            ScaffoldTowerVulcan,
-            ScaffoldTowerHypixel
-        )
-    }
-
     internal val isTowering: Boolean
         get() = if (towerMode.activeMode != ScaffoldTowerNone && mc.options.keyJump.isDown) {
             this.wasTowering = true
@@ -247,19 +262,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     private var wasTowering: Boolean = false
 
-    private val isExpanding get() = ScaffoldExpandFeature.running && !isTowering
-
     /**
      * [ModuleClutch] has scaffold build under a fall without enabling it.
      */
     override val running: Boolean
         get() = super.running || ModuleClutch.fall != null
-
-    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this, isTimed = true) {
-
-        val considerInventory by boolean("ConsiderInventory", false)
-
-    }
 
     internal var currentTarget: BlockPlacementTarget? = null
         private set
@@ -269,17 +276,13 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     internal var aim: Rotation? = null
         private set
 
-    private var cooldown = 0
-
     private val swingMode by enumChoice("Swing", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
     private object SimulatePlacementAttempts : ToggleableValueGroup(this, "SimulatePlacementAttempts", false) {
-        val clicker = tree(Clicker(ModuleScaffold, mc.options.keyUse, null, maxCps = 100))
         val failedAttemptsOnly by boolean("FailedAttemptsOnly", true)
     }
 
     init {
-        tree(ScaffoldRotationValueGroup)
         tree(ScaffoldSprintControlFeature)
         tree(SimulatePlacementAttempts)
         tree(ScaffoldAccelerationFeature)
@@ -372,7 +375,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         promised = null
         isAimed = false
         aim = null
-        cooldown = 0
         hasStarted = false
         rawInput = DirectionalInput.NONE
         renderer.clearSilently()
@@ -390,9 +392,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         NoFallBlink.waitUntilGround = true
-        if (cooldown > 0) {
-            cooldown--
-        }
 
         val blockInHotbar = findBestValidHotbarSlotForTarget()
 
@@ -412,14 +411,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val predictedPos = prediction ?: player.position()
         // Check if the player is probably going to sneak at the predicted position
         val predictedPose = when {
-            ScaffoldEagleFeature.running && ScaffoldEagleFeature.shouldEagle(DirectionalInput(player.input)) ->
-                Pose.CROUCHING
+            (safeWalk.activeMode as? ModuleSafeWalk.Legit)?.isEagling == true -> Pose.CROUCHING
             prediction == null -> player.pose
             else -> Pose.STANDING
-        }
-
-        debugGeometry("predictedPos") {
-            DebuggedPoint(predictedPos, Color4b.GREEN, size = 0.1)
         }
 
         val view = RotationManager.currentRotation ?: player.rotation
@@ -428,21 +422,23 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             .also { this.currentTarget = it }
         promised = null
 
-        debugGeometry("lineToBlock") {
-            // Debug stuff
-            val b = target?.placedBlock?.topCenter ?: return@debugGeometry null
-            val a = optimalLine?.getNearestPointTo(b)  ?: return@debugGeometry null
-
-            // Debug the line a-b
-            DebuggedLineSegment(
-                from = a,
-                to = b,
-                Color4b.RED,
-            )
+        isAimed = false
+        val rotation = aimAt(target)
+        debugTarget(target, rotation) { rotation?.let { hitFor(target, it) }?.location ?: target?.interactionPoint }
+        rotation ?: return@handler
+        debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.calculateTicks(rotation)} ticks" }
+        if (isResetting && !isPlacementDue(max(ScaffoldRotationValueGroup.calculateTicks(rotation), 1))) {
+            if (aim != null) {
+                RotationManager.setRotationTarget(
+                    ScaffoldRotationValueGroup.toRotationTarget(player.rotation, considerInventory = considerInventory),
+                    Priority.IMPORTANT_FOR_PLAYER_LIFE,
+                    this,
+                )
+            }
+            aim = null
+            return@handler
         }
 
-        isAimed = false
-        val rotation = aimAt(target) ?: return@handler
         isAimed = target != null
         aim = rotation
         RotationManager.setRotationTarget(
@@ -452,15 +448,28 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 surface = currentTarget?.let(::surface),
                 tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else bridging.activeMode.tolerance,
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
-                isDue = { currentTarget != null && cooldown <= it },
+                isDue = ::isPlacementDue,
             ),
             Priority.IMPORTANT_FOR_PLAYER_LIFE,
             this,
         ) { going ->
-            val aimed = currentTarget?.takeIf { cooldown <= 0 } ?: return@setRotationTarget
+            val aimed = currentTarget?.takeIf { clicker.isClickTick } ?: return@setRotationTarget
             hitFor(aimed, going)?.let { hit -> place(aimed, hit, going.normalize()) }
         }
     }
+
+    private val isResetting
+        get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.RESET && !ScaffoldBridgingTelly.isTellying
+
+    private fun isPlacementDue(ticks: Int): Boolean {
+        val target = currentTarget ?: return false
+        return clicker.willClickAt(ticks) &&
+            (ScaffoldRotationValueGroup.afterPlace == AfterPlace.PRE_AIM || isNeeded(target, ticks))
+    }
+
+    private fun isNeeded(target: BlockPlacementTarget, ticks: Int) =
+        !player.onGround() || target.placedBlock.y >= player.blockY ||
+            ModuleSafeWalk.leavesBlock(rawInput, ticks = ticks + 1)
 
     private fun hitFor(target: BlockPlacementTarget?, rotation: Rotation) =
         crosshairTarget(target, rotation)?.takeIf(::isValidCrosshairTarget)
@@ -472,26 +481,22 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         bestStack: ItemStack,
     ): BlockPlacementTarget? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.findPlacementTarget(bestStack)
-        isExpanding -> ScaffoldExpandFeature.findPlacementTarget(predictedPos, predictedPose, bestStack)
         else -> ScaffoldPlacement.findTarget(predictedPos, predictedPose, optimalLine, bestStack)
     }
 
     private fun aimAt(target: BlockPlacementTarget?): Rotation? = when {
         ModuleClutch.fall != null -> target?.rotation
-        isExpanding -> ScaffoldExpandFeature.rotation(target)
         else -> ScaffoldPlacement.rotation(target)
     }
 
     private fun surface(target: BlockPlacementTarget): Surface? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.surface(target) ?: ScaffoldPlacement.surface(target)
-        isExpanding -> ScaffoldExpandFeature.surface(target)
         ScaffoldPlacement.isHoldingLook || ScaffoldBridgingTelly.isFacingForward -> null
         else -> ScaffoldPlacement.surface(target)
     }
 
     private fun crosshairTarget(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.hitFor(target, rotation)
-        isExpanding -> ScaffoldExpandFeature.hitFor(target, rotation)
         else -> ScaffoldPlacement.hitFor(target, rotation)
     }
 
@@ -500,13 +505,21 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val previousFallOffPos = currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
 
-        doPlacement(hit, rotation, hand, {
-            onPlaced(target.placedBlock)
-            currentTarget = null
-            ScaffoldMovementPrediction.onPlace(currentOptimalLine, previousFallOffPos)
-            cooldown = delay.random() + 1
-            true
-        }, swingMode = swingMode)
+        var isTried = false
+        clicker.click {
+            var isPlaced = false
+            if (!isTried) {
+                isTried = true
+                doPlacement(hit, rotation, hand, {
+                    onPlaced(target.placedBlock)
+                    currentTarget = null
+                    ScaffoldMovementPrediction.onPlace(currentOptimalLine, previousFallOffPos)
+                    isPlaced = true
+                    true
+                }, swingMode = swingMode)
+            }
+            isPlaced
+        }
     }
 
     private fun handToPlaceWith(): InteractionHand? {
@@ -527,7 +540,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         hasStarted = true
         ScaffoldMovementPlanner.trackPlacedBlock(placed)
         renderer.addBlock(placed)
-        ScaffoldEagleFeature.onBlockPlacement()
         ScaffoldBlinkFeature.onBlockPlacement()
         ScaffoldSprintControlFeature.onBlockPlacement()
     }
@@ -574,7 +586,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     internal fun landsOffBridge(input: DirectionalInput): Boolean {
         val isSteady = RotationManager.currentRotation == null ||
-            !isExpanding && ScaffoldPlacement.heldLook != null && !isLiningUp()
+            ScaffoldPlacement.heldLook != null && !isLiningUp()
         val ways = if (isSteady) floatArrayOf(0f) else floatArrayOf(-30f, 0f, 30f)
         return ways.any { offset ->
             val simulation = SimulatedPlayer.fromClientPlayer(
@@ -613,20 +625,20 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     internal fun shouldStopAtEdge(input: DirectionalInput): Boolean {
         val target = currentTarget
-        if (blockCount <= 0 || target == null || cooldown > 1) {
+        if (blockCount <= 0 || target == null || !clicker.willClickAt(1)) {
             return true
         }
         if (ScaffoldRotationValueGroup.isPacket) {
             return aimAt(target)?.let { hitFor(target, it) } == null
         }
         val view = RotationManager.currentRotation ?: player.rotation
-        if (isLiningUp()) {
+        if (isLiningUp() || isResetting || !isAimed) {
             return true
         }
         if (hitFor(target, view) != null) {
             return false
         }
-        if (ModuleClutch.fall != null || isExpanding) {
+        if (ModuleClutch.fall != null || ScaffoldBridgingExpand.isExpanding) {
             return true
         }
         promised = target.takeIf { ScaffoldPlacement.canPlaceInTime(it, view, input) }
@@ -634,7 +646,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     }
 
     internal fun isLiningUp(): Boolean {
-        val look = ScaffoldPlacement.heldLook?.takeUnless { isExpanding } ?: return false
+        val look = ScaffoldPlacement.heldLook ?: return false
         val view = RotationManager.currentRotation ?: player.rotation
         val margin = max(HELD_LOOK_TOLERANCE, RotationUtil.gcd.toFloat())
         val moves = RotationManager.lastRotation?.let { view.rotationDeltaLengthTo(it) >= RotationUtil.gcd / 2 } == true
@@ -666,9 +678,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             jumps = 2
         }
 
-        debugParameter("IsTowering") { isTowering }
-        debugParameter("WasTowering") { wasTowering }
-
         val target = currentTarget
         val currentRotation = (RotationManager.currentRotation ?: player.rotation).normalize()
 
@@ -679,6 +688,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             )
         }
 
+        if (target != null && !isAimed && clicker.isClickTick) {
+            hitFor(target, currentRotation)?.let { hit -> place(target, hit, currentRotation) }
+        }
+
         if (SimulatePlacementAttempts.enabled) {
             simulatePlacementAttempt(
                 crosshairTarget(target, currentRotation) ?: traceFromPlayer(currentRotation),
@@ -686,12 +699,19 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             )
         }
 
-        if (target == null || isAimed || cooldown > 0) {
-            return@handler
+        debugParameter("Placement") {
+            when {
+                clicker.ticksSinceLastClick == 0 -> "Placed"
+                blockCount <= 0 -> "NoBlocks"
+                target == null -> "NoTarget"
+                !clicker.isClickTick -> "ClickNotDue"
+                else -> "NotAimed"
+            }
         }
-
-        val hit = hitFor(target, currentRotation) ?: return@handler
-        place(target, hit, currentRotation)
+        debugParameter("Edge") {
+            currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
+                ?.let { "%.2f".format(it.distanceTo(player.position())) } ?: "None"
+        }
     }
 
     private fun simulatePlacementAttempt(clickerTarget: BlockHitResult, rotation: Rotation) {
@@ -700,10 +720,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             isValidBlock(player.getItemInHand(it))
         }
 
-        if (simulatePlacementAttempts(clickerTarget, suitableHand) && player.moving
-            && SimulatePlacementAttempts.clicker.isClickTick
-        ) {
-            SimulatePlacementAttempts.clicker.click {
+        if (simulatePlacementAttempts(clickerTarget, suitableHand) && player.moving && clicker.isClickTick) {
+            clicker.click {
                 doPlacement(clickerTarget, rotation, suitableHand!!, {
                     onPlaced(clickerTarget.targetBlockPos)
                     true

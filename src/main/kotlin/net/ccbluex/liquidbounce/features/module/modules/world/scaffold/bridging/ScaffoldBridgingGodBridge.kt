@@ -27,7 +27,7 @@ import kotlin.math.floor
 import kotlin.math.sign
 import kotlin.math.sin
 
-object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", walksOverEdges = true) {
+object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", jumpsAtEdge = true) {
 
     private var side = 1f
 

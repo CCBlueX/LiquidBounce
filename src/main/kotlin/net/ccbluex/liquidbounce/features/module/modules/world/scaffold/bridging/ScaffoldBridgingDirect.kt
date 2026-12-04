@@ -18,4 +18,4 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-object ScaffoldBridgingBlatant : ScaffoldBridging("Blatant", listOf("Normal"))
+object ScaffoldBridgingDirect : ScaffoldBridging("Direct", listOf("Normal"))

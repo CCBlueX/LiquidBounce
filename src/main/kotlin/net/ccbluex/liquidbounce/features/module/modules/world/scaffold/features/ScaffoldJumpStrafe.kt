@@ -21,10 +21,8 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
-import net.ccbluex.liquidbounce.utils.entity.horizontalSpeed
 import net.ccbluex.liquidbounce.utils.entity.withStrafe
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import kotlin.math.round
@@ -54,7 +52,6 @@ object ScaffoldJumpStrafe : ToggleableValueGroup(ModuleScaffold, "StrafeOnJump",
 
         val speed = if (isMovingStraight) straightSpeed else diagonalSpeed
         player.deltaMovement = player.deltaMovement.withStrafe(speed = speed.random().toDouble())
-        ModuleScaffold.debugParameter("Telly-Speed") { player.horizontalSpeed }
     }
 
 }

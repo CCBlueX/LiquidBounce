@@ -25,6 +25,8 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.getTargetedPosition
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.isValidCrosshairTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingDirect
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingExpand
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
@@ -44,7 +46,6 @@ import net.ccbluex.liquidbounce.utils.block.targetfinding.MidHeightTargetPositio
 import net.ccbluex.liquidbounce.utils.block.targetfinding.NearestRotationTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlayerLocationOnPlacement
 import net.ccbluex.liquidbounce.utils.block.targetfinding.StabilizedRotationTargetPositionFactory
-import net.ccbluex.liquidbounce.utils.block.targetfinding.Visibility
 import net.ccbluex.liquidbounce.utils.block.targetfinding.findBestBlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.placementTargetClickedBy
 import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
@@ -66,7 +67,6 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import kotlin.math.hypot
-import kotlin.math.round
 
 private const val FACE_MARGIN = 0.03
 
@@ -83,18 +83,21 @@ internal object ScaffoldPlacement {
 
     private var stalledTicks = 0
 
+    private var idleTicks = 0
+
     private var stack = ItemStack.EMPTY
 
     private val bridging
         get() = ModuleScaffold.bridging.activeMode
 
     private val throughWalls
-        get() = ModuleScaffold.visibility == Visibility.NOT_VISIBLE || ScaffoldDownFeature.shouldGoDown
+        get() = ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingExpand.isSelected
 
     fun reset() {
         keptLook = null
         heldLook = null
         stalledTicks = 0
+        idleTicks = 0
         ScaffoldBridging.reset()
     }
 
@@ -107,32 +110,12 @@ internal object ScaffoldPlacement {
         keptLook = null
         stack = bestStack
         heldLook = bridging.look()
-        val position = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
-        val offsets = when {
-            ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
-            ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.placementPos != null ->
-                BlockPosOffsets.DOWN.offsets
-            else -> BlockPosOffsets.NORMAL.offsets
+        val start = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
+        var needed = BlockPos.ZERO
+        val best = ScaffoldBridgingExpand.positions(start, optimalLine).firstNotNullOfOrNull { position ->
+            needed = getTargetedPosition(position.toBlockPos())
+            search(position, needed, predictedPose, optimalLine)
         }
-        val priorityComparator = if (optimalLine != null) {
-            BlockPlacementTargetFindingOptions.leastBlockDistanceToLine(optimalLine)
-        } else {
-            BlockPlacementTargetFindingOptions.leastBlockDistanceToPos(position)
-        }
-
-        val searchOptions = BlockPlacementTargetFindingOptions(
-            BlockOffsetOptions(offsets, priorityComparator),
-            FaceHandlingOptions(facePositionFactory(optimalLine), considerFacingAwayFaces = throughWalls),
-            stackToPlaceWith = bestStack,
-            PlayerLocationOnPlacement(
-                position = position,
-                pose = predictedPose,
-                rotation = heldLook ?: ScaffoldBridgingTelly.waitingLook() ?: ModuleScaffold.aim
-                    ?: RotationManager.serverRotation,
-            ),
-        )
-        val needed = getTargetedPosition(position.toBlockPos())
-        val best = findBestBlockPlacementTarget(needed, searchOptions)
         if (best == null) {
             keptLook = heldLook
             return null
@@ -144,21 +127,37 @@ internal object ScaffoldPlacement {
         } else {
             Direction.Plane.HORIZONTAL.map(needed::relative) + best.placedBlock
         }
-        val clicking = if (bridging.shouldHoldLook && !ModuleScaffold.isLiningUp()) {
-            RotationManager.currentRotation ?: player.rotation
-        } else {
-            look
-        }
+        val isSettled = bridging.shouldHoldLook && !ModuleScaffold.isLiningUp()
+        val clicking = if (isSettled) RotationManager.currentRotation ?: player.rotation else look
         val now = placementTargetClickedBy(clicking, player.eyePosition, bestStack, positions)
             ?.takeIf { isValidCrosshairTarget(it.blockHitResult) }
-        val moved = hypot(player.x - player.xo, player.z - player.zo)
-        stalledTicks = if (now == null && player.onGround() && moved < 0.01) {
-            stalledTicks + 1
-        } else {
-            0
-        }
+        val isWaiting = now == null && player.onGround()
+        val isStalled = isWaiting && hypot(player.x - player.xo, player.z - player.zo) < 0.01
+        stalledTicks = if (isStalled) stalledTicks + 1 else 0
+        idleTicks = if (isWaiting && isSettled) idleTicks + 1 else 0
         keptLook = look.takeIf { now != null || shouldKeepLook(look, bestStack, positions) }
         return now ?: best
+    }
+
+    private fun search(position: Vec3, needed: BlockPos, pose: Pose, line: Line?): BlockPlacementTarget? {
+        val priorityComparator = if (line != null) {
+            BlockPlacementTargetFindingOptions.leastBlockDistanceToLine(line)
+        } else {
+            BlockPlacementTargetFindingOptions.leastBlockDistanceToPos(position)
+        }
+
+        val searchOptions = BlockPlacementTargetFindingOptions(
+            BlockOffsetOptions(searchedOffsets(), priorityComparator),
+            FaceHandlingOptions(facePositionFactory(line), considerFacingAwayFaces = throughWalls),
+            stackToPlaceWith = stack,
+            PlayerLocationOnPlacement(
+                position = position,
+                pose = pose,
+                rotation = heldLook ?: ScaffoldBridgingTelly.waitingLook() ?: ModuleScaffold.aim
+                    ?: RotationManager.serverRotation,
+            ),
+        )
+        return findBestBlockPlacementTarget(needed, searchOptions)
     }
 
     private fun recommendedLook(): Rotation? {
@@ -172,7 +171,7 @@ internal object ScaffoldPlacement {
 
     private fun shouldKeepLook(look: Rotation, stack: ItemStack, positions: List<BlockPos>) =
         if (bridging.shouldHoldLook) {
-            (player.onGround() || ModuleScaffold.isHopping) && stalledTicks < STALL_TICKS
+            (player.onGround() || ModuleScaffold.isHopping) && stalledTicks < STALL_TICKS && idleTicks < 20
         } else {
             canPlaceSoon(look, stack, positions)
         }
@@ -237,22 +236,15 @@ internal object ScaffoldPlacement {
 
     fun rotation(target: BlockPlacementTarget?): Rotation? {
         if (ScaffoldBridgingTelly.isFacingForward) {
-            return when (ScaffoldBridgingTelly.resetMode) {
-                ScaffoldBridgingTelly.ResetMode.REVERSE -> Rotation(
-                    round(player.rotation.yaw / 45) * 45,
-                    if (player.xRot < 45f) 45f else player.xRot
-                )
-
-                ScaffoldBridgingTelly.ResetMode.RESET -> player.rotation
-            }
+            return player.rotation
         }
 
         keptLook?.let { return it }
         val target = target ?: return ScaffoldBridgingTelly.waitingLook()
-        if (ModuleScaffold.aimAtSpot) {
+        if (ScaffoldBridgingExpand.isSelected) {
             return Rotation.lookingAt(Vec3.atCenterOf(target.placedBlock), player.eyePosition)
         }
-        val isHidden = ModuleScaffold.visibility == Visibility.VISIBLE_AND_RAYTRACED &&
+        val isHidden = bridging === ScaffoldBridgingDirect &&
             traceFromPlayer(rotation = target.rotation).let { raycast ->
                 raycast.type != HitResult.Type.BLOCK || raycast.blockPos != target.interactedBlockPos
             }
@@ -262,7 +254,7 @@ internal object ScaffoldPlacement {
     val isHoldingLook
         get() = keptLook != null && bridging.shouldHoldLook
 
-    fun surface(target: BlockPlacementTarget) = if (ModuleScaffold.aimAtSpot) {
+    fun surface(target: BlockPlacementTarget) = if (ScaffoldBridgingExpand.isSelected) {
         Surface(AABB(target.placedBlock), throughWalls = true)
     } else {
         target.surface(throughWalls)
@@ -271,14 +263,8 @@ internal object ScaffoldPlacement {
     fun hitFor(target: BlockPlacementTarget?, rotation: Rotation): BlockHitResult? {
         target ?: return null
         return target.verifyClick(rotation) ?: target.blockHitResult.takeIf {
-            (throughWalls || ModuleScaffold.aimAtSpot) && surface(target).isHitBy(player.eyePosition, rotation)
+            throughWalls && surface(target).isHitBy(player.eyePosition, rotation)
         }
-    }
-
-    private fun facePositionFactory(optimalLine: Line?): FaceTargetPositionFactory = when {
-        bridging.shouldHoldLook -> NearestRotationTargetPositionFactory
-        bridging === ScaffoldBridgingTelly && ModuleScaffold.canPlaceInAir -> MidHeightTargetPositionFactory
-        else -> StabilizedRotationTargetPositionFactory(optimalLine)
     }
 
 }
@@ -305,4 +291,19 @@ private fun heldLookPos(predictedPos: Vec3, line: Line?): Vec3 {
         return predictedPos
     }
     return ScaffoldMovementPrediction.getFallOffPositionOnLine(line) ?: predictedPos
+}
+
+private fun searchedOffsets() = when {
+    ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
+    ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.placementPos != null -> BlockPosOffsets.DOWN.offsets
+    else -> BlockPosOffsets.NORMAL.offsets
+}
+
+private fun facePositionFactory(line: Line?): FaceTargetPositionFactory {
+    val bridging = ModuleScaffold.bridging.activeMode
+    return when {
+        bridging.shouldHoldLook -> NearestRotationTargetPositionFactory
+        bridging === ScaffoldBridgingTelly && ModuleScaffold.canPlaceInAir -> MidHeightTargetPositionFactory
+        else -> StabilizedRotationTargetPositionFactory(line)
+    }
 }

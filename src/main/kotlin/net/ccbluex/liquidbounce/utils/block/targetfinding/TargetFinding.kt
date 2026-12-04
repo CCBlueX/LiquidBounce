@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.utils.block.targetfinding
 
 import net.ccbluex.fastutil.enumMapOf
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.outlineShape
@@ -50,14 +49,6 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 import java.util.Comparator.comparingDouble
-
-enum class Visibility(override val tag: String) : Tagged {
-    VISIBLE_AND_RAYTRACED("VisibleAndRaytraced"),
-
-    VISIBLE("Visible"),
-
-    NOT_VISIBLE("NotVisible"),
-}
 
 /**
  * Parameters used when generating a targeting plan for a block placement.

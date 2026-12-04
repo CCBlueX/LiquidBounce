@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.agent.v26_3.toAgent
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
@@ -85,7 +84,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
     private var jumpY = 0.0
 
-    val resetMode by enumChoice("ResetMode", ResetMode.RESET)
     private val straightTicks by int("Straight", 0, 0..5, "ticks")
     private val jumpTicksOpt by intRange("Jump", 0..0, 0..10, "ticks")
     private val aimOnTower by boolean("AimOnTower", true)
@@ -138,16 +136,13 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             event.jump = false
         }
 
-        val isStraight = RotationManager.currentRotation == null || straightTicks == 0
+        val isStraight = view == null || straightTicks == 0
 
-        when (resetMode) {
-            ResetMode.REVERSE -> event.jump = true
-            ResetMode.RESET -> if (isStraight && isForward && ticksUntilJump >= jumpTicks &&
-                player.isCloseToEdge(event.directionalInput, 0.5) &&
-                landsOnBlocks(event.directionalInput, jump = true)
-            ) {
-                event.jump = true
-            }
+        if (isStraight && isForward && ticksUntilJump >= jumpTicks &&
+            player.isCloseToEdge(event.directionalInput, 0.5) &&
+            landsOnBlocks(event.directionalInput, jump = true)
+        ) {
+            event.jump = true
         }
     }
 
@@ -215,10 +210,5 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     }
 
     private const val FORWARD_TOLERANCE = 3f
-
-    enum class ResetMode(override val tag: String) : Tagged {
-        REVERSE("Reverse"),
-        RESET("Reset")
-    }
 
 }

@@ -19,9 +19,7 @@
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLine
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.block.state
@@ -35,7 +33,6 @@ import net.ccbluex.liquidbounce.utils.math.horizontalDistanceToSqr
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.round
@@ -124,11 +121,6 @@ object ScaffoldMovementPlanner {
         val last = lastPlacedBlocks.last()
         val secondToLast = lastPlacedBlocks[lastPlacedBlocks.size - 2]
 
-        // Just debug stuff
-        if (ModuleDebug.running) {
-            debugLastPlacedBlocks(listOf(secondToLast, last))
-        }
-
         val secondToLastCenter = secondToLast.bottomCenter
         val lastCenter = last.bottomCenter
         val avgPos = secondToLastCenter.add(lastCenter).scale(0.5)
@@ -136,16 +128,6 @@ object ScaffoldMovementPlanner {
 
         // Calculate the average direction of the last placed blocks
         return Line(avgPos, dir)
-    }
-
-    private fun debugLastPlacedBlocks(lastPlacedBlocksToConsider: List<BlockPos>) {
-        lastPlacedBlocksToConsider.forEachIndexed { idx, pos ->
-            val alpha = ((1.0 - idx.toDouble() / lastPlacedBlocksToConsider.size.toDouble()) * 200.0).toInt()
-
-            ModuleScaffold.debugGeometry("lastPlacedBlock$idx") {
-                DebuggedBox(AABB(pos), Color4b(133, 155, 255, alpha))
-            }
-        }
     }
 
     /**

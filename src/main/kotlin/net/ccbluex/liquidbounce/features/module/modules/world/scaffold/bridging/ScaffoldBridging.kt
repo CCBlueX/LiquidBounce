@@ -22,7 +22,6 @@ import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.bridging
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldLedgeFeature
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
@@ -34,18 +33,11 @@ import kotlin.math.round
 sealed class ScaffoldBridging(
     name: String,
     aliases: List<String> = emptyList(),
-    walksOverEdges: Boolean = false,
+    val jumpsAtEdge: Boolean = false,
 ) : Mode(name, aliases) {
 
     final override val parent: ModeValueGroup<*>
         get() = bridging
-
-    internal val ledge = if (walksOverEdges) tree(ScaffoldLedgeFeature(this)) else null
-
-    override fun disable() {
-        ledge?.reset()
-        super.disable()
-    }
 
     open val shouldHoldLook: Boolean
         get() = false
