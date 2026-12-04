@@ -169,15 +169,18 @@ public abstract class MixinEntityRenderer<T extends Entity, S extends EntityRend
     private int injectTeamColor(Entity entity, Operation<Integer> operation) {
         if (EspGlowMode.INSTANCE.getRunning() && EspGlowMode.INSTANCE.shouldRender(entity)
             && (entity instanceof LivingEntity || ModuleESP.INSTANCE.isObject(entity))) {
-            return OutlineGlow.outlineColor(EspGlowMode.INSTANCE, ModuleESP.INSTANCE.getColor(entity).argb());
+            return OutlineGlow.outlineColor(EspGlowMode.INSTANCE, ModuleESP.INSTANCE.getColor(entity).argb(),
+                EspGlowMode.INSTANCE.getDistanceFade().alphaAt(entity.position()));
         } else if (ModuleItemESP.GlowMode.INSTANCE.getRunning() && ModuleItemESP.INSTANCE.shouldRender(entity)) {
-            return OutlineGlow.outlineColor(ModuleItemESP.GlowMode.INSTANCE, ModuleItemESP.INSTANCE.getColor().argb());
+            return OutlineGlow.outlineColor(ModuleItemESP.GlowMode.INSTANCE, ModuleItemESP.INSTANCE.getColor().argb(),
+                ModuleItemESP.GlowMode.INSTANCE.getDistanceFade().alphaAt(entity.position()));
         } else if (entity instanceof PrimedTnt tntEntity && ModuleTNTTimer.INSTANCE.getRunning() && ModuleTNTTimer.INSTANCE.getEsp()) {
             return ModuleTNTTimer.INSTANCE.getTntColor(tntEntity.getFuse()).argb();
         } else if (ModuleStorageESP.GlowMode.INSTANCE.getRunning()) {
             var category = ModuleStorageESP.categorize(entity);
             if (category != null && category.shouldRender(entity)) {
-                return OutlineGlow.outlineColor(ModuleStorageESP.GlowMode.INSTANCE, category.getColor().argb());
+                return OutlineGlow.outlineColor(ModuleStorageESP.GlowMode.INSTANCE, category.getColor().argb(),
+                    ModuleStorageESP.INSTANCE.getDistanceFade().alphaAt(entity.position()));
             }
         }
 

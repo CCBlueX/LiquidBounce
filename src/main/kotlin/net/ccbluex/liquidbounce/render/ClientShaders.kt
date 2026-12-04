@@ -86,6 +86,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         val Chams = "chams"("shaders/chams.frag")
 
         @JvmField
+        val ChamsSplit = "chams_split"("shaders/chams_split.frag")
+
+        @JvmField
         val Blend = "blend"("shaders/blend.frag")
 
         @JvmField
