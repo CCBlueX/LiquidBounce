@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.minecraft.world.phys.Vec3
 import java.util.Random
 import kotlin.math.abs
+import kotlin.math.min
 
 class HumanAim(parent: ModeValueGroup<*>) : Aim(
     "Human",
@@ -97,10 +98,11 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
         val box = point.box
         val center = box.center
+        val share = min(1.0, 2.0 * (1.0 - precision)) / 2
         val inner = Vec3(
-            center.x + (point.x() - center.x).coerceIn(-box.xsize / 4, box.xsize / 4),
+            center.x + (point.x() - center.x).coerceIn(-box.xsize * share, box.xsize * share),
             point.y(),
-            center.z + (point.z() - center.z).coerceIn(-box.zsize / 4, box.zsize / 4),
+            center.z + (point.z() - center.z).coerceIn(-box.zsize * share, box.zsize * share),
         )
         return PointInsideBox(inner, box).atViewHeight(eyes).takeUnless { isExempt(it.pos) } ?: point
     }

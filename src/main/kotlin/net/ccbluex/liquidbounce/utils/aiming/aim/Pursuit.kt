@@ -154,7 +154,10 @@ class Pursuit(private val random: RandomGenerator) {
         return isReached || isMoving && precision < 0.5f && besideFor <= BESIDE
     }
 
-    private fun hold(isMoving: Boolean) = (0.7f - 0.4f * precision) * if (isMoving) 1f else STILL
+    private fun hold(isMoving: Boolean): Float {
+        val still = 1f - (1f - STILL) * max(0f, 2f * precision - 1f)
+        return (0.7f - 0.4f * precision) * if (isMoving) 1f else still
+    }
 
     private fun beyond(error: Float, tolerance: Float) =
         if (abs(error) <= tolerance) 0f else error - sign(error) * tolerance
