@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 
 /**
@@ -67,6 +68,7 @@ class AimGoal @JvmOverloads constructor(
     val isReached: Boolean,
     val kind: Kind = Kind.BLOCK,
     val distance: Float = 0f,
+    val entity: Entity? = null,
 ) {
 
     @AddonApi

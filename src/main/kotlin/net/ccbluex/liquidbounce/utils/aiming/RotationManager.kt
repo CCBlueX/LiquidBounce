@@ -402,15 +402,16 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     ): AimGoal {
         val owner = yawTarget.takeIf { it === pitchTarget }
         val surface = owner?.hitSurface
+        val entity = (yawTarget ?: pitchTarget)?.entity
         val kind = when {
             yawTarget == null && pitchTarget == null -> AimGoal.Kind.CAMERA
-            (yawTarget ?: pitchTarget)?.entity != null -> AimGoal.Kind.ENTITY
+            entity != null -> AimGoal.Kind.ENTITY
             (yawTarget ?: pitchTarget)?.isRehearsed == true -> AimGoal.Kind.FLICK
             else -> AimGoal.Kind.BLOCK
         }
         if (surface != null) {
             val eyes = player.eyePosition
-            return surfaceGoal(goal, eyes, surface, surface.isHitBy(eyes, view), kind)
+            return surfaceGoal(goal, eyes, surface, surface.isHitBy(eyes, view), kind, entity)
         }
 
         val yawTolerance = yawTarget?.tolerance ?: 0f
@@ -418,7 +419,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val delta = view.rotationDeltaTo(goal)
         val reached = abs(delta.deltaYaw) < max(yawTolerance, step / 2) &&
             abs(delta.deltaPitch) < max(pitchTolerance, step / 2)
-        return AimGoal(goal, yawTolerance * 2, pitchTolerance * 2, reached, kind)
+        return AimGoal(goal, yawTolerance * 2, pitchTolerance * 2, reached, kind, entity = entity)
     }
 
     /**
@@ -437,9 +438,10 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         surface: Surface,
         reached: Boolean,
         kind: AimGoal.Kind,
+        entity: Entity?,
     ): AimGoal {
         if (surface.box.contains(eyes)) {
-            return AimGoal(goal, 180f, 180f, reached, kind)
+            return AimGoal(goal, 180f, 180f, reached, kind, entity = entity)
         }
 
         val corners = surface.corners
@@ -462,9 +464,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             eyes.z in corners.minOf { it.z }..corners.maxOf { it.z }
         if (isOverEyes) {
             val height = if (corners[0].y < eyes.y) 90f - minPitch else maxPitch + 90f
-            return AimGoal(goal, 360f, height, reached, kind, distance)
+            return AimGoal(goal, 360f, height, reached, kind, distance, entity)
         }
-        return AimGoal(goal, maxYaw - minYaw, maxPitch - minPitch, reached, kind, distance)
+        return AimGoal(goal, maxYaw - minYaw, maxPitch - minPitch, reached, kind, distance, entity)
     }
 
     private fun release() {

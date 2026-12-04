@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
@@ -105,7 +106,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
         get() = mc.gui.screen() == null && requires.all { it.asBoolean }
 
     private val aim = modes<Aim>(this, "Aim", listOf("AngleSmooth"), { 0 }) {
-        arrayOf(HumanAim(it), ConstantAim(it, hasPoint = true))
+        val human = HumanAim(it)
+        arrayOf(human, HumanAiAim(it, human), ConstantAim(it, hasPoint = true))
     }
     private val pointTracker = PointTracker(this, this, aim)
 

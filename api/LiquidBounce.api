@@ -254,6 +254,14 @@ public final class net/ccbluex/liquidbounce/config/types/list/ChoiceListValue : 
 	public final fun getChoicesStrings ()[Ljava/lang/String;
 }
 
+public final class net/ccbluex/liquidbounce/deeplearn/ModelManager : net/ccbluex/liquidbounce/config/types/group/ValueGroup, net/ccbluex/liquidbounce/event/EventListener {
+	public fun after (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
+	public fun every (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
+	public fun on (Ljava/lang/Class;Ljava/util/function/Consumer;)Ljava/lang/AutoCloseable;
+	public fun on (Ljava/lang/Class;SLjava/util/function/Consumer;)Ljava/lang/AutoCloseable;
+	public fun onTick (Ljava/lang/Runnable;)Ljava/lang/AutoCloseable;
+}
+
 public abstract class net/ccbluex/liquidbounce/event/CancellableEvent : net/ccbluex/liquidbounce/event/Event {
 	public fun <init> ()V
 	public final fun cancelEvent ()V
@@ -1547,8 +1555,10 @@ public final class net/ccbluex/liquidbounce/utils/aiming/aim/AimGoal {
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZ)V
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;)V
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;F)V
-	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;FLnet/minecraft/world/entity/Entity;)V
+	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFZLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;FLnet/minecraft/world/entity/Entity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDistance ()F
+	public final fun getEntity ()Lnet/minecraft/world/entity/Entity;
 	public final fun getHeight ()F
 	public final fun getKind ()Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
 	public final fun getRotation ()Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;

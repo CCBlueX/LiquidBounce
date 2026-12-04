@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.OnTickAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.SnapAim
@@ -47,10 +48,11 @@ open class RotationsValueGroup(
 ) : ValueGroup("Rotations") {
 
     private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
+        val human = HumanAim(it)
         if (isTimed) {
-            arrayOf(ConstantAim(it, hasPoint), HumanAim(it), SnapAim(it), OnTickAim(it))
+            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human), SnapAim(it), OnTickAim(it))
         } else {
-            arrayOf(ConstantAim(it, hasPoint), HumanAim(it))
+            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human))
         }
     }
 
