@@ -593,6 +593,28 @@ object ClientRenderPipelines {
         withColorTargetState(ColorTargetState.DEFAULT)
     }
 
+    val ColorGrading = colorGrading("color_grading", hand = false)
+
+    val ColorGradingHand = colorGrading("color_grading/hand", hand = true)
+
+    private fun colorGrading(name: String, hand: Boolean) = newPipeline(name) {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ColorGrading)
+        if (hand) {
+            withShaderDefine("HAND")
+        }
+        withBindGroupLayout {
+            withSampler("InSampler")
+            if (hand) {
+                withSampler("DepthSampler")
+            }
+            withUniformBuffer(ClientUniformDefine.COLOR_GRADING)
+        }
+        withCull(false)
+        withColorTargetState(ColorTargetState.DEFAULT)
+        withDepthStencilState(optional())
+    }
+
     /**
      * Precompile
      */
