@@ -253,11 +253,14 @@ internal object XLegit : Mode("Legit") {
   inventories, notes on which pull request it builds on. A table only for what a reader compares side by side
   (modes and what each does, benchmark results, light and dark screenshots), never for what changed. Bold only for
   a warning. No em dashes, no marketing words.
-- Every pull request body ends with these boxes, exactly one ticked, a maintainer's too. The `ai-usage` check fails
-  otherwise. `.github/pull_request_template.md` has them; a pull request opened from the command line does not get
-  the template, so add them.
+- Every pull request body ends with a `***` line and these boxes, exactly one ticked, a maintainer's too. The
+  `ai-usage` check fails without the tick. `.github/pull_request_template.md` has both; a pull request opened from
+  the command line does not get the template, so add them. Without the `***`, a list above (the `### TODO`
+  checklist) merges with the boxes; `---` would turn text right above it into a heading.
 
   ```markdown
+  ***
+
   - [ ] No agent wrote code
   - [x] Agent wrote code, I read the diff in my IDE and ran it in game: Claude Code (claude-opus-5-5)
   - [ ] Agent wrote code, nobody read or ran it:
@@ -270,7 +273,7 @@ internal object XLegit : Mode("Legit") {
   body already names, and the third box unless the person it works for says they read the diff and ran the change.
   It never guesses what the author used: the author adds that. An agent that changed no code in the pull request
   ticks nothing for itself and leaves the boxes to the author.
-- Unfinished work is a draft with `> [!WARNING]` and what is missing on top, plus a `### What's left` checklist.
+- Unfinished work is a draft with `> [!WARNING]` and what is missing on top, plus a `### TODO` checklist.
 - An issue is one problem: one bug that was reproduced in the running game on the latest build, or one feature
   request. No audits, no lists of findings, no possible bugs from reading code that nobody ran. An agent that found a
   bug and can fix it opens a pull request with the fix instead.
