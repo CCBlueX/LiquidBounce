@@ -194,8 +194,9 @@ internal object XLegit : Mode("Legit") {
   something else changes the inventory under ends, and the next tick plans again.
 - Network and disk work runs on `ioScope` / `withScope { }` (`api/core/HttpClient.kt`). `Dispatchers.Main` is the game
   thread; game state is only touched there.
-- Rotations go through `RotationManager.setRotationTarget(...)`; actions that need the rotation applied first through
-  `PostRotationExecutor`. Block lookups over loaded chunks subscribe to `ChunkScanner`.
+- Rotations go through `RotationManager.setRotationTarget(...)`; an action that needs the rotation applied first goes
+  in its trailing lambda, a sequence waits for it with `lookAt`. Block lookups over loaded chunks subscribe to
+  `ChunkScanner`.
 - Output: `logger` or `clientLogger("Name")` for logs, `chat(...)` and `notification(...)` for the player.
   `print`/`println` are forbidden by detekt. `ErrorHandler.fatal` is for errors the client cannot continue from.
 
