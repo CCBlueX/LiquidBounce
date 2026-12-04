@@ -19,8 +19,6 @@
 
 package net.ccbluex.liquidbounce.utils.combat
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import net.ccbluex.liquidbounce.config.types.ValueType
@@ -28,25 +26,21 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.utils.collection.Filter
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import java.util.EnumSet
-import java.util.TreeSet
 
-internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices: Set<Targets>) {
+internal class TargetCriteria(group: ValueGroup, name: String, val default: Set<Targets>, val choices: Set<Targets>) {
 
     private val groups = EnumSet.noneOf(Targets::class.java)
     private val entityTypes = ReferenceOpenHashSet<EntityType<*>>()
 
     val entities = group.registryList(
-        "Entities",
+        name,
         default.mapTo(ObjectLinkedOpenHashSet<GroupOrElement<Targets, EntityType<*>>>()) { GroupOrElement.Group(it) },
         ValueType.LIVING_ENTITY_TYPE,
         choices,
     ).onChanged(::split)
-    private val usernameFilter by group.enumChoice("UsernameFilter", Filter.BLACKLIST)
-    private val usernames by group.textList("Usernames", TreeSet(String.CASE_INSENSITIVE_ORDER))
 
     init {
         split(entities.get())
@@ -69,8 +63,6 @@ internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices:
 
     fun lists(type: EntityType<*>) = type in entityTypes
 
-    fun acceptsUsername(name: String) = usernameFilter(name, usernames)
-
     fun toggle(group: Targets): Boolean {
         val entries = entities.get()
         val entry = GroupOrElement.Group(group)
@@ -80,38 +72,15 @@ internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices:
     }
 }
 
-internal class TargetsValueGroup(
-    name: String,
-    val default: EnumSet<Targets>,
-    val choices: EnumSet<Targets>,
-) : ValueGroup(name) {
-
-    val criteria = TargetCriteria(this, default, choices)
-
-    override fun prepareDeserialize(jsonObject: JsonObject) {
-        val stored = jsonObject.getAsJsonArray("value")
-        if (stored.none { it.isJsonObject }) {
-            val entities = JsonObject()
-            entities.addProperty("name", criteria.entities.name)
-            entities.add("value", JsonArray().apply {
-                for (tag in stored) {
-                    Targets.entries.find { it.tag == tag.asString }?.let { add(it.key) }
-                }
-            })
-            jsonObject.add("value", JsonArray().apply { add(entities) })
-        }
-    }
-}
-
 internal class CustomTargets(
     parent: EventListener?,
-    private val global: TargetsValueGroup,
+    private val global: TargetCriteria,
 ) : ToggleableValueGroup(parent, "CustomTargets", false) {
 
-    private val own = TargetCriteria(this, global.default, global.choices)
+    private val own = TargetCriteria(this, "Entities", global.default, global.choices)
 
     private val criteria
-        get() = if (enabled) own else global.criteria
+        get() = if (enabled) own else global
 
     fun shouldShow(entity: Entity) = criteria.shouldShow(entity)
 

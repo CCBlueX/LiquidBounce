@@ -20,7 +20,7 @@
 
     $: queryParts = searchQuery.toLowerCase().match(/\S+/g) ?? [];
     $: rowByValue = new Map(items.flatMap(item =>
-        (item.members ?? [item]).map(entry => [entry.value, item] as [string, NamedItem])));
+        (item.members ? [item, ...item.members] : [item]).map(entry => [entry.value, item] as [string, NamedItem])));
     $: selectedRows = rowsOf(selected, rowByValue);
     $: sortableItems = sortable
         ? [...selectedRows.keys()].filter((row): row is NamedItem => typeof row !== "string")
@@ -28,8 +28,8 @@
     $: matchingItems = items.flatMap(item =>
         matches(item, queryParts) ? item : (item.members ?? []).filter(member => matches(member, queryParts)));
     $: renderedItems = [
-        ...(sortable ? [] : matchingItems.filter(item => isTicked(item, selected))),
-        ...matchingItems.filter(item => !isTicked(item, selected)),
+        ...(sortable ? [] : matchingItems.filter(item => isTicked(item, selected, rowByValue))),
+        ...matchingItems.filter(item => !isTicked(item, selected, rowByValue)),
     ];
 
     const layer = escapeLayer(() => searchQuery = "");
@@ -40,8 +40,10 @@
         return queryParts.every(part => name.includes(part));
     }
 
-    function isTicked(item: NamedItem, selected: string[]) {
-        return (item.members ?? [item]).some(entry => selected.includes(entry.value));
+    function isTicked(item: NamedItem, selected: string[], rowByValue: Map<string, NamedItem>) {
+        const row = rowByValue.get(item.value);
+        const entries = [item, ...(item.members ?? []), ...(row?.declared ? [row] : [])];
+        return entries.some(entry => selected.includes(entry.value));
     }
 
     function rowsOf(values: string[], rowByValue: Map<string, NamedItem>) {
@@ -63,6 +65,28 @@
         change(enabled
             ? [...selected, ...values.filter(value => !selected.includes(value))]
             : selected.filter(value => !values.includes(value)));
+    }
+
+    function toggle(item: NamedItem, enabled: boolean) {
+        const row = rowByValue.get(item.value);
+        if (row && row !== item) {
+            toggleMembers(row, [item.value], enabled);
+        } else {
+            setTicked([item.value], enabled);
+        }
+    }
+
+    function toggleMembers(group: NamedItem, values: string[], enabled: boolean) {
+        if (!group.declared) {
+            setTicked(values, enabled);
+            return;
+        }
+
+        const members = (group.members ?? []).map(member => member.value);
+        const ticked = selected.includes(group.value) ? members : members.filter(value => selected.includes(value));
+        const next = enabled ? [...new Set([...ticked, ...values])] : ticked.filter(value => !values.includes(value));
+        const kept = selected.filter(value => value !== group.value && !members.includes(value));
+        change([...kept, ...(next.length === members.length ? [group.value] : next)]);
     }
 
     function toggleExpanded(group: NamedItem) {
@@ -93,7 +117,7 @@
                     {#if item.members}
                         <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
                                    on:expand={() => toggleExpanded(item)}
-                                   on:toggle={e => setTicked(e.detail.values, e.detail.enabled)}
+                                   on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
                                    on:sort={e => handleGroupSort(item, e.detail)}/>
                     {:else}
                         <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
@@ -108,11 +132,11 @@
             {#if item.members}
                 <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
                            on:expand={() => toggleExpanded(item)}
-                           on:toggle={e => setTicked(e.detail.values, e.detail.enabled)}/>
+                           on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}/>
             {:else}
                 <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
-                          enabled={selected.includes(item.value)}
-                          on:toggle={e => setTicked([item.value], e.detail.enabled)}/>
+                          enabled={isTicked(item, selected, rowByValue)}
+                          on:toggle={e => toggle(item, e.detail.enabled)}/>
             {/if}
         </VirtualList>
     </div>

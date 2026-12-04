@@ -174,7 +174,7 @@ object CommandDebug : CommandRegistrar {
             }
         })
 
-        add("enemies", publicGson.toJsonTree(GlobalSettingsTarget.combat.criteria.entities.get()))
+        add("enemies", publicGson.toJsonTree(GlobalSettingsTarget.combat.entities.get()))
     }
 
 }

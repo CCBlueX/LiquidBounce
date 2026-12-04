@@ -178,6 +178,7 @@ export interface NamedItem {
     value: string;
     icon: string | undefined;
     group?: boolean;
+    declared?: boolean;
     members?: NamedItem[];
 }
 

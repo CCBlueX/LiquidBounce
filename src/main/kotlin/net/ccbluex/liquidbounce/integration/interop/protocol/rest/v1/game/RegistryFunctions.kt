@@ -28,6 +28,8 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.interop.forbidden
@@ -35,6 +37,7 @@ import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.toName
+import net.ccbluex.liquidbounce.utils.combat.targetCategories
 import net.ccbluex.liquidbounce.utils.item.getOrNull
 import net.ccbluex.liquidbounce.utils.network.packetRegistry
 import net.minecraft.core.BlockPos
@@ -356,6 +359,19 @@ private fun Route.getRegistryGroups() = get("/groups") {
                     }
 
                     add(id.toString(), obj)
+                }
+            }
+
+            "living_entity_type" -> {
+                val world = mc.level ?: call.forbidden("No world")
+                for ((type, category) in withContext(Dispatchers.Main) { world.targetCategories() }) {
+                    add(
+                        BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(),
+                        JsonObject().apply {
+                            addProperty("relation", "group")
+                            addProperty("relative", category.key.removePrefix("#"))
+                        }
+                    )
                 }
             }
 

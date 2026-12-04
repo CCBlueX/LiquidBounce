@@ -19,10 +19,8 @@
 
 package net.ccbluex.liquidbounce.render.atlas
 
-import com.mojang.authlib.GameProfile
 import com.mojang.blaze3d.systems.RenderSystem
 import kotlinx.coroutines.future.await
-import net.ccbluex.liquidbounce.LiquidBounce.CLIENT_NAME
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.SuspendHandlerBehavior
 import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
@@ -30,19 +28,15 @@ import net.ccbluex.liquidbounce.event.suspendHandler
 import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidbounce.utils.world.nextLocalEntityId
-import net.minecraft.client.player.RemotePlayer
+import net.ccbluex.liquidbounce.utils.world.createLocalEntity
 import net.minecraft.client.renderer.Rect2i
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.EntitySpawnReason
-import net.minecraft.world.entity.EntitySpawnRequest
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.LivingEntity
-import java.util.UUID
 import kotlin.math.max
 
 internal object EntityImageAtlas : EventListener {
@@ -75,7 +69,7 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<Map<Identifier, Byte
 
         val identifier = BuiltInRegistries.ENTITY_TYPE.getKey(type)
         try {
-            identifier to (createEntity(type) ?: return@mapNotNull null)
+            identifier to (requireNotNull(mc.level).createLocalEntity(type) ?: return@mapNotNull null)
         } catch (e: Exception) {
             logger.warn(
                 "Unable to create entity preview for $identifier",
@@ -137,21 +131,4 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<Map<Identifier, Byte
             }
         }
     }
-
-    private fun createEntity(type: EntityType<*>): Entity? {
-        val level = requireNotNull(mc.level)
-        val entity = if (type === EntityTypes.PLAYER) {
-            val profile = GameProfile(
-                UUID.nameUUIDFromBytes("$CLIENT_NAME Preview".toByteArray()),
-                "Player",
-            )
-            RemotePlayer(level, profile)
-        } else {
-            type.create(level, EntitySpawnRequest(EntitySpawnReason.COMMAND, true))
-        }
-
-        entity?.id = level.nextLocalEntityId()
-        return entity
-    }
-
 }

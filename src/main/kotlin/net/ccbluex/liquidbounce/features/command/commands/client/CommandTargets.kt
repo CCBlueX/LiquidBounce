@@ -31,8 +31,8 @@ import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.client.MessageMetadata
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.regular
+import net.ccbluex.liquidbounce.utils.combat.TargetCriteria
 import net.ccbluex.liquidbounce.utils.combat.Targets
-import net.ccbluex.liquidbounce.utils.combat.TargetsValueGroup
 
 /**
  * Enemy Command
@@ -54,14 +54,14 @@ object CommandTargets : CommandRegistrar {
 
     private fun CmdLiteralScope.targetsChoice(
         name: String,
-        targets: TargetsValueGroup,
+        targets: TargetCriteria,
         subcommand: String,
     ) {
         argument(name, TaggedArgumentType<Targets>(name) { it in targets.choices }) { category ->
             exec { ctx ->
                 val entry = ctx.get(category)
 
-                val state = targets.criteria.toggle(entry)
+                val state = targets.toggle(entry)
                 val localizedState = if (state) "enabled" else "disabled"
                 chat(
                     regular(

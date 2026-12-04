@@ -21,14 +21,22 @@
 package net.ccbluex.liquidbounce.utils.world
 
 import com.google.common.base.Predicates
+import com.mojang.authlib.GameProfile
+import net.ccbluex.liquidbounce.LiquidBounce.CLIENT_NAME
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.client.MixinLevelInvoker
 import net.ccbluex.liquidbounce.utils.math.expandToCube
+import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.client.player.RemotePlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.AbortableIterationConsumer
 import net.minecraft.util.Continuation
 import net.minecraft.world.attribute.BedRule
 import net.minecraft.world.attribute.EnvironmentAttributes
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntitySpawnReason
+import net.minecraft.world.entity.EntitySpawnRequest
+import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.EntityGetter
 import net.minecraft.world.level.Level
@@ -41,6 +49,7 @@ import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.level.entity.LevelEntityGetter
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.BiPredicate
 import java.util.function.Consumer
@@ -202,5 +211,20 @@ private val localEntityIdGenerator = AtomicInteger(-1)
  * `Tried to access entity ID before ID assignment`.
  */
 fun Level.nextLocalEntityId(): Int = localEntityIdGenerator.getAndDecrement()
+
+fun ClientLevel.createLocalEntity(type: EntityType<*>): Entity? {
+    val entity = if (type === EntityTypes.PLAYER) {
+        val profile = GameProfile(
+            UUID.nameUUIDFromBytes("$CLIENT_NAME Preview".toByteArray()),
+            "Player",
+        )
+        RemotePlayer(this, profile)
+    } else {
+        type.create(this, EntitySpawnRequest(EntitySpawnReason.COMMAND, true))
+    }
+
+    entity?.id = nextLocalEntityId()
+    return entity
+}
 
 inline fun Level.getChunk(pos: ChunkPos) = getChunk(pos.x, pos.z)

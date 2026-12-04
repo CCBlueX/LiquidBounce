@@ -41,10 +41,12 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.isWithinWorldBorder
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
+import net.ccbluex.liquidbounce.utils.world.createLocalEntity
 import net.ccbluex.liquidbounce.utils.world.getEntitiesInCube
 import net.minecraft.client.CameraType
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
@@ -55,6 +57,7 @@ import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes
 import net.minecraft.world.entity.ambient.Bat
 import net.minecraft.world.entity.animal.allay.Allay
 import net.minecraft.world.entity.animal.fish.WaterAnimal
@@ -154,19 +157,22 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
         return false
     }
 
-    if (suspect is Player) {
-        // Check if enemy is sleeping (or ignore being sleeping)
-        if (suspect === mc.player || suspect.isSleeping && Targets.SLEEPING !in this) {
-            return false
-        }
-
-        if (criteria?.acceptsUsername(suspect.gameProfile.name) == false) {
-            return false
-        }
+    // Check if enemy is sleeping (or ignore being sleeping)
+    if (suspect is Player && (suspect === mc.player || suspect.isSleeping && Targets.SLEEPING !in this)) {
+        return false
     }
 
     // Check if enemy is a player and should be considered as a target
-    val kind = when (suspect) {
+    val category = suspect.targetCategory
+
+    return category != null && category in this ||
+        criteria?.lists(suspect.type) == true ||
+        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
+        suspect is Player && info.isFriend && Targets.FRIENDS in this
+}
+
+internal val Entity.targetCategory
+    get() = when (this) {
         is Player -> Targets.PLAYERS
         is WaterAnimal -> Targets.WATER_CREATURE
         is AgeableMob, is Bat, is Allay -> Targets.PASSIVE
@@ -176,18 +182,16 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
         else -> null
     }
 
-    return kind != null && kind in this ||
-        criteria?.lists(suspect.type) == true ||
-        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
-        suspect is Player && info.isFriend && Targets.FRIENDS in this
-}
+internal fun ClientLevel.targetCategories() = BuiltInRegistries.ENTITY_TYPE
+    .filter(DefaultAttributes::hasSupplier)
+    .mapNotNull { type -> runCatching { createLocalEntity(type) }.getOrNull()?.targetCategory?.let { type to it } }
 
 // Extensions
 @AddonApi
 @JvmOverloads
 fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
     this == null -> false
-    enemyConf == null -> GlobalSettingsTarget.visual.criteria.shouldShow(this)
+    enemyConf == null -> GlobalSettingsTarget.visual.shouldShow(this)
     else -> enemyConf.shouldShow(this)
 }
 
@@ -195,7 +199,7 @@ fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
 @JvmOverloads
 fun Entity?.shouldBeAttacked(enemyConf: Set<Targets>? = null) = when {
     this == null -> false
-    enemyConf == null -> GlobalSettingsTarget.combat.criteria.shouldAttack(this)
+    enemyConf == null -> GlobalSettingsTarget.combat.shouldAttack(this)
     else -> enemyConf.shouldAttack(this)
 }
 
