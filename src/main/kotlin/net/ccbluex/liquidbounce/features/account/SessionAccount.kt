@@ -24,6 +24,7 @@ import com.mojang.authlib.GameProfile
 import net.ccbluex.liquidbounce.config.gson.util.string
 import net.raphimc.minecraftauth.java.model.MinecraftToken
 import net.raphimc.minecraftauth.java.request.MinecraftProfileRequest
+import net.raphimc.minecraftauth.util.jwt.Jwt
 
 /**
  * A premium account represented by nothing but a Minecraft access token.
@@ -39,16 +40,27 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
     @Suppress("unused")
     constructor() : this("")
 
+    private val expiresAt by lazy {
+        runCatching { Jwt.parse(session).expireTimeMs }.getOrDefault(Long.MAX_VALUE)
+    }
+
+    internal fun hasExpired(nowMillis: Long = System.currentTimeMillis()) = expiresAt <= nowMillis
+
     override fun refresh() {
-        // The token is opaque to us, so it is handed to MinecraftAuth as an already valid one.
-        val token = MinecraftToken(Long.MAX_VALUE, "Bearer", session)
+        val token = MinecraftToken(expiresAt, "Bearer", acquireAccessToken())
         val minecraftProfile = minecraftAuthHttpClient.executeAndHandle(MinecraftProfileRequest(token))
 
         username = minecraftProfile.name
         profile = GameProfile(minecraftProfile.id, minecraftProfile.name)
     }
 
-    override fun acquireAccessToken() = session
+    override val isInvalid: Boolean
+        get() = super.isInvalid || hasExpired()
+
+    override fun acquireAccessToken(): String {
+        check(!hasExpired()) { "Session token has expired" }
+        return session
+    }
 
     override fun toRawJson(json: JsonObject) = json.run {
         writeProfile()
