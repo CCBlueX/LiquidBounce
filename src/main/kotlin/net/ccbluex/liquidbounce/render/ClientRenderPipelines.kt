@@ -443,6 +443,19 @@ object ClientRenderPipelines {
 
     fun heart(noDepthTest: Boolean) = if (noDepthTest) HeartNoDepthTest else Heart
 
+    @JvmField
+    val Torus = newPipeline("torus") {
+        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withVertexShader(ClientShaders.Vertex.Torus)
+        withFragmentShader(ClientShaders.Fragment.Torus)
+        withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL)
+        withBindGroupLayout {
+            withSampler("Scene")
+        }
+        withDepthStencilState(DepthStencilState.DEFAULT)
+        withCull(true)
+    }
+
     // Special
 
     @JvmField
