@@ -95,6 +95,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         val GuiBlurV = "blur_v"("shaders/blur/ui_blur_v.frag")
 
         @JvmField
+        val DistanceBlur = "distance_blur"("shaders/blur/distance_blur.frag")
+
+        @JvmField
         val Glow = "glow"("shaders/glow/glow.frag")
 
         @JvmField

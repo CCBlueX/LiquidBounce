@@ -50,6 +50,7 @@ enum class ClientUniformDefine(val uboName: String, val size: Int) {
     CHAMS("ChamsData", std140Size { vec2 + vec2 }),
     GUI_BLUR("BlurData", std140Size { float + float }),
     GUI_BLUR_KERNEL("BlurKernelData", std140Size { repeat(23) { vec4 } + int }),
+    DISTANCE_BLUR("DistanceBlurData", std140Size { vec4 + vec2 + float }),
     BLEND("BlendData", std140Size { vec4 }),
     EFFECT_VIEW("EffectView", std140Size { repeat(4) { vec4 } }),
     THEME_BACKGROUND("ThemeBackgroundData", std140Size { float + vec2 + vec2 }),
