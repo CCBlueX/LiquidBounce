@@ -215,8 +215,14 @@ internal object XLegit : Mode("Legit") {
   (`<!-- svelte-ignore ... -->`) is not a comment.
 - The exception is KDoc on a bypass: `@anticheat`, `@anticheatVersion`, `@testedOn`, `@note`. `@author` sparingly, no
   other tags.
-- No named constant for a value nobody tunes: a value used once is written as a literal where it is used. A constant
-  is for a value more than one place must agree on, or a real tuning point (a timeout, a limit, a protocol value).
+- A value Minecraft defines comes from Minecraft, never from a literal or a constant of our own:
+  `LivingEntity.BASE_JUMP_POWER` and not `0.42`, `LivingEntity.DEFAULT_BASE_GRAVITY`, `Inventory.SELECTION_SIZE`,
+  `EntityEvent.DEATH`, `Mth.DEG_TO_RAD`. What depends on the player is read from the player (`player.jumpPower`,
+  `player.getAttributeValue(Attributes.ATTACK_DAMAGE)`). Search the decompiled sources (`./gradlew genSources`)
+  before writing a number that describes the game.
+- No named constant for a value of our own that nobody tunes: used once, it is written as a literal where it is
+  used. A constant is for a value more than one place must agree on, or a real tuning point (a timeout, a limit, a
+  protocol value).
 - New Java needs a reason (mixins) and JSpecify nullability annotations.
 - `-Xcollection-literals` and `-Xcompanion-blocks-and-extensions` are enabled, so that syntax in the sources is valid.
 - `@AddonApi` members look unused here and are public API. `checkKotlinAbi` compares them with `api/LiquidBounce.api`.
