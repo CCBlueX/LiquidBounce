@@ -79,7 +79,6 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `linear branch with separating geometry returns null`() {
-        // w = 1.5 receding: A = 1.5² - 2.25 = 0.0 exactly, B = 2 * (20 * 1.5) = 60 >= 0 -> null.
         assertNull(solve(eye, Vec3(20.0, 1.0, 0.0), Vec3(WIND_CHARGE_SPEED, 0.0, 0.0)))
     }
 
@@ -100,7 +99,6 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `fast head-on target returns the earliest root value`() {
-        // w = -2 head-on: A = 1.75, B = -80, C = 400 -> roots 5.714 and 40, the first hit wins.
         val targetPos = Vec3(20.0, 1.0, 0.0)
         val targetVelocity = Vec3(-2.0, 0.0, 0.0)
         val solution = solve(eye, targetPos, targetVelocity)
@@ -112,7 +110,6 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `slow sideways target solves with the positive root`() {
-        // w = 0.5 lateral: A = -2, B = 0, C = 400 -> only t = 14.142 is positive.
         val targetPos = Vec3(20.0, 1.0, 0.0)
         val targetVelocity = Vec3(0.0, 0.0, 0.5)
         val solution = solve(eye, targetPos, targetVelocity)
@@ -124,13 +121,11 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `flight time below minimum returns null`() {
-        // 0.3 blocks away would take 0.2 ticks, below the 0.5 tick minimum.
         assertNull(solve(eye, Vec3(0.3, 1.0, 0.0), Vec3.ZERO))
     }
 
     @Test
     fun `flight time exactly at minimum returns solution`() {
-        // 0.75 blocks away takes exactly 0.5 ticks; the range bound is closed.
         val solution = solve(eye, Vec3(0.75, 1.0, 0.0), Vec3.ZERO)
 
         assertNotNull(solution)
@@ -139,7 +134,6 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `flight time exactly at maximum returns solution`() {
-        // 45 blocks away takes exactly 30 ticks; the range bound is closed.
         val solution = solve(eye, Vec3(45.0, 1.0, 0.0), Vec3.ZERO, maxFlightTicks = 30.0)
 
         assertNotNull(solution)
@@ -148,8 +142,6 @@ class InterceptElytraSolverTest {
 
     @Test
     fun `solver uses the thrower's raw vertical velocity without ground zeroing`() {
-        // Ground-zeroing happens in the caller, not here: own = (0, 1, 0) gives
-        // w = (0, -1, 0), A = -1.25, B = 0, C = 400 -> t = sqrt(2000) / 2.5.
         val targetPos = Vec3(20.0, 1.0, 0.0)
         val own = Vec3(0.0, 1.0, 0.0)
         val solution = solve(eye, targetPos, Vec3.ZERO, ownVelocity = own)
@@ -176,24 +168,15 @@ class InterceptElytraSolverTest {
         val own = Vec3(0.3, 0.0, -0.2)
         val solution = assertNotNull(solve(eye, targetPos, targetVelocity, ownVelocity = own))
 
-        // Constant velocity: no gravity, no drag (drag 1.0), exactly like AbstractWindCharge.
         val velocity = solution.rotation.directionVector
             .scale(WIND_CHARGE_SPEED)
             .add(own)
 
-        // Closest approach of the two straight lines, solved in closed form over continuous time.
-        // |(eye − P0) + (v0 − vt)·t| is minimized at t = (P0 − eye)·(v0 − vt) / |v0 − vt|².
         val relative = velocity.subtract(targetVelocity)
         val approachTime = targetPos.subtract(eye).dot(relative) / relative.lengthSqr()
         val closestDistance = eye.add(velocity.scale(approachTime))
             .distanceTo(targetPos.add(targetVelocity.scale(approachTime)))
 
-        // Float yaw/pitch quantization is ~1e-7 rad; the dominant noise is vanilla's 64k-entry
-        // sin/cos table (steps 2π/65536 ≈ 9.6e-5 rad, worst-case ~6.8e-5 rad combined over both
-        // axes; the observed error reaches ~1.2e-4 rad because the cos index can land one entry
-        // off for angles in (−π/2, 0)). Over the ~18.5 blocks of flight (1.5 x approachTime)
-        // that is ~2.2e-3 blocks — 4.5× below the 1e-2 assertion, and 140× below the 0.3125-block
-        // wind charge size (see EntityTypes.WIND_CHARGE).
         assertTrue(closestDistance < 1e-2, "closest approach was $closestDistance blocks")
         assertEquals(solution.flightTicks, approachTime, 1e-3)
     }
@@ -222,11 +205,6 @@ class InterceptElytraSolverTest {
         targetVelocity: Vec3,
         ownVelocity: Vec3 = Vec3.ZERO,
     ) {
-        // Direction is reconstructed from float yaw/pitch through vanilla's 64k-entry sin/cos
-        // table (steps ≈ 9.6e-5 rad, worst case ~1.2e-4 rad including the cos-index off-by-one),
-        // so the round-trip error grows with flight time; observed here up to ~1.2e-3 blocks —
-        // over 200x smaller than the 0.3125-block wind charge (see EntityTypes.WIND_CHARGE),
-        // with the 5e-3 assertion keeping >4x headroom.
         val projectileVelocity = solution.rotation.directionVector.scale(WIND_CHARGE_SPEED).add(ownVelocity)
         val impact = eye.add(projectileVelocity.scale(solution.flightTicks))
         val expected = targetPos.add(targetVelocity.scale(solution.flightTicks))

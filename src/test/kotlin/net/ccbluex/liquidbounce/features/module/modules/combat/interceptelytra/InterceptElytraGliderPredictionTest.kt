@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class GliderPredictionTest {
+class InterceptElytraGliderPredictionTest {
 
     private val base = Vec3(10.0, 20.0, 30.0)
     private val velocity = Vec3(0.5, -0.1, 0.25)
@@ -47,7 +47,6 @@ class GliderPredictionTest {
         assertEquals(expected.y, predicted.y, 1e-9)
         assertEquals(expected.z, predicted.z, 1e-9)
 
-        // Scaling is linear: doubling the horizon doubles the displacement from base.
         val displacement = predicted.subtract(base)
         val doubled = predictGliderLinear(base, velocity, ticks * 2.0, multiplier).subtract(base)
 
