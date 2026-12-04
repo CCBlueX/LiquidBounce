@@ -34,7 +34,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-internal enum class LandingSide(override val tag: String) : Tagged {
+internal enum class TpAuraLandingSide(override val tag: String) : Tagged {
     ANY("Any"),
     BEHIND("Behind"),
     FLANKS("Flanks"),
@@ -261,7 +261,7 @@ internal fun Terrain.findAttackPositions(
     from: AgentVec3,
     reachRange: ClosedFloatingPointRange<Double>,
     throughWallRange: Double?,
-    landingSide: LandingSide,
+    landingSide: TpAuraLandingSide,
     requireSupport: Boolean = true,
 ): List<BlockPos> {
     var radius = reachRange.start
@@ -284,7 +284,7 @@ internal fun Terrain.findAttackPositions(
     }
 
     val facing = AgentVec3.directionFromRotation(0f, target.yBodyRot)
-    val preferred = if (landingSide == LandingSide.ANY) {
+    val preferred = if (landingSide == TpAuraLandingSide.ANY) {
         emptyList()
     } else {
         val blindRangeSq = throughWallRange?.let { it * it } ?: -1.0
@@ -295,7 +295,7 @@ internal fun Terrain.findAttackPositions(
     }
 
     val all = (preferred + visible + blind).distinct().take(16)
-    if (landingSide == LandingSide.ANY) return all
+    if (landingSide == TpAuraLandingSide.ANY) return all
 
     val center = box.center
     return all.sortedWith(
@@ -333,23 +333,23 @@ private inline fun Terrain.scanPositions(
     return positions
 }
 
-private fun sideTier(feet: AgentVec3, center: AgentVec3, facing: AgentVec3, side: LandingSide): Int {
-    if (side == LandingSide.ANY) return 0
+private fun sideTier(feet: AgentVec3, center: AgentVec3, facing: AgentVec3, side: TpAuraLandingSide): Int {
+    if (side == TpAuraLandingSide.ANY) return 0
     val toFeet = AgentVec3(feet.x - center.x, 0.0, feet.z - center.z)
     if (toFeet.lengthSqr() < 1.0E-6) return 1
 
     val dot = toFeet.normalize().dot(facing)
     return when (side) {
-        LandingSide.BEHIND -> when {
+        TpAuraLandingSide.BEHIND -> when {
             dot < -0.5 -> 0
             dot > 0.5 -> 2
             else -> 1
         }
-        LandingSide.FLANKS -> when {
+        TpAuraLandingSide.FLANKS -> when {
             dot < -0.5 -> 1
             dot > 0.5 -> 2
             else -> 0
         }
-        LandingSide.ANY -> 0
+        TpAuraLandingSide.ANY -> 0
     }
 }

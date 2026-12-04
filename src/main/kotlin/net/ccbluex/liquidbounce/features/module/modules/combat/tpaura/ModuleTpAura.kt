@@ -74,6 +74,7 @@ import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
 import net.ccbluex.liquidbounce.utils.render.route.RouteEvents
 import net.ccbluex.liquidbounce.utils.render.route.RouteRenderer
 import net.ccbluex.liquidbounce.utils.render.route.RouteView
+import net.minecraft.SharedConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
@@ -108,7 +109,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val airTargets by targetSelector.boolean("AirTargets", false)
 
     private val manual = tree(AttackManually(this))
-    private val prediction = tree(Prediction(this))
+    private val prediction = tree(TpAuraPrediction(this))
 
     private val afterAttack by enumChoice("AfterAttack", AfterAttack.RETURN)
     private val hold by int("Hold", 1, 1..10, "swings")
@@ -118,7 +119,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     })
 
     private val swingMode by enumChoice("Swing", SwingMode.DO_NOT_HIDE)
-    private val landingSide by enumChoice("LandingSide", LandingSide.ANY)
+    private val landingSide by enumChoice("LandingSide", TpAuraLandingSide.ANY)
     private val landingDistance by float("LandingDistance", 3f, 1f..8f, "blocks")
 
     private val clicker = tree(Clicker(this, mc.options.keyAttack))
@@ -1018,7 +1019,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             round(sqrt(it.boundingBox.distanceToSqr(player.getEyePositionAt(trip.position.toMinecraft()))) * 10.0) / 10.0
         } ?: 0.0
         val lead = if (prediction.enabled) {
-            round((prediction.leadTicks(flightAvg) + player.ping / 50.0) * 10.0) / 10.0
+            val pingTicks = player.ping.toDouble() / SharedConstants.MILLIS_PER_TICK
+            round((prediction.leadTicks(flightAvg) + pingTicks) * 10.0) / 10.0
         } else {
             0.0
         }

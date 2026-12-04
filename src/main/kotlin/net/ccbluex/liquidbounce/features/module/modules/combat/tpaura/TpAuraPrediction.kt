@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.entity.ping
+import net.minecraft.SharedConstants
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -45,7 +46,7 @@ import kotlin.math.min
 private const val MIN_VELOCITY_SQ = 1.0E-4
 private const val SHARP_TURN = 0.35
 
-internal class Prediction(parent: EventListener) : ToggleableValueGroup(parent, "Prediction", true) {
+internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(parent, "Prediction", true) {
 
     val maxLead by int("MaxLead", 5, 1..10, "ticks")
     val spray = tree(Spray(this))
@@ -82,7 +83,7 @@ internal class Prediction(parent: EventListener) : ToggleableValueGroup(parent, 
         val velocity = velocity() ?: return target.boundingBox
         if (velocity.lengthSqr() < MIN_VELOCITY_SQ) return target.boundingBox
 
-        val travel = lead + player.ping / 50.0
+        val travel = lead + player.ping.toDouble() / SharedConstants.MILLIS_PER_TICK
         val omega = turnRate()
         val offset = if (abs(omega) > SHARP_TURN) {
             velocity.scale(travel)
