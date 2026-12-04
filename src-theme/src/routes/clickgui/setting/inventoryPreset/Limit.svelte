@@ -1,19 +1,22 @@
 <script lang="ts">
-    import type {PresetLimit} from "../../../../integration/types";
+    import "nouislider/dist/nouislider.css";
+    import "../nouislider.scss";
+    import type {NamedItem, PresetLimit} from "../../../../integration/types";
     import noUiSlider, {type API} from "nouislider";
     import {createEventDispatcher, onMount} from "svelte";
+    import ExpandArrow from "../common/ExpandArrow.svelte";
     import ValueInput from "../common/ValueInput.svelte";
     import ItemList from "./ItemList.svelte";
+    import {itemValue, presetItem} from "./presetItems";
 
     export let limit: PresetLimit;
-
-    const stackSize = 64;
-    const unlimited = stackSize * 9 * 4;
+    export let choices: NamedItem[];
 
     const dispatch = createEventDispatcher();
 
     let slider: HTMLElement;
     let apiSlider: API;
+    let expanded = false;
 
     onMount(() => {
         apiSlider = noUiSlider.create(slider, {
@@ -21,13 +24,11 @@
             connect: "lower",
             range: {
                 "min": [0, 1],
-                "15%": [5, 1],
-                "30%": [16, 16],
-                "50%": [2 * stackSize, stackSize],
-                "75%": [5 * stackSize, stackSize],
-                "max": [unlimited],
+                "30%": [16, 1],
+                "50%": [128, 1],
+                "75%": [320, 1],
+                "max": [36 * 64],
             },
-            step: 1,
         });
 
         apiSlider.on("update", values => {
@@ -39,72 +40,59 @@
         });
     });
 
-    $: stacks = (limit.count / stackSize) | 0;
-    $: rest = limit.count % stackSize;
+    $: values = limit.items.map(itemValue);
+    $: name = values.map(value => choices.find(choice => choice.value === value)?.name ?? value).join(", ");
 
-    function setCount(stacks: number, rest: number) {
-        apiSlider.set(stacks * stackSize + rest);
+    function setItems(values: string[]) {
+        limit.items = values.map(presetItem);
+        dispatch(values.length > 0 ? "change" : "remove");
     }
 </script>
 
 <div class="limit">
-    <ItemList bind:items={limit.items} on:change/>
-
-    <div class="count">
-        <div class="count-head">
-            <span>Limit</span>
-            <div class="count-value">
-                {#if limit.count < unlimited}
-                    <span class:muted={limit.count < stackSize}>{stackSize} x </span>
-                    <ValueInput valueType="int" bind:value={stacks}
-                                on:change={(e) => setCount(e.detail.value, rest)}/>
-                    <span class:muted={limit.count < stackSize}> + </span>
-                    <ValueInput valueType="int" bind:value={rest}
-                                on:change={(e) => setCount(stacks, e.detail.value)}/>
-                {:else}
-                    <span>&infin;</span>
-                {/if}
-            </div>
-        </div>
-        <div bind:this={slider} class="slider"></div>
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div class="head" on:contextmenu|preventDefault={() => expanded = !expanded}>
+        <div class="name">{name}</div>
+        <ValueInput valueType="int" value={limit.count} on:change={e => apiSlider.set(e.detail.value)}/>
+        <ExpandArrow bind:expanded/>
     </div>
+
+    <div bind:this={slider} class="slider"></div>
+
+    {#if expanded}
+        <div class="nested-settings">
+            <ItemList {values} {choices} on:change={e => setItems(e.detail)}/>
+        </div>
+    {/if}
 </div>
 
 <style lang="scss">
   .limit {
-    gap: 10px;
-    display: flex;
-    width: 100%;
+    padding: 7px 0 2px 0;
   }
 
-  .count {
-    flex-grow: 1;
-    max-height: 35px;
+  .head {
     display: flex;
-    flex-direction: column;
-    justify-content: center;
   }
 
-  .count-head {
-    display: flex;
-    font-size: 12px;
-  }
-
-  .count-value {
-    margin-left: auto;
+  .name {
+    flex: 1;
+    min-width: 0;
     color: var(--clickgui-text-color);
-
-    & > span {
-      line-height: 18px;
-    }
-  }
-
-  .muted {
-    color: color-mix(in srgb, var(--clickgui-text-dimmed-color) 60%, transparent);
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
   }
 
   .slider {
-    margin-top: 3px;
     padding-right: 10px;
+  }
+
+  .nested-settings {
+    border-left: solid 2px var(--clickgui-setting-group-border-color);
+    padding-left: 7px;
+    margin-bottom: 10px;
   }
 </style>

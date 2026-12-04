@@ -26,24 +26,6 @@ export const isClickGuiScreen = (screen: Screen | undefined) =>
     screen.class.startsWith("net.ccbluex.liquidbounce") &&
     (screen.title === "ClickGUI" || screen.title === "VS-CLICKGUI");
 
-export function clickOutside(node: HTMLElement, callback: (event: MouseEvent) => void) {
-    const handle = (event: MouseEvent) => {
-        if (!node.contains(event.target as Node)) {
-            callback(event);
-        }
-    };
-
-    document.addEventListener("click", handle, true);
-    document.addEventListener("dragstart", handle, true);
-
-    return {
-        destroy() {
-            document.removeEventListener("click", handle, true);
-            document.removeEventListener("dragstart", handle, true);
-        }
-    };
-}
-
 export function isAnniversary() {
     const now = new Date();
 

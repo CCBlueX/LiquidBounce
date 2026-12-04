@@ -1,4 +1,4 @@
-import type {PresetItemGroup} from "../../../../integration/types";
+import type {PresetItem, PresetItemGroup} from "../../../../integration/types";
 
 export const itemGroups: Record<PresetItemGroup, { name: string, item: string }> = {
     WEAPON: {name: "Weapon", item: "minecraft:netherite_sword"},
@@ -18,3 +18,11 @@ export const itemGroups: Record<PresetItemGroup, { name: string, item: string }>
     THROWABLE: {name: "Throwables", item: "minecraft:egg"},
     ARROWS: {name: "Arrows", item: "minecraft:arrow"},
 };
+
+export function itemValue(item: PresetItem) {
+    return item.type === "SINGLE" ? item.item : item.type === "GROUP" ? item.group : item.type;
+}
+
+export function presetItem(value: string): PresetItem {
+    return value in itemGroups ? {type: "GROUP", group: value as PresetItemGroup} : {type: "SINGLE", item: value};
+}

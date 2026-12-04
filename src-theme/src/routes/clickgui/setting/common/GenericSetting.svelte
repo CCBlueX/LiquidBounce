@@ -77,7 +77,7 @@
     {:else if setting.valueType === "CURVE"}
         <CurveSetting {path} bind:setting={setting} on:change/>
     {:else if setting.valueType === "INVENTORY_PRESET"}
-        <InventoryPresetSetting bind:setting={setting} on:change/>
+        <InventoryPresetSetting {path} bind:setting={setting} on:change/>
     {:else}
         <div style="color: var(--clickgui-text-color)">Unsupported setting {setting.valueType}</div>
     {/if}
