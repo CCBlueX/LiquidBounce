@@ -188,7 +188,12 @@ object BrowserBackendManager : EventListener {
      * Shuts down the browser.
      */
     fun stop() = runCatching {
-        backend?.stop()
+        val backend = backend ?: return@runCatching
+        if (mc.isRunning && RenderSystem.isOnRenderThread()) {
+            backend.release()
+        } else {
+            backend.stop()
+        }
     }.onFailure {
         logger.error("Failed to shutdown browser.", it)
     }.onSuccess {
