@@ -1,0 +1,32 @@
+$editor-z-index: 2147483647;
+
+@mixin item-background {
+  background-color: var(--clickgui-base-85-color);
+  outline: 1px solid color-mix(in srgb, var(--clickgui-text-color) 15%, black);
+
+  &:hover {
+    outline: 1px solid color-mix(in srgb, var(--clickgui-text-color) 30%, black);
+  }
+}
+
+@mixin popup {
+  z-index: $editor-z-index;
+  position: absolute;
+  width: 250px;
+  max-height: 450px;
+  min-height: 0;
+  padding: 20px;
+  background-color: color-mix(in srgb, var(--clickgui-base-color) 95%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--clickgui-text-color) 15%, black);
+  border-radius: 3px;
+}
+
+@mixin popup-title {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--clickgui-text-color);
+}

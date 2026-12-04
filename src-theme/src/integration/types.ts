@@ -61,45 +61,27 @@ export type ModuleSetting =
     | KeySetting
     | FileSetting
     | CurveSetting
-    | InventoryPresetValue;
+    | InventoryPresetSetting;
 
-export interface SingleItemPreference {
-    type: "SINGLE";
-    item: string;
-}
-
-export interface GroupItemPreference {
-    type: "GROUP";
-    group: "ARROWS" | "SWORD" | "WEAPON" | "AXE" | "HOE" | "SHOVEL" | "PICKAXE" | "FOOD" | "POTION" | "BLOCK" | "THROWABLE" | "SPEAR" | "MACE" | "SHIELD" | "ROD";
-}
-
-export interface IgnoreItemPreference {
-    type: "IGNORE";
-}
-
-export interface AnyPresetItem {
-    type: "ANY";
-}
+export type PresetItemGroup = "ARROWS" | "SWORD" | "WEAPON" | "KNOCKBACK" | "AXE" | "HOE" | "SHOVEL" | "PICKAXE"
+    | "FOOD" | "POTION" | "BLOCK" | "THROWABLE" | "SPEAR" | "MACE" | "SHIELD" | "ROD";
 
 export type PresetItem =
-    SingleItemPreference
-    | GroupItemPreference
-    | IgnoreItemPreference
-    | AnyPresetItem;
+    | { type: "SINGLE"; item: string }
+    | { type: "GROUP"; group: PresetItemGroup }
+    | { type: "IGNORE" };
 
-export interface MaxStacksGroup {
-    itemCount: number;
+export interface PresetLimit {
+    count: number;
     items: PresetItem[];
 }
 
-export type PresetItemGroup = PresetItem[];
-
 export interface InventoryPreset {
-    items: PresetItemGroup[];
-    maxStacks: MaxStacksGroup[];
+    hotbar: PresetItem[][];
+    limits: PresetLimit[];
 }
 
-export interface InventoryPresetValue extends Setting<InventoryPreset> {}
+export interface InventoryPresetSetting extends Setting<InventoryPreset> {}
 
 export type File = string;
 

@@ -1,28 +1,29 @@
 <script lang="ts">
-    import type {PresetItemGroup} from "../../../../../../integration/types";
+    import type {PresetItem} from "../../../../integration/types";
     import {createEventDispatcher} from "svelte";
-    import GroupComponent from "./GroupComponent.svelte";
+    import HotbarSlot from "./HotbarSlot.svelte";
 
-    export let items: PresetItemGroup[]
+    export let slots: PresetItem[][];
+
     let draggedIndex: number | null = null;
 
     const dispatch = createEventDispatcher();
 
     function handleChange() {
-        items = [...items]
-        dispatch("change")
+        slots = [...slots];
+        dispatch("change");
     }
 
     function handleDragStart(event: DragEvent, index: number) {
         draggedIndex = index;
-        event.dataTransfer?.setData('text/plain', '');
+        event.dataTransfer?.setData("text/plain", "");
     }
 
     function handleDragOver(event: DragEvent, index: number) {
         event.preventDefault();
         if (draggedIndex === null || draggedIndex === index) return;
 
-        [items[draggedIndex], items[index]] = [items[index], items[draggedIndex]];
+        [slots[draggedIndex], slots[index]] = [slots[index], slots[draggedIndex]];
 
         draggedIndex = index;
         dispatch("change");
@@ -33,10 +34,9 @@
     }
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events -->
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="items" on:mouseup|capture={handleDragEnd}>
-    {#each items as group, idx (idx)}
+<div class="hotbar" on:mouseup|capture={handleDragEnd}>
+    {#each slots as slot, idx (idx)}
         <div
                 class="draggable"
                 draggable="true"
@@ -45,7 +45,7 @@
                 on:dragover={(e) => handleDragOver(e, idx)}
                 on:dragend={handleDragEnd}
         >
-            <GroupComponent bind:group idx={idx} on:change={handleChange} />
+            <HotbarSlot bind:slot {idx} on:change={handleChange}/>
         </div>
 
         {#if idx === 0}
@@ -55,9 +55,6 @@
 </div>
 
 <style lang="scss">
-  @use "sass:color";
-  @use "../../../../../../colors" as *;
-
   .draggable {
     cursor: grab;
     user-select: none;
@@ -68,7 +65,7 @@
     cursor: grabbing;
   }
 
-  .items {
+  .hotbar {
     width: 100%;
     display: flex;
     justify-content: space-between;

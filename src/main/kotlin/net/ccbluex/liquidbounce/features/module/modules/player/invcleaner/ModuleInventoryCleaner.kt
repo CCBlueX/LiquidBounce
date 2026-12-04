@@ -18,18 +18,17 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
+import net.ccbluex.fastutil.objectIntArrayMapOf
+import net.ccbluex.fastutil.referenceIntArrayMapOf
+import net.ccbluex.liquidbounce.config.types.ValueType
 import net.ccbluex.liquidbounce.config.types.list.Tagged
-import net.ccbluex.liquidbounce.features.inventoryPreset.FrontendSlotPreference.GroupSlotPreference
-import net.ccbluex.liquidbounce.features.inventoryPreset.FrontendSlotPreference.GroupSlotPreference.ItemGroupType
-import net.ccbluex.liquidbounce.features.inventoryPreset.FrontendSlotPreference.SingleSlotPreference
-import net.ccbluex.liquidbounce.features.inventoryPreset.InventoryPreset
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.CleanupPlanTemplate.CleanupPlanRestrictions
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.CleanupPlanTemplate.CleanupPlanRestrictions.RestrictionType
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.CleanupPlanTemplate.SlotContentPreference
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.offhand.ModuleOffhand
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
+import net.ccbluex.liquidbounce.utils.inventory.ArmorItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.InventoryAction
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
@@ -42,38 +41,39 @@ import net.ccbluex.liquidbounce.utils.item.canMerge
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.item.ArrowItem
 import net.minecraft.world.item.Items
-import net.minecraft.world.level.material.Fluid
 import net.minecraft.world.level.material.Fluids
 
 /**
- * InventoryManager module
+ * InventoryCleaner module
  *
  * Automatically throws away useless items and sorts them.
  */
 object ModuleInventoryCleaner : ClientModule(
-    name = "InventoryCleaner",
-    category = ModuleCategories.PLAYER,
+    "InventoryCleaner", ModuleCategories.PLAYER,
     aliases = listOf("InventoryManager")
 ) {
 
     private val inventoryConstraints = tree(PlayerInventoryConstraints())
 
-    private val inventoryPresets by inventoryPreset(
-        InventoryPreset(
-            arrayOf(
-                listOf(GroupSlotPreference(ItemGroupType.SHIELD)),
-                listOf(GroupSlotPreference(ItemGroupType.WEAPON)),
-                listOf(SingleSlotPreference(Items.BOW)),
-                listOf(GroupSlotPreference(ItemGroupType.PICKAXE_TOOL)),
-                listOf(GroupSlotPreference(ItemGroupType.AXE_TOOL)),
+    private val inventoryPreset by value(
+        "InventoryPreset",
+        InventoryCleanerPreset(
+            listOf(
+                listOf(Entry.Group(ItemGroup.SHIELD)),
+                listOf(Entry.Group(ItemGroup.WEAPON)),
+                listOf(Entry.Single(Items.BOW)),
+                listOf(Entry.Group(ItemGroup.PICKAXE)),
+                listOf(Entry.Group(ItemGroup.AXE)),
                 emptyList(),
-                listOf(GroupSlotPreference(ItemGroupType.POTION)),
-                listOf(GroupSlotPreference(ItemGroupType.FOOD)),
-                listOf(GroupSlotPreference(ItemGroupType.BLOCK)),
-                listOf(GroupSlotPreference(ItemGroupType.BLOCK)),
+                listOf(Entry.Group(ItemGroup.POTION)),
+                listOf(Entry.Group(ItemGroup.FOOD)),
+                listOf(Entry.Group(ItemGroup.BLOCK)),
+                listOf(Entry.Group(ItemGroup.BLOCK)),
             ),
         ),
+        ValueType.INVENTORY_PRESET,
     )
+
     private val order by enumChoice("Order", Order.VALUE)
 
     private enum class Order(override val tag: String) : Tagged {
@@ -96,86 +96,74 @@ object ModuleInventoryCleaner : ClientModule(
     private val itemsBlackList by items("ItemsBlacklist", itemSortedSetOf())
     private val throwUnknownItems by boolean("ThrowUnknownItems", false)
 
-    private fun bucketCategory(fluid: Fluid) =
-        ItemCategory(GenericItemType.BUCKET, ItemSubtype.BucketFluid(fluid))
+    private fun buildSlotTargetMap(): Map<HotbarItemSlot, List<Entry>> =
+        HotbarItemSlot.entries.zip(inventoryPreset.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap()
 
-    val cleanupTemplateFromSettings: CleanupPlanTemplate
+    val cleanupTemplateFromSettings: CleanupPlanPlacementTemplate
         get() {
-            val currentRestrictionMap = hashMapOf<ItemSlot, RestrictionType>()
+            val slotTargets = buildSlotTargetMap()
+            val blockedSlots = if (InventoryManager.hasServerLockedItems) {
+                findNonEmptySlotsInInventory().filter { InventoryManager.isServerLocked(it.itemStack) }
+            } else {
+                emptyList()
+            }
 
-            val mapped = this.inventoryPresets.itemRules
-                .mapIndexed { index, choice ->
-                    val slot = HotbarItemSlot.entries[index]
-
-                    val wishes = choice.mapNotNull {
-                        val representation = it.toBackendRepresentation()
-
-                        currentRestrictionMap.compute(slot) { _, b ->
-                            maxOf(b ?: RestrictionType.NONE, representation.slotRestriction)
-                        }
-
-                        representation.contentPreference
-                    }
-
-                    val targetable = slot != HotbarItemSlot.OFFHAND || HotbarItemSlot.OFFHAND.canBeSwapTarget
-
-                    slot to if (targetable) wishes else emptyList()
+            val forbiddenSlots = buildSet<ItemSlot> {
+                for ((slot, entries) in slotTargets) {
+                    if (Entry.Ignore in entries) this += slot
                 }
-                .toTypedArray()
 
-            val slotTargets = linkedMapOf<ItemSlot, List<SlotContentPreference>>(*mapped)
+                // Disallow tampering with armor slots since auto armor already handles them
+                this += ArmorItemSlot.entries
 
-            // Disallow tampering with armor slots since auto armor already handles them
-            Slots.Armor.forEach { currentRestrictionMap[it] = RestrictionType.FORBID_TAMPERING }
+                if (ModuleOffhand.isOperating()) {
+                    // Disallow tampering with off-hand slot when AutoTotem is active
+                    this.add(HotbarItemSlot.OFFHAND)
+                }
 
-            if (ModuleOffhand.isOperating()) {
+                this += blockedSlots
+            }
+
+            val forbiddenSlotsToFill = buildSet<ItemSlot> {
                 // Disallow tampering with off-hand slot when AutoTotem is active
-                currentRestrictionMap[HotbarItemSlot.OFFHAND] = RestrictionType.FORBID_REPLACING
+                if (ModuleOffhand.isOperating()) this += HotbarItemSlot.OFFHAND
+
+                this += blockedSlots
             }
 
-            if (InventoryManager.hasServerLockedItems) {
-                findNonEmptySlotsInInventory()
-                    .filter { InventoryManager.isServerLocked(it.itemStack) }
-                    .forEach { currentRestrictionMap[it] = RestrictionType.FORBID_TAMPERING }
-            }
-
-            val configuredItemCounts = this.inventoryPresets.itemLimitRules.map { rule ->
-                val converted = rule.items
-                    .mapNotNull { item -> item.toBackendRepresentation().contentPreference }
-                    .map { ItemCategory(it.itemType, it.subtype) }
-
-                converted to rule.itemCount
-            }
-
-            val constraintProvider = AmountItemAmountConstraintProvider(
-                fallbackAmountPerFunction = mapOf(ItemFunction.FOOD to maxFoods),
-                configuredItemsInSpecificCategories = configuredItemCounts,
-                fallbackItemsInSpecificCategories = listOf(
-                    listOf(ItemCategory(GenericItemType.BLOCK)) to maxBlocks,
-                    listOf(ItemCategory(GenericItemType.ARROW)) to maxArrows,
-                    listOf(ItemCategory(GenericItemType.THROWABLE)) to maxThrowables,
-                    listOf(bucketCategory(Fluids.WATER)) to maxWaterBuckets,
-                    listOf(bucketCategory(Fluids.LAVA)) to maxLavaBuckets,
-                    listOf(ItemCategory(GenericItemType.BUCKET, ItemSubtype.MilkBucket)) to maxMilkBuckets,
-                    listOf(ItemCategory(GenericItemType.TOTEM)) to maxTotems,
-                    listOf(ItemCategory(GenericItemType.JUNK)) to 0,
+            val constraintProvider = InventoryCleanerLimits(
+                presetLimits = inventoryPreset.limits,
+                desiredItemsPerCategory = objectIntArrayMapOf(
+                    ItemType.BLOCK.defaultCategory, maxBlocks,
+                    ItemType.THROWABLE.defaultCategory, maxThrowables,
+                    ItemType.ARROW.defaultCategory, maxArrows,
+                    ItemCategory(ItemType.BUCKET, ItemSubtype.BucketFluid(Fluids.WATER)), maxWaterBuckets,
+                    ItemCategory(ItemType.BUCKET, ItemSubtype.BucketFluid(Fluids.LAVA)), maxLavaBuckets,
+                    ItemCategory(ItemType.BUCKET, ItemSubtype.MilkBucket), maxMilkBuckets,
+                    ItemType.TOTEM.defaultCategory, maxTotems,
+                    ItemType.JUNK.defaultCategory, 0,
+                    ItemType.NONE.defaultCategory, if (throwUnknownItems) 0 else Int.MAX_VALUE,
                 ),
+                desiredValuePerFunction = referenceIntArrayMapOf(
+                    ItemFunction.FOOD, maxFoods,
+                    ItemFunction.WEAPON_LIKE, 1,
+                )
             )
 
-            return CleanupPlanTemplate(
-                slotTargets,
-                itemAmountConstraintProvider = constraintProvider,
-                restrictions = CleanupPlanRestrictions(currentRestrictionMap),
+            return CleanupPlanPlacementTemplate(
+                slotTargets.mapValues { (_, entries) -> entries.mapNotNull { it.category } },
+                itemAmountConstraintProvider = constraintProvider::getConstraints,
                 itemBlacklist = itemsBlackList,
-                keepsUnknownItems = !throwUnknownItems,
+                forbiddenSlots = forbiddenSlots,
+                forbiddenSlotsToFill = forbiddenSlotsToFill,
             )
         }
 
     @Suppress("unused")
     private val cleanup = inventoryPlan(inventoryConstraints) {
         val currentInventorySlots = findNonEmptySlotsInInventory()
-        val template = cleanupTemplateFromSettings
-        val cleanupPlan = CleanupPlanGenerator(template, currentInventorySlots).plan
+        val cleanupPlan = CleanupPlanGenerator(cleanupTemplateFromSettings, currentInventorySlots)
+            .generatePlan()
 
         val swaps = when (order) {
             Order.VALUE -> cleanupPlan.swaps.sortedByDescending { it.priority }
@@ -197,16 +185,19 @@ object ModuleInventoryCleaner : ClientModule(
             }
         }
 
+        // The plan does not say what becomes of the items its swaps push out of the hotbar, the next one does
         if (hasSwapped) {
             return@inventoryPlan
         }
 
-        val slotsToMerge = ItemMerge.findStacksToMerge(cleanupPlan)
-        val slotsToThrow = cleanupPlan.findItemsToThrowOut(currentInventorySlots)
+        val slotsToMerge = cleanupPlan.findSlotsToMerge()
+        val slotsToThrow = (currentInventorySlots.filter { it.itemStack.item in itemsBlackList } +
+            cleanupPlan.findItemsToThrowOut(currentInventorySlots))
+            .distinct()
             .filterNot { InventoryManager.isServerLocked(it.itemStack) }
             .let { slots -> if (order == Order.DISTANCE) InventoryManager.nearestFirst(slots) { it } else slots }
 
-        for (slot in findHotbarArrows(template)) {
+        for (slot in findHotbarArrows()) {
             perform(InventoryAction.Click.performQuickMove(slot = slot))
         }
 
@@ -228,16 +219,17 @@ object ModuleInventoryCleaner : ClientModule(
     /**
      * Arrows are shot from any slot, so in a hotbar slot that does not ask for them they only take the slot up.
      */
-    private fun findHotbarArrows(template: CleanupPlanTemplate): List<HotbarItemSlot> = Slots.Hotbar.filter { slot ->
-        val stack = slot.itemStack
-        stack.item is ArrowItem &&
-            template.restrictions.getRestrictionFor(slot) < RestrictionType.FORBID_TAMPERING &&
-            template.slotContentMap[slot].orEmpty().none {
-                it.itemType == GenericItemType.ARROW || it.subtype == ItemSubtype.SpecificItem(stack.item)
-            } &&
-            !InventoryManager.isServerLocked(stack) &&
-            // A shift-click that does not fit leaves the rest behind and would be repeated forever.
-            Slots.Inventory.any { it.itemStack.isEmpty || it.itemStack.canMerge(stack) }
+    private fun findHotbarArrows(): List<HotbarItemSlot> {
+        val slotTargets = buildSlotTargetMap()
+        return Slots.Hotbar.filter { slot ->
+            val stack = slot.itemStack
+            val entries = slotTargets[slot].orEmpty()
+            stack.item is ArrowItem && Entry.Ignore !in entries &&
+                Entry.Group(ItemGroup.ARROWS) !in entries && Entry.Single(stack.item) !in entries &&
+                !InventoryManager.isServerLocked(stack) &&
+                // A shift-click that does not fit leaves the rest behind and would be repeated forever.
+                Slots.Inventory.any { it.itemStack.isEmpty || it.itemStack.canMerge(stack) }
+        }
     }
 
 }

@@ -36,11 +36,5 @@ class PrimitiveItemFacet(itemSlot: ItemSlot, override val category: ItemCategory
             )
     }
 
-    override fun compareTo(other: ItemFacet): Int {
-        if (other !is PrimitiveItemFacet) {
-            return super.compareTo(other)
-        }
-
-        return COMPARATOR.compare(this, other)
-    }
+    override fun compareTo(other: ItemFacet): Int = COMPARATOR.compare(this, other as PrimitiveItemFacet)
 }

@@ -19,9 +19,8 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items
 
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.GenericItemType
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ItemCategory
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ItemFunction
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ItemType
 import net.ccbluex.liquidbounce.utils.inventory.ItemSlot
 import net.ccbluex.liquidbounce.utils.item.EnchantmentValueEstimator
 import net.ccbluex.liquidbounce.utils.item.asHolderComparator
@@ -30,7 +29,7 @@ import net.minecraft.world.item.enchantment.Enchantments
 
 class CrossbowItemFacet(itemSlot: ItemSlot) : ItemFacet(itemSlot) {
     companion object {
-        val VALUE_ESTIMATOR =
+        private val VALUE_ESTIMATOR =
             EnchantmentValueEstimator(
                 EnchantmentValueEstimator.WeightedEnchantment(Enchantments.QUICK_CHARGE, 0.2f),
                 EnchantmentValueEstimator.WeightedEnchantment(Enchantments.MULTISHOT, 1.5f),
@@ -46,11 +45,8 @@ class CrossbowItemFacet(itemSlot: ItemSlot) : ItemFacet(itemSlot) {
             )
     }
 
-    override val providedItemFunctions: List<ProvidedFunction>
-        get() = listOf(ProvidedFunction(ItemFunction.BOW_LIKE, 1))
-
     override val category: ItemCategory
-        get() = ItemCategory(GenericItemType.CROSSBOW)
+        get() = ItemType.CROSSBOW.defaultCategory
 
     override fun compareTo(other: ItemFacet): Int {
         return COMPARATOR.compare(this, other as CrossbowItemFacet)

@@ -31,17 +31,19 @@ import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
-import net.ccbluex.liquidbounce.features.inventoryPreset.InventoryPreset
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Entry
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
-import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.BlockPos
@@ -98,6 +100,7 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         staleResyncIsNotCountedAsRejection()
         rejectionsWhileMovingDoNotLock()
         inventoryScreenWaitsForPendingContainer()
+        fillsSlotAlternativesAndKeepsPresetLimits()
     }
 })
 
@@ -154,7 +157,9 @@ private fun GameTestScope.autoBuffRefillFullHotbarDoesNotStarveCleaner() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        wantNothingInSixthSlot()
+        setPreset { preset ->
+            InventoryCleanerPreset(preset.hotbar.withSlot(HotbarItemSlot.SLOT_5, emptyList()), preset.limits)
+        }
         (ModuleAutoBuff.settings.getValue("Pot") as ToggleableValueGroup).enabled = true
         (ModuleAutoBuff.settings.getValue("Refill") as ToggleableValueGroup).enabled = true
     }
@@ -599,14 +604,51 @@ private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
     run("item replace entity $playerName $slot with $item $count")
 }
 
-private fun wantNothingInSixthSlot() {
-    @Suppress("UNCHECKED_CAST")
-    val value = ModuleInventoryCleaner.settings.getValue("InventoryPreset") as Value<InventoryPreset>
-    val preset = value.get()
-    val rules = preset.itemRules.copyOf()
-    rules[HotbarItemSlot.SLOT_5.ordinal] = emptyList()
-    value.set(InventoryPreset(rules, preset.itemLimitRules))
+private fun GameTestScope.fillsSlotAlternativesAndKeepsPresetLimits() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
+    client {
+        setPreset { preset ->
+            InventoryCleanerPreset(
+                preset.hotbar.withSlot(
+                    HotbarItemSlot.SLOT_4,
+                    listOf(Entry.Single(Items.ENDER_PEARL), Entry.Group(ItemGroup.THROWABLE)),
+                ),
+                listOf(
+                    InventoryCleanerPreset.Limit(16, listOf(Entry.Single(Items.ENDER_PEARL))),
+                    InventoryCleanerPreset.Limit(64, listOf(Entry.Group(ItemGroup.ARROWS))),
+                ),
+            )
+        }
+    }
+
+    setSlot("inventory.0", "minecraft:snowball", 16)
+    awaitClient("snowballs in the inventory") { checkNotNull(it.player).inventory.countItem(Items.SNOWBALL) == 16 }
+
+    enable(ModuleInventoryCleaner)
+    awaitServer("items entity $playerName hotbar.4 minecraft:snowball")
+
+    setSlot("inventory.1", "minecraft:ender_pearl", 16)
+    setSlot("inventory.2", "minecraft:ender_pearl", 16)
+    setSlot("inventory.3", "minecraft:ender_pearl", 16)
+    setSlot("inventory.4", "minecraft:arrow", 64)
+    setSlot("inventory.5", "minecraft:arrow", 64)
+    awaitServer("items entity $playerName hotbar.4 minecraft:ender_pearl")
+    awaitCondition("items above the preset limits thrown") {
+        carried("minecraft:ender_pearl") == 16 && carried("minecraft:arrow") == 64
+    }
+    check(carried("minecraft:snowball") == 16) { "the alternative of the slot was thrown once the preferred item came" }
+    disable(ModuleInventoryCleaner)
 }
+
+private fun setPreset(change: (InventoryCleanerPreset) -> InventoryCleanerPreset) {
+    @Suppress("UNCHECKED_CAST")
+    val value = ModuleInventoryCleaner.settings.getValue("InventoryPreset") as Value<InventoryCleanerPreset>
+    value.set(change(value.get()))
+}
+
+private fun List<List<Entry>>.withSlot(slot: HotbarItemSlot, entries: List<Entry>) =
+    toMutableList().also { it[slot.ordinal] = entries }
 
 private fun GameTestScope.useFastConstraints(module: ClientModule) {
     client {

@@ -69,25 +69,6 @@ class ItemCategoryConstraintGroup(
     }
 }
 
-class SpecificItemGroupConstraintGroup(
-    acceptableRange: IntRange,
-    priority: Int,
-    val groupId: Int
-): ItemNumberConstraintGroup(acceptableRange, priority) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as SpecificItemGroupConstraintGroup
-
-        return groupId == other.groupId
-    }
-
-    override fun hashCode(): Int {
-        return Objects.hash(this.javaClass, this.groupId)
-    }
-}
-
 class ItemFunctionCategoryConstraintGroup(
     acceptableRange: IntRange,
     priority: Int,
@@ -109,6 +90,5 @@ class ItemFunctionCategoryConstraintGroup(
 
 class ItemConstraintInfo(
     val group: ItemNumberConstraintGroup,
-    val amountAddedByItem: Int,
-    val default: Boolean,
+    val amountAddedByItem: Int
 )
