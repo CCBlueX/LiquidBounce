@@ -22,18 +22,9 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
 
-/**
- * This class serves two functions:
- * - Keeps track of the current state of the fulfilment of the item number limits.
- * - Decides whether an item is useful or not.
- */
 class ItemNumberConstraintEnforcer(private val template: CleanupPlanTemplate) {
     private val currentLimit = Object2IntOpenHashMap<ItemNumberConstraintGroup>()
 
-    /**
-     * Decides whether the given item facet is useful.
-     * The decision is made based on the items that have been added via [addItem]
-     */
     fun getSatisfactionStatus(item: ItemFacet): SatisfactionStatus {
         val constraints = this.template.itemAmountConstraintProvider.getApplyingConstraints(item)
             .sortedBy { it.group.priority }
@@ -49,9 +40,6 @@ class ItemNumberConstraintEnforcer(private val template: CleanupPlanTemplate) {
         return SatisfactionStatus.SATISFIED
     }
 
-    /**
-     * Called when an item is kept in the inventory.
-     */
     fun addItem(item: ItemFacet) {
         val constraints = this.template.itemAmountConstraintProvider.getApplyingConstraints(item)
 

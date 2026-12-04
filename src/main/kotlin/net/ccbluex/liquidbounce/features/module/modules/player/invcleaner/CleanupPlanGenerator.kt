@@ -40,7 +40,6 @@ class CleanupPlanGenerator(
     init {
         val categorizer = ItemCategorization(availableItems)
         val allItemFacets = availableItems.flatMap { categorizer.getItemFacets(it) }
-        // All slots the cleaner may swap into other slots
         val availableItemFacets = allItemFacets.filter {
             this.template.restrictions.getRestrictionFor(it.itemSlot) < RestrictionType.FORBID_REPLACING
         }
@@ -49,10 +48,8 @@ class CleanupPlanGenerator(
 
         val usefulItems = HashSet<ItemSlot>()
 
-        // Consider all slots that may not be touched at all as useful.
         usefulItems.addAll(template.restrictions.getSlotsWithAtLeast(RestrictionType.FORBID_TAMPERING))
 
-        // Nothing is known about the value of an item that is only itself: not a weapon, a bucket or even junk.
         for ((slot, facets) in allItemFacets.groupBy { it.itemSlot }) {
             val isUnknown = facets.all { it.category.type == GenericItemType.ANY_ITEM }
             if (isUnknown && (template.keepsUnknownItems || slot.itemStack.has(DataComponents.CUSTOM_NAME))) {
@@ -64,7 +61,6 @@ class CleanupPlanGenerator(
 
         findOtherUsefulItems(usefulItems, allItemFacets)
 
-        // Items that must survive the cleanup even if no slot asks for them (god axes, armor for future kits).
         allItemFacets.filter(ItemFacet::shouldKeep).forEach { usefulItems.add(it.itemSlot) }
 
         this.plan = InventoryCleanupPlan(
@@ -74,9 +70,6 @@ class CleanupPlanGenerator(
         )
     }
 
-    /**
-     * This function marks all useful items that aren't filled into hotbar slots (i.e., arrows) as useful.
-     */
     private fun findOtherUsefulItems(usefulItems: HashSet<ItemSlot>, allItemFacets: List<ItemFacet>) {
         val facetsGroupedByCategory = allItemFacets
             .groupBy { it.category }
@@ -105,13 +98,11 @@ class CleanupPlanGenerator(
     ): ArrayList<InventorySwap> {
         val finishedSlots = HashSet<ItemSlot>()
 
-        // Consider all slots that we aren't allowed to change as done.
         finishedSlots.addAll(template.restrictions.getSlotsWithAtLeast(RestrictionType.FORBID_REPLACING))
 
         val swaps = ArrayList<InventorySwap>()
 
         for ((id, targetSlot) in this.wishOrganizer.organizedWishes) {
-            // If a better wish was already fulfilled, skip this second wish.
             if (targetSlot in finishedSlots) {
                 continue
             }
@@ -121,7 +112,6 @@ class CleanupPlanGenerator(
             finishedSlots.add(targetSlot)
             usefulItems.add(availableItem.itemSlot)
 
-            // Move the item to the target slot if necessary.
             if (availableItem.itemSlot != targetSlot) {
                 swaps.add(
                     InventorySwap(

@@ -599,7 +599,6 @@ private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
     run("item replace entity $playerName $slot with $item $count")
 }
 
-/** The sixth hotbar slot keeps whatever is in it instead of asking for a potion. */
 private fun wantNothingInSixthSlot() {
     @Suppress("UNCHECKED_CAST")
     val value = ModuleInventoryCleaner.settings.getValue("InventoryPreset") as Value<InventoryPreset>

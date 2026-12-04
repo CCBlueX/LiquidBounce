@@ -58,7 +58,6 @@ object ModuleInventoryCleaner : ClientModule(
 
     private val inventoryConstraints = tree(PlayerInventoryConstraints())
 
-    // The slots the separate slot settings had before
     private val inventoryPresets by inventoryPreset(
         InventoryPreset(
             arrayOf(
@@ -85,9 +84,6 @@ object ModuleInventoryCleaner : ClientModule(
         DISTANCE("Distance"),
     }
 
-    /**
-     * Limits that are only applied for the categories the preset does not configure.
-     */
     private val maxBlocks by int("MaximumBlocks", 512, 0..2500)
     private val maxArrows by int("MaximumArrows", 128, 0..2500)
     private val maxThrowables by int("MaximumThrowables", 64, 0..600)
@@ -121,7 +117,6 @@ object ModuleInventoryCleaner : ClientModule(
                         representation.contentPreference
                     }
 
-                    // Servers up to 1.15.2 cannot swap the off-hand slot, so it is never filled in there.
                     val targetable = slot != HotbarItemSlot.OFFHAND || HotbarItemSlot.OFFHAND.canBeSwapTarget
 
                     slot to if (targetable) wishes else emptyList()
@@ -138,7 +133,6 @@ object ModuleInventoryCleaner : ClientModule(
                 currentRestrictionMap[HotbarItemSlot.OFFHAND] = RestrictionType.FORBID_REPLACING
             }
 
-            // What the server keeps putting back stays where it is
             if (InventoryManager.hasServerLockedItems) {
                 findNonEmptySlotsInInventory()
                     .filter { InventoryManager.isServerLocked(it.itemStack) }
@@ -203,7 +197,6 @@ object ModuleInventoryCleaner : ClientModule(
             }
         }
 
-        // The slots of the plan are the ones from before its swaps, the next plan has the new ones
         if (hasSwapped) {
             return@inventoryPlan
         }

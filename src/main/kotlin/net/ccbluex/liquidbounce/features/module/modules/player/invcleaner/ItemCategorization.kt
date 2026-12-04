@@ -81,45 +81,19 @@ import net.minecraft.world.item.WindChargeItem
 import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.material.Fluid
 
-/**
- * Describes what an item is, and is used as the key when facets are grouped by category as well as when a slot asks
- * for something.
- */
 data class ItemCategory(val type: GenericItemType, val subtype: ItemSubtype = ItemSubtype.None)
 
-/**
- * The distinction within a [GenericItemType]. Facets that share a category are compared with each other, so they have
- * to be mutually comparable.
- */
 sealed interface ItemSubtype {
-    /**
-     * The type alone describes the item.
-     */
     data object None : ItemSubtype
 
-    /**
-     * One exact item.
-     */
     data class SpecificItem(val item: Item) : ItemSubtype
 
-    /**
-     * The tool types an item serves, as a bitmask of the masks of [MiningToolItemFacet].
-     */
     data class ToolTypes(val mask: Int) : ItemSubtype
 
-    /**
-     * One armor slot, identified by the entity slot id of the [ArmorPiece].
-     */
     data class ArmorSlot(val entitySlotId: Int) : ItemSubtype
 
-    /**
-     * The fluid a bucket holds.
-     */
     data class BucketFluid(val fluid: Fluid) : ItemSubtype
 
-    /**
-     * The milk bucket, which does not hold a fluid.
-     */
     data object MilkBucket : ItemSubtype
 }
 
@@ -162,22 +136,12 @@ enum class GenericItemType(
     TOTEM(false),
     POTION(false),
     BLOCK(false),
-    /**
-     * What nobody keeps, such as an empty bottle or a potion that only harms the one who drinks it.
-     */
     JUNK(false),
-    /**
-     * Represents any item. Every item in the inventory has this type.
-     */
     ANY_ITEM(true),
 }
 
 enum class ItemFunction {
     WEAPON_LIKE,
-
-    /**
-     * Crossbows and bows.
-     */
     BOW_LIKE,
     FOOD,
 }
@@ -202,12 +166,6 @@ class ItemCategorization(
             EquipmentSlot.FEET, constructArmorPiece(Items.DIAMOND_BOOTS, 3),
         )
 
-        /**
-         * Note: this must be initialized AFTER [diamondArmorPieces], because the [ItemCategorization] constructor
-         * reads [diamondArmorPieces] during initialization. Companion-object properties are initialized in
-         * declaration order, so declaring this first would pass a null map to
-         * [ArmorKitParameters.getParametersForSlots] and crash the whole class's static initialization.
-         */
         @JvmField
         val Default = ItemCategorization(emptyList())
     }
@@ -295,11 +253,9 @@ class ItemCategorization(
                 slot,
                 ItemCategory(GenericItemType.ANY_ITEM, ItemSubtype.SpecificItem(item))
             )
-            // Everything could be a weapon (i.e. a stick with Knockback II should be preferred over a stick)
             WeaponItemFacet.createIfUsefulAsWeapon(slot)?.let { this += it }
 
             when {
-                // Treat animal armor as a normal item
                 slot.itemStack.isPlayerArmor && ModuleAutoArmor.isAllowedByCurseFilter(slot) ->
                     add(ArmorItemFacet(slot, futureArmorToKeep, armorComparator))
                 slot.itemStack.isSword -> add(SwordItemFacet(slot))

@@ -24,21 +24,8 @@ import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.
 interface ItemAmountConstraintProvider {
     fun getConstraints(item: ItemFacet): List<ItemConstraintInfo>
 
-    /**
-     * Returns the allocation priority of the given item category. Lower values are processed first, and categories
-     * that have no rule at all are processed last.
-     *
-     * This is useful when it comes to finding the minimal number of items required to fulfill the constraints.
-     * For example, if the constraints were `egg -> 64, egg, snowball -> 32`, it would be important to process the eggs
-     * first so that no snowballs are kept when having > 32 eggs.
-     */
     fun getAllocationPriority(itemGroup: ItemCategory): Int
 
-    /**
-     * Filters out not applying default configurations.
-     *
-     * See [ItemConstraintInfo.default] for further information on that.
-     */
     fun getApplyingConstraints(item: ItemFacet): List<ItemConstraintInfo> {
         val constraints = getConstraints(item)
 

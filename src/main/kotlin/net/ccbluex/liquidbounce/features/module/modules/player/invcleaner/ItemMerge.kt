@@ -56,12 +56,10 @@ object ItemMerge {
 
         stacks.sortBy { it.count }
 
-        // Remove
         while (stacks.isNotEmpty() && stacks.last().count + stacks[0].count > maxStackSize) {
             stacks.removeLast()
         }
 
-        // Find the biggest stack that can be merged
         val itemToDoubleclick = stacks.removeLastOrNull() ?: return
 
         itemsToDoubleclick.add(itemToDoubleclick.slot)

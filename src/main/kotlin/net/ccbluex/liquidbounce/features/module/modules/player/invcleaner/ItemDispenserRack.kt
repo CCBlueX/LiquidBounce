@@ -42,8 +42,6 @@ class ItemDispenserRack(wishOrganizer: WishOrganizer, itemFacets: List<ItemFacet
         while (facetStack.isNotEmpty()) {
             val currentItem = facetStack.removeLast()
 
-            // Check if this item slot has already been dispensed.
-            // This is possible as an item might appear in multiple dispensers.
             if (alreadyDispensedItemSlots.add(currentItem.itemSlot)) {
                 return currentItem
             }

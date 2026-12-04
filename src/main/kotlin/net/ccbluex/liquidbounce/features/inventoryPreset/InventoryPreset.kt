@@ -21,12 +21,6 @@ package net.ccbluex.liquidbounce.features.inventoryPreset
 
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 
-/**
- * Represents an inventory preset defining what each slot should contain and how many items of a group to keep.
- *
- * The entries are ordered like [HotbarItemSlot.entries], so the first entry belongs to the off-hand slot and the
- * following ones to hotbar slot 0-8.
- */
 class InventoryPreset(
     val itemRules: Array<List<FrontendSlotPreference>> = Array(HotbarItemSlot.entries.size) { emptyList() },
     val itemLimitRules: List<FrontendItemLimitRules> = emptyList(),

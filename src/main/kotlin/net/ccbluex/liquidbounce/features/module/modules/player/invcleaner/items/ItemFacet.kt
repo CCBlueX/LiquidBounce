@@ -69,10 +69,6 @@ open class ItemFacet(val itemSlot: ItemSlot) : Comparable<ItemFacet>, ItemStackH
     }
 
     /**
-     * Example:
-     * - Bow -> (BOW_LIKE, 1)
-     * - Porkchop -> (FOOD, <amount of hunger points it regenerates>)
-     *
      * @param amount The amount of the function this item gives.
      */
     data class ProvidedFunction(val type: ItemFunction, val amount: Int)

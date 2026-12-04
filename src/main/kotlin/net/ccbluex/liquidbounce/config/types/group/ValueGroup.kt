@@ -523,10 +523,6 @@ open class ValueGroup @JvmOverloads constructor(
         supportedExtensions: Set<String>? = null,
     ) = value(FileValue(name, default, dialogMode, supportedExtensions))
 
-    /**
-     * Adds an inventory preset value to this value group.
-     * The preset is represented by a [InventoryPreset] and serialized through the dedicated gson adapters.
-     */
     @Suppress("unused")
     fun inventoryPreset(default: InventoryPreset = InventoryPreset()): Value<InventoryPreset> = value(
         name = "InventoryPreset",

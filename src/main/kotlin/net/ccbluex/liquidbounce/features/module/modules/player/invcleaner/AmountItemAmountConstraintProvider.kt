@@ -21,34 +21,11 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
 
-/**
- * Keeps items based on the configured item groups.
- *
- * Groups configured by the user take precedence over the fallback limits, which are only applied for categories the
- * user did not configure.
- */
 class AmountItemAmountConstraintProvider(
-    /**
-     * Fallback amount per function an item provides, e.g. how many hunger points of food to keep.
-     */
     private val fallbackAmountPerFunction: Map<ItemFunction, Int> = emptyMap(),
-    /**
-     * Groups configured by the user, e.g. `[water bucket] -> 2`.
-     */
     private val configuredItemsInSpecificCategories: List<Pair<List<ItemCategory>, Int>> = emptyList(),
-    /**
-     * Fallback limits for the categories that the user did not configure.
-     */
     private val fallbackItemsInSpecificCategories: List<Pair<List<ItemCategory>, Int>> = emptyList(),
 ) : ItemAmountConstraintProvider {
-    /**
-     * Contains all specific item groups in which an item is.
-     *
-     * For these rules: `[egg, snowball] -> 32, [egg, carrot] -> 64`, this list would look like this:
-     * - `egg` -> `[0, 1]`
-     * - `snowball` -> `[0]`
-     * - `carrot` -> `[1]`
-     */
     private val itemSpecificGroupMap: Map<ItemCategory, List<SpecificItemGroup>> = run {
         val configuredCategories = configuredItemsInSpecificCategories
             .flatMapTo(HashSet()) { it.first }
@@ -133,7 +110,6 @@ class AmountItemAmountConstraintProvider(
     }
 
     override fun getAllocationPriority(itemGroup: ItemCategory): Int {
-        // Categories without a rule are processed last, so the groups the user cares about are counted first.
         return this.itemSpecificGroupMap[itemGroup]?.minOf { it.id } ?: Int.MAX_VALUE
     }
 

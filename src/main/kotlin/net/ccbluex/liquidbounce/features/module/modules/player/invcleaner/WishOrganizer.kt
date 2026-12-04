@@ -29,22 +29,14 @@ class WishOrganizer(template: CleanupPlanTemplate) {
         field = HashMap()
 
     companion object {
-        /**
-         * Decides which wish should come first. If wishA > wishB, wishA should be fulfilled first.
-         */
         private val wishComparator = ComparatorChain<OrganizedWish>(
-            // The first wish of a slot is the one the user prefers.
             compareBy { it.indexInSlot },
-            // Fill in specific items first. The user expects this behavior.
-            // For example, if there is a slot for golden apples and a slot for food, the user expects the
-            // golden apple slot to contain golden apples and not the food slot.
             compareByDescending { it.wish.itemType == GenericItemType.ANY_ITEM },
             compareByDescending { it.wish.itemType.allocationPriority },
         )
     }
 
     init {
-        // Deduplicate wishes for performance reasons.
         val wishIdMap = HashMap<CleanupPlanTemplate.SlotContentPreference, WishItemGroupId>()
 
         for ((slot, content) in template.slotContentMap.entries) {
@@ -62,7 +54,6 @@ class WishOrganizer(template: CleanupPlanTemplate) {
             }
         }
 
-        // Sort the wishes so that the wishes, which should be fulfilled first, are first.
         organizedWishes.sortWith(wishComparator)
 
         wishIdMap.forEach { (wish, itemGroupId) ->

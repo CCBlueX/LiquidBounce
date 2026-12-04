@@ -30,24 +30,12 @@ import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 
-/**
- * Contains the frontend representation of the user defined preference of what should a slot contain.
- */
 sealed class FrontendSlotPreference {
-    /**
-     * Converts the frontend representation of the user
-     * configured preset into a version
-     * which the [net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.CleanupPlanGenerator] understands.
-     */
     abstract fun toBackendRepresentation(): ConvertedSlotPreference
     abstract fun serialize(context: JsonSerializationContext): JsonObject
 
     class SingleSlotPreference(private val item: Item) : FrontendSlotPreference() {
         companion object {
-            /**
-             * Some items like bow or crossbow represent an item type with additional sorting logic.
-             * Those items must be remapped.
-             */
             val itemSpecialTypeMap = mapOf(
                 Items.BOW to CleanupPlanTemplate.SlotContentPreference(GenericItemType.BOW),
                 Items.CROSSBOW to CleanupPlanTemplate.SlotContentPreference(GenericItemType.CROSSBOW),
@@ -81,9 +69,6 @@ sealed class FrontendSlotPreference {
             return ConvertedSlotPreference(itemGroupType.preference)
         }
 
-        /**
-         * Enum representing item categories used for preset item classification.
-         */
         @Suppress("UNUSED")
         enum class ItemGroupType(
             private val itemType: GenericItemType,
