@@ -1,5 +1,6 @@
 <script lang="ts">
     import Tab from "../../../common/modal/Tab.svelte";
+    import CircleLoader from "../../../common/CircleLoader.svelte";
     import {
         addMicrosoftAccountCookieContent,
         addMicrosoftAccountCookieFile,
@@ -10,9 +11,11 @@
     let loading = false;
     let dragging = false;
     let selectedName = "";
+    let error = "";
 
-    listen("accountManagerAddition", () => {
+    listen("accountManagerAddition", e => {
         loading = false;
+        error = e.error ?? "";
     });
 
     function toBase64(buffer: ArrayBuffer): string {
@@ -25,18 +28,15 @@
         return btoa(binary);
     }
 
-    async function handleFiles(files: FileList | null) {
-        if (!files || files.length === 0 || loading) {
-            return;
-        }
-        const file = files[0];
-        selectedName = file.name;
+    async function submit(name: string, request: () => Promise<void>) {
+        selectedName = name;
+        error = "";
         loading = true;
         try {
-            const buffer = await file.arrayBuffer();
-            await addMicrosoftAccountCookieContent(file.name, toBase64(buffer));
+            await request();
         } catch {
             loading = false;
+            error = "Could not load the file";
         }
     }
 
@@ -44,31 +44,28 @@
         if (loading) {
             return;
         }
-        const result = await openFileDialog({
+        const {file} = await openFileDialog({
             mode: "OPEN_FILE",
             supportedExtensions: ["txt", "zip"],
         });
-        if (!result.file) {
-            return;
-        }
-        selectedName = result.file.split(/[\\/]/).pop() ?? result.file;
-        loading = true;
-        try {
-            await addMicrosoftAccountCookieFile(result.file);
-        } catch {
-            loading = false;
+        if (file) {
+            await submit(file.split(/[\\/]/).pop() ?? file, () => addMicrosoftAccountCookieFile(file));
         }
     }
 
     function handleDragLeave(e: DragEvent) {
-        if (!e.currentTarget || !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) {
+        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) {
             dragging = false;
         }
     }
 
     function handleDrop(e: DragEvent) {
         dragging = false;
-        handleFiles(e.dataTransfer?.files ?? null);
+        const file = e.dataTransfer?.files[0];
+        if (file && !loading) {
+            submit(file.name, async () =>
+                addMicrosoftAccountCookieContent(file.name, toBase64(await file.arrayBuffer())));
+        }
     }
 </script>
 
@@ -77,41 +74,62 @@
         type="button"
         class="dropzone"
         class:dragging
-        disabled={loading}
-        on:dragover|preventDefault={() => dragging = true}
+        class:error
+        aria-disabled={loading}
+        on:dragover|preventDefault={() => dragging = !loading}
         on:dragleave={handleDragLeave}
         on:drop|preventDefault={handleDrop}
         on:click={selectCookieFile}
     >
+        {#if loading}
+            <CircleLoader/>
+        {/if}
         <img class="icon" src="img/menu/icon-plus-circle.svg" alt="" width="28" height="28">
-        <div class="title">
+        <span class="title">
             {selectedName || "Drop cookie file (.txt or .zip)"}
-        </div>
-        <div class="subtitle">
-            {loading ? "Signing in..." : "or click to browse"}
-        </div>
+        </span>
+        <span class="subtitle">
+            {loading ? "Signing in..." : error || "or click to browse"}
+        </span>
     </button>
 </Tab>
 
 <style lang="scss">
   .dropzone {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 8px;
     width: 100%;
-    padding: 28px 20px;
+    padding: 28px 60px;
     border-radius: 5px;
     background-color: var(--menu-input-background-color);
     border: 2px dashed var(--menu-base-50-color);
-    cursor: pointer;
-    transition: ease border-color .2s, ease background-color .2s;
+    font-family: "Inter", sans-serif;
+    transition: ease border-color .2s, ease background-color .2s, ease opacity .2s;
     text-align: center;
 
-    &:hover, &.dragging {
-      border-color: var(--accent-color);
-      background-color: var(--accent-subtle-background-color);
+    &.error {
+      border-color: var(--menu-error-color);
+
+      .subtitle {
+        color: var(--menu-error-color);
+      }
+    }
+
+    &:not([aria-disabled="true"]) {
+      cursor: pointer;
+
+      &:hover, &:focus-visible, &.dragging {
+        border-color: var(--accent-color);
+        background-color: var(--accent-subtle-background-color);
+      }
+    }
+
+    &[aria-disabled="true"] {
+      opacity: .6;
     }
 
     .icon {
@@ -121,6 +139,10 @@
     }
 
     .title {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 16px;
       font-weight: 500;
       color: var(--menu-text-color);
