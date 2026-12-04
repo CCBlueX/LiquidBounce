@@ -63,16 +63,25 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
     private val usePrechargedCrossbow by boolean("UsePrechargedCrossbow", false)
 
     private var currentChargeRandom: Int? = null
+    private var planned: Rotation? = null
+    private var previousPlanned: Rotation? = null
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         forceUncharged = false
+        previousPlanned = planned
+        planned = null
     }
 
     internal fun shootWithAim(going: Rotation, planned: Rotation) {
+        this.planned = planned
         val isShotOnRelease = player.usingItemOrNull?.item.let { it is BowItem || it is TridentItem }
-        val sent = if (isShotOnRelease) RotationManager.serverRotation else going
-        if (running && !requiresHypotheticalHit && sent.directionAngleTo(planned) <= aimThreshold) {
+        val (sent, aim) = if (isShotOnRelease) {
+            RotationManager.serverRotation to (previousPlanned ?: return)
+        } else {
+            going to planned
+        }
+        if (running && !requiresHypotheticalHit && sent.directionAngleTo(aim) <= aimThreshold) {
             shoot()
         }
     }

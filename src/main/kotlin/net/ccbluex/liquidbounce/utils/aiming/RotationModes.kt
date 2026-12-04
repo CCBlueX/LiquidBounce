@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
+import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
@@ -62,23 +63,38 @@ sealed class RotationMode(
      * With [postMove], waits for the movement packet, which is enough while nothing rotates. Otherwise waits for the
      * next tick.
      */
-    protected fun afterMovementPacket(action: () -> Unit) {
+    protected fun afterMovementPacket(key: Any, action: () -> Unit) {
         if (instant) {
             return action()
         }
 
-        eventListener.launchSequence(null) {
-            if (postMove) {
-                eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
-                    it.state == EventState.POST
-                }
-            }
+        schedule(key, action)
+    }
 
-            if (!postMove || RotationManager.currentRotation != null) {
-                waitTicks(1)
-            }
+    private val pending = LinkedHashMap<Class<*>, () -> Unit>()
+    private var job: Job? = null
 
-            action()
+    protected fun schedule(key: Any, action: () -> Unit) {
+        pending[key.javaClass] = action
+        job = eventListener.launchSequence(job) {
+            try {
+                waitForAction()
+                pending.values.toList().forEach { it() }
+            } finally {
+                pending.clear()
+            }
+        }
+    }
+
+    protected open suspend fun waitForAction() {
+        if (postMove) {
+            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+                it.state == EventState.POST
+            }
+        }
+
+        if (!postMove || RotationManager.currentRotation != null) {
+            waitTicks(1)
         }
     }
 
@@ -118,12 +134,13 @@ class NormalRotationMode(
                 return@setRotationTarget onHit(met)
             }
 
-            eventListener.launchSequence(null) {
-                eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
-                    it.state == EventState.POST
-                }
-                onHit(met)
-            }
+            schedule(onHit) { onHit(met) }
+        }
+    }
+
+    override suspend fun waitForAction() {
+        eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+            it.state == EventState.POST
         }
     }
 
@@ -135,7 +152,7 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
     val send by boolean("SendRotationPacket", false)
 
     override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
-        afterMovementPacket {
+        afterMovementPacket(onHit) {
             if (send) {
                 val fixedRotation = rotation.normalize()
                 network.send(
@@ -159,6 +176,6 @@ class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventL
     : RotationMode("Crosshair", modeValueGroup, eventListener) {
 
     override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
-        afterMovementPacket { hit(player.rotation)?.let(onHit) }
+        afterMovementPacket(onHit) { hit(player.rotation)?.let(onHit) }
 
 }
