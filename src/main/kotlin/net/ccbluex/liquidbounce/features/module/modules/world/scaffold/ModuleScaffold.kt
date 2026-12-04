@@ -643,7 +643,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (isLiningUp() || isResetting || !isAimed) {
             return true
         }
-        if (hitFor(target, view) != null) {
+        val isResting = bridging.activeMode.shouldHoldLook ||
+            aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
+        if (isResting && hitFor(target, view) != null) {
             return false
         }
         if (ModuleClutch.fall != null || ScaffoldBridgingExpand.isExpanding) {
