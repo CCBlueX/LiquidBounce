@@ -1,16 +1,17 @@
 <script lang="ts">
     import "nouislider/dist/nouislider.css";
     import "../nouislider.scss";
-    import type {NamedItem, PresetLimit} from "../../../../integration/types";
+    import type {NamedItem, PresetItem, PresetLimit, RegistryItem} from "../../../../integration/types";
     import noUiSlider, {type API} from "nouislider";
     import {createEventDispatcher, onMount} from "svelte";
     import ExpandArrow from "../common/ExpandArrow.svelte";
     import ValueInput from "../common/ValueInput.svelte";
     import ItemList from "./ItemList.svelte";
-    import {itemValue, presetItem} from "./presetItems";
+    import {itemValue} from "./presetItems";
 
     export let limit: PresetLimit;
     export let choices: NamedItem[];
+    export let groups: Record<string, RegistryItem>;
 
     const dispatch = createEventDispatcher();
 
@@ -40,12 +41,12 @@
         });
     });
 
-    $: values = limit.items.map(itemValue);
-    $: name = values.map(value => choices.find(choice => choice.value === value)?.name ?? value).join(", ");
+    $: name = limit.items.map(itemValue)
+        .map(value => choices.find(choice => choice.value === value)?.name ?? value).join(", ");
 
-    function setItems(values: string[]) {
-        limit.items = values.map(presetItem);
-        dispatch(values.length > 0 ? "change" : "remove");
+    function setItems(items: PresetItem[]) {
+        limit.items = items;
+        dispatch(items.length > 0 ? "change" : "remove");
     }
 </script>
 
@@ -61,7 +62,7 @@
 
     {#if expanded}
         <div class="nested-settings">
-            <ItemList {values} {choices} on:change={e => setItems(e.detail)}/>
+            <ItemList items={limit.items} {choices} {groups} on:change={e => setItems(e.detail)}/>
         </div>
     {/if}
 </div>

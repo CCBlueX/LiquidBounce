@@ -1,15 +1,20 @@
 <script lang="ts">
-    import type {InventoryPresetSetting, ModuleSetting, NamedItem, PresetItem} from "../../../../integration/types";
+    import type {
+        InventoryPresetSetting,
+        ModuleSetting,
+        NamedItem,
+        PresetItem,
+        RegistryItem,
+    } from "../../../../integration/types";
     import {createEventDispatcher, onMount} from "svelte";
     import {slide} from "svelte/transition";
     import {setItem} from "../../../../integration/persistent_storage";
-    import {getRegistryItems, itemTextureUrl} from "../../../../integration/rest";
+    import {getRegistryItems} from "../../../../integration/rest";
     import ExpandArrow from "../common/ExpandArrow.svelte";
     import Switch from "../common/Switch.svelte";
     import Hotbar from "./Hotbar.svelte";
     import ItemList from "./ItemList.svelte";
     import Limit from "./Limit.svelte";
-    import {itemGroups, itemValue, presetItem} from "./presetItems";
 
     export let setting: ModuleSetting;
     export let path: string;
@@ -19,16 +24,17 @@
 
     const dispatch = createEventDispatcher();
 
-    let choices: NamedItem[] = Object.entries(itemGroups)
-        .map(([group, {name, item}]) => ({value: group, name, icon: itemTextureUrl(item)}));
+    let groups: Record<string, RegistryItem> = {};
+    let choices: NamedItem[] = [];
     let selected: number | null = null;
     let limitsExpanded = localStorage.getItem(limitsPath) === "true";
 
     $: setItem(limitsPath, limitsExpanded.toString());
 
     onMount(async () => {
+        groups = await getRegistryItems("item_group");
         const items = await getRegistryItems("item");
-        choices = [...choices, ...Object.entries(items).map(([value, {name, icon}]) => ({value, name, icon}))];
+        choices = Object.entries({...groups, ...items}).map(([value, {name, icon}]) => ({value, name, icon}));
     });
 
     function handleChange() {
@@ -41,8 +47,8 @@
         handleChange();
     }
 
-    function addLimit(values: string[]) {
-        cSetting.value.limits = [...cSetting.value.limits, {count: 64, items: values.map(presetItem)}];
+    function addLimit(items: PresetItem[]) {
+        cSetting.value.limits = [...cSetting.value.limits, {count: 64, items}];
         handleChange();
     }
 
@@ -57,7 +63,7 @@
         <div class="title">Hotbar</div>
     </div>
 
-    <Hotbar slots={cSetting.value.hotbar} bind:selected/>
+    <Hotbar slots={cSetting.value.hotbar} {groups} bind:selected/>
 
     {#if selected !== null}
         {@const index = selected}
@@ -73,8 +79,7 @@
 
             {#if !ignored}
                 {#key index}
-                    <ItemList values={slot.map(itemValue)} {choices}
-                              on:change={e => setSlot(index, e.detail.map(presetItem))}/>
+                    <ItemList items={slot} {choices} {groups} on:change={e => setSlot(index, e.detail)}/>
                 {/key}
             {/if}
         </div>
@@ -92,10 +97,10 @@
     {#if limitsExpanded}
         <div class="nested-settings">
             {#each cSetting.value.limits as limit, index (limit)}
-                <Limit bind:limit {choices} on:change={handleChange} on:remove={() => removeLimit(index)}/>
+                <Limit bind:limit {choices} {groups} on:change={handleChange} on:remove={() => removeLimit(index)}/>
             {/each}
 
-            <ItemList values={[]} {choices} label="Add limit" on:change={e => addLimit(e.detail)}/>
+            <ItemList items={[]} {choices} {groups} label="Add limit" on:change={e => addLimit(e.detail)}/>
         </div>
     {/if}
 </div>

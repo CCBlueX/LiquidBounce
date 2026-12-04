@@ -1,22 +1,23 @@
 <script lang="ts">
-    import type {PresetItem} from "../../../../integration/types";
+    import type {PresetItem, RegistryItem} from "../../../../integration/types";
     import {itemTextureUrl} from "../../../../integration/rest";
-    import {itemGroups} from "./presetItems";
 
     export let slots: PresetItem[][];
+    export let groups: Record<string, RegistryItem>;
     export let selected: number | null;
 </script>
 
 <div class="hotbar">
     {#each slots as slot, index}
         {@const item = slot.find(item => item.type === "IGNORE") ?? slot[0]}
+        {@const group = item?.type === "GROUP" ? groups[item.group] : undefined}
         <button class="slot" class:selected={index === selected}
                 on:click={() => selected = selected === index ? null : index}>
             {#if item?.type === "SINGLE"}
                 <img src={itemTextureUrl(item.item)} alt={item.item}/>
-            {:else if item?.type === "GROUP"}
-                <img class="group" src={itemTextureUrl(itemGroups[item.group].item)} alt={item.group}/>
-            {:else if item}
+            {:else if group}
+                <img class="group" src={group.icon} alt={group.name}/>
+            {:else if item?.type === "IGNORE"}
                 <img class="ignore" src="img/menu/icon-lock.svg" alt="Ignore"/>
             {/if}
         </button>

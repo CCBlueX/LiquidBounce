@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type {NamedItem} from "../../../../integration/types";
+    import type {NamedItem, PresetItem, RegistryItem} from "../../../../integration/types";
     import {createEventDispatcher} from "svelte";
     import {SortableList} from "@jhubbardsf/svelte-sortablejs";
     import {escapeLayer} from "../../../../integration/escape";
@@ -8,13 +8,14 @@
     import SettingButton from "../common/SettingButton.svelte";
     import ListItem from "../list/ListItem.svelte";
     import SearchableList from "../list/SearchableList.svelte";
-    import {itemGroups} from "./presetItems";
+    import {itemValue} from "./presetItems";
 
-    export let values: string[];
+    export let items: PresetItem[];
     export let choices: NamedItem[];
+    export let groups: Record<string, RegistryItem>;
     export let label = "Add item";
 
-    const dispatch = createEventDispatcher<{ change: string[] }>();
+    const dispatch = createEventDispatcher<{ change: PresetItem[] }>();
 
     let showChooser = false;
     let sortableRenderKey = 0;
@@ -22,12 +23,16 @@
     const layer = escapeLayer(() => showChooser = false);
     $: layer.setOpen(showChooser);
 
+    $: values = items.map(itemValue);
     $: selected = values.map(value =>
         choices.find(choice => choice.value === value) ?? {value, name: value, icon: undefined});
 
     function handleAdd(value: string) {
         showChooser = false;
-        dispatch("change", [...values, value]);
+        dispatch("change", [
+            ...items,
+            value in groups ? {type: "GROUP", group: value} : {type: "SINGLE", item: value},
+        ]);
     }
 
     function handleSort(e: { oldIndex?: number, newIndex?: number }) {
@@ -35,7 +40,7 @@
             return;
         }
 
-        const sorted = [...values];
+        const sorted = [...items];
         sorted.splice(e.newIndex, 0, ...sorted.splice(e.oldIndex, 1));
         sortableRenderKey++;
         dispatch("change", sorted);
@@ -48,9 +53,9 @@
             <SortableList class="" forceFallback={true} fallbackOnBody={true} animation={150} onEnd={handleSort}>
                 {#each selected as item, index}
                     <DraggableItem>
-                        <RemovableItem on:remove={() => dispatch("change", values.filter((_, i) => i !== index))}>
+                        <RemovableItem on:remove={() => dispatch("change", items.filter((_, i) => i !== index))}>
                             <ListItem value={item.value} name={item.name} icon={item.icon}
-                                      grayscale={item.value in itemGroups} enabled={false}
+                                      grayscale={item.value in groups} enabled={false}
                                       showEnabledState={false} pointerCursor={false}/>
                         </RemovableItem>
                     </DraggableItem>
@@ -65,7 +70,7 @@
 {#if showChooser}
     <div class="chooser">
         <SearchableList items={choices.filter(choice => !values.includes(choice.value))} let:item>
-            <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.value in itemGroups}
+            <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.value in groups}
                       enabled={false} showEnabledState={false} on:toggle={() => handleAdd(item.value)}/>
         </SearchableList>
     </div>

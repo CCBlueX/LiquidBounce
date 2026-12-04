@@ -51,22 +51,24 @@ data class InventoryCleanerPreset(
         }
     }
 
-    enum class ItemGroup(val category: ItemCategory) {
-        ARROWS(ItemType.ARROW.defaultCategory),
-        SWORD(ItemType.SWORD.defaultCategory),
-        WEAPON(ItemType.WEAPON.defaultCategory),
-        KNOCKBACK(ItemType.KNOCKBACK.defaultCategory),
-        AXE(ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(MiningToolItemFacet.MASK_AXE))),
-        HOE(ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(MiningToolItemFacet.MASK_HOE))),
-        SHOVEL(ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(MiningToolItemFacet.MASK_SHOVEL))),
-        PICKAXE(ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(MiningToolItemFacet.MASK_PICKAXE))),
-        FOOD(ItemType.FOOD.defaultCategory),
-        POTION(ItemType.POTION.defaultCategory),
-        BLOCK(ItemType.BLOCK.defaultCategory),
-        THROWABLE(ItemType.THROWABLE.defaultCategory),
-        SPEAR(ItemType.SPEAR.defaultCategory),
-        MACE(ItemType.MACE.defaultCategory),
-        SHIELD(ItemType.SHIELD.defaultCategory),
-        ROD(ItemType.ROD.defaultCategory),
+    enum class ItemGroup(val displayName: String, val icon: Item, val category: ItemCategory) {
+        WEAPON("Weapon", Items.NETHERITE_SWORD, ItemType.WEAPON.defaultCategory),
+        SWORD("Sword", Items.IRON_SWORD, ItemType.SWORD.defaultCategory),
+        KNOCKBACK("Knockback", Items.STICK, ItemType.KNOCKBACK.defaultCategory),
+        SPEAR("Spear", Items.IRON_SPEAR, ItemType.SPEAR.defaultCategory),
+        MACE("Mace", Items.MACE, ItemType.MACE.defaultCategory),
+        SHIELD("Shield", Items.SHIELD, ItemType.SHIELD.defaultCategory),
+        ROD("Fishing Rod", Items.FISHING_ROD, ItemType.ROD.defaultCategory),
+        FOOD("Food", Items.APPLE, ItemType.FOOD.defaultCategory),
+        BLOCK("Blocks", Items.STONE_BRICKS, ItemType.BLOCK.defaultCategory),
+        AXE("Axe", Items.IRON_AXE, toolCategory(MiningToolItemFacet.MASK_AXE)),
+        PICKAXE("Pickaxe", Items.IRON_PICKAXE, toolCategory(MiningToolItemFacet.MASK_PICKAXE)),
+        SHOVEL("Shovel", Items.IRON_SHOVEL, toolCategory(MiningToolItemFacet.MASK_SHOVEL)),
+        HOE("Hoe", Items.IRON_HOE, toolCategory(MiningToolItemFacet.MASK_HOE)),
+        POTION("Potions", Items.SPLASH_POTION, ItemType.POTION.defaultCategory),
+        THROWABLE("Throwables", Items.EGG, ItemType.THROWABLE.defaultCategory),
+        ARROWS("Arrows", Items.ARROW, ItemType.ARROW.defaultCategory),
     }
 }
+
+private fun toolCategory(mask: Int) = ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(mask))

@@ -63,12 +63,9 @@ export type ModuleSetting =
     | CurveSetting
     | InventoryPresetSetting;
 
-export type PresetItemGroup = "ARROWS" | "SWORD" | "WEAPON" | "KNOCKBACK" | "AXE" | "HOE" | "SHOVEL" | "PICKAXE"
-    | "FOOD" | "POTION" | "BLOCK" | "THROWABLE" | "SPEAR" | "MACE" | "SHIELD" | "ROD";
-
 export type PresetItem =
     | { type: "SINGLE"; item: string }
-    | { type: "GROUP"; group: PresetItemGroup }
+    | { type: "GROUP"; group: string }
     | { type: "IGNORE" };
 
 export interface PresetLimit {
