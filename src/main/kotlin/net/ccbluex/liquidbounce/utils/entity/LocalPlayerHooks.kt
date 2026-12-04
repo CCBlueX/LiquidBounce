@@ -62,11 +62,15 @@ object LocalPlayerHooks : SimulationHooks {
 fun SimulatedPlayer.Companion.fromClientPlayer(input: SimulatedInput): SimulatedPlayer =
     fromPlayer(player, input, PlayerSimulationCache.isLocalPlayerMoving, LocalPlayerHooks)
 
-fun SimulatedPlayer.Companion.fromClientPlayer(keys: DirectionalInput, jump: Boolean): SimulatedPlayer {
+fun SimulatedPlayer.Companion.fromClientPlayer(
+    keys: DirectionalInput,
+    jump: Boolean,
+    sprint: Boolean = player.isSprinting,
+): SimulatedPlayer {
     val rotation = RotationManager.currentRotation
     val isSilent = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
     val turned = if (rotation != null && isSilent) SilentMovementKeys.peek(keys, player.yRot - rotation.yaw) else keys
-    val input = SimulatedInput(turned.toInput(jump = jump, sprint = player.isSprinting).toAgent())
+    val input = SimulatedInput(turned.toInput(jump = jump, sprint = sprint).toAgent())
     val simulation = fromClientPlayer(input)
     simulation.yRot = RotationManager.movementYaw
     return simulation

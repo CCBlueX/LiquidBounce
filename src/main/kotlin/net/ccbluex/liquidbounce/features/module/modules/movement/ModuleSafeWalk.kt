@@ -18,9 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.movement
 
-import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
-import net.ccbluex.agent.v26_3.toAgent
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -61,9 +59,8 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
     }
 
     fun leavesBlock(input: DirectionalInput, margin: Double = 0.05, ticks: Int = 1): Boolean {
-        val simulation = SimulatedPlayer.fromClientPlayer(
-            SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())
-        )
+        val isSprinting = player.isSprinting || player.input.keyPresses.sprint
+        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false, sprint = isSprinting)
         return (1..ticks).any {
             simulation.tick()
             simulation.hasBackedOffEdge || player.wouldBeCloseToFallOff(simulation.position(), margin)
