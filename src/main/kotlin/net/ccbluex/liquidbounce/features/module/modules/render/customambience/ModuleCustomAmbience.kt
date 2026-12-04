@@ -154,6 +154,7 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
         tree(CustomLightmap)
         tree(SkyColor)
         tree(WorldParticles)
+        tree(CustomAmbienceColorGrading)
     }
 
     @JvmStatic

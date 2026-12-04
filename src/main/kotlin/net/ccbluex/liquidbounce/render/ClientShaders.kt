@@ -92,6 +92,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         val Blend = "blend"("shaders/blend.frag")
 
         @JvmField
+        val ColorGrading = "color_grading"("shaders/color_grading.frag")
+
+        @JvmField
         val GuiBlurH = "blur_h"("shaders/blur/ui_blur_h.frag")
 
         @JvmField
