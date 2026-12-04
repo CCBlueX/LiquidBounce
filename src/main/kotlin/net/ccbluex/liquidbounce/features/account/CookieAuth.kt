@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import net.ccbluex.liquidbounce.utils.text.decodeHtmlEntities
 import net.raphimc.minecraftauth.msa.model.MsaApplicationConfig
 import net.raphimc.minecraftauth.msa.model.MsaToken
 import net.raphimc.minecraftauth.msa.request.MsaAuthCodeTokenRequest
@@ -128,9 +129,7 @@ internal fun acquireSisuMinecraftToken(cookies: List<BrowserCookie>): String {
 }
 
 internal fun extractXblIdentityToken(base64Payload: String): String {
-    val normalized = base64Payload.replace('-', '+').replace('_', '/')
-    val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-    val decoded = Base64.getDecoder().decode(padded).toString(StandardCharsets.UTF_8)
+    val decoded = Base64.getUrlDecoder().decode(base64Payload).toString(StandardCharsets.UTF_8)
     val array = JsonParser.parseString(decoded).asJsonArray
 
     return array.firstNotNullOfOrNull { element ->
@@ -213,12 +212,12 @@ private fun buildGetRequest(url: HttpUrl): Request = Request.Builder()
 internal fun extractAutoSubmitForm(html: String, baseUrl: HttpUrl): Request? {
     val formTag = FORM_REGEX.find(html)?.value ?: return null
     val actionRaw = ACTION_REGEX.find(formTag)?.groupValues?.get(1) ?: return null
-    val actionUrl = baseUrl.resolve(decodeHtmlEntities(actionRaw)) ?: return null
+    val actionUrl = baseUrl.resolve(actionRaw.decodeHtmlEntities()) ?: return null
     val isGet = METHOD_REGEX.find(formTag)?.groupValues?.get(1)?.equals("GET", ignoreCase = true) == true
 
     val fields = INPUT_REGEX.findAll(formTag).mapNotNull { input ->
         val attrs = ATTR_REGEX.findAll(input.value).associate {
-            it.groupValues[1].lowercase() to decodeHtmlEntities(it.groupValues[2])
+            it.groupValues[1].lowercase() to it.groupValues[2].decodeHtmlEntities()
         }
         attrs["name"]?.let { it to attrs["value"].orEmpty() }
     }.toList()
@@ -245,15 +244,6 @@ internal fun extractAutoSubmitForm(html: String, baseUrl: HttpUrl): Request? {
         .build()
 }
 
-private fun decodeHtmlEntities(value: String): String = value
-    .replace("&amp;", "&")
-    .replace("&#x2f;", "/", ignoreCase = true)
-    .replace("&#x3a;", ":", ignoreCase = true)
-    .replace("&#x3d;", "=", ignoreCase = true)
-    .replace("&#x26;", "&", ignoreCase = true)
-    .replace("&quot;", "\"")
-    .replace("&#39;", "'")
-
 private fun createCookieHttpClient(cookies: List<BrowserCookie>): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(15, TimeUnit.SECONDS)
@@ -276,8 +266,12 @@ private class InMemoryCookieJar(initial: List<BrowserCookie>) : CookieJar {
             val builder = Cookie.Builder()
                 .name(item.name)
                 .value(item.value)
-                .domain(cleanDomain)
                 .path(item.path.ifEmpty { "/" })
+            if (item.hostOnly) {
+                builder.hostOnlyDomain(cleanDomain)
+            } else {
+                builder.domain(cleanDomain)
+            }
             if (item.secure) {
                 builder.secure()
             }

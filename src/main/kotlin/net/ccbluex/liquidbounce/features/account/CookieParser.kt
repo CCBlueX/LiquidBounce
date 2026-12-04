@@ -21,27 +21,28 @@ package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
+import net.ccbluex.liquidbounce.utils.io.isZipArchive
 import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
 import java.util.zip.ZipInputStream
 
 internal const val MAX_COOKIE_FILE_BYTES = 10 * 1024 * 1024
 
-data class BrowserCookie(
+internal data class BrowserCookie(
     val domain: String,
     val path: String,
     val secure: Boolean,
     val expires: Long,
+    val hostOnly: Boolean,
     val name: String,
     val value: String,
 )
 
 internal fun parseCookieFile(fileName: String, bytes: ByteArray): List<Pair<String, List<BrowserCookie>>> {
-    if (isZipArchive(fileName, bytes)) {
+    if (fileName.endsWith(".zip", ignoreCase = true) || bytes.isZipArchive()) {
         return parseZipCookies(bytes)
     }
 
-    val cookies = parseCookieText(bytes.toString(StandardCharsets.UTF_8))
+    val cookies = parseCookieText(bytes.decodeToString())
     return if (cookies.isEmpty()) emptyList() else listOf(fileName to cookies)
 }
 
@@ -54,17 +55,6 @@ internal fun parseCookieText(text: String): List<BrowserCookie> {
     }
 }
 
-private fun isZipArchive(fileName: String, bytes: ByteArray): Boolean {
-    if (fileName.endsWith(".zip", ignoreCase = true)) {
-        return true
-    }
-    return bytes.size >= 4 &&
-        bytes[0] == 0x50.toByte() &&
-        bytes[1] == 0x4B.toByte() &&
-        bytes[2] == 0x03.toByte() &&
-        bytes[3] == 0x04.toByte()
-}
-
 private fun parseZipCookies(bytes: ByteArray): List<Pair<String, List<BrowserCookie>>> {
     val result = mutableListOf<Pair<String, List<BrowserCookie>>>()
     var totalRead = 0
@@ -75,7 +65,7 @@ private fun parseZipCookies(bytes: ByteArray): List<Pair<String, List<BrowserCoo
             if (!entry.isDirectory && isSupportedCookieFileName(entryName)) {
                 val entryBytes = zis.readNBytes(MAX_COOKIE_FILE_BYTES - totalRead)
                 totalRead += entryBytes.size
-                val cookies = parseCookieText(entryBytes.toString(StandardCharsets.UTF_8))
+                val cookies = parseCookieText(entryBytes.decodeToString())
                 if (cookies.isNotEmpty()) {
                     result += entryName to cookies
                 }
@@ -113,6 +103,7 @@ private fun parseNetscapeLine(rawLine: String): BrowserCookie? {
         path = parts[2].trim().ifEmpty { "/" },
         secure = parts[3].trim().equals("TRUE", ignoreCase = true),
         expires = parts[4].trim().toLongOrNull() ?: 0L,
+        hostOnly = !parts[1].trim().equals("TRUE", ignoreCase = true),
         name = name,
         value = value,
     )
@@ -146,6 +137,7 @@ private fun parseJsonCookie(element: JsonElement): BrowserCookie? {
         path = obj.get("path")?.asString?.trim().orEmpty().ifEmpty { "/" },
         secure = obj.get("secure")?.asBoolean == true,
         expires = expires,
+        hostOnly = obj.get("hostOnly")?.asBoolean ?: !domain.startsWith("."),
         name = name,
         value = value,
     )

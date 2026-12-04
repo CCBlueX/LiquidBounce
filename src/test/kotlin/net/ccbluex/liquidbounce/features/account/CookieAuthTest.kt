@@ -20,13 +20,14 @@
 package net.ccbluex.liquidbounce.features.account
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import kotlin.test.Test
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -38,7 +39,7 @@ class CookieAuthTest {
             # Netscape HTTP Cookie File
             .live.com	TRUE	/	TRUE	3784011825	MSPAuth	Disabled
             .live.com	TRUE	/	TRUE	3784011825	WLSSC	secret_value
-            #HttpOnly_.login.live.com	TRUE	/	TRUE	3784011825	MSPRequ	req_val
+            #HttpOnly_.login.live.com	FALSE	/	TRUE	3784011825	MSPRequ	req_val
         """.trimIndent()
 
         val cookies = parseCookieText(text)
@@ -47,15 +48,17 @@ class CookieAuthTest {
         assertEquals("secret_value", cookies[0].value)
         assertEquals(".live.com", cookies[0].domain)
         assertTrue(cookies[0].secure)
+        assertFalse(cookies[0].hostOnly)
         assertEquals("MSPRequ", cookies[1].name)
         assertEquals(".login.live.com", cookies[1].domain)
+        assertTrue(cookies[1].hostOnly)
     }
 
     @Test
     fun `parse json cookies array`() {
         val text = """
             [
-                {"domain": ".live.com", "path": "/", "secure": true, "expirationDate": 3784011825.5, "name": "WLSSC", "value": "abc"},
+                {"domain": ".live.com", "path": "/", "secure": true, "hostOnly": true, "expirationDate": 3784011825.5, "name": "WLSSC", "value": "abc"},
                 {"domain": ".live.com", "path": "/", "secure": false, "name": "MSPAuth", "value": "Disabled"}
             ]
         """.trimIndent()
@@ -64,6 +67,7 @@ class CookieAuthTest {
         assertEquals(1, cookies.size)
         assertEquals("WLSSC", cookies[0].name)
         assertEquals(3784011825L, cookies[0].expires)
+        assertTrue(cookies[0].hostOnly)
     }
 
     @Test
@@ -79,7 +83,7 @@ class CookieAuthTest {
             zos.closeEntry()
         }
 
-        val entries = parseCookieFile("accounts.zip", out.toByteArray())
+        val entries = parseCookieFile("accounts", out.toByteArray())
         assertEquals(2, entries.size)
         assertEquals("AccountOne.txt", entries[0].first)
         assertEquals("one", entries[0].second.single().value)
@@ -95,7 +99,7 @@ class CookieAuthTest {
                 {"Item1":"rp://api.minecraftservices.com/","Item2":{"Token":"mc_xsts","DisplayClaims":{"xui":[{"uhs":"12345"}]}}}
             ]
         """.trimIndent()
-        val encoded = Base64.getEncoder().encodeToString(json.toByteArray(StandardCharsets.UTF_8))
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray(StandardCharsets.UTF_8))
 
         val identity = extractXblIdentityToken(encoded)
         assertEquals("XBL3.0 x=12345;mc_xsts", identity)

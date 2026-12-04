@@ -1,5 +1,4 @@
 <script lang="ts">
-    import ButtonSetting from "../../../common/setting/ButtonSetting.svelte";
     import Tab from "../../../common/modal/Tab.svelte";
     import {
         addMicrosoftAccountCookieContent,
@@ -74,26 +73,24 @@
 </script>
 
 <Tab>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
+    <button
+        type="button"
         class="dropzone"
         class:dragging
+        disabled={loading}
         on:dragover|preventDefault={() => dragging = true}
         on:dragleave={handleDragLeave}
         on:drop|preventDefault={handleDrop}
         on:click={selectCookieFile}
     >
-        <img class="icon" src="img/menu/icon-plus-circle.svg" alt="upload">
+        <img class="icon" src="img/menu/icon-plus-circle.svg" alt="" width="28" height="28">
         <div class="title">
             {selectedName || "Drop cookie file (.txt or .zip)"}
         </div>
         <div class="subtitle">
-            or click to browse
+            {loading ? "Signing in..." : "or click to browse"}
         </div>
-    </div>
-
-    <ButtonSetting title="Select Cookie File" on:click={selectCookieFile} {loading}/>
+    </button>
 </Tab>
 
 <style lang="scss">
@@ -103,6 +100,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+    width: 100%;
     padding: 28px 20px;
     border-radius: 5px;
     background-color: var(--menu-input-background-color);
