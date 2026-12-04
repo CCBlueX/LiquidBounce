@@ -20,12 +20,11 @@
 package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import com.mojang.authlib.GameProfile
 import net.ccbluex.liquidbounce.config.gson.util.string
 import net.raphimc.minecraftauth.java.model.MinecraftToken
 import net.raphimc.minecraftauth.java.request.MinecraftProfileRequest
-import java.util.Base64
+import net.raphimc.minecraftauth.util.jwt.Jwt
 
 /**
  * A premium account represented by nothing but a Minecraft access token.
@@ -42,20 +41,13 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
     constructor() : this("")
 
     private val expiresAt by lazy {
-        val parts = session.split('.', limit = 4)
-        if (parts.size != 3) return@lazy null
-        runCatching {
-            val payload = Base64.getUrlDecoder().decode(parts[1]).decodeToString()
-            val exp = JsonParser.parseString(payload).asJsonObject.getAsJsonPrimitive("exp")
-            exp?.takeIf { it.isNumber }?.asDouble
-        }.getOrNull()
+        runCatching { Jwt.parse(session).expireTimeMs }.getOrDefault(Long.MAX_VALUE)
     }
 
-    internal fun hasExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
-        expiresAt?.let { it <= nowMillis / 1000.0 } == true
+    internal fun hasExpired(nowMillis: Long = System.currentTimeMillis()) = expiresAt <= nowMillis
 
     override fun refresh() {
-        val token = MinecraftToken(Long.MAX_VALUE, "Bearer", acquireAccessToken())
+        val token = MinecraftToken(expiresAt, "Bearer", acquireAccessToken())
         val minecraftProfile = minecraftAuthHttpClient.executeAndHandle(MinecraftProfileRequest(token))
 
         username = minecraftProfile.name

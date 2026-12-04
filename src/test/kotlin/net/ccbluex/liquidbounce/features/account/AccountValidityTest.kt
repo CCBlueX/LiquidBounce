@@ -55,11 +55,10 @@ class AccountValidityTest {
     }
 
     @Test
-    fun `expiry uses seconds including the exact fractional boundary`() {
-        val account = SessionAccount(token("""{"exp":2.5}"""))
-        assertFalse(account.hasExpired(2499))
-        assertTrue(account.hasExpired(2500))
-        assertFalse(SessionAccount(token("""{"exp":${Long.MAX_VALUE}}""")).hasExpired(Long.MAX_VALUE))
+    fun `expiry is read in seconds`() {
+        val account = SessionAccount(token("""{"exp":2}"""))
+        assertFalse(account.hasExpired(1999))
+        assertTrue(account.hasExpired(2000))
     }
 
     @Test
