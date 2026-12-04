@@ -29,12 +29,10 @@ import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.util.CommonColors
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity
 
-/**
- * Read-only container preview screen for peeking inside held container items
- * (such as shulker boxes or bundles) without sending container packets.
- */
 class PeekContainerScreen(
     title: Component,
     private val items: List<ItemStack>,
@@ -54,7 +52,7 @@ class PeekContainerScreen(
     override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         super.extractRenderState(context, mouseX, mouseY, delta)
 
-        context.text(font, title, leftPos + TITLE_X, topPos + TITLE_Y, TITLE_COLOR, false)
+        context.text(font, title, leftPos + 8, topPos + 6, CommonColors.DARK_GRAY, false)
 
         val hoveredIndex = slotAt(mouseX.toDouble(), mouseY.toDouble())
         val totalSlots = rows * COLUMNS
@@ -78,8 +76,8 @@ class PeekContainerScreen(
                     slotY,
                     slotX + GuiRenderer.DEFAULT_ITEM_SIZE,
                     slotY + GuiRenderer.DEFAULT_ITEM_SIZE,
-                    SLOT_HIGHLIGHT_COLOR,
-                    SLOT_HIGHLIGHT_COLOR,
+                    -2130706433,
+                    -2130706433,
                 )
             }
         }
@@ -117,7 +115,7 @@ class PeekContainerScreen(
             leftPos,
             topPos + topSectionHeight,
             0.0F,
-            BOTTOM_BORDER_V,
+            215.0F,
             BACKGROUND_WIDTH,
             BOTTOM_BORDER_HEIGHT,
             TEXTURE_SIZE,
@@ -178,20 +176,11 @@ class PeekContainerScreen(
         private const val HEADER_HEIGHT = 17
         private const val SLOT_SIZE = 18
         private const val BOTTOM_BORDER_HEIGHT = 7
-        private const val BOTTOM_BORDER_V = 215.0F
         private const val COLUMNS = 9
-        private const val SHULKER_ROWS = 3
         private const val MAX_ROWS = 6
         private const val SLOT_START_X = 8
         private const val SLOT_START_Y = 18
-        private const val TITLE_X = 8
-        private const val TITLE_Y = 6
-        private const val TITLE_COLOR = -12566464
-        private const val SLOT_HIGHLIGHT_COLOR = -2130706433
 
-        /**
-         * Creates a [PeekContainerScreen] for [stack] if it holds container or bundle contents.
-         */
         fun fromItemStack(stack: ItemStack, parent: Screen? = null): PeekContainerScreen? {
             if (stack.isEmpty) {
                 return null
@@ -200,7 +189,8 @@ class PeekContainerScreen(
             val container = stack[DataComponents.CONTAINER]
             if (container != null) {
                 val copies = container.itemCopies().toList()
-                val rows = maxOf(SHULKER_ROWS, (copies.size + COLUMNS - 1) / COLUMNS).coerceAtMost(MAX_ROWS)
+                val rows = maxOf(ShulkerBoxBlockEntity.ROWS, (copies.size + COLUMNS - 1) / COLUMNS)
+                    .coerceAtMost(MAX_ROWS)
                 return PeekContainerScreen(stack.hoverName, copies, rows, parent)
             }
 

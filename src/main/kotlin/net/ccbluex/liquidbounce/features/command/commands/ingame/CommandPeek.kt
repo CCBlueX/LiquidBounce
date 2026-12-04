@@ -27,11 +27,6 @@ import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.inventory.PeekContainerScreen
 
-/**
- * Peek Command
- *
- * Opens a read-only preview of the container item held in the player's hand.
- */
 object CommandPeek : CommandRegistrar {
 
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
