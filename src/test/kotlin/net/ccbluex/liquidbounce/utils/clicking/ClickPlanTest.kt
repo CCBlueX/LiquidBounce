@@ -84,6 +84,26 @@ class ClickPlanTest {
     }
 
     @Test
+    fun `a predicted press comes when frames hitch`() {
+        val plan = ClickPlan(ConstantClickTiming).apply { cps = 20..20 }
+        var now = 0L
+        var owed = 0L
+        var isPredicted = false
+        for (frame in 1..600) {
+            val length = if (frame % 15 == 0) 180L else 33L
+            now += length
+            owed += length
+            while (owed >= ClickPlan.TICK_MS) {
+                owed -= ClickPlan.TICK_MS
+                plan.tick(now)
+                assertTrue(!isPredicted || plan.clicksAt(0) > 0, "frame $frame")
+                isPredicted = plan.clicksAt(1) > 0
+                plan.consume({ true }) { true }
+            }
+        }
+    }
+
+    @Test
     fun `mean cps stays inside the range`() {
         for (range in listOf(8..10, 11..14, 16..20)) {
             val ticks = 20 * 60 * 10
