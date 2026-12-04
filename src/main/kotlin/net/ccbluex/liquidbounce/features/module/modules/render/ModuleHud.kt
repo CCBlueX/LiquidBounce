@@ -126,7 +126,7 @@ object ModuleHud : ClientModule("HUD", ModuleCategories.RENDER, state = true, hi
         object Acrylic : ToggleableValueGroup(Blur, "Acrylic", enabled = false) {
             val saturation by float("Saturation", 1.6F, 0.0F..3.0F)
             val noise by float("Noise", 0.04F, 0.0F..0.2F)
-            val tint by color("Tint", Color4b(255, 255, 255, 0))
+            val tint by color("Tint", Color4b.WHITE.alpha(0))
         }
 
         init {

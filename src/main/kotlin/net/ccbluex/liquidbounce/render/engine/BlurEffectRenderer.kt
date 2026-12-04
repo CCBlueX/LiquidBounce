@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.render.setPipeline
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.math.Easing
+import net.ccbluex.liquidbounce.utils.render.putVec4
 import net.minecraft.client.gui.screens.ChatScreen
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -74,7 +75,7 @@ object BlurEffectRenderer : MinecraftShortcuts, EventListener {
         putFloat(value.maxAlpha)
         putFloat(value.saturation)
         putFloat(value.noise)
-        putVec4(value.tint.r / 255f, value.tint.g / 255f, value.tint.b / 255f, value.tint.a / 255f)
+        putVec4(value.tint)
     }
 
     private val blurKernelUniform = CachedUniform<BlurKernelUniform>(ClientUniformDefine.GUI_BLUR_KERNEL) { value ->
