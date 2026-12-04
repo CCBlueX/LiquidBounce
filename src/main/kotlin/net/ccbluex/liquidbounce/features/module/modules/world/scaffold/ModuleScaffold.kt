@@ -75,6 +75,7 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.targetBlockPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
+import net.ccbluex.liquidbounce.utils.block.targetfinding.placementTargetClickedBy
 import net.ccbluex.liquidbounce.utils.clicking.ClickTechnique
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -95,6 +96,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.math.minus
+import net.ccbluex.liquidbounce.utils.math.toBlockPos
 import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
@@ -402,7 +404,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val optimalLine = this.currentOptimalLine
 
-        val prediction = ScaffoldBridgingTelly.placementPos
+        val prediction = ScaffoldBridgingTelly.placementPos { pos, margin -> aimFrom(pos, margin, bestStack) }
             ?: ScaffoldMovementPrediction.getPredictedPlacementPos(optimalLine)
         val predictedPos = prediction ?: player.position()
         // Check if the player is probably going to sneak at the predicted position
@@ -475,6 +477,19 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     private fun hitFor(target: BlockPlacementTarget?, rotation: Rotation) =
         crosshairTarget(target, rotation)?.takeIf(::isValidCrosshairTarget)
+
+    private fun aimFrom(pos: Vec3, margin: Float, stack: ItemStack): Rotation? {
+        val needed = getTargetedPosition(pos.toBlockPos())
+        val target = ScaffoldPlacement.search(pos, needed, Pose.STANDING, currentOptimalLine) ?: return null
+        val eyes = pos.add(0.0, player.getEyeHeight(Pose.STANDING).toDouble(), 0.0)
+        val aim = target.rotation
+        return aim.takeIf {
+            margin == 0f || floatArrayOf(-margin, margin).all { offset ->
+                val off = Rotation(aim.yaw, aim.pitch + offset)
+                placementTargetClickedBy(off, eyes, stack, listOf(target.placedBlock)) != null
+            }
+        }
+    }
 
     private fun findPlacementTarget(
         predictedPos: Vec3,
@@ -663,7 +678,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         return abs(angleDifference(view.yaw, look.yaw)) > margin || abs(view.pitch - look.pitch) > margin || moves
     }
 
-    private const val HELD_LOOK_TOLERANCE = 1.5f
+    internal const val HELD_LOOK_TOLERANCE = 1.5f
 
     @Suppress("unused")
     private val timerHandler = handler<GameTickEvent> {

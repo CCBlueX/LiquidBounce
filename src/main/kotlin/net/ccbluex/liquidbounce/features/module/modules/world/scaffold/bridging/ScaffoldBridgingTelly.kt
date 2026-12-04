@@ -42,7 +42,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.floor
-import kotlin.math.sign
+import kotlin.math.tan
 
 object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
@@ -72,8 +72,40 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         null
     }
 
-    val placementPos: Vec3?
-        get() = if (isTellying && !player.onGround()) player.position().add(player.deltaMovement) else null
+    val isPlacingInAir: Boolean
+        get() = isTellying && !player.onGround()
+
+    val heldYaw: Float?
+        get() = if (isPlacingInAir && !ModuleScaffold.hasInstantAim) {
+            Rotation.fromRotationVec(-player.deltaMovement.x, 0.0, -player.deltaMovement.z).yaw
+        } else {
+            null
+        }
+
+    fun placementPos(aimAt: (pos: Vec3, margin: Float) -> Rotation?): Vec3? {
+        if (!isPlacingInAir) {
+            return null
+        }
+        if (ModuleScaffold.hasInstantAim) {
+            return player.position().add(player.deltaMovement)
+        }
+
+        val simulation = SimulatedPlayer.fromClientPlayer(ModuleScaffold.rawInput, jump = false)
+        val ahead = List(6) {
+            simulation.tick()
+            simulation.position()
+        }
+        val steady = ModuleScaffold.HELD_LOOK_TOLERANCE
+        val arrival = listOf(steady, steady / 2, 0f).firstNotNullOfOrNull { margin ->
+            ahead.withIndex().firstOrNull { (index, pos) ->
+                val ticks = index + 1
+                pos.y > jumpY && ModuleScaffold.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
+                    ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f) <= ticks
+                } == true
+            }
+        }
+        return arrival?.value ?: ahead.first()
+    }
 
     override val tolerance: Float
         get() = if (isFacingForward) FORWARD_TOLERANCE else 0f
@@ -119,9 +151,8 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             if (!isLanding && !ModuleScaffold.hasInstantAim && view != null &&
                 abs(angleDifference(view.yaw, player.yRot)) > 90f
             ) {
-                val back = event.directionalInput.invert()
-                val isShort = landsOnBlocks(DirectionalInput.NONE, jump = false) || !landsOnBlocks(back, jump = false)
-                event.directionalInput = if (isShort) DirectionalInput.NONE else back
+                val keys = listOf(DirectionalInput.NONE, event.directionalInput.invert(), event.directionalInput)
+                event.directionalInput = keys.firstOrNull { landsOnBlocks(it, jump = false) } ?: DirectionalInput.NONE
             }
             return@handler
         }
@@ -163,8 +194,8 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
     private fun landsOnBlocks(simulation: SimulatedPlayer, groundY: Double, letGoAt: Int): Boolean {
         val rowY = floor(groundY) - 1
-        val isInstant = ModuleScaffold.hasInstantAim
-        val lag = if (isInstant) 0.0 else 0.3
+        val gap = if (ModuleScaffold.hasInstantAim) 1 else 2
+        val slack = if (letGoAt == 0) 1 else 0
         val reached = ArrayDeque<BlockPos>()
         val placed = ArrayList<BlockPos>()
         var last = BlockPos.containing(simulation.position().x, rowY, simulation.position().z)
@@ -177,18 +208,32 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             }
             val pos = simulation.position()
             if (pos.y <= groundY) {
-                return isStanding(pos, rowY, placed)
+                val late = (due - tick).coerceIn(0, slack)
+                return isStanding(pos, rowY, placed.dropLast(late))
             }
-            val motion = simulation.deltaMovement
-            val cell = BlockPos.containing(pos.x - lag * sideOf(motion.x), rowY, pos.z - lag * sideOf(motion.z))
+            val cell = placeableCell(simulation, rowY)
             steps(last, cell).filterTo(reached) { it !in placed && it !in reached && world.getBlockState(it).isAir }
             last = cell
             if (reached.isNotEmpty() && tick >= due && ModuleScaffold.willClickAt(tick)) {
                 placed += reached.removeFirst()
-                due = tick + if (isInstant) 1 else 2
+                due = tick + gap
             }
         }
         return false
+    }
+
+    private fun placeableCell(simulation: SimulatedPlayer, rowY: Double): BlockPos {
+        val pos = simulation.position()
+        if (ModuleScaffold.hasInstantAim) {
+            return BlockPos.containing(pos.x, rowY, pos.z)
+        }
+
+        val steadyAim = 2 * tan(Math.toRadians(ModuleScaffold.HELD_LOOK_TOLERANCE.toDouble()))
+        val height = simulation.eyePosition.y - rowY - 1
+        val motion = simulation.deltaMovement
+        val lag = steadyAim * (height + 0.5) * (height + 1)
+        val behind = pos.subtract(Vec3(motion.x, 0.0, motion.z).normalize().scale(lag))
+        return BlockPos.containing(behind.x, rowY, behind.z)
     }
 
     private fun steps(last: BlockPos, cell: BlockPos) = when {
@@ -196,8 +241,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         cell.x != last.x && cell.z != last.z -> listOf(BlockPos(cell.x, cell.y, last.z), cell)
         else -> listOf(cell)
     }
-
-    private fun sideOf(speed: Double) = if (abs(speed) < 0.05) 0.0 else sign(speed)
 
     private fun isStanding(pos: Vec3, rowY: Double, placed: List<BlockPos>): Boolean {
         val half = player.bbWidth / 2 - 0.01

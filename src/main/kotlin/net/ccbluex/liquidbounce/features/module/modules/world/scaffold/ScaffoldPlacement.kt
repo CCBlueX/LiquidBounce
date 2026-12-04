@@ -146,7 +146,7 @@ internal object ScaffoldPlacement {
         return now ?: best
     }
 
-    private fun search(position: Vec3, needed: BlockPos, pose: Pose, line: Line?): BlockPlacementTarget? {
+    fun search(position: Vec3, needed: BlockPos, pose: Pose, line: Line?): BlockPlacementTarget? {
         val priorityComparator = if (line != null) {
             BlockPlacementTargetFindingOptions.leastBlockDistanceToLine(line)
         } else {
@@ -164,7 +164,10 @@ internal object ScaffoldPlacement {
                     ?: RotationManager.serverRotation,
             ),
         )
-        return findBestBlockPlacementTarget(needed, searchOptions)
+        val target = findBestBlockPlacementTarget(needed, searchOptions) ?: return null
+        val eyes = searchOptions.playerLocationOnPlacement.eyePos
+        val held = ScaffoldBridgingTelly.heldYaw?.let { target.rotationAtYaw(eyes, it) } ?: return target
+        return placementTargetClickedBy(held, eyes, stack, listOf(target.placedBlock)) ?: target
     }
 
     private fun recommendedLook(): Rotation? {
@@ -302,7 +305,7 @@ private fun heldLookPos(predictedPos: Vec3, line: Line?): Vec3 {
 
 private fun searchedOffsets() = when {
     ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
-    ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.placementPos != null -> BlockPosOffsets.DOWN.offsets
+    ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.isPlacingInAir -> BlockPosOffsets.DOWN.offsets
     else -> BlockPosOffsets.NORMAL.offsets
 }
 

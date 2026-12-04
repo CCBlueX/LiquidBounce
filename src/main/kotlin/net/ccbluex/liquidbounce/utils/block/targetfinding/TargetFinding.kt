@@ -442,6 +442,16 @@ data class BlockPlacementTarget(
             else -> true
         }
     }
+
+    fun rotationAtYaw(eyes: Vec3, yaw: Float): Rotation? {
+        val look = Vec3.directionFromRotation(0f, yaw)
+        val normal = direction.unitVec3
+        val distance = interactionPoint.subtract(eyes).dot(normal) / look.dot(normal)
+        if (!distance.isFinite() || distance <= 0) {
+            return null
+        }
+        return Rotation.lookingAt(eyes.add(look.scale(distance)).with(Direction.Axis.Y, interactionPoint.y), eyes)
+    }
 }
 
 data class PlacementPlan(
