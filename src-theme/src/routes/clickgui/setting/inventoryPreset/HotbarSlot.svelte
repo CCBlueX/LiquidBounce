@@ -27,20 +27,14 @@
     <div class="slot" class:active={expanded} on:click|preventDefault={() => expanded = !expanded}>
         <div class="preview-wrapper">
             <div class="preview" class:more={slot.length > 1}>
-                {#if slot.length === 0}
+                {#each slot.slice(0, 3) as item}
                     <div class="image">
-                        <img src="img/clickgui/icon-any.svg" alt="Any"/>
+                        <ItemImage {item}/>
                     </div>
-                {:else}
-                    {#each slot.slice(0, 3) as item}
-                        <div class="image">
-                            <ItemImage {item}/>
-                        </div>
-                    {/each}
+                {/each}
 
-                    {#if slot.length > 3}
-                        <div class="image counter">+{Math.min(9, slot.length - 3)}</div>
-                    {/if}
+                {#if slot.length > 3}
+                    <div class="image counter">+{Math.min(9, slot.length - 3)}</div>
                 {/if}
             </div>
         </div>
@@ -105,11 +99,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-
-    & > img {
-      width: 100%;
-      height: 100%;
-    }
   }
 
   .more > .image {

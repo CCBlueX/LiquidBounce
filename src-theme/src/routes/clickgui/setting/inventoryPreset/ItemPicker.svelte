@@ -2,11 +2,9 @@
     import type {PresetItem, PresetItemGroup} from "../../../../integration/types";
     import {convertToSpacedString, spaceSeperatedNames} from "../../../../theme/theme_config";
     import {createEventDispatcher, onMount} from "svelte";
-    import {REST_BASE} from "../../../../integration/host";
-    import {getRegistryItems, setTyping} from "../../../../integration/rest";
+    import {getRegistryItems, itemTextureUrl, setTyping} from "../../../../integration/rest";
     import VirtualList from "../list/VirtualList.svelte";
     import ItemImage from "./ItemImage.svelte";
-    import PresetTooltip from "./PresetTooltip.svelte";
     import {itemGroups} from "./itemGroups";
 
     export let excluded: string[];
@@ -87,7 +85,7 @@
 
     {#if searchQuery === ""}
         <div>
-            <span class="section-title">Item Groups <PresetTooltip text="These are common items that may be of different types but perform the same function. The sorting goes from best to worst."/></span>
+            <span class="section-title">Item Groups</span>
             <div class="groups">
                 <VirtualList items={groups} let:item={group}>
                     <div class="group" on:click={() => select(group.item)}>
@@ -104,7 +102,7 @@
             <VirtualList items={renderedItems} let:item>
                 <div class="result" on:click={() => select({type: "SINGLE", item: item.identifier})}>
                     <div class="icon">
-                        <img src="{REST_BASE}/api/v1/client/resource/itemTexture?id={item.identifier}" alt={item.identifier}/>
+                        <img src={itemTextureUrl(item.identifier)} alt={item.identifier}/>
                     </div>
 
                     <span class="name">{item.name}</span>

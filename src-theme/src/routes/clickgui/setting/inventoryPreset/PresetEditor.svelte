@@ -9,7 +9,6 @@
     import RemovableItem from "../common/RemovableItem.svelte";
     import Hotbar from "./Hotbar.svelte";
     import Limit from "./Limit.svelte";
-    import PresetTooltip from "./PresetTooltip.svelte";
 
     export let preset: InventoryPreset;
 
@@ -47,14 +46,14 @@
         </div>
 
         <div class="hotbar">
-            <div class="header muted">HOTBAR <PresetTooltip below text="Items that will be in the hotbar, each item has its own slot selected"/></div>
+            <div class="header muted">HOTBAR</div>
 
             <Hotbar bind:slots={preset.hotbar} on:change/>
         </div>
 
         <div class="limits">
             <div class="header">
-                <span class="muted">LIMITS <PresetTooltip below text="Limits on items, items that exceed this limit will be thrown away"/></span>
+                <span class="muted">LIMITS</span>
                 <span class="add-limit" class:disabled={preset.limits.length >= maxLimits} on:click={addLimit}>
                     CREATE A NEW LIMIT
                 </span>

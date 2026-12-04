@@ -2,15 +2,8 @@
     import type {PresetItem} from "../../../../integration/types";
     import {createEventDispatcher} from "svelte";
     import ItemList from "./ItemList.svelte";
-    import PresetTooltip from "./PresetTooltip.svelte";
 
     export let items: PresetItem[];
-
-    const preferences = [
-        {name: "Any", description: "You have no content preferences for this slot"},
-        {name: "Ignore", description: "InventoryCleaner cannot touch anything that is in this slot."},
-        {name: "Items", description: "All possible items that will be in this slot, the first item, the higher its importance, if there is no item in the slot, the lower one will be selected in importance"},
-    ];
 
     const dispatch = createEventDispatcher();
 
@@ -33,13 +26,8 @@
     </div>
 
     <div class="preferences">
-        {#each preferences as {name, description}}
-            <button class:active={name === preference} on:click={() => setPreference(name)}>
-                {name}
-                <span>
-                    <PresetTooltip below text={description}/>
-                </span>
-            </button>
+        {#each ["Any", "Ignore", "Items"] as name}
+            <button class:active={name === preference} on:click={() => setPreference(name)}>{name}</button>
         {/each}
     </div>
 
@@ -85,15 +73,6 @@
       &.active {
         background-color: color-mix(in srgb, var(--accent-color) 20%, transparent);
         color: var(--accent-color);
-      }
-
-      & > span {
-        opacity: 0.3;
-        transition: opacity 0.3s ease;
-      }
-
-      & > span:hover {
-        opacity: 1;
       }
     }
   }
