@@ -176,19 +176,6 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
         terrain.feetAt(block, requireSupport = false)?.let { positions += it }
     }
 
-    private fun orderHops(positions: List<AgentVec3>, start: AgentVec3): List<AgentVec3> {
-        var cursor = start
-        val remaining = positions.toMutableList()
-        val ordered = ArrayList<AgentVec3>(positions.size)
-        while (remaining.isNotEmpty()) {
-            val next = remaining.minByOrNull { it.distanceToSqr(cursor) } ?: break
-            ordered += next
-            remaining.remove(next)
-            cursor = next
-        }
-        return ordered
-    }
-
     internal class Spray(parent: EventListener) : ToggleableValueGroup(parent, "Spray", false) {
 
         val maxProbes by int("MaxProbes", 8, 2..10, "probes")
@@ -246,4 +233,17 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             private val PROBE_SPOT_OUTLINE = Color4b(93, 202, 165, 200)
         }
     }
+}
+
+private fun orderHops(positions: List<AgentVec3>, start: AgentVec3): List<AgentVec3> {
+    var cursor = start
+    val remaining = positions.toMutableList()
+    val ordered = ArrayList<AgentVec3>(positions.size)
+    while (remaining.isNotEmpty()) {
+        val next = remaining.minByOrNull { it.distanceToSqr(cursor) } ?: break
+        ordered += next
+        remaining.remove(next)
+        cursor = next
+    }
+    return ordered
 }
