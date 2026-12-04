@@ -36,19 +36,11 @@ import org.apache.commons.codec.digest.DigestUtils.sha256Hex
 import java.io.File
 import kotlin.io.path.writeBytes
 
-/**
- * Newer translations of this version, mirrored from this repository by CCBlueX/Translations, so fixes and
- * new languages reach a release without an update.
- *
- * [load] only reads the disk cache, so it is safe on the render thread; [download] fills it.
- */
 internal object PublishedLanguages : LanguageManager.TranslationSource, EventListener {
 
     private const val HOST = "https://i18n.liquidbounce.net/liquidbounce"
     private const val NEXT = "next"
 
-    // Minecraft reloads its resources when its language changes. Listening here keeps
-    // LanguageManager out of the add-on ABI.
     @Suppress("unused")
     private val resourceReloadHandler = handler<ResourceReloadEvent> {
         withScope { LanguageManager.loadDefault() }
@@ -58,9 +50,6 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
 
     private class Index(val languages: List<PublishedLanguage>)
 
-    /**
-     * The folder this client reads: its version's, or [NEXT] while that has not been released.
-     */
     private class Channel(val name: String, val languages: List<PublishedLanguage>)
 
     @Volatile
@@ -105,10 +94,6 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
             ?.readJson<HashMap<String, String>>()
     }
 
-    /**
-     * Brings the cached file of [code] in line with the index, fetching the index first once per session.
-     * Returns whether anything [load] reads has changed. Callers must not run it concurrently.
-     */
     suspend fun download(code: String): Boolean = withContext(Dispatchers.IO) {
         val isIndexChanged = !isFetched && runCatching { fetchIndex() }
             .onFailure { logger.warn("Failed to fetch the translation index, using the cache", it) }
@@ -141,9 +126,6 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
         return isChanged
     }
 
-    /**
-     * Null when the host has no such file, which is how a version without its own folder shows.
-     */
     private suspend fun fetch(channel: String, file: String): ByteArray? = try {
         HttpClient.request("$HOST/$channel/$file", HttpMethod.GET).use { it.body.bytes() }
     } catch (e: HttpException) {
@@ -158,7 +140,4 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
 
 }
 
-/**
- * The index names the files, so a name must not reach outside the cache folder.
- */
 internal fun isPlainFileName(name: String) = name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))
