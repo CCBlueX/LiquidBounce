@@ -20,10 +20,13 @@
 
 package net.ccbluex.liquidbounce.gametest
 
+import com.google.gson.Gson
+import com.google.gson.JsonArray
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
@@ -78,7 +81,10 @@ fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Val
         ?: error("${group.name} has no option $name")
 }
 
-fun ValueGroup.set(path: String, value: String) = option(path).setByString(value)
+fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
+    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
+    else -> option.setByString(value)
+}
 
 fun <T> TestServerContext.query(block: (MinecraftServer) -> T): T =
     computeOnServer<T, RuntimeException> { block(it) }

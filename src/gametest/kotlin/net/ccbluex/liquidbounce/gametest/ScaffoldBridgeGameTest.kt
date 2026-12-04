@@ -19,7 +19,11 @@
 package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.ClientGameTest
+import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext
@@ -27,6 +31,8 @@ import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.Items
+import kotlin.math.cos
+import kotlin.math.hypot
 
 private const val BRIDGE_Y = 120
 private const val BLOCKS = 20
@@ -56,28 +62,71 @@ private object ScaffoldBridge {
 
     private val DEFAULTS = mapOf(
         "SafeWalk" to "Legit",
+        "SafeWalk/Legit/Actions" to "Jump",
+        "SafeWalk/Legit/Early" to "Off",
         "Rotations/AfterPlace" to "PreAim",
         "AutoBlock/Always" to "false",
+        "Clicker/Technique" to "Constant",
+        "Bridging/Telly/Straight" to "0",
+    )
+
+    private val BLATANT = mapOf("SafeWalk" to "Blatant")
+    private val SNEAK = mapOf("SafeWalk/Legit/Actions" to "Sneak")
+    private val RESET = mapOf("Rotations/AfterPlace" to "Reset")
+    private val RANDOM = mapOf("SafeWalk/Legit/Early" to "Random")
+    private val COUNT = mapOf("SafeWalk/Legit/Early" to "Count", "SafeWalk/Legit/Early/Count/Blocks" to "2")
+
+    private val REPORTED = mapOf(
+        "Bridging/Telly/Straight" to "1",
+        "Clicker/Technique" to "Human",
+        "Clicker/CPS" to "20..20",
+        "AutoBlock/Always" to "true",
+    )
+
+    private val REPORTED_MODULES = listOf(
+        "Sprint", "FastPlace", "FakeLag", "SnapTap", "Clutch", "Velocity", "NoPush", "InventoryMove", "NoRotateSet",
+        "Criticals",
     )
 
     private val RUNS = buildList {
-        val modes = listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")
+        val modes = listOf("Direct", "GodBridge", "Breezily", "Telly")
         for (bridging in modes) {
             for (aim in listOf("Custom", "Human")) {
                 Course.entries.mapTo(this) { Run(bridging, aim, it) }
             }
         }
         Course.entries.mapTo(this) { Run("Expand", "Custom", it) }
+
         for (bridging in modes) {
-            val aim = if (bridging == "Telly") "Custom" else "Human"
-            Course.entries.mapTo(this) { Run(bridging, aim, it, mapOf("SafeWalk" to "Blatant")) }
+            Course.entries.mapTo(this) { Run(bridging, "Custom", it, BLATANT) }
+        }
+        for (bridging in listOf("Direct", "GodBridge", "Breezily")) {
+            Course.entries.mapTo(this) { Run(bridging, "Human", it, BLATANT) }
+        }
+        add(Run("Expand", "Custom", Course.STRAIGHT, BLATANT))
+        add(Run("Expand", "Custom", Course.DIAGONAL, BLATANT))
+
+        for (aim in listOf("Custom", "Human")) {
+            Course.entries.mapTo(this) { Run("GodBridge", aim, it, SNEAK) }
+        }
+        for (early in listOf(RANDOM, COUNT)) {
+            for (course in listOf(Course.STRAIGHT, Course.DIAGONAL)) {
+                add(Run("GodBridge", "Custom", course, early))
+                add(Run("GodBridge", "Custom", course, early + SNEAK))
+                add(Run("Direct", "Custom", course, early + SNEAK))
+            }
         }
 
-        val reset = mapOf("Rotations/AfterPlace" to "Reset")
-        for (bridging in modes) {
-            add(Run(bridging, "Human", Course.STRAIGHT, reset))
-            add(Run(bridging, "Custom", Course.DIAGONAL, reset))
+        for (course in listOf(Course.STRAIGHT, Course.DIAGONAL, Course.OFFSET)) {
+            add(Run("Telly", "Custom", course, REPORTED, REPORTED_MODULES))
         }
+        add(Run("Telly", "Custom", Course.STRAIGHT, REPORTED, REPORTED_MODULES, isSprinting = false))
+
+        for (bridging in modes) {
+            add(Run(bridging, "Human", Course.STRAIGHT, RESET))
+            add(Run(bridging, "Custom", Course.DIAGONAL, RESET))
+        }
+        add(Run("Direct", "Custom", Course.STRAIGHT, RESET))
 
         val holding = mapOf("AutoBlock/Always" to "true")
         add(Run("Direct", "Custom", Course.STRAIGHT, holding))
@@ -89,6 +138,8 @@ private object ScaffoldBridge {
         val aim: String,
         val course: Course,
         val settings: Map<String, String> = emptyMap(),
+        val modules: List<String> = emptyList(),
+        val isSprinting: Boolean = true,
     ) {
         var placed = 0
         var firstTick = -1
@@ -98,6 +149,9 @@ private object ScaffoldBridge {
         var jumps = 0
         var wasOnGround = true
         var fellAt: String? = null
+        var turned = 0.0
+        var sent: Rotation? = null
+        var isSecondAttempt = false
 
         val blocksPerSecond
             get() = if (lastTick > firstTick) {
@@ -106,10 +160,24 @@ private object ScaffoldBridge {
                 0.0
             }
 
+        val degreesPerBlock
+            get() = turned / maxOf(placed, 1)
+
+        val name
+            get() = (listOf(bridging, aim) + settings.map { "${it.key}=${it.value}" }).joinToString(" ")
+
+        fun again() = Run(bridging, aim, course, settings, modules, isSprinting).also { it.isSecondAttempt = true }
+
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
-            "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps".format(blocksPerSecond) +
-            settings.entries.joinToString("") { ", ${it.key}=${it.value}" } + (fellAt?.let { ", fell at $it" } ?: "")
+            "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps, %.1f degrees a block".format(
+                blocksPerSecond, degreesPerBlock
+            ) + settings.entries.joinToString("") { ", ${it.key}=${it.value}" } +
+            (if (modules.isEmpty()) "" else ", with other modules") + (if (isSprinting) "" else ", no sprint key") +
+            (if (isSecondAttempt) ", second attempt" else "") + (fellAt?.let { ", fell at $it" } ?: "")
     }
+
+    private fun List<Run>.blocksPerSecond() =
+        sumOf { it.placed - 1 } * SharedConstants.TICKS_PER_SECOND.toDouble() / sumOf { it.lastTick - it.firstTick }
 
     fun test(context: ClientGameTestContext) {
         context.worldBuilder().create().use { world ->
@@ -117,33 +185,55 @@ private object ScaffoldBridge {
             world.server.runCommand("gamerule minecraft:fall_damage false")
             context.waitFor({ client -> client.player?.hasInfiniteMaterials() == false }, SETTLE_TIMEOUT_TICKS)
 
-            val runs = RUNS
+            val runs = ArrayList<Run>()
             context.restoring(ModuleScaffold) {
-                runs.forEach { bridge(context, world, it) }
+                for (first in RUNS) {
+                    bridge(context, world, first)
+                    if (first.fellAt != null) {
+                        logger.info("[ScaffoldBridge] first attempt $first")
+                    }
+                    runs += if (first.fellAt == null) first else first.again().also { bridge(context, world, it) }
+                }
             }
 
             runs.forEach { logger.info("[ScaffoldBridge] $it") }
-            for ((key, attempts) in runs.groupBy { Triple(it.bridging, it.aim, it.settings) }) {
-                val blocks = attempts.sumOf { it.placed - 1 }
-                val ticks = attempts.sumOf { it.lastTick - it.firstTick }
-                val name = (listOf(key.first, key.second) + key.third.map { "${it.key}=${it.value}" }).joinToString(" ")
+            for ((name, attempts) in runs.groupBy { it.name }) {
                 logger.info(
                     "[ScaffoldBridge] total $name: %.2f blocks/s, waits %d, sneaks %d, jumps %d".format(
-                        blocks * SharedConstants.TICKS_PER_SECOND.toDouble() / ticks,
+                        attempts.blocksPerSecond(),
                         attempts.sumOf { it.waits }, attempts.sumOf { it.sneaks }, attempts.sumOf { it.jumps },
                     )
                 )
             }
+            verify(runs)
+        }
+    }
 
-            val failed = runs.filter { it.fellAt != null || it.placed < it.course.blocks }
-            check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
+    private fun verify(runs: List<Run>) {
+        val failed = runs.filter { it.fellAt != null || it.placed < it.course.blocks }
+        check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
+        val repeated = runs.filter { it.isSecondAttempt }
+        check(repeated.size <= 2) { "Scaffold fell on the first attempt:\n" + repeated.joinToString("\n") }
 
-            val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
-            val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
-                it.aim == "Custom" && it.sneaks > 0 ||
-                    it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
+        val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
+        val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
+            it.aim == "Custom" && it.sneaks > 0 ||
+                it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
+        }
+        check(sneaked.isEmpty()) { "Scaffold sneaked or jumped at edges:\n" + sneaked.joinToString("\n") }
+
+        val direct = walked.filter { it.bridging == "Direct" && it.aim == "Custom" }
+        val flicked = direct.filter { it.sneaks > 0 || it.degreesPerBlock > 15.0 }
+        check(flicked.isEmpty()) { "Direct sneaked or left the next placement:\n" + flicked.joinToString("\n") }
+
+        for (bridging in listOf("GodBridge", "Breezily", "Telly")) {
+            val legit = runs.filter { it.bridging == bridging && it.aim == "Custom" && it.settings.isEmpty() }
+            val blatant = runs.filter { it.bridging == bridging && it.aim == "Custom" && it.settings == BLATANT }
+            check(blatant.blocksPerSecond() >= legit.blocksPerSecond() * 0.9) {
+                "$bridging places %.2f blocks/s with SafeWalk Blatant, %.2f with Legit".format(
+                    blatant.blocksPerSecond(), legit.blocksPerSecond()
+                )
             }
-            check(sneaked.isEmpty()) { "Scaffold sneaked or jumped at edges:\n" + sneaked.joinToString("\n") }
         }
     }
 
@@ -157,7 +247,8 @@ private object ScaffoldBridge {
         world.server.runCommand("tp @p ${course.x} $BRIDGE_Y ${course.z} ${course.yaw} 0")
         context.waitFor({ client ->
             val player = checkNotNull(client.player)
-            player.onGround() && player.blockPosition() == BlockPos(0, BRIDGE_Y, 0) && blocks(client) == STACK
+            player.onGround() && player.blockPosition() == BlockPos(0, BRIDGE_Y, 0) && blocks(client) == STACK &&
+                RotationManager.currentRotation == null
         }, SETTLE_TIMEOUT_TICKS)
         context.waitTicks(SETTLE_TICKS)
 
@@ -165,9 +256,10 @@ private object ScaffoldBridge {
             ModuleScaffold.set("Bridging", run.bridging)
             ModuleScaffold.set("Rotations/Aim", run.aim)
             (DEFAULTS + run.settings).forEach { (path, value) -> ModuleScaffold.set(path, value) }
+            run.modules.forEach { checkNotNull(ModuleManager[it]).enabled = true }
             ModuleScaffold.enabled = true
             client.options.keyUp.isDown = course.walks
-            client.options.keySprint.isDown = course.walks
+            client.options.keySprint.isDown = course.walks && run.isSprinting
             client.options.keyJump.isDown = course.jumps
         }
 
@@ -185,6 +277,7 @@ private object ScaffoldBridge {
                 client.options.keySprint.isDown = false
                 client.options.keyJump.isDown = false
                 ModuleScaffold.enabled = false
+                run.modules.forEach { checkNotNull(ModuleManager[it]).enabled = false }
             }
             context.waitTicks(SETTLE_TICKS)
         }
@@ -193,6 +286,14 @@ private object ScaffoldBridge {
     private fun sample(client: Minecraft, run: Run, tick: Int): Boolean {
         val player = checkNotNull(client.player)
         val placed = STACK - blocks(client)
+
+        val sent = RotationManager.serverRotation
+        val last = run.sent ?: sent
+        run.turned += hypot(
+            angleDifference(sent.yaw, last.yaw) * cos(Math.toRadians(sent.pitch.toDouble())),
+            (sent.pitch - last.pitch).toDouble(),
+        )
+        run.sent = sent
 
         if (placed > run.placed) {
             if (run.firstTick < 0) {

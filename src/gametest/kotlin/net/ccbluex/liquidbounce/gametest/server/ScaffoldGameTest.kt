@@ -41,31 +41,33 @@ import kotlin.math.hypot
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
     val runs = buildList {
-        for (bridging in listOf("Direct", "Ninja", "GodBridge", "Breezily")) {
-            COURSES.forEach { course -> add(Triple(bridging, "Human", course)) }
+        for (bridging in listOf("Direct", "GodBridge", "Breezily")) {
+            COURSES.forEach { course -> add(Row(bridging, "Human", course)) }
         }
+        COURSES.forEach { course -> add(Row("GodBridge", "Human", course, action = "Sneak")) }
         if (anticheats.none { it == Anticheat.INTAVE }) {
-            COURSES.take(2).forEach { course -> add(Triple("Telly", "Human", course)) }
+            COURSES.take(2).forEach { course -> add(Row("Telly", "Human", course)) }
         }
-        add(Triple("Direct", "Human", JUMPING))
-        add(Triple("GodBridge", "Human", JUMPING))
+        add(Row("Direct", "Human", JUMPING))
+        add(Row("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            for (bridging in listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")) {
-                CUSTOM_COURSES.forEach { course -> add(Triple(bridging, "Custom", course)) }
+            for (bridging in listOf("Direct", "GodBridge", "Breezily", "Telly")) {
+                CUSTOM_COURSES.forEach { course -> add(Row(bridging, "Custom", course)) }
             }
-            add(Triple("Direct", "Custom", JUMPING))
+            CUSTOM_COURSES.forEach { course -> add(Row("GodBridge", "Custom", course, action = "Sneak")) }
+            add(Row("Direct", "Custom", JUMPING))
         }
     }
 
     val failed = mutableListOf<String>()
     val built = HashMap<Course, Int>()
     try {
-        for ((bridging, aim, course) in runs) {
-            val walk = built[course] ?: 0
-            val run = bridge(bridging, aim, course, walk)
-            built[course] = walk + run.placed
+        for (row in runs) {
+            val walk = built[row.course] ?: 0
+            val run = bridge(row, walk)
+            built[row.course] = walk + run.placed
             logger.info("[Scaffold] $run")
-            if (run.fell || run.placed < course.blocks) {
+            if (run.fell || run.placed < row.course.blocks) {
                 failed += run.toString()
             }
         }
@@ -108,7 +110,10 @@ private val CUSTOM_COURSES = listOf(
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
 )
 
-private class Run(val bridging: String, val aim: String, val course: Course, private val stack: Int) {
+private class Row(val bridging: String, val aim: String, val course: Course, val action: String = "Jump")
+
+private class Run(private val row: Row, private val stack: Int) {
+    private val course = row.course
     var placed = 0
     var fell = false
     var turned = 0.0
@@ -144,9 +149,9 @@ private class Run(val bridging: String, val aim: String, val course: Course, pri
         return fell || placed >= course.blocks
     }
 
-    override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(9)} " +
+    override fun toString() = "${row.bridging.padEnd(9)} ${row.aim.padEnd(8)} ${course.name.padEnd(9)} " +
         "placed %2d/%2d, %.1f degrees a block".format(placed, course.blocks, turned / maxOf(placed, 1)) +
-        if (fell) ", fell" else ""
+        (if (row.action == "Jump") "" else ", ${row.action}") + if (fell) ", fell" else ""
 }
 
 private fun GameTestScope.toStart(course: Course) {
@@ -154,17 +159,19 @@ private fun GameTestScope.toStart(course: Course) {
     travel(course.start, yaw = course.yaw)
 }
 
-private fun GameTestScope.bridge(bridging: String, aim: String, course: Course, walk: Int): Run {
+private fun GameTestScope.bridge(row: Row, walk: Int): Run {
+    val course = row.course
     give("minecraft:oak_planks", 64)
     awaitClient("the blocks") { checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS) >= 64 }
     toStart(course)
     ticks(10)
     val run = client {
-        ModuleScaffold.set("Bridging", bridging)
-        ModuleScaffold.set("Rotations/Aim", aim)
+        ModuleScaffold.set("Bridging", row.bridging)
+        ModuleScaffold.set("Rotations/Aim", row.aim)
+        ModuleScaffold.set("SafeWalk/Legit/Actions", row.action)
         ModuleScaffold.enabled = true
         course.keys(it.options).forEach { key -> key.isDown = true }
-        Run(bridging, aim, course, checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS))
+        Run(row, checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS))
     }
 
     try {
