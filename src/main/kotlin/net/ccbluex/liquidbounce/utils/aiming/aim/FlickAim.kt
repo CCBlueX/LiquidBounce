@@ -29,7 +29,7 @@ import java.util.Random
 import kotlin.math.abs
 import kotlin.math.max
 
-class SnapAim(parent: ModeValueGroup<*>) : Aim("Snap", parent) {
+class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
 
     private val speed by float("Speed", 1f, 0.3f..3f, "x")
 

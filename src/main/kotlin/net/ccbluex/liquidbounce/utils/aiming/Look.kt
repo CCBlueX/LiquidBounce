@@ -112,6 +112,14 @@ class Looks : CoroutineContext.Element {
         }
     }
 
+    fun offer(going: Rotation, request: RotationTarget): Boolean {
+        var isMet = false
+        for (i in 0 until waiting.size) {
+            isMet = waiting[i].offer(going, request) || isMet
+        }
+        return isMet
+    }
+
     /**
      * Resumes the looks that were met or failed. Their code runs right here and may start new looks.
      */
@@ -156,11 +164,18 @@ internal class Look<T : Any>(
 
     fun offer(going: Rotation, requests: List<RotationTarget>) {
         val request = request ?: return
-        if (outcome != null || requests.none { it === request }) {
-            return
+        if (requests.any { it === request }) {
+            offer(going, request)
+        }
+    }
+
+    fun offer(going: Rotation, request: RotationTarget): Boolean {
+        if (outcome != null || this.request !== request) {
+            return false
         }
 
-        outcome = runCatching { request.hit(going) ?: return }
+        outcome = runCatching { request.hit(going) ?: return false }
+        return true
     }
 
     /**

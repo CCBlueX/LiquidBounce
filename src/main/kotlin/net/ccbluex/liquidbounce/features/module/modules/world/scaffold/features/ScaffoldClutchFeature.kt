@@ -56,7 +56,7 @@ internal object ScaffoldClutchFeature {
      * on the tick of the click sends the rotation along with it instead.
      */
     private val aimsAhead
-        get() = !ScaffoldRotationValueGroup.isOnTick
+        get() = !ScaffoldRotationValueGroup.isPacket
 
     fun findPlacementTarget(bestStack: ItemStack): BlockPlacementTarget? {
         val fall = ModuleClutch.fall ?: return null

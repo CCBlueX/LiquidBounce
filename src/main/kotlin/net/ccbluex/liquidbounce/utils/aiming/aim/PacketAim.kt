@@ -21,7 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 
-class OnTickAim(parent: ModeValueGroup<*>) : Aim("OnTick", parent) {
+class PacketAim(parent: ModeValueGroup<*>) : Aim("Packet", parent) {
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean) = view.rotationDeltaTo(goal.rotation)
 

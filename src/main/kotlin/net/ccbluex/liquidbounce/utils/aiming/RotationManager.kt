@@ -44,6 +44,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
@@ -54,6 +55,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.liquidbounce.utils.client.network
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.lastRotation
@@ -96,6 +98,8 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     /** The targets of this tick, most important first. */
     private val requests = ArrayList<RotationTarget>()
+    private val packets = ArrayList<RotationTarget>()
+    private val packetWatchers = ArrayList<((Rotation) -> Unit)?>()
     private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
     private var tickCount = 0L
     private val watchers = Reference2ObjectOpenHashMap<RotationTarget, (Rotation) -> Unit>()
@@ -172,6 +176,8 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private fun reset() {
         rotationTargetHandler.clear()
         requests.clear()
+        packets.clear()
+        packetWatchers.clear()
         asks.clear()
         tickCount = 0L
         watchers.clear()
@@ -255,6 +261,11 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
         val pause = tickCount - asks.put(provider, tickCount)
         if (!isTurning(plan)) {
+            return
+        }
+
+        if (plan.aim is PacketAim) {
+            packets.add(plan)
             return
         }
 
@@ -560,12 +571,51 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private val lookHandler = handler<GameTickEvent>(priority = (FIRST_PRIORITY - 1).toShort()) {
         looks.settle()
         requests.mapNotNullTo(due) { watchers.remove(it) }
+        packets.mapTo(packetWatchers) { watchers.remove(it) }
         watchers.clear()
         try {
             going?.let { going -> due.forEach { it(going) } }
+            for (i in 0 until packetWatchers.size) {
+                send(packets[i], packetWatchers[i])
+            }
         } finally {
             due.clear()
+            packets.clear()
+            packetWatchers.clear()
         }
+    }
+
+    private fun send(packet: RotationTarget, onGoing: ((Rotation) -> Unit)?) {
+        if (!isRotatingAllowed(packet)) {
+            return
+        }
+
+        val goal = packet.rotation(currentRotation ?: player.rotation).normalize()
+        if (!looks.offer(goal, packet) && onGoing == null) {
+            return
+        }
+
+        val before = serverRotation
+        val isSent = sendRotation(goal)
+        try {
+            looks.settle()
+            onGoing?.invoke(goal)
+        } finally {
+            if (isSent) {
+                sendRotation(Rotation(goal.yaw + angleDifference(before.yaw, goal.yaw), before.pitch))
+            }
+        }
+    }
+
+    private fun sendRotation(rotation: Rotation): Boolean {
+        if (serverboundRotation(rotation.yaw, rotation.pitch) == serverRotation) {
+            return false
+        }
+
+        network.send(
+            ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(), player.horizontalCollision)
+        )
+        return true
     }
 
     /**

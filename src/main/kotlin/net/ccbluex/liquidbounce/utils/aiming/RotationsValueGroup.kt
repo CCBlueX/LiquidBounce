@@ -25,10 +25,10 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.FlickAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
-import net.ccbluex.liquidbounce.utils.aiming.aim.OnTickAim
-import net.ccbluex.liquidbounce.utils.aiming.aim.SnapAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
@@ -50,7 +50,7 @@ open class RotationsValueGroup(
     private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
         val human = HumanAim(it)
         if (isTimed) {
-            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human), SnapAim(it), OnTickAim(it))
+            arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human), FlickAim(it), PacketAim(it))
         } else {
             arrayOf(ConstantAim(it, hasPoint), human, HumanAiAim(it, human))
         }
@@ -59,8 +59,8 @@ open class RotationsValueGroup(
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
     private val point = if (hasPoint) PointTracker(owner, this, aim) else null
 
-    val isOnTick
-        get() = aim.activeMode is OnTickAim
+    val isPacket
+        get() = aim.activeMode is PacketAim
 
     fun findPoint(eyes: Vec3, entity: Entity, ticks: Int = 0) =
         checkNotNull(point) { "These rotations aim at no entity" }.findPoint(eyes, entity, ticks)

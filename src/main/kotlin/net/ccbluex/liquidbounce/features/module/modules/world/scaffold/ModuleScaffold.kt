@@ -673,7 +673,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (blockCount <= 0 || target == null || cooldown > 1) {
             return true
         }
-        if (ScaffoldRotationValueGroup.isOnTick) {
+        if (ScaffoldRotationValueGroup.isPacket) {
             // These place with the aim itself, on the tick it clicks
             return aimAt(target)?.let { hitFor(target, it) } == null
         }

@@ -34,22 +34,18 @@ class TimedAimTest {
     }
 
     @Test
-    fun `on tick turns on the tick of the action only, and all the way`() {
-        val aim = aim(::OnTickAim)
+    fun `packet goes out on the tick of the action only, at once`() {
+        val aim = aim(::PacketAim)
         val goal = AimGoal(Rotation(120f, 30f), 0f, 0f, false, AimGoal.Kind.ENTITY)
 
         assertTrue(aim.shouldTurn({ it == 0 }, 0))
         assertFalse(aim.shouldTurn({ it == 1 }, 0))
         assertEquals(0, aim.ticksToReach(Rotation.ZERO, goal))
-
-        val step = aim.turn(Rotation.ZERO, goal, true)
-        assertEquals(120f, step.deltaYaw)
-        assertEquals(30f, step.deltaPitch)
     }
 
     @Test
-    fun `snap starts when the action is due by the time the view is there`() {
-        val aim = aim(::SnapAim)
+    fun `flick starts when the action is due by the time the view is there`() {
+        val aim = aim(::FlickAim)
 
         assertTrue(aim.shouldTurn({ it == 4 }, 4))
         assertFalse(aim.shouldTurn({ it == 4 }, 2))
