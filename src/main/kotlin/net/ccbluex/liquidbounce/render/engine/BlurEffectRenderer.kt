@@ -151,35 +151,35 @@ object BlurEffectRenderer : MinecraftShortcuts, EventListener {
         return ceil(sigma * 3.0).toInt()
     }
 
-    /**
-     * Precomputes normalized Gaussian kernel weights packed as vec4[23] into the kernel UBO.
-     * Weights are already normalized so the shader just sums weighted samples — no exp(), no division.
-     */
-    private fun Std140Builder.writeKernel(sigma: Float, kernelRadius: Int) {
-        val count = kernelRadius * 2 + 1
-        val raw = FloatArray(count)
-        var total = 0.0f
-        for (i in -kernelRadius..kernelRadius) {
-            val w = exp(-0.5f * i * i / (sigma * sigma))
-            raw[i + kernelRadius] = w
-            total += w
-        }
-        // Normalize
-        for (i in raw.indices) {
-            raw[i] /= total
-        }
+}
 
-        // Pack into vec4[23] = 92 slots, we have up to 91 weights
-        for (vecIdx in 0 until 23) {
-            val base = vecIdx * 4
-            putVec4(
-                raw.getOrElse(base) { 0.0f },
-                raw.getOrElse(base + 1) { 0.0f },
-                raw.getOrElse(base + 2) { 0.0f },
-                raw.getOrElse(base + 3) { 0.0f },
-            )
-        }
-        putInt(kernelRadius)
+/**
+ * Precomputes normalized Gaussian kernel weights packed as vec4[23] into the kernel UBO.
+ * Weights are already normalized so the shader just sums weighted samples — no exp(), no division.
+ */
+internal fun Std140Builder.writeKernel(sigma: Float, kernelRadius: Int) {
+    val count = kernelRadius * 2 + 1
+    val raw = FloatArray(count)
+    var total = 0.0f
+    for (i in -kernelRadius..kernelRadius) {
+        val w = exp(-0.5f * i * i / (sigma * sigma))
+        raw[i + kernelRadius] = w
+        total += w
+    }
+    // Normalize
+    for (i in raw.indices) {
+        raw[i] /= total
     }
 
+    // Pack into vec4[23] = 92 slots, we have up to 91 weights
+    for (vecIdx in 0 until 23) {
+        val base = vecIdx * 4
+        putVec4(
+            raw.getOrElse(base) { 0.0f },
+            raw.getOrElse(base + 1) { 0.0f },
+            raw.getOrElse(base + 2) { 0.0f },
+            raw.getOrElse(base + 3) { 0.0f },
+        )
+    }
+    putInt(kernelRadius)
 }

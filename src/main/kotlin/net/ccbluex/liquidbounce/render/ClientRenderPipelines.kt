@@ -600,6 +600,21 @@ object ClientRenderPipelines {
         withDepthStencilState(optional())
     }
 
+    @JvmField
+    val DistanceBlur = newPipeline("distance_blur") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.DistanceBlur)
+        withBindGroupLayout {
+            withSampler("texture0")
+            withSampler("sceneDepth")
+            withUniformBuffer(ClientUniformDefine.GUI_BLUR_KERNEL)
+            withUniformBuffer(ClientUniformDefine.DISTANCE_BLUR)
+        }
+        withCull(false)
+        withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        withDepthStencilState(optional())
+    }
+
     /**
      * @see RenderPipelines.ENTITY_OUTLINE_BLIT
      */
