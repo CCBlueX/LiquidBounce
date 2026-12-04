@@ -94,7 +94,10 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
         return hand.reactionFor(goal.kind).first + ticks - 1
     }
 
-    override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean) =
-        point.atViewHeight(eyes).takeUnless { isExempt(it.pos) } ?: point
+    override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
+        val center = point.box.center
+        return PointInsideBox(Vec3(center.x, point.y(), center.z), point.box).atViewHeight(eyes)
+            .takeUnless { isExempt(it.pos) } ?: point
+    }
 
 }

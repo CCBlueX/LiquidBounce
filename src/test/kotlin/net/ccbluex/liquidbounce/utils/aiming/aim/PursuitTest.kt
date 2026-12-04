@@ -33,6 +33,7 @@ class PursuitTest {
         seed: Long,
         ticks: Int,
         precision: Float = 0.4f,
+        isOn: (goal: Float, yaw: Float) -> Boolean = { goal, yaw -> abs(goal - yaw) < width / 2 },
         goal: (Int) -> Float,
     ): List<Pair<RotationDelta, Boolean>> {
         val pursuit = Pursuit(Random(seed)).apply {
@@ -43,10 +44,10 @@ class PursuitTest {
         var pitch = 0f
         return List(ticks) { tick ->
             val goalYaw = goal(tick)
-            val delta = pursuit.step(yaw, pitch, goalYaw, 0f, width, 30f, abs(goalYaw - yaw) < width / 2, 0.15f)
+            val delta = pursuit.step(yaw, pitch, goalYaw, 0f, width, 30f, isOn(goalYaw, yaw), 0.15f)
             yaw += delta.deltaYaw
             pitch += delta.deltaPitch
-            delta to (abs(goalYaw - yaw) < width / 2)
+            delta to isOn(goalYaw, yaw)
         }
     }
 
@@ -64,7 +65,7 @@ class PursuitTest {
     fun `a strafing target stays in the view without a flick`() {
         repeat(10) { seed ->
             for ((precision, share) in listOf(0.4f to 0.5f, 1f to 0.75f)) {
-                val fight = run(seed.toLong(), 400, precision, ::strafing).drop(20)
+                val fight = run(seed.toLong(), 400, precision, goal = ::strafing).drop(20)
                 val onTarget = fight.count { (_, isOnTarget) -> isOnTarget } / fight.size.toFloat()
                 val largest = fight.maxOf { (delta, _) -> abs(delta.deltaYaw) }
                 assertTrue(onTarget > share, "seed $seed, precision $precision: on the target ${onTarget * 100} %")
@@ -80,6 +81,15 @@ class PursuitTest {
             assertTrue(turns.takeLast(20).all { (delta, isOnTarget) ->
                 isOnTarget && delta.deltaYaw == 0f && delta.deltaPitch == 0f
             }, "seed $seed")
+        }
+    }
+
+    @Test
+    fun `a goal at the edge of the target is turned onto, not rested beside`() {
+        val isOn = { goal: Float, yaw: Float -> yaw - goal in -width * 0.1f..width * 0.9f }
+        repeat(10) { seed ->
+            val still = run(seed.toLong(), 60, isOn = isOn) { 60f }
+            assertTrue(still.takeLast(20).all { (_, isOnTarget) -> isOnTarget }, "seed $seed rests beside the target")
         }
     }
 

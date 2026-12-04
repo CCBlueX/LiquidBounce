@@ -109,18 +109,19 @@ class Pursuit(private val random: RandomGenerator) {
         val toleranceYaw = max(width * hold, step / 2)
         val tolerancePitch = max(height * 0.1f, step / 2)
         val isMoving = hypot(goalSpeedYaw, goalSpeedPitch) >= MOVING
-        val isHeld = abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch &&
-            (isReached || hold > 0.5f && isMoving)
+        val isHeld = isReached && abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch
         if (isHeld && !isMoving) {
             rest()
             return RotationDelta(0f, 0f)
         }
 
         val correction = if (isHeld) 0f else pull
-        val landing = toleranceYaw * (0.7f - 0.2f * precision)
-        val changeYaw = (goalSpeedYaw * gain + beyond(errorYaw, landing) * correction - velocityYaw) * INERTIA
+        val slack = if (isReached) 1f else 0f
+        val landingYaw = toleranceYaw * (0.7f - 0.2f * precision) * slack
+        val landingPitch = tolerancePitch / 2 * slack
+        val changeYaw = (goalSpeedYaw * gain + beyond(errorYaw, landingYaw) * correction - velocityYaw) * INERTIA
         val changePitch =
-            (goalSpeedPitch * gain + beyond(errorPitch, tolerancePitch / 2) * correction - velocityPitch) * INERTIA
+            (goalSpeedPitch * gain + beyond(errorPitch, landingPitch) * correction - velocityPitch) * INERTIA
         val change = hypot(changeYaw, changePitch)
         val speedsUp = hypot(velocityYaw + changeYaw, velocityPitch + changePitch) > hypot(velocityYaw, velocityPitch)
         val limit = if (speedsUp && change > THRUST * speed) THRUST * speed / change else 1f

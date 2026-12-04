@@ -406,7 +406,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             rotation
         }
 
-        return found?.let { it.rotation to Surface(point.box, throughWalls = throughWalls) }
+        val reach = ModuleKillAura.range.interactionRange.toDouble()
+        return found?.let { it.rotation to Surface(point.box, throughWalls = throughWalls, reach = reach) }
     }
 
     /**

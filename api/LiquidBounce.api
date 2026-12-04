@@ -1626,17 +1626,19 @@ public final class net/ccbluex/liquidbounce/utils/aiming/data/Rotation : java/la
 	public final fun yaw ()F
 }
 
-public final class net/ccbluex/liquidbounce/utils/aiming/data/Surface {
+public class net/ccbluex/liquidbounce/utils/aiming/data/Surface {
 	public static final field Companion Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface$Companion;
 	public fun <init> (Lnet/minecraft/world/phys/AABB;)V
 	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/minecraft/core/Direction;)V
 	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/minecraft/core/Direction;Z)V
-	public synthetic fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/minecraft/core/Direction;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/minecraft/core/Direction;ZD)V
+	public synthetic fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/minecraft/core/Direction;ZDILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBox ()Lnet/minecraft/world/phys/AABB;
 	public final fun getCorners ()Ljava/util/List;
 	public final fun getFace ()Lnet/minecraft/core/Direction;
+	public final fun getReach ()D
 	public final fun getThroughWalls ()Z
-	public final fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
+	public fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
 	public static final fun of (Lnet/minecraft/core/BlockPos;)Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
 	public static final fun of (Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
 	public static final fun of (Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
@@ -1664,6 +1666,12 @@ public final class net/ccbluex/liquidbounce/utils/aiming/features/MovementCorrec
 	public fun getTagAliases ()Ljava/util/List;
 	public static fun valueOf (Ljava/lang/String;)Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 	public static fun values ()[Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
+}
+
+public final class net/ccbluex/liquidbounce/utils/aiming/projectiles/ProjectileSurface : net/ccbluex/liquidbounce/utils/aiming/data/Surface {
+	public fun <init> (Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
+	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
+	public fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
 }
 
 public final class net/ccbluex/liquidbounce/utils/block/BlockExtensionsKt {

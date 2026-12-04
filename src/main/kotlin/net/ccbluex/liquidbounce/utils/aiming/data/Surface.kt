@@ -27,12 +27,14 @@ import net.minecraft.core.Direction
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.min
 
 @AddonApi
 open class Surface @JvmOverloads constructor(
     val box: AABB,
     val face: Direction? = null,
     val throughWalls: Boolean = false,
+    val reach: Double = Double.MAX_VALUE,
 ) {
 
     open fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
@@ -41,8 +43,8 @@ open class Surface @JvmOverloads constructor(
         }
 
         val direction = rotation.viewVector
-        val reach = eyes.distanceTo(box.center) + box.xsize + box.ysize + box.zsize
-        val hit = AABB.clip(listOf(box), eyes, eyes.fma(reach, direction), BlockPos.ZERO) ?: return false
+        val length = min(reach, eyes.distanceTo(box.center) + box.xsize + box.ysize + box.zsize)
+        val hit = AABB.clip(listOf(box), eyes, eyes.fma(length, direction), BlockPos.ZERO) ?: return false
         if (face != null && hit.direction != face) {
             return false
         }
