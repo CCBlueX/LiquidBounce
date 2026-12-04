@@ -120,7 +120,6 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
         }
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
-        // Stays on the ground while turning down, until it gives up and jumps without a charge
         holdJump = isOnGround && aimTicks++ < MAX_AIM_TICKS
         val target = rotations.toRotationTarget(yaw = yaw, pitch = pitch, tolerance = 1f)
         RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_3, this) { going ->
