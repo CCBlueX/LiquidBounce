@@ -12,7 +12,6 @@
     export let enabled: boolean;
     // NOTE: It would be better if enabled state handling was performed by a wrapper element.
     export let showEnabledState = true;
-    export let pointerCursor = true;
     export let grayscale = false;
 
     let showingFallbackImage = false;
@@ -27,13 +26,13 @@
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <!-- svelte-ignore a11y-click-events-have-key-events -->
-<div class="item" class:has-icon={icon !== undefined} class:has-enabled-state={showEnabledState}
-     class:pointer-cursor={pointerCursor} on:click={() => dispatch("toggle", {enabled: !enabled, value: value})}>
+<div class="item" on:click={() => dispatch("toggle", {enabled: !enabled, value: value})}>
     {#if icon}
         <img class="icon" class:grayscale={grayscale || showingFallbackImage} src="{icon}" alt={value}
              on:error={showFallbackIcon}/>
     {/if}
     <div class="name">{name}</div>
+    <slot/>
     {#if showEnabledState}
         <div class="tick">
             {#if enabled}
@@ -48,27 +47,11 @@
 <style lang="scss">
 
   .item {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
     align-items: center;
     column-gap: 5px;
     margin: 2px 5px 2px 0;
-
-    &.pointer-cursor {
-      cursor: pointer;
-    }
-
-    &.has-icon:not(.has-enabled-state) {
-      grid-template-columns: max-content 1fr;
-    }
-
-    &.has-icon.has-enabled-state {
-      grid-template-columns: max-content 1fr max-content;
-    }
-
-    &:not(.has-icon).has-enabled-state {
-      grid-template-columns: 1fr max-content;
-    }
+    cursor: pointer;
   }
 
   .icon {
@@ -81,10 +64,16 @@
   }
 
   .name {
+    flex: 1;
+    min-width: 0;
     font-size: 12px;
     color: var(--clickgui-text-color);
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
+  }
+
+  .tick {
+    display: flex;
   }
 </style>

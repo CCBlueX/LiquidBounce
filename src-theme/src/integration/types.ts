@@ -178,6 +178,7 @@ export interface NamedItem {
     value: string;
     icon: string | undefined;
     group?: boolean;
+    members?: NamedItem[];
 }
 
 export interface ConfigurableSetting extends Setting<ModuleSetting[]> {
@@ -513,6 +514,11 @@ export interface ClientUser {
 export interface RegistryItem {
     name: string;
     icon: string | undefined;
+}
+
+export interface RegistryRelation {
+    relation: "group" | "parent";
+    relative: string;
 }
 
 export interface Range {
