@@ -57,6 +57,13 @@ class ClickPlanTest {
     }
 
     @Test
+    fun `nothing is planned before the first tick`() {
+        val plan = humanPlan(8..20)
+
+        assertEquals(listOf(0, 0, 0), listOf(0, 1, 5).map(plan::clicksAt))
+    }
+
+    @Test
     fun `lookahead equals consumption`() {
         val plan = humanPlan(8..20)
         val ticks = 2000

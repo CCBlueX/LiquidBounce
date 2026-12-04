@@ -124,7 +124,7 @@ class ClickPlan(
     }
 
     fun clicksAt(tick: Int): Int {
-        val planned = if (tick <= 0) due else plannedAt(tick)
+        val planned = if (tick <= 0 || times.isEmpty) due else plannedAt(tick)
         return if (planned == 0 && enforced.test(tick.coerceAtLeast(0))) 1 else planned
     }
 
