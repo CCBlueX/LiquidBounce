@@ -60,15 +60,15 @@ object ModuleInventoryCleaner : ClientModule(
         InventoryCleanerPreset(
             listOf(
                 listOf(Entry.Group(ItemGroup.SHIELD)),
-                listOf(Entry.Group(ItemGroup.WEAPON)),
-                listOf(Entry.Single(Items.BOW)),
-                listOf(Entry.Group(ItemGroup.PICKAXE)),
-                listOf(Entry.Group(ItemGroup.AXE)),
-                emptyList(),
-                listOf(Entry.Group(ItemGroup.POTION)),
+                listOf(Entry.Group(ItemGroup.SWORD), Entry.Group(ItemGroup.WEAPON)),
+                listOf(Entry.Group(ItemGroup.ROD), Entry.Group(ItemGroup.AXE)),
+                listOf(Entry.Single(Items.BOW), Entry.Single(Items.CROSSBOW)),
+                listOf(Entry.Single(Items.GOLDEN_APPLE), Entry.Single(Items.ENCHANTED_GOLDEN_APPLE)),
+                listOf(Entry.Group(ItemGroup.POTION), Entry.Single(Items.WATER_BUCKET)),
+                listOf(Entry.Single(Items.ENDER_PEARL), Entry.Group(ItemGroup.THROWABLE)),
+                listOf(Entry.Group(ItemGroup.BLOCK), Entry.Group(ItemGroup.POTION)),
+                listOf(Entry.Group(ItemGroup.BLOCK)),
                 listOf(Entry.Group(ItemGroup.FOOD)),
-                listOf(Entry.Group(ItemGroup.BLOCK)),
-                listOf(Entry.Group(ItemGroup.BLOCK)),
             ),
         ),
         ValueType.INVENTORY_PRESET,
@@ -84,12 +84,12 @@ object ModuleInventoryCleaner : ClientModule(
         DISTANCE("Distance"),
     }
 
-    private val maxBlocks by int("MaximumBlocks", 512, 0..2500)
-    private val maxArrows by int("MaximumArrows", 128, 0..2500)
-    private val maxThrowables by int("MaximumThrowables", 64, 0..600)
-    private val maxFoods by int("MaximumFoodPoints", 200, 0..2000)
-    private val maxWaterBuckets by int("MaximumWaterBuckets", 2, 0..16)
-    private val maxLavaBuckets by int("MaximumLavaBuckets", 2, 0..16)
+    private val maxBlocks by int("MaximumBlocks", 128, 0..2500)
+    private val maxArrows by int("MaximumArrows", 32, 0..2500)
+    private val maxThrowables by int("MaximumThrowables", 16, 0..600)
+    private val maxFoods by int("MaximumFoodPoints", 64, 0..2000)
+    private val maxWaterBuckets by int("MaximumWaterBuckets", 1, 0..16)
+    private val maxLavaBuckets by int("MaximumLavaBuckets", 1, 0..16)
     private val maxMilkBuckets by int("MaximumMilkBuckets", 2, 0..16)
     private val maxTotems by int("MaximumTotems", 37, 0..37)
 

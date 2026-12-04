@@ -90,6 +90,25 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         run("gamemode survival $playerName")
         awaitClient("survival mode") { checkNotNull(it.player).hasInfiniteMaterials().not() }
 
+        client {
+            setPreset {
+                InventoryCleanerPreset(
+                    listOf(
+                        listOf(Entry.Group(ItemGroup.SHIELD)),
+                        listOf(Entry.Group(ItemGroup.WEAPON)),
+                        listOf(Entry.Single(Items.BOW)),
+                        listOf(Entry.Group(ItemGroup.PICKAXE)),
+                        listOf(Entry.Group(ItemGroup.AXE)),
+                        emptyList(),
+                        listOf(Entry.Group(ItemGroup.POTION)),
+                        listOf(Entry.Group(ItemGroup.FOOD)),
+                        listOf(Entry.Group(ItemGroup.BLOCK)),
+                        listOf(Entry.Group(ItemGroup.BLOCK)),
+                    ),
+                )
+            }
+        }
+
         sortsGearMergesBlocksAndCleansJunk()
         autoBuffRefillFullHotbarDoesNotStarveCleaner()
         autoArmorRawDefenseConsistencyCleansInferiorDiamond()
