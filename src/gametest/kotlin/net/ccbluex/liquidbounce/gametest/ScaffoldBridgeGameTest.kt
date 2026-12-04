@@ -54,15 +54,41 @@ private object ScaffoldBridge {
         TOWER(0.5, 0.5, -90f, jumps = true, walks = false, blocks = 8),
     }
 
-    private val RUNS = listOf("Blatant", "Ninja", "GodBridge", "Breezily", "Telly").flatMap { bridging ->
-        listOf("Constant", "Human").flatMap { aim -> Course.entries.map { course -> Triple(bridging, aim, course) } }
+    private val DEFAULTS = mapOf(
+        "SafeWalk" to "Legit",
+        "Rotations/AfterPlace" to "PreAim",
+        "AutoBlock/Always" to "false",
+    )
+
+    private val RUNS = buildList {
+        val modes = listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")
+        for (bridging in modes) {
+            for (aim in listOf("Constant", "Human")) {
+                Course.entries.mapTo(this) { Run(bridging, aim, it) }
+            }
+        }
+        Course.entries.mapTo(this) { Run("Expand", "Constant", it) }
+        for (bridging in modes) {
+            val aim = if (bridging == "Telly") "Constant" else "Human"
+            Course.entries.mapTo(this) { Run(bridging, aim, it, mapOf("SafeWalk" to "Blatant")) }
+        }
+
+        val reset = mapOf("Rotations/AfterPlace" to "Reset")
+        for (bridging in modes) {
+            add(Run(bridging, "Human", Course.STRAIGHT, reset))
+            add(Run(bridging, "Constant", Course.DIAGONAL, reset))
+        }
+
+        val holding = mapOf("AutoBlock/Always" to "true")
+        add(Run("Direct", "Constant", Course.STRAIGHT, holding))
+        add(Run("Direct", "Constant", Course.TOWER, holding))
     }
 
     private class Run(
         val bridging: String,
         val aim: String,
         val course: Course,
-        val isAlwaysHolding: Boolean = false,
+        val settings: Map<String, String> = emptyMap(),
     ) {
         var placed = 0
         var firstTick = -1
@@ -82,7 +108,7 @@ private object ScaffoldBridge {
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
             "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps".format(blocksPerSecond) +
-            (if (isAlwaysHolding) ", always holding" else "") + (fellAt?.let { ", fell at $it" } ?: "")
+            settings.entries.joinToString("") { ", ${it.key}=${it.value}" } + (fellAt?.let { ", fell at $it" } ?: "")
     }
 
     fun test(context: ClientGameTestContext) {
@@ -91,32 +117,28 @@ private object ScaffoldBridge {
             world.server.runCommand("gamerule minecraft:fall_damage false")
             context.waitFor({ client -> client.player?.hasInfiniteMaterials() == false }, SETTLE_TIMEOUT_TICKS)
 
-            val runs = mutableListOf<Run>()
+            val runs = RUNS
             context.restoring(ModuleScaffold) {
-                RUNS.mapTo(runs) { (bridging, aim, course) -> bridge(context, world, Run(bridging, aim, course)) }
-                listOf(Course.STRAIGHT, Course.TOWER).mapTo(runs) { course ->
-                    bridge(context, world, Run("Blatant", "Constant", course, isAlwaysHolding = true))
-                }
+                runs.forEach { bridge(context, world, it) }
             }
 
             runs.forEach { logger.info("[ScaffoldBridge] $it") }
-            for ((key, attempts) in runs.groupBy { it.bridging to it.aim }) {
+            for ((key, attempts) in runs.groupBy { Triple(it.bridging, it.aim, it.settings) }) {
                 val blocks = attempts.sumOf { it.placed - 1 }
                 val ticks = attempts.sumOf { it.lastTick - it.firstTick }
+                val name = (listOf(key.first, key.second) + key.third.map { "${it.key}=${it.value}" }).joinToString(" ")
                 logger.info(
-                    "[ScaffoldBridge] total ${key.first} ${key.second}: %.2f blocks/s, waits %d, sneaks %d, jumps %d"
-                        .format(
-                            blocks * SharedConstants.TICKS_PER_SECOND.toDouble() / ticks,
-                            attempts.sumOf { it.waits }, attempts.sumOf { it.sneaks },
-                            attempts.sumOf { it.jumps },
-                        )
+                    "[ScaffoldBridge] total $name: %.2f blocks/s, waits %d, sneaks %d, jumps %d".format(
+                        blocks * SharedConstants.TICKS_PER_SECOND.toDouble() / ticks,
+                        attempts.sumOf { it.waits }, attempts.sumOf { it.sneaks }, attempts.sumOf { it.jumps },
+                    )
                 )
             }
 
             val failed = runs.filter { it.fellAt != null || it.placed < it.course.blocks }
             check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
 
-            val walked = runs.filter { it.course.walks }
+            val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
             val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
                 it.aim == "Constant" && it.sneaks > 0 ||
                     it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
@@ -125,7 +147,7 @@ private object ScaffoldBridge {
         }
     }
 
-    private fun bridge(context: ClientGameTestContext, world: TestSingleplayerContext, run: Run): Run {
+    private fun bridge(context: ClientGameTestContext, world: TestSingleplayerContext, run: Run) {
         val course = run.course
         world.server.runCommand("clear @p")
         world.server.runCommand("give @p minecraft:diamond_sword")
@@ -142,7 +164,7 @@ private object ScaffoldBridge {
         context.onClient { client ->
             ModuleScaffold.set("Bridging", run.bridging)
             ModuleScaffold.set("Rotations/Aim", run.aim)
-            ModuleScaffold.set("AutoBlock/Always", run.isAlwaysHolding.toString())
+            (DEFAULTS + run.settings).forEach { (path, value) -> ModuleScaffold.set(path, value) }
             ModuleScaffold.enabled = true
             client.options.keyUp.isDown = course.walks
             client.options.keySprint.isDown = course.walks
@@ -166,8 +188,6 @@ private object ScaffoldBridge {
             }
             context.waitTicks(SETTLE_TICKS)
         }
-
-        return run
     }
 
     private fun sample(client: Minecraft, run: Run, tick: Int): Boolean {

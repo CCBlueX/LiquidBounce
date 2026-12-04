@@ -41,19 +41,19 @@ import kotlin.math.hypot
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
     val runs = buildList {
-        for (bridging in listOf("Blatant", "Ninja", "GodBridge", "Breezily")) {
+        for (bridging in listOf("Direct", "Ninja", "GodBridge", "Breezily")) {
             COURSES.forEach { course -> add(Triple(bridging, "Human", course)) }
         }
         if (anticheats.none { it == Anticheat.INTAVE }) {
             COURSES.take(2).forEach { course -> add(Triple("Telly", "Human", course)) }
         }
-        add(Triple("Blatant", "Human", JUMPING))
+        add(Triple("Direct", "Human", JUMPING))
         add(Triple("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            for (bridging in listOf("Blatant", "Ninja", "GodBridge", "Breezily", "Telly")) {
+            for (bridging in listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")) {
                 CONSTANT_COURSES.forEach { course -> add(Triple(bridging, "Constant", course)) }
             }
-            add(Triple("Blatant", "Constant", JUMPING))
+            add(Triple("Direct", "Constant", JUMPING))
         }
     }
 
