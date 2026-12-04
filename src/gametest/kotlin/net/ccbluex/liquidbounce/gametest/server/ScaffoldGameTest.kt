@@ -51,9 +51,9 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
         add(Triple("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
             for (bridging in listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")) {
-                CONSTANT_COURSES.forEach { course -> add(Triple(bridging, "Constant", course)) }
+                CUSTOM_COURSES.forEach { course -> add(Triple(bridging, "Custom", course)) }
             }
-            add(Triple("Direct", "Constant", JUMPING))
+            add(Triple("Direct", "Custom", JUMPING))
         }
     }
 
@@ -103,7 +103,7 @@ private val COURSES = listOf(
 
 private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(it.keyUp, it.keySprint, it.keyJump) })
 
-private val CONSTANT_COURSES = listOf(
+private val CUSTOM_COURSES = listOf(
     Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
 )

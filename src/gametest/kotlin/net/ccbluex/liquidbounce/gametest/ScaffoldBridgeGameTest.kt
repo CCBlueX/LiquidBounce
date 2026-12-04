@@ -63,25 +63,25 @@ private object ScaffoldBridge {
     private val RUNS = buildList {
         val modes = listOf("Direct", "Ninja", "GodBridge", "Breezily", "Telly")
         for (bridging in modes) {
-            for (aim in listOf("Constant", "Human")) {
+            for (aim in listOf("Custom", "Human")) {
                 Course.entries.mapTo(this) { Run(bridging, aim, it) }
             }
         }
-        Course.entries.mapTo(this) { Run("Expand", "Constant", it) }
+        Course.entries.mapTo(this) { Run("Expand", "Custom", it) }
         for (bridging in modes) {
-            val aim = if (bridging == "Telly") "Constant" else "Human"
+            val aim = if (bridging == "Telly") "Custom" else "Human"
             Course.entries.mapTo(this) { Run(bridging, aim, it, mapOf("SafeWalk" to "Blatant")) }
         }
 
         val reset = mapOf("Rotations/AfterPlace" to "Reset")
         for (bridging in modes) {
             add(Run(bridging, "Human", Course.STRAIGHT, reset))
-            add(Run(bridging, "Constant", Course.DIAGONAL, reset))
+            add(Run(bridging, "Custom", Course.DIAGONAL, reset))
         }
 
         val holding = mapOf("AutoBlock/Always" to "true")
-        add(Run("Direct", "Constant", Course.STRAIGHT, holding))
-        add(Run("Direct", "Constant", Course.TOWER, holding))
+        add(Run("Direct", "Custom", Course.STRAIGHT, holding))
+        add(Run("Direct", "Custom", Course.TOWER, holding))
     }
 
     private class Run(
@@ -140,7 +140,7 @@ private object ScaffoldBridge {
 
             val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
             val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
-                it.aim == "Constant" && it.sneaks > 0 ||
+                it.aim == "Custom" && it.sneaks > 0 ||
                     it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
             }
             check(sneaked.isEmpty()) { "Scaffold sneaked or jumped at edges:\n" + sneaked.joinToString("\n") }
