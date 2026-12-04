@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu
 
+import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuInferenceClient.NUM_MODES
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuInferenceClient.NUM_WAYPOINTS
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuInferenceClient.PredictionResult
@@ -122,7 +123,7 @@ class EnshuuClientAndBallisticsTest {
             trajectoryInfo = TrajectoryInfo.BOW_FULL_PULL,
             sourcePos = sourcePos,
             targetDimensions = dims,
-            extrapolation = net.ccbluex.agent.simulation.PositionExtrapolation.constant(liveTargetPos),
+            extrapolation = PositionExtrapolation.constant(liveTargetPos),
         )
         assertNotNull(estZeroVx)
         assertTrue(estZeroVx.rotation.pitch < 0f)
