@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.writeKernel
 import net.ccbluex.liquidbounce.render.setPipeline
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
+import net.ccbluex.liquidbounce.utils.render.putVec4
 
 object CustomAmbienceDistanceBlur : ToggleableValueGroup(ModuleCustomAmbience, "DistanceBlur", false) {
 
@@ -50,7 +51,7 @@ object CustomAmbienceDistanceBlur : ToggleableValueGroup(ModuleCustomAmbience, "
     }
 
     private val blendUniform = CachedUniform<Blend>(ClientUniformDefine.DISTANCE_BLUR) { value ->
-        putVec4(value.color.toVector4f())
+        putVec4(value.color)
         putVec2(value.start, value.end)
         putFloat(value.depthFar)
     }
