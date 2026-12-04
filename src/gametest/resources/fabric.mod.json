@@ -18,6 +18,7 @@
       "net.ccbluex.liquidbounce.gametest.LocalConfigTrackingGameTest",
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
+      "net.ccbluex.liquidbounce.gametest.EntitySelectorGameTest",
       "net.ccbluex.liquidbounce.gametest.EspGlowGameTest",
       "net.ccbluex.liquidbounce.gametest.PlayerSimulationGameTest",
       "net.ccbluex.liquidbounce.gametest.TargetStrafeGameTest",

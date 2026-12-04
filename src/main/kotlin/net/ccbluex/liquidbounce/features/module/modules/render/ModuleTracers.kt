@@ -34,9 +34,9 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.combat.EntityTaggingManager
+import net.ccbluex.liquidbounce.utils.entity.EntitySelectorValueGroup
 import net.ccbluex.liquidbounce.utils.entity.RenderedEntities
 import net.ccbluex.liquidbounce.utils.entity.cameraDistanceSq
-import net.ccbluex.liquidbounce.utils.entity.EntitySelectorValueGroup
 import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.toVec3f
@@ -48,8 +48,6 @@ import net.ccbluex.liquidbounce.utils.math.toVec3f
  */
 
 object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
-
-    private val entitySelector = tree(EntitySelectorValueGroup("Entities"))
 
     private val modes = choices("ColorMode", 0) {
         arrayOf(
@@ -63,6 +61,8 @@ object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
     private val lineWidth by float("LineWidth", 1f, 1f..16f)
 
     private val maximumDistance by float("MaximumDistance", 128F, 1F..512F)
+
+    private val entities = tree(EntitySelectorValueGroup())
 
     private val render = rendering(solid = true)
 
@@ -84,7 +84,7 @@ object ModuleTracers : ClientModule("Tracers", ModuleCategories.RENDER) {
 
             val maxDistanceSq = maximumDistance.sq()
             for (entity in RenderedEntities) {
-                if (!entitySelector.matches(entity)) {
+                if (!entities.matches(entity)) {
                     continue
                 }
 

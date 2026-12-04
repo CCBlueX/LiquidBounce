@@ -54,8 +54,6 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
     override val baseKey: String
         get() = "${ConfigSystem.KEY_PREFIX}.module.esp"
 
-    private val entitySelector = tree(EntitySelectorValueGroup("Entities"))
-
     val modes = choices("Mode", EspGlowMode, arrayOf(
         EspBoxMode,
         Esp2DMode,
@@ -77,16 +75,16 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
 
     internal val maximumDistance by float("MaximumDistance", 128F, 1F..512F)
 
+    private val entities = tree(EntitySelectorValueGroup())
+
     private val objects by multiEnumChoice<EspObject>("Objects")
     private val objectColor by color("ObjectColor", Color4b.WHITE.with(a = 100))
 
     /**
-     * The [RenderedEntities] and the selected [objects], refreshed together.
+     * The [RenderedEntities] and the selected [objects] that match [entities], refreshed together.
      */
     val targets: List<Entity>
         field = ReferenceArrayList<Entity>()
-
-    internal fun shouldRender(entity: LivingEntity): Boolean = entitySelector.matches(entity)
 
     override fun onEnabled() {
         RenderedEntities.subscribe(this)
@@ -100,14 +98,14 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
 
     private fun refreshTargets() {
         targets.clear()
-        targets.addAll(RenderedEntities)
+        RenderedEntities.filterTo(targets, entities::matches)
 
         if (objects.isEmpty()) {
             return
         }
 
         for (entity in mc.level?.entitiesForRendering() ?: return) {
-            if (isObject(entity)) {
+            if (isObject(entity) && entities.matches(entity)) {
                 targets += entity
             }
         }
@@ -118,7 +116,7 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
      */
     fun isObject(entity: Entity) = entity !== mc.player?.vehicle && objects.any { it.matches(entity) }
 
-    fun shouldShow(entity: Entity) = entity.shouldBeShown() || isObject(entity)
+    fun shouldShow(entity: Entity) = entities.matches(entity) && (entity.shouldBeShown() || isObject(entity))
 
     fun getColor(entity: Entity): Color4b {
         if (entity !is LivingEntity) {
@@ -148,7 +146,7 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
      * Check if the entity requires true sight to be shown with the current ESP mode
      */
     fun requiresTrueSight(entity: LivingEntity) =
-        modes.activeMode.requiresTrueSight && shouldRender(entity) && entity.shouldBeShown()
+        modes.activeMode.requiresTrueSight && entities.matches(entity) && entity.shouldBeShown()
 
     private enum class EspObject(override val tag: String, val matches: (Entity) -> Boolean) : Tagged {
         END_CRYSTALS("EndCrystals", { it is EndCrystal }),

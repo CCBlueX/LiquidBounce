@@ -45,34 +45,27 @@ import net.minecraft.world.entity.LivingEntity
 import java.util.UUID
 import kotlin.math.max
 
-private class EntityAtlas(
-    val images: Map<Identifier, ByteArray>,
-)
-
-object EntityImageAtlas : EventListener {
+internal object EntityImageAtlas : EventListener {
 
     @Volatile
-    private var atlas: EntityAtlas? = null
+    private var images: Map<Identifier, ByteArray>? = null
 
     @Suppress("unused")
     private val resourceReloadHandler = suspendHandler<ResourceReloadEvent>(
         behavior = SuspendHandlerBehavior.Exclusive.LatestWins,
     ) {
         tickUntil { inGame }
-        atlas = EntityTextureRenderer().render().await()
+        images = EntityTextureRenderer().render().await()
     }
 
-    val supportedEntityIds: Set<Identifier>
-        get() = atlas?.images?.keys ?: emptySet()
-
     fun getEntityImage(name: Identifier): AtlasLookup {
-        val atlas = this.atlas ?: return AtlasLookup.NotReady
-        val bytes = atlas.images[name]
+        val images = this.images ?: return AtlasLookup.NotReady
+        val bytes = images[name]
         return if (bytes == null) AtlasLookup.Missing else AtlasLookup.Found(bytes)
     }
 }
 
-private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity") {
+private class EntityTextureRenderer : AbstractAtlasRenderer<Map<Identifier, ByteArray>>("Entity") {
 
     private fun EntityType<*>.isDisallowed(): Boolean =
         this === EntityTypes.BLOCK_DISPLAY || this === EntityTypes.ITEM_DISPLAY || this === EntityTypes.TEXT_DISPLAY
@@ -95,7 +88,7 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity
     override val tileSize get() = 96
     override val tileCount get() = entities.size
 
-    override fun buildAtlas(images: Map<Identifier, ByteArray>) = EntityAtlas(images)
+    override fun buildAtlas(images: Map<Identifier, ByteArray>) = images
 
     override fun renderTiles() = buildMap(entities.size) {
         entities.forEachIndexed { index, (identifier, entity) ->

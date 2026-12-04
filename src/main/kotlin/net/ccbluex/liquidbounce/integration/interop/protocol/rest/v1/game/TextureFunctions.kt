@@ -68,18 +68,22 @@ private fun Route.getResource() = get {
 }
 
 // GET /api/v1/client/resource/itemTexture
-private fun Route.getItemTexture() = get("/itemTexture") {
+private fun Route.getItemTexture() = getAtlasTexture("/itemTexture", "Item", ItemImageAtlas::getItemImage)
+
+private fun Route.getEntityTexture() = getAtlasTexture("/entityTexture", "Entity", EntityImageAtlas::getEntityImage)
+
+private fun Route.getAtlasTexture(path: String, label: String, lookup: (Identifier) -> AtlasLookup) = get(path) {
     val identifier = call.queryParameters["id"]
         ?: call.badRequest("Missing identifier parameter")
     val minecraftIdentifier = Identifier.tryParse(identifier)
         ?: call.badRequest("Invalid identifier $identifier")
 
-    when (val result = ItemImageAtlas.getItemImage(minecraftIdentifier)) {
+    when (val result = lookup(minecraftIdentifier)) {
         is AtlasLookup.Found -> call.respondBytes(result.bytes, ContentType.Image.PNG)
-        AtlasLookup.Missing -> call.badRequest("Item image not found")
+        AtlasLookup.Missing -> call.badRequest("$label image not found")
         AtlasLookup.NotReady -> {
             call.response.header(HttpHeaders.RetryAfter, 5)
-            call.serviceUnavailable("Item atlas not available yet")
+            call.serviceUnavailable("$label atlas not available yet")
         }
     }
 }
@@ -97,23 +101,6 @@ private fun Route.getEffectTexture() = get("/effectTexture") {
         ?: call.badRequest("Mob effect texture of $minecraftIdentifier not found")
 
     call.respondResource(resource, ContentType.Image.PNG)
-}
-
-// GET /api/v1/client/resource/entityTexture
-private fun Route.getEntityTexture() = get("/entityTexture") {
-    val identifier = call.queryParameters["id"]
-        ?: call.badRequest("Missing identifier parameter")
-    val minecraftIdentifier = Identifier.tryParse(identifier)
-        ?: call.badRequest("Invalid identifier $identifier")
-
-    when (val result = EntityImageAtlas.getEntityImage(minecraftIdentifier)) {
-        is AtlasLookup.Found -> call.respondBytes(result.bytes, ContentType.Image.PNG)
-        AtlasLookup.Missing -> call.badRequest("Entity image not found")
-        AtlasLookup.NotReady -> {
-            call.response.header(HttpHeaders.RetryAfter, 5)
-            call.serviceUnavailable("Entity atlas not available yet")
-        }
-    }
 }
 
 // GET /api/v1/client/resource/skin

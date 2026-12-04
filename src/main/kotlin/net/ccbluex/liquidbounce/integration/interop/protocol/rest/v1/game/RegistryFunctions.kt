@@ -37,7 +37,6 @@ import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.toName
 import net.ccbluex.liquidbounce.utils.item.getOrNull
 import net.ccbluex.liquidbounce.utils.network.packetRegistry
-import net.ccbluex.liquidbounce.render.atlas.EntityImageAtlas
 import net.minecraft.core.BlockPos
 import net.minecraft.core.DefaultedRegistry
 import net.minecraft.core.Registry
@@ -231,13 +230,13 @@ private fun Route.getRegistry() = get {
             val icon = itemIconUrl(soundDiscId)
 
             BuiltInRegistries.SOUND_EVENT.buildOutput(
-                name = { _, id -> id.location.toName() },
+                name =  { _, id -> id.location.toName() },
             ) { icon }
         }
 
         "mob_effect" -> {
             BuiltInRegistries.MOB_EFFECT.buildOutput(
-                name = { _, id -> id.displayName.string },
+                name =  { _, id -> id.displayName.string },
                 iconUrl = ::effectTextureUrl,
             )
         }
@@ -263,10 +262,7 @@ private fun Route.getRegistry() = get {
         "entity_type" -> {
             BuiltInRegistries.ENTITY_TYPE.buildOutput(
                 name = { _, id -> id.description.string },
-                iconUrl = { id ->
-                    id.takeIf { it in EntityImageAtlas.supportedEntityIds }
-                        ?.let { entityTextureUrl(it) }
-                },
+                iconUrl = ::entityTextureUrl,
             )
         }
 
