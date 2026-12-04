@@ -18,19 +18,17 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.point
 
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBestHitVector
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBoxPart
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptContext
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussian
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorHeight
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
 import net.ccbluex.liquidbounce.utils.aiming.utils.projectPointsOnBox
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
@@ -40,32 +38,14 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 
-class PointTracker(val parent: EventListener) : ValueGroup("AimPoint"), EventListener {
+class PointTracker(
+    private val parent: EventListener,
+    group: ValueGroup,
+    private val aim: ModeValueGroup<Aim>,
+) {
 
-    override fun parent() = parent
-
-    private val predicateBoxParts by multiEnumChoice<ExemptBoxPart>("ExemptBoxParts")
-    private val predicateBestHitVector = tree(ExemptBestHitVector(this))
-
-    /**
-     * This introduces a layer of randomness to the point tracker. A gaussian distribution is being used to
-     * calculate the offset.
-     */
-    private val gaussian = tree(PointProcessorGaussian(this))
-
-    /**
-     * This will allow the point to stay at a certain position when the minimum threshold is not reached.
-     */
-    private val lazy = tree(PointProcessorLazy(this))
-
-    /**
-     * This will allow the point to be delayed until the ticks expire.
-     */
-    private val delay = tree(PointProcessorDelay(this))
-
-    private val height = tree(PointProcessorHeight(this))
-
-    private val processors = arrayOf(delay, lazy, gaussian)
+    private val predicateBoxParts by group.multiEnumChoice<ExemptBoxPart>("ExemptBoxParts")
+    private val predicateBestHitVector = group.tree(ExemptBestHitVector(parent))
 
     /**
      * The point tracker is being used to track a certain point of an entity.
@@ -108,19 +88,9 @@ class PointTracker(val parent: EventListener) : ValueGroup("AimPoint"), EventLis
         }
 
         val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
-        var point = PointInsideBox(pos, box)
-        if (height.enabled) {
-            // An exempt part of the box stays exempt, also where the view meets it already
-            height.process(point, eyes)
-                .takeIf { kept -> predicates.none { it.predicate(predicateContext, kept.pos) } }
-                ?.let { point = it }
+        return aim.activeMode.adjust(PointInsideBox(pos, box), eyes) { point ->
+            predicates.any { it.predicate(predicateContext, point) }
         }
-        for (processor in processors) {
-            if (processor.enabled) {
-                point = processor.process(point, eyes)
-            }
-        }
-        return point
     }
 
     private fun AABB.getPoints(eyes: Vec3) = buildList {

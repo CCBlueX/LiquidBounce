@@ -26,10 +26,14 @@ import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.OnTickAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.SnapAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.Vec3
 
 /**
  * The rotation settings of a module.
@@ -38,14 +42,26 @@ import net.minecraft.world.entity.Entity
 open class RotationsValueGroup(
     owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
+    isTimed: Boolean = false,
+    hasPoint: Boolean = false,
 ) : ValueGroup("Rotations") {
 
     private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
-        arrayOf(ConstantAim(it), HumanAim(it))
+        if (isTimed) {
+            arrayOf(ConstantAim(it, hasPoint), HumanAim(it), SnapAim(it), OnTickAim(it))
+        } else {
+            arrayOf(ConstantAim(it, hasPoint), HumanAim(it))
+        }
     }
 
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
-    private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
+    private val point = if (hasPoint) PointTracker(owner, this, aim) else null
+
+    val isOnTick
+        get() = aim.activeMode is OnTickAim
+
+    fun findPoint(eyes: Vec3, entity: Entity, ticks: Int = 0) =
+        checkNotNull(point) { "These rotations aim at no entity" }.findPoint(eyes, entity, ticks)
 
     /**
      * A target on both axes, with these settings.
@@ -60,7 +76,10 @@ open class RotationsValueGroup(
         surface: Surface? = null,
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
-    ) = toRotationTarget(rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed)
+        isDue: ((ticks: Int) -> Boolean)? = null,
+    ) = toRotationTarget(
+        rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed, isDue,
+    )
 
     /**
      * A target with these settings; leave out the axis the module does not care about.
@@ -75,17 +94,18 @@ open class RotationsValueGroup(
         surface: Surface? = null,
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
+        isDue: ((ticks: Int) -> Boolean)? = null,
     ) = RotationTarget(
         yaw,
         pitch,
         entity,
         aim.activeMode,
-        ticksUntilReset,
         considerInventory,
         movementCorrection,
         surface,
         tolerance,
         isRehearsed,
+        isDue,
     )
 
     /**

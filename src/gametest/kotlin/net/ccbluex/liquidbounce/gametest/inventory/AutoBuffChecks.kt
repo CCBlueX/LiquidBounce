@@ -87,7 +87,7 @@ private fun InventoryBench.checkMidAir() {
     withModule(ModuleAutoBuff, {
         ModuleAutoBuff.set("Pot/MidAir/Enabled", "true")
         ModuleAutoBuff.set("Pot/MidAir/Delay", "1..1")
-        ModuleAutoBuff.set("Rotations/RotationTiming", "OnUse")
+        ModuleAutoBuff.set("Rotations/OnUse", "true")
     }) {
         // Far above TillGroundDistance, so the potions would otherwise wait for the landing
         command("execute as @a at @s run tp @s ~ ~10 ~")

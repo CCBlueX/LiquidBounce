@@ -22,12 +22,10 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
@@ -55,15 +53,9 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         tree(TargetRenderer(AutoBowAimbotFeature, targetTracker))
     }
 
-    /**
-     * Where to aim at [TargetTracker.target], planned once per tick for the next rotation update.
-     */
-    private var aim: Rotation? = null
-
     @Suppress("unused")
     private val tickRepeatable = handler<GameTickEvent> {
         targetTracker.reset()
-        aim = null
 
         // Should check if player is using bow
         val activeStack = player.usingItemOrNull ?: player.handItems.firstOrNull {
@@ -92,17 +84,12 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             rotation != null
         } ?: return@handler
 
-        aim = rotation
-    }
-
-    @Suppress("unused")
-    private val aimHandler = tickHandler {
-        val planned by requires { aim }
-        val onTarget = ModuleAutoBow.lookAt(Priority.IMPORTANT_FOR_USAGE_1, {
-            rotations.toRotationTarget(planned, considerInventory = true)
-        }) { going -> AutoBowAutoShootFeature.isAimedAt(going, planned) }
-
-        AutoBowAutoShootFeature.shootWithAim(onTarget)
+        val planned = rotation ?: return@handler
+        RotationManager.setRotationTarget(
+            rotations.toRotationTarget(planned, considerInventory = true),
+            Priority.IMPORTANT_FOR_USAGE_1,
+            ModuleAutoBow,
+        ) { going -> AutoBowAutoShootFeature.shootWithAim(AutoBowAutoShootFeature.isAimedAt(going, planned)) }
     }
 
 }

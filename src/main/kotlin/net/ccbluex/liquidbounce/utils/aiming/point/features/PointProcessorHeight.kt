@@ -22,6 +22,7 @@ package net.ccbluex.liquidbounce.utils.aiming.point.features
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.minecraft.world.phys.Vec3
 import kotlin.math.hypot
@@ -38,16 +39,21 @@ internal class PointProcessorHeight(parent: EventListener) : PointProcessor(pare
     private val pitch by floatRange("Pitch", 0f..10f, -90f..90f, "°")
     private val margin by float("Margin", 0.05f, 0f..0.5f)
 
-    override fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox {
-        val view = RotationManager.currentRotation ?: player.rotation
-        val box = point.box
-        val inset = (box.maxY - box.minY) * margin
-        val distance = hypot(point.x() - eyes.x, point.z() - eyes.z)
-        // Without the pitch limits the view stays wherever a jump pushed it, which after the player's own is the feet
-        val kept = view.pitch.coerceIn(pitch.start, pitch.endInclusive)
-        val height = eyes.y - tan(Math.toRadians(kept.toDouble())) * distance
-        // The box comes last: the view has to meet it, also where that is off the pitch it would keep
-        return PointInsideBox(Vec3(point.x(), height.coerceIn(box.minY + inset, box.maxY - inset), point.z()), box)
-    }
+    override fun process(point: PointInsideBox, eyes: Vec3) = point.atViewHeight(eyes, pitch, margin)
 
+}
+
+internal fun PointInsideBox.atViewHeight(
+    eyes: Vec3,
+    pitch: ClosedFloatingPointRange<Float> = 0f..10f,
+    margin: Float = 0.05f,
+): PointInsideBox {
+    val view = RotationManager.currentRotation ?: player.rotation
+    val inset = (box.maxY - box.minY) * margin
+    val distance = hypot(x() - eyes.x, z() - eyes.z)
+    // Without the pitch limits the view stays wherever a jump pushed it, which after the player's own is the feet
+    val kept = view.pitch.coerceIn(pitch.start, pitch.endInclusive)
+    val height = eyes.y - tan(Math.toRadians(kept.toDouble())) * distance
+    // The box comes last: the view has to meet it, also where that is off the pitch it would keep
+    return PointInsideBox(Vec3(x(), height.coerceIn(box.minY + inset, box.maxY - inset), z()), box)
 }

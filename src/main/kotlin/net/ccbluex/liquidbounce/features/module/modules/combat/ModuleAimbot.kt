@@ -46,7 +46,6 @@ import net.ccbluex.liquidbounce.utils.combat.getEntitiesBoxInRange
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.input.InputTracker.isPressedOnAny
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -70,8 +69,6 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     init {
         tree(TargetRenderer(this, targetTracker))
     }
-    private val pointTracker = tree(PointTracker(this))
-    private val lazyRotation by boolean("LazyRotation", false)
 
     /**
      * End crystals, which come before the targets of the [targetTracker].
@@ -108,8 +105,9 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
         get() = mc.gui.screen() == null && requires.all { it.asBoolean }
 
     private val aim = modes<Aim>(this, "Aim", listOf("AngleSmooth"), { 0 }) {
-        arrayOf(HumanAim(it), ConstantAim(it))
+        arrayOf(HumanAim(it), ConstantAim(it, hasPoint = true))
     }
+    private val pointTracker = PointTracker(this, this, aim)
 
     private val axis by multiEnumChoice<Axis>("Axis", Axis.HORIZONTAL, Axis.VERTICAL)
 
@@ -157,22 +155,6 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
         for (entity in targets()) {
-            if (lazyRotation) {
-                val currentRotation = player.rotation
-                val currentHit = isLookingAtEntity(
-                    fromEntity = player,
-                    toEntity = entity,
-                    rotation = currentRotation,
-                    range = targetTracker.maxRange.toDouble(),
-                    throughWallsRange = wallRange.toDouble(),
-                )
-
-                if (currentHit != null) {
-                    targetTracker.target = entity as? LivingEntity
-                    return entity to RotationWithVector(currentRotation, currentHit.location)
-                }
-            }
-
             val eyes = player.eyePosition
             val point = pointTracker.findPoint(eyes, entity)
 

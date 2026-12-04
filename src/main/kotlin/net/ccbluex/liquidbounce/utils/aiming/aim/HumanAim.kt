@@ -21,7 +21,10 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.aiming.point.features.atViewHeight
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.minecraft.world.phys.Vec3
 import java.util.Random
 import kotlin.math.abs
 
@@ -91,5 +94,8 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
         }
         return hand.reactionFor(goal.kind).first + ticks - 1
     }
+
+    override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean) =
+        point.atViewHeight(eyes).takeUnless { isExempt(it.pos) } ?: point
 
 }

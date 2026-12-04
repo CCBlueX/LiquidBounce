@@ -42,7 +42,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
-import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -98,9 +97,8 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         itemSortedSetOf(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FIRE_CHARGE, Items.ENDER_PEARL)
     )
     private val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE))
-    private val pointTracker = tree(PointTracker(this))
 
-    private val rotations = tree(RotationsValueGroup(this))
+    private val rotations = tree(RotationsValueGroup(this, hasPoint = true))
     private val aimOffThreshold by float("AimOffThreshold", 5f, 2f..10f)
 
     private val swingMode by enumChoice("SwingMode", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
@@ -266,7 +264,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         fun apply(target: LivingEntity): Pair<Rotation, Surface?>? = when (this) {
             LINEAR -> {
                 val eyes = player.eyePosition
-                val point = pointTracker.findPoint(eyes, target, 1)
+                val point = rotations.findPoint(eyes, target, 1)
                 Rotation.lookingAt(point.pos, eyes) to Surface(point.box)
             }
 

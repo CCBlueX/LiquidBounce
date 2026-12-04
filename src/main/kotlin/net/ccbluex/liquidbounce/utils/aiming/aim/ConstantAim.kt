@@ -23,10 +23,17 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessor
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussian
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorHeight
+import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.minecraft.util.Mth
+import net.minecraft.world.phys.Vec3
 import org.joml.Vector2f
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -38,7 +45,10 @@ import kotlin.math.min
  * the turn speeds, and Dynamic slows it down by the size of the turn, the distance to the target and whether the view
  * meets it already.
  */
-class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("Linear")) {
+class ConstantAim(
+    parent: ModeValueGroup<*>,
+    hasPoint: Boolean = false,
+) : Aim("Constant", parent, listOf("Linear")) {
 
     private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
     private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
@@ -50,6 +60,16 @@ class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("L
         yAxis = "Speed" axis 5f..100f,
     ).apply { onChanged { shares = null } }
     private val dynamic = tree(Dynamic())
+    private val height = if (hasPoint) tree(PointProcessorHeight(this)) else null
+    private val processors = if (hasPoint) {
+        arrayOf<PointProcessor>(
+            tree(PointProcessorDelay(this)),
+            tree(PointProcessorLazy(this)),
+            tree(PointProcessorGaussian(this)),
+        )
+    } else {
+        emptyArray()
+    }
 
     private var turn: Turn? = null
 
@@ -188,6 +208,20 @@ class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("L
         }
 
         return ticks(yaw, pitch, yawSpeed, pitchSpeed) - 1
+    }
+
+    override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
+        var adjusted = point
+        if (height?.enabled == true) {
+            // An exempt part of the box stays exempt, also where the view meets it already
+            height.process(point, eyes).takeUnless { isExempt(it.pos) }?.let { adjusted = it }
+        }
+        for (processor in processors) {
+            if (processor.enabled) {
+                adjusted = processor.process(adjusted, eyes)
+            }
+        }
+        return adjusted
     }
 
     private fun plan(view: Rotation, goal: AimGoal): Turn {

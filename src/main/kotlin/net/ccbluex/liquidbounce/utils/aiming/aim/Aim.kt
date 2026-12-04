@@ -23,6 +23,8 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.minecraft.world.phys.Vec3
 
 /**
  * How the view turns towards a goal. The result is rounded to whole mouse counts afterwards, so the view only ever
@@ -45,6 +47,10 @@ abstract class Aim(
      * Ticks after this one it takes about to turn from [from] onto [goal], 0 if this tick's turn gets there.
      */
     abstract fun ticksToReach(from: Rotation, goal: AimGoal): Int
+
+    open fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int): Boolean = true
+
+    open fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox = point
 
 }
 

@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
+import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
@@ -94,6 +96,11 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     /** The targets of this tick, most important first. */
     private val requests = ArrayList<RotationTarget>()
+    private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
+    private var tickCount = 0L
+    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, (Rotation) -> Unit>()
+    private val due = ArrayList<(Rotation) -> Unit>()
+    private var going: Rotation? = null
     private var lastAim: Aim? = null
     private var yawFollowsPlayer = false
     private var pitchFollowsPlayer = false
@@ -165,6 +172,10 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private fun reset() {
         rotationTargetHandler.clear()
         requests.clear()
+        asks.clear()
+        tickCount = 0L
+        watchers.clear()
+        going = null
         previousRotationTarget = null
         lastAim = null
         yawFollowsPlayer = false
@@ -226,19 +237,36 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         setRotationTarget(plan, priority.priority, provider)
 
     @AddonApi
+    fun setRotationTarget(
+        plan: RotationTarget,
+        priority: Priority,
+        provider: EventListener,
+        onGoing: (going: Rotation) -> Unit,
+    ) {
+        setRotationTarget(plan, priority.priority, provider)
+        watchers[plan] = onGoing
+    }
+
+    @AddonApi
     fun setRotationTarget(plan: RotationTarget, priority: Int, provider: EventListener) {
         if (!allowedToUpdate()) {
             return
         }
 
-        rotationTargetHandler.request(
-            RequestHandler.Request(
-                if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
-                priority,
-                provider,
-                plan
-            )
-        )
+        val pause = tickCount - asks.put(provider, tickCount)
+        if (!isTurning(plan)) {
+            return
+        }
+
+        val hold = if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else holdAfter(pause)
+        rotationTargetHandler.request(RequestHandler.Request(hold, priority, provider, plan))
+    }
+
+    private fun isTurning(target: RotationTarget): Boolean {
+        val aim = target.aim ?: return true
+        val isDue = target.isDue ?: return true
+        val view = currentRotation ?: player.rotation
+        return aim.shouldTurn(isDue, aim.ticksToReach(view, aimGoal(view, target)))
     }
 
     /**
@@ -265,6 +293,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
      */
     fun update() {
         lastModelRotation = currentRotation
+        going = null
         rotationTargetHandler.activeRequestValues(requests)
         val lead = requests.firstOrNull()
         val target = lead ?: previousRotationTarget
@@ -281,6 +310,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         }
 
         rotationTargetHandler.tick()
+        tickCount++
         lastCamera = player.rotation
     }
 
@@ -321,6 +351,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
         previousRotationTarget = target
         looks.offer(next, requests)
+        going = next
     }
 
     /** [last] with the axes that follow the player on the [camera], so an aim finds nothing left to turn on them. */
@@ -526,6 +557,10 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     @Suppress("unused")
     private val lookHandler = handler<GameTickEvent>(priority = (FIRST_PRIORITY - 1).toShort()) {
         looks.settle()
+        requests.mapNotNullTo(due) { watchers.remove(it) }
+        watchers.clear()
+        going?.let { going -> due.forEach { it(going) } }
+        due.clear()
     }
 
     /**
@@ -661,3 +696,5 @@ internal fun resolveMovementYaw(
 } else {
     playerYaw
 }
+
+internal fun holdAfter(pause: Long) = if (pause in 2L..20L) pause.toInt() + 1 else 1

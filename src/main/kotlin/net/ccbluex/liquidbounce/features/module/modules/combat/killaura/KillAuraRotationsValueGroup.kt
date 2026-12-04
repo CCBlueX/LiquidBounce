@@ -18,23 +18,11 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 
-object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura) {
+object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura, isTimed = true, hasPoint = true) {
 
-    val rotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
+    val displacement by float("Displacement", 0f, -180f..180f, "°")
     val aimThroughWalls by boolean("ThroughWalls", false)
-
-    /**
-     * When enabled, if current rotation can still raytrace the target, skip rotating.
-     */
-    val lazyRotation by boolean("LazyRotation", false)
-
-    enum class KillAuraRotationTiming(override val tag: String) : Tagged {
-        NORMAL("Normal"),
-        SNAP("Snap"),
-        ON_TICK("OnTick")
-    }
 
 }

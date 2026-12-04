@@ -20,8 +20,6 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features
 
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.NORMAL
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.rotationTiming
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
@@ -54,11 +52,11 @@ import kotlin.math.floor
 internal object ScaffoldClutchFeature {
 
     /**
-     * An anticheat only takes a click for certain if the server had its rotation the tick before. The on tick
-     * timings send the rotation along with the click instead.
+     * An anticheat only takes a click for certain if the server had its rotation the tick before. An aim that turns
+     * on the tick of the click sends the rotation along with it instead.
      */
     private val aimsAhead
-        get() = rotationTiming == NORMAL
+        get() = !ScaffoldRotationValueGroup.isOnTick
 
     fun findPlacementTarget(bestStack: ItemStack): BlockPlacementTarget? {
         val fall = ModuleClutch.fall ?: return null

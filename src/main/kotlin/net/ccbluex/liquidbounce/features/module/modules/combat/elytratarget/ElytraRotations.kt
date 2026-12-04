@@ -149,7 +149,6 @@ internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
             plan = RotationTarget(
                 rotation = next,
                 entity = target,
-                ticksUntilReset = 1,
                 considerInventory = true,
                 movementCorrection = correction
             ),

@@ -36,4 +36,13 @@ class RotationManagerTest {
         assertEquals(managedYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.SILENT))
         assertEquals(managedYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.CHANGE_LOOK))
     }
+
+    @Test
+    fun `a target stays for the pause its module last left`() {
+        assertEquals(1, holdAfter(1))
+        assertEquals(5, holdAfter(4))
+        assertEquals(21, holdAfter(20))
+        assertEquals(1, holdAfter(21))
+        assertEquals(1, holdAfter(5 - Long.MIN_VALUE))
+    }
 }

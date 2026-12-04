@@ -25,24 +25,17 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.NORMAL
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_TICK
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_USE
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
-import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.yaw
-import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -155,32 +148,20 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
         val midAir = isMidAir
         var rotation = if (midAir) Rotation(player.yRot, MidAir.pitch) else calculateSplashRotation()
 
-        when (ModuleAutoBuff.Rotations.rotationTiming) {
-            NORMAL -> {
-                // The yaw only turns when the throw was led for a moving player
-                requires { isUsable(slot) }
-                val yaw = rotation.yaw.takeIf { it != player.yRot }
-                rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-                    ModuleAutoBuff.Rotations.toRotationTarget(
-                        yaw = yaw,
-                        pitch = rotation.pitch,
-                        considerInventory = true,
-                        tolerance = 3f,
-                    )
-                })
-            }
-
-            ON_TICK -> {
-                rotation = rotation.normalize()
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = rotation.yaw
-                    xRot = rotation.pitch
-                })
-            }
-
-            ON_USE -> {
-                rotation = rotation.normalize()
-            }
+        if (ModuleAutoBuff.Rotations.isOnUse) {
+            rotation = rotation.normalize()
+        } else {
+            // The yaw only turns when the throw was led for a moving player
+            requires { isUsable(slot) }
+            val yaw = rotation.yaw.takeIf { it != player.yRot }
+            rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
+                ModuleAutoBuff.Rotations.toRotationTarget(
+                    yaw = yaw,
+                    pitch = rotation.pitch,
+                    considerInventory = true,
+                    tolerance = 3f,
+                )
+            })
         }
 
         useHotbarSlotOrOffhand(
@@ -188,17 +169,6 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
             yRot = rotation.yaw,
             xRot = rotation.pitch,
         )
-
-        when (ModuleAutoBuff.Rotations.rotationTiming) {
-            ON_TICK -> {
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = player.withFixedYaw(currentRotation ?: player.rotation)
-                    xRot = currentRotation?.pitch ?: player.xRot
-                })
-            }
-
-            else -> {}
-        }
 
         // The next buff waits at least a tick so we do not continue with something else too early, mid-air throws
         // follow each other after MidAir's delay

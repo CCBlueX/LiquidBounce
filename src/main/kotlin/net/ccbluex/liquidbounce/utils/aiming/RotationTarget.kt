@@ -45,10 +45,6 @@ class RotationTarget @JvmOverloads constructor(
      */
     val aim: Aim? = null,
     /**
-     * Ticks the target stays after the module stopped asking for it, before the view turns back to the player's.
-     */
-    val ticksUntilReset: Int = 1,
-    /**
      * Holds the view while the inventory is open.
      */
     val considerInventory: Boolean = false,
@@ -67,6 +63,7 @@ class RotationTarget @JvmOverloads constructor(
      * goes quickly to where it will be.
      */
     val isRehearsed: Boolean = false,
+    val isDue: ((ticks: Int) -> Boolean)? = null,
 ) {
 
     init {
@@ -78,23 +75,23 @@ class RotationTarget @JvmOverloads constructor(
         rotation: Rotation,
         entity: Entity? = null,
         aim: Aim? = null,
-        ticksUntilReset: Int = 1,
         considerInventory: Boolean = false,
         movementCorrection: MovementCorrection = MovementCorrection.SILENT,
         surface: Surface? = null,
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
+        isDue: ((ticks: Int) -> Boolean)? = null,
     ) : this(
         rotation.yaw,
         rotation.pitch,
         entity,
         aim,
-        ticksUntilReset,
         considerInventory,
         movementCorrection,
         surface,
         tolerance,
         isRehearsed,
+        isDue,
     )
 
     /** The surface to hit, if there is one. */

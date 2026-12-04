@@ -42,11 +42,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoi
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.NORMAL
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.ON_TICK
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.ON_TICK_SNAP
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.considerInventory
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.rotationTiming
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
@@ -83,7 +79,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
-import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.targetBlockPos
@@ -116,7 +111,6 @@ import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.item.BlockItem
@@ -253,29 +247,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     override val running: Boolean
         get() = super.running || ModuleClutch.fall != null
 
-    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this) {
+    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this, isTimed = true) {
 
         val considerInventory by boolean("ConsiderInventory", false)
-        val rotationTiming by enumChoice("RotationTiming", NORMAL)
-
-        enum class RotationTimingMode(override val tag: String) : Tagged {
-
-            /**
-             * Rotates the player before the block is placed
-             */
-            NORMAL("Normal"),
-
-            /**
-             * Rotates the player on the tick the block is placed
-             */
-            ON_TICK("OnTick"),
-
-            /**
-             * Similar to ON_TICK, but the player will keep the rotation after placing
-             */
-            ON_TICK_SNAP("OnTickSnap")
-
-        }
 
     }
 
@@ -473,13 +447,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         isAimed = false
         planned = null
-        if (rotationTiming == NORMAL) {
-            val rotation = aimAt(target) ?: return@handler
-            isAimed = target != null
-            aim = rotation
-            planned = rotation
-            placing = launchSequence(placing) { placeOnHit() }
-        }
+        val rotation = aimAt(target) ?: return@handler
+        isAimed = target != null
+        aim = rotation
+        planned = rotation
+        placing = launchSequence(placing) { placeOnHit() }
     }
 
     /**
@@ -496,6 +468,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else bridging.activeMode.tolerance,
                 // Telly's turns round are the rehearsed ones of a telly bridger
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
+                isDue = { currentTarget != null && cooldown <= it },
             )
         }) { going ->
             val target = currentTarget
@@ -546,19 +519,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         else -> ScaffoldPlacement.hitFor(target, rotation)
     }
 
-    /**
-     * Clicks [hit] to place [target]. [beforeClick] runs once there is a block to place.
-     *
-     * @return whether it clicked
-     */
-    private fun place(
-        target: BlockPlacementTarget,
-        hit: BlockHitResult,
-        rotation: Rotation,
-        beforeClick: () -> Unit = {},
-    ): Boolean {
-        val hand = handToPlaceWith() ?: return false
-        beforeClick()
+    /** Clicks [hit] to place [target]. */
+    private fun place(target: BlockPlacementTarget, hit: BlockHitResult, rotation: Rotation) {
+        val hand = handToPlaceWith() ?: return
 
         // Taken before the block changes it
         val previousFallOffPos = currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
@@ -570,7 +533,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             cooldown = delay.random() + 1
             true
         }, swingMode = swingMode)
-        return true
     }
 
     private fun handToPlaceWith(): InteractionHand? {
@@ -721,7 +683,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (blockCount <= 0 || target == null || cooldown > 1) {
             return true
         }
-        if (rotationTiming != NORMAL) {
+        if (ScaffoldRotationValueGroup.isOnTick) {
             // These place with the aim itself, on the tick it clicks
             return aimAt(target)?.let { hitFor(target, it) } == null
         }
@@ -786,10 +748,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         debugParameter("WasTowering") { wasTowering }
 
         val target = currentTarget
-        val onTick = rotationTiming == ON_TICK || rotationTiming == ON_TICK_SNAP
-
-        val currentRotation = (target?.takeIf { onTick }?.let(::aimAt)
-            ?: RotationManager.currentRotation ?: player.rotation).normalize()
+        val currentRotation = (RotationManager.currentRotation ?: player.rotation).normalize()
 
         if (ScaffoldAutoBlockFeature.alwaysHoldBlock) {
             handleSilentBlockSelection(
@@ -813,44 +772,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
 
         val hit = hitFor(target, currentRotation) ?: return@handler
-
-        val clicked = place(target, hit, currentRotation) {
-            if (!onTick) {
-                return@place
-            }
-
-            // Check if server rotation matches the current rotation
-            if (currentRotation != RotationManager.serverRotation) {
-                network.send(
-                    PosRot(
-                        player.x, player.y, player.z,
-                        currentRotation.yaw,
-                        currentRotation.pitch,
-                        player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
-            }
-
-            if (rotationTiming == ON_TICK_SNAP) {
-                RotationManager.setRotationTarget(
-                    currentRotation,
-                    considerInventory = considerInventory,
-                    valueGroup = ScaffoldRotationValueGroup,
-                    provider = this@ModuleScaffold,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
-                )
-            }
-        }
-
-        if (clicked && rotationTiming == ON_TICK && RotationManager.serverRotation != player.rotation) {
-            network.send(
-                PosRot(
-                    player.x, player.y, player.z, player.withFixedYaw(currentRotation), player.xRot, player.onGround(),
-                    player.horizontalCollision
-                )
-            )
-        }
+        place(target, hit, currentRotation)
     }
 
     private fun simulatePlacementAttempt(clickerTarget: BlockHitResult, rotation: Rotation) {
