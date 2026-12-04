@@ -21,69 +21,205 @@ package net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode
 
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleBlink
+import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoTool
+import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.areaMode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.ignoreOpenInventory
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.mode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.swingMode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.wasTarget
+import net.ccbluex.liquidbounce.utils.block.breakProgressPerTick
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
+import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.Vec3
+import kotlin.math.ceil
+import kotlin.math.max
 
 object InstantNukerMode : Mode("Instant") {
+
+    private enum class Server(override val tag: String) : Tagged {
+        PAPER("Paper"),
+        VANILLA("Vanilla"),
+    }
 
     override val parent: ModeValueGroup<Mode>
         get() = mode
 
+    private val server by enumChoice("Server", Server.PAPER)
     private val range by float("Range", 5f, 1f..50f)
-    private val bps by intRange("BPS", 40..50, 1..200)
-    private val doNotStop by boolean("DoNotStop", false)
+    private val blocksPerTick by intRange("BlocksPerTick", 40..50, 1..200)
+    private val breakDamage by float("BreakDamage", 0.75f, 0.7f..1f)
+    private val useTool by boolean("UseTool", true)
+    private val maxTicks by int("MaxTicks", 60, 0..600)
+    private val maxPacketsPerTick by int("MaxPacketsPerTick", 0, 0..500)
+
+    private class InFlight(val pos: BlockPos, val direction: Direction, val dueTick: Int)
+
+    private var inflight: InFlight? = null
+    private val hopeless = HashMap<BlockPos, Int>()
+
+    internal fun reset() {
+        inflight = null
+        hopeless.clear()
+    }
 
     @Suppress("unused")
     private val tickHandler = tickHandler {
-        if (ModuleBlink.running) {
-            return@tickHandler
+        while (true) {
+            if (!ModuleBlink.running && (ignoreOpenInventory || mc.gui.screen() !is AbstractContainerScreen<*>)) {
+                val current = inflight
+                if (current == null) {
+                    dispatch()
+                } else {
+                    finishInflight(current)
+                }
+            }
+            waitTicks(1)
+        }
+    }
+
+    private fun finishInflight(current: InFlight) {
+        if (world.getBlockState(current.pos).isAir) {
+            inflight = null
+            return
         }
 
-        if (!ignoreOpenInventory && mc.gui.screen() is AbstractContainerScreen<*>) {
-            return@tickHandler
+        if (player.tickCount < current.dueTick) {
+            return
         }
 
-        val targets = areaMode.activeMode.lookupTargets(range, limit = bps.random())
+        if (!withinRange(current.pos)) {
+            if (player.tickCount - current.dueTick >= OUT_OF_RANGE_GRACE_TICKS) {
+                inflight = null
+            }
+            return
+        }
 
+        action(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, current.pos, current.direction)
+        inflight = null
+    }
+
+    private fun dispatch() {
+        val targets = areaMode.activeMode.lookupTargets(range)
         if (targets.isEmpty()) {
             wasTarget = null
-            waitTicks(1)
-            return@tickHandler
+            return
         }
 
-        for ((pos, _) in targets) {
-            interaction.startPrediction(world) { sequence ->
-                ServerboundPlayerActionPacket(
-                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
-                    pos,
-                    Direction.DOWN,
-                    sequence
-                )
+        val limit = minOf(blocksPerTick.random(), packetBudget())
+        val fast = ArrayList<Pair<BlockPos, BlockState>>(limit)
+        var slow: Triple<BlockPos, BlockState, Float>? = null
+        var scanned = 0
+
+        for ((pos, state) in targets) {
+            if (scanned++ >= SCAN_CAP || (fast.size >= limit && slow != null)) {
+                break
             }
 
-            swingMode.attackSwing()
-            wasTarget = pos
-
-            if (!doNotStop) {
-                interaction.startPrediction(world) { sequence ->
-                    ServerboundPlayerActionPacket(
-                        ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
-                        pos,
-                        Direction.DOWN,
-                        sequence
-                    )
+            val delta = weigh(pos, state) ?: continue
+            if (server == Server.VANILLA || delta >= INSTANT_SHARE) {
+                if (fast.size < limit) {
+                    fast += pos to state
                 }
+            } else if (slow == null || delta > slow.third) {
+                slow = Triple(pos, state, delta)
+            }
+        }
+
+        if (hopeless.size > HOPELESS_MAX) {
+            hopeless.entries.removeIf { (_, until) -> player.tickCount >= until }
+        }
+
+        if (fast.isNotEmpty()) {
+            breakInOneTick(fast)
+            return
+        }
+
+        slow?.let(::startOne)
+    }
+
+    private fun weigh(pos: BlockPos, state: BlockState): Float? {
+        if (hopeless[pos]?.let { player.tickCount < it } == true) {
+            return null
+        }
+
+        val delta = state.breakProgressPerTick(pos, toolFor(state)?.itemStack)
+        if (delta <= 0f) {
+            return null
+        }
+
+        if (maxTicks > 0 && ceil(1.0 / delta).toInt() > maxTicks) {
+            hopeless[pos] = player.tickCount + HOPELESS_TTL_TICKS
+            return null
+        }
+
+        return delta
+    }
+
+    private fun startOne(next: Triple<BlockPos, BlockState, Float>) {
+        val (pos, state, delta) = next
+        ensureTool(toolFor(state))
+        action(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN)
+        swingMode.attackSwing()
+        wasTarget = pos
+        inflight = InFlight(pos, Direction.DOWN, player.tickCount + max(1, ceil(breakDamage / delta).toInt()))
+    }
+
+    private fun breakInOneTick(blocks: List<Pair<BlockPos, BlockState>>) {
+        for (group in blocks.groupBy { toolFor(it.second)?.inventorySlot }.values) {
+            ensureTool(toolFor(group.first().second))
+            for ((pos, _) in group) {
+                action(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN)
+                swingMode.attackSwing()
+                action(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, pos, Direction.DOWN)
+                wasTarget = pos
             }
         }
     }
+
+    private fun action(action: ServerboundPlayerActionPacket.Action, pos: BlockPos, direction: Direction) {
+        interaction.startPrediction(world) { sequence ->
+            ServerboundPlayerActionPacket(action, pos, direction, sequence)
+        }
+    }
+
+    private fun toolFor(state: BlockState): HotbarItemSlot? =
+        if (useTool) ModuleAutoTool.toolSelector.activeMode.getTool(state) else null
+
+    private fun ensureTool(slot: HotbarItemSlot?) {
+        if (slot == null || slot.inventorySlot == SilentHotbar.serversideSlot) {
+            return
+        }
+        SilentHotbar.selectSlotSilently(ModuleNuker, slot, TOOL_HOLD_TICKS)
+    }
+
+    private fun withinRange(pos: BlockPos): Boolean {
+        val reach = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) + 1.0
+        return player.eyePosition.distanceToSqr(Vec3.atCenterOf(pos)) <= reach * reach
+    }
+
+    private fun packetBudget(): Int {
+        val perBlock = if (swingMode.serverSwing) 3 else 2
+        return if (maxPacketsPerTick > 0) max(1, maxPacketsPerTick / perBlock) else Int.MAX_VALUE
+    }
+
+    private const val INSTANT_SHARE = 0.7f
+    private const val HOPELESS_TTL_TICKS = 40
+    private const val HOPELESS_MAX = 512
+    private const val SCAN_CAP = 240
+    private const val TOOL_HOLD_TICKS = 40
+    private const val OUT_OF_RANGE_GRACE_TICKS = 40
 
 }

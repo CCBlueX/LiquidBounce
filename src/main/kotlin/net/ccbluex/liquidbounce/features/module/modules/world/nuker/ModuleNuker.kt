@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.features.module.modules.world.nuker.area.SphereN
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode.InstantNukerMode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode.LegitNukerMode
 import net.ccbluex.liquidbounce.utils.block.SwingMode
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.collection.Filter
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
@@ -82,6 +83,8 @@ object ModuleNuker : ClientModule("Nuker", ModuleCategories.WORLD, disableOnQuit
     override fun onDisabled() {
         wasTarget = null
         targetRenderer.clearSilently()
+        InstantNukerMode.reset()
+        SilentHotbar.resetSlot(this)
     }
 
 }
