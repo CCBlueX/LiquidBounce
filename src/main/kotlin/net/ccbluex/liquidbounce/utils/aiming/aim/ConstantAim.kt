@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.liquidbounce.config.types.CurveValue.Axis.Companion.axis
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -25,25 +26,29 @@ import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.kotlin.random
-import net.ccbluex.liquidbounce.utils.math.Easing
 import net.minecraft.util.Mth
-import java.util.EnumSet
+import org.joml.Vector2f
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Turns straight at the goal, instantly by default. Each turn follows the In curve for its first half and the Out
- * curve for its second, as fast as the turn speeds allow, and Dynamic slows it down by the size of the turn, the
- * distance to the target and whether the view meets it already.
+ * Turns straight at the goal, instantly by default. Each turn goes as fast along its way as the Curve says, within
+ * the turn speeds, and Dynamic slows it down by the size of the turn, the distance to the target and whether the view
+ * meets it already.
  */
 class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("Linear")) {
 
     private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
     private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
-    private val easeIn by enumChoice("In", Easing.LINEAR, CURVES)
-    private val easeOut by enumChoice("Out", Easing.LINEAR, CURVES)
+    private var shares: FloatArray? = null
+    private val curve = curve(
+        "Curve",
+        mutableListOf(Vector2f(0f, 100f), Vector2f(100f, 100f)),
+        xAxis = "Turn" axis 0f..100f,
+        yAxis = "Speed" axis 5f..100f,
+    ).apply { onChanged { shares = null } }
     private val dynamic = tree(Dynamic())
 
     private var turn: Turn? = null
@@ -246,15 +251,19 @@ class ConstantAim(parent: ModeValueGroup<*>) : Aim("Constant", parent, listOf("L
         return high
     }
 
-    private fun progress(time: Float) = if (time < 0.5f) {
-        easeIn.transform(time * 2) / 2
-    } else {
-        0.5f + easeOut.transform(time * 2 - 1) / 2
-    }
-
-    private companion object {
-        /** [Easing.NONE] would skip a half of the turn. */
-        val CURVES: Set<Easing> = EnumSet.complementOf(EnumSet.of(Easing.NONE))
+    private fun progress(time: Float): Float {
+        val shares = shares ?: FloatArray(65).also { shares ->
+            for (sample in 1..64) {
+                shares[sample] = shares[sample - 1] + curve.transform((sample - 0.5f) * 100f / 64)
+            }
+            for (sample in 1..64) {
+                shares[sample] /= shares[64]
+            }
+            this.shares = shares
+        }
+        val at = time.coerceIn(0f, 1f) * 64
+        val sample = min(at.toInt(), 63)
+        return Mth.lerp(at - sample, shares[sample], shares[sample + 1])
     }
 
 }

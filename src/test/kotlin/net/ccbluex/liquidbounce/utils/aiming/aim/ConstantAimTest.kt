@@ -18,12 +18,13 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.liquidbounce.config.types.CurveValue
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.math.Easing
+import org.joml.Vector2f
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.test.Test
@@ -43,8 +44,7 @@ class ConstantAimTest {
     @Suppress("UNCHECKED_CAST")
     private fun aim(
         speed: Float? = null,
-        easeIn: Easing = Easing.LINEAR,
-        easeOut: Easing = Easing.LINEAR,
+        curve: List<Pair<Float, Float>> = listOf(0f to 100f, 100f to 100f),
         dynamic: Boolean = false,
     ): ConstantAim {
         lateinit var aim: ConstantAim
@@ -54,8 +54,8 @@ class ConstantAimTest {
             (values.getValue("HorizontalTurnSpeed") as Value<ClosedFloatingPointRange<Float>>).set(speed..speed)
             (values.getValue("VerticalTurnSpeed") as Value<ClosedFloatingPointRange<Float>>).set(speed..speed)
         }
-        values.getValue("In").setByString(easeIn.tag)
-        values.getValue("Out").setByString(easeOut.tag)
+        val points = curve.mapTo(ArrayList()) { (turn, speed) -> Vector2f(turn, speed) }
+        (values.getValue("Curve") as CurveValue).set(points)
         (values.getValue("Dynamic") as ToggleableValueGroup).enabled = dynamic
         return aim
     }
@@ -109,21 +109,33 @@ class ConstantAimTest {
     }
 
     @Test
-    fun `an eased in turn starts slow and takes longer`() {
-        val steps = aim(30f, easeIn = Easing.QUAD_IN).yawSteps()
+    fun `a turn that speeds up starts slow and takes longer`() {
+        val steps = aim(30f, listOf(0f to 10f, 100f to 100f)).yawSteps()
         assertTrue(steps.size > 3, "$steps")
         assertTrue(steps[0] < steps[1] && steps[1] < steps[2], "$steps")
         assertTrue(steps.all { abs(it) <= 30f }, "$steps")
     }
 
     @Test
+    fun `a turn that slows down ends slow`() {
+        val steps = aim(30f, listOf(0f to 100f, 100f to 10f)).yawSteps()
+        assertTrue(steps.size > 3, "$steps")
+        assertTrue(steps.last() < steps.first(), "$steps")
+        assertTrue(steps.all { abs(it) <= 30f }, "$steps")
+    }
+
+    @Test
     fun `ticksToReach agrees with every curve`() {
-        val curves = Easing.entries - Easing.NONE
-        for (easeIn in curves) {
-            for (easeOut in curves) {
-                val steps = aim(30f, easeIn, easeOut).yawSteps(Rotation(90f, 40f))
-                assertTrue(steps.all { abs(it) <= 30f }, "$easeIn/$easeOut: $steps")
-            }
+        val curves = listOf(
+            listOf(0f to 10f, 100f to 100f),
+            listOf(0f to 100f, 100f to 10f),
+            listOf(0f to 20f, 40f to 100f, 100f to 20f),
+            listOf(0f to 100f, 50f to 5f, 100f to 100f),
+            listOf(0f to 5f, 30f to 60f, 60f to 100f, 100f to 5f),
+        )
+        for (curve in curves) {
+            val steps = aim(30f, curve).yawSteps(Rotation(90f, 40f))
+            assertTrue(steps.all { abs(it) <= 30f }, "$curve: $steps")
         }
     }
 
