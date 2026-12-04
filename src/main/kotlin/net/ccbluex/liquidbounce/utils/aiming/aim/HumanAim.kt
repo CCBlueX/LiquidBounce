@@ -25,9 +25,6 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import java.util.Random
 import kotlin.math.abs
 
-/**
- * Turns like a person moves a mouse, see [Hand]: it reacts late, flicks in a few ticks, lands close and corrects.
- */
 class HumanAim(parent: ModeValueGroup<*>) : Aim(
     "Human",
     parent,
@@ -36,27 +33,43 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
 
     private val speed by float("Speed", 1f, 0.3f..3f, "x")
     private val reaction by intRange("Reaction", 2..4, 0..10, "ticks")
+    private val precision by float("Precision", 0.4f, 0f..1f)
 
     private val hand = Hand(Random())
+    private val pursuit = Pursuit(Random())
+    private var isPursuing = false
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         hand.speed = speed
         hand.reaction = reaction
-        if (isFresh) {
-            hand.reset(goal.kind)
+        pursuit.speed = speed
+        pursuit.reaction = reaction
+        pursuit.precision = precision
+        val pursues = goal.kind == AimGoal.Kind.ENTITY
+        if (isFresh || pursues != isPursuing) {
+            if (pursues) pursuit.reset() else hand.reset(goal.kind)
         }
+        isPursuing = pursues
 
-        return hand.step(
-            view.yaw,
-            view.pitch,
-            goal.rotation.yaw,
-            goal.rotation.pitch,
-            goal.width,
-            goal.height,
-            goal.isReached,
-            goal.kind,
-            RotationUtil.gcd.toFloat(),
-        )
+        val step = RotationUtil.gcd.toFloat()
+        return if (pursues) {
+            pursuit.step(
+                view.yaw, view.pitch, goal.rotation.yaw, goal.rotation.pitch, goal.width, goal.height, goal.isReached,
+                step,
+            )
+        } else {
+            hand.step(
+                view.yaw,
+                view.pitch,
+                goal.rotation.yaw,
+                goal.rotation.pitch,
+                goal.width,
+                goal.height,
+                goal.isReached,
+                goal.kind,
+                step,
+            )
+        }
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
@@ -68,9 +81,15 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
 
         hand.speed = speed
         hand.reaction = reaction
+        pursuit.speed = speed
         // The hand times a movement by how wide the goal is along it
         val width = if (abs(delta.deltaYaw) >= abs(delta.deltaPitch)) goal.width else goal.height
-        return hand.reactionFor(goal.kind).first + hand.ticksFor(distance, width, goal.kind) - 1
+        val ticks = if (goal.kind == AimGoal.Kind.ENTITY) {
+            pursuit.ticksFor(distance, width)
+        } else {
+            hand.ticksFor(distance, width, goal.kind)
+        }
+        return hand.reactionFor(goal.kind).first + ticks - 1
     }
 
 }
