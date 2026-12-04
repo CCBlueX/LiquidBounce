@@ -45,8 +45,6 @@ import net.minecraft.world.entity.LivingEntity
 import java.util.UUID
 import kotlin.math.max
 
-private const val ENTITY_TILE_SIZE = 96
-
 private class EntityAtlas(
     val images: Map<Identifier, ByteArray>,
 )
@@ -77,7 +75,6 @@ object EntityImageAtlas : EventListener {
 private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity") {
 
     private fun EntityType<*>.isDisallowed(): Boolean =
-        // Camera aware
         this === EntityTypes.BLOCK_DISPLAY || this === EntityTypes.ITEM_DISPLAY || this === EntityTypes.TEXT_DISPLAY
 
     private val entities = BuiltInRegistries.ENTITY_TYPE.mapNotNull { type ->
@@ -95,7 +92,7 @@ private class EntityTextureRenderer : AbstractAtlasRenderer<EntityAtlas>("Entity
         }
     }
 
-    override val tileSize get() = ENTITY_TILE_SIZE
+    override val tileSize get() = 96
     override val tileCount get() = entities.size
 
     override fun buildAtlas(images: Map<Identifier, ByteArray>) = EntityAtlas(images)
