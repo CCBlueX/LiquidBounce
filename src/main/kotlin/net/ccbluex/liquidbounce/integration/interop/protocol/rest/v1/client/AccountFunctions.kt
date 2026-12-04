@@ -58,6 +58,7 @@ private fun Route.getAccounts() = get {
             add("bans", interopGson.toJsonTree(account.bans))
             addProperty("type", account.service.tag)
             addProperty("favorite", account.favorite)
+            addProperty("invalid", account.isInvalid)
         })
     }
     call.respond(accounts)
