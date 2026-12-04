@@ -49,6 +49,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
 import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.client.inGame
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -614,31 +615,35 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private fun updateBdsCompletedFrame(event: PacketEvent) {
         when (val packet = event.packet) {
             is ServerboundMovePlayerPacket -> if (
-                event.origin == TransferOrigin.OUTGOING && !event.isCancelled && packet.hasRot
+                event.origin == TransferOrigin.OUTGOING && !event.isCancelled && packet.hasRot && isBedrockConnection
             ) {
                 lastSentMovementRotation = serverboundRotation(packet.yRot, packet.xRot)
             }
             is ServerboundClientTickEndPacket -> if (
-                event.origin == TransferOrigin.OUTGOING && !event.isCancelled
+                event.origin == TransferOrigin.OUTGOING && !event.isCancelled && isBedrockConnection
             ) {
                 bdsCompletedFrameRotation = lastSentMovementRotation.takeIf {
                     currentRotation == null && mc.player?.isDeadOrDying == false
                 }
             }
-            is ClientboundPlayerPositionPacket -> clearCompletedFrameIfNonZero(
-                event = event,
-                yaw = packet.change.yRot,
-                pitch = packet.change.xRot,
-                relativeYaw = Relative.Y_ROT in packet.relatives,
-                relativePitch = Relative.X_ROT in packet.relatives,
-            )
-            is ClientboundPlayerRotationPacket -> clearCompletedFrameIfNonZero(
-                event = event,
-                yaw = packet.yRot,
-                pitch = packet.xRot,
-                relativeYaw = packet.relativeY,
-                relativePitch = packet.relativeX,
-            )
+            is ClientboundPlayerPositionPacket -> if (isBedrockConnection) {
+                clearCompletedFrameIfNonZero(
+                    event = event,
+                    yaw = packet.change.yRot,
+                    pitch = packet.change.xRot,
+                    relativeYaw = Relative.Y_ROT in packet.relatives,
+                    relativePitch = Relative.X_ROT in packet.relatives,
+                )
+            }
+            is ClientboundPlayerRotationPacket -> if (isBedrockConnection) {
+                clearCompletedFrameIfNonZero(
+                    event = event,
+                    yaw = packet.yRot,
+                    pitch = packet.xRot,
+                    relativeYaw = packet.relativeY,
+                    relativePitch = packet.relativeX,
+                )
+            }
         }
     }
 

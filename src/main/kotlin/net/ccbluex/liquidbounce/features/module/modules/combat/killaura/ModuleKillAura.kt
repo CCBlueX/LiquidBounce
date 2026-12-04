@@ -109,6 +109,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     private val keepSprint by boolean("KeepSprint", true)
 
     private var bedrockSprintStopPlayer: LocalPlayer? = null
+    private var wasUsingBdsMovementCorrection = false
 
     // Inventory Handling
     internal val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
@@ -159,21 +160,26 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         if (isInInventoryScreen && !ignoreOpenInventory || shouldResetTarget) {
             // Reset current target
             targetTracker.reset()
-            if (!rotations.usesBdsMovementCorrection) {
-                RotationManager.clearBdsRotation(this)
-            }
+            updateBdsRotationState()
             return@handler
         }
 
         // Update the current target tracker to make sure you attack the best enemy
         updateTarget()
 
-        if (!rotations.usesBdsMovementCorrection) {
-            RotationManager.clearBdsRotation(this)
-        }
+        updateBdsRotationState()
 
         // Update Auto Weapon
         ModuleAutoWeapon.onTarget(targetTracker.target)
+    }
+
+    private fun updateBdsRotationState() {
+        val usesBds = rotations.usesBdsMovementCorrection
+        if (!usesBds && (wasUsingBdsMovementCorrection || RotationManager.bdsViewRotation != null) &&
+            isBedrockConnection) {
+            RotationManager.clearBdsRotation(this)
+        }
+        wasUsingBdsMovementCorrection = usesBds
     }
 
     @Suppress("unused")

@@ -34,6 +34,7 @@ import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAntiExploit
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleNoRotateSet;
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation;
+import net.ccbluex.liquidbounce.utils.client.ProtocolUtilKt;
 import net.ccbluex.liquidbounce.utils.kotlin.Priority;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
@@ -275,6 +276,9 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
 
     @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z", shift = At.Shift.AFTER))
     private void syncBdsViewOnPosition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        if (!ProtocolUtilKt.isBedrockConnection()) {
+            return;
+        }
         boolean syncView = !ModuleNoRotateSet.INSTANCE.getRunning()
                 || Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen;
         RotationManager.INSTANCE.onServerRotationApplied(
@@ -288,6 +292,9 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
 
     @Inject(method = "handleRotatePlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;setOldRot()V", shift = At.Shift.AFTER))
     private void syncBdsViewOnRotation(ClientboundPlayerRotationPacket packet, CallbackInfo ci) {
+        if (!ProtocolUtilKt.isBedrockConnection()) {
+            return;
+        }
         boolean syncView = !ModuleNoRotateSet.INSTANCE.getRunning()
                 || Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen;
         RotationManager.INSTANCE.onServerRotationApplied(
