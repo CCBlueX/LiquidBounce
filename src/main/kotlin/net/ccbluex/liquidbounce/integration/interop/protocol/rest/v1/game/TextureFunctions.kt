@@ -35,6 +35,7 @@ import net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.respondImag
 import net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.respondResource
 import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
 import net.ccbluex.liquidbounce.render.atlas.AtlasLookup
+import net.ccbluex.liquidbounce.render.atlas.EntityImageAtlas
 import net.ccbluex.liquidbounce.render.atlas.ItemImageAtlas
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.world
@@ -67,18 +68,22 @@ private fun Route.getResource() = get {
 }
 
 // GET /api/v1/client/resource/itemTexture
-private fun Route.getItemTexture() = get("/itemTexture") {
+private fun Route.getItemTexture() = getAtlasTexture("/itemTexture", "Item", ItemImageAtlas::getItemImage)
+
+private fun Route.getEntityTexture() = getAtlasTexture("/entityTexture", "Entity", EntityImageAtlas::getEntityImage)
+
+private fun Route.getAtlasTexture(path: String, label: String, lookup: (Identifier) -> AtlasLookup) = get(path) {
     val identifier = call.queryParameters["id"]
         ?: call.badRequest("Missing identifier parameter")
     val minecraftIdentifier = Identifier.tryParse(identifier)
         ?: call.badRequest("Invalid identifier $identifier")
 
-    when (val result = ItemImageAtlas.getItemImage(minecraftIdentifier)) {
+    when (val result = lookup(minecraftIdentifier)) {
         is AtlasLookup.Found -> call.respondBytes(result.bytes, ContentType.Image.PNG)
-        AtlasLookup.Missing -> call.badRequest("Item image not found")
+        AtlasLookup.Missing -> call.badRequest("$label image not found")
         AtlasLookup.NotReady -> {
             call.response.header(HttpHeaders.RetryAfter, 5)
-            call.serviceUnavailable("Item atlas not available yet")
+            call.serviceUnavailable("$label atlas not available yet")
         }
     }
 }
@@ -122,5 +127,6 @@ internal fun Route.textureRoutes() = route("/resource") {
     getResource()
     getItemTexture()
     getEffectTexture()
+    getEntityTexture()
     getSkin()
 }

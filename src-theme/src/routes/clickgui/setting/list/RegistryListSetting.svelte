@@ -16,7 +16,10 @@
         name: $spaceSeperatedNames ? convertToSpacedString(group.name) : group.name,
         icon: itemTextureUrl(group.icon),
         group: true,
+        declared: true,
+        members: registryItems.find(item => item.value === group.value)?.members,
     }));
+    $: items = [...groups, ...registryItems.filter(item => !groups.some(group => group.value === item.value))];
 
     onMount(async () => {
         const [registry, relations] = await Promise.all([
@@ -61,5 +64,5 @@
     });
 </script>
 
-<GenericListSetting {path} bind:setting={setting} items={[...groups, ...registryItems]}
+<GenericListSetting {path} bind:setting={setting} {items}
                     sortable={cSetting.valueType === "REGISTRY_MUTABLE_LIST"} on:change />

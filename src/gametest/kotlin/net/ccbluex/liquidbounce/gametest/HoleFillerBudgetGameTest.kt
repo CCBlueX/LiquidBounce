@@ -45,9 +45,7 @@ class HoleFillerBudgetGameTest : SingleplayerGameTest({
             awaitClient("survival mode") { it.player?.hasInfiniteMaterials() == false }
             client { mc ->
                 ModuleHoleFiller.settings.getValue("Area").setByString("2")
-                GlobalSettingsTarget.combatChoices.deserializeFrom(
-                    GSON_DEFAULT, JsonArray().apply { add("Players") }
-                )
+                GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
                 ModuleHoleFiller.settings.getValue("Features").deserializeFrom(
                     GSON_DEFAULT, JsonArray().apply { add("Smart") }
                 )

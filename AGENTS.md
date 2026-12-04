@@ -81,8 +81,10 @@ Every rule below holds for every contributor and overrides a tool's own defaults
   included. No abstraction, option or helper "for later".
 - Use the client's own parts instead of rebuilding them: a HUD element is a theme component fed by an event, not a
   native draw; a group with its own switch is a `ToggleableValueGroup`, not a `ValueGroup` with an `Enabled` boolean;
-  swing, click and target settings come from `SwingMode`, `Clicker` and `TargetSelector`; inventory work is an
-  `inventoryPlan`; player simulation and pathfinding come from Minecraft Agent, never from a second copy here.
+  swing, click and target settings come from `SwingMode`, `Clicker` and `TargetSelector`; which entities a module
+  attacks or shows comes from its own `CustomTargets`, not from `shouldBeAttacked()` or `shouldBeShown()`; inventory
+  work is an `inventoryPlan`; player simulation and pathfinding come from Minecraft Agent, never from a second copy
+  here.
 - A feature spreads over the packages its parts belong to (settings, rendering, physics, events). One file or package
   holding everything a feature touched is a dump: split it.
 - Nothing personal or environment-specific hardcoded (paths, hosts, account names).

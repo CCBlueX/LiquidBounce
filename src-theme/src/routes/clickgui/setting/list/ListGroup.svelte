@@ -21,7 +21,9 @@
     let hovered: NamedItem | undefined;
 
     $: members = group.members ?? [];
-    $: ticked = selected.flatMap(value => members.find(member => member.value === value) ?? []);
+    $: ticked = group.declared && selected.includes(group.value)
+        ? members
+        : selected.flatMap(value => members.find(member => member.value === value) ?? []);
     $: complete = ticked.length === members.length;
 
     function handleSort(e: { oldDraggableIndex: number, newDraggableIndex: number }) {
