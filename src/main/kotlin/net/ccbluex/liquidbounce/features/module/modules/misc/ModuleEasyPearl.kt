@@ -236,7 +236,7 @@ object ModuleEasyPearl :
     private fun getTargetRotation(targetPosition: Vec3): Rotation? =
         SituationalProjectileAngleCalculator.calculateAngleFor(
             TrajectoryInfo.GENERIC,
-            sourcePos = player.position(),
+            sourcePos = player.eyePosition,
             targetPosFunction = PositionExtrapolation.constant(targetPosition),
             targetShape = EntityDimensions.fixed(1.0F, 0.0F),
         )
