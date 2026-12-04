@@ -55,6 +55,7 @@ import net.minecraft.world.entity.Attackable
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes
@@ -64,7 +65,6 @@ import net.minecraft.world.entity.animal.fish.WaterAnimal
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.monster.Enemy
-import net.minecraft.world.entity.monster.Monster
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 import net.minecraft.world.item.Item
@@ -177,14 +177,19 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
 }
 
 internal val Entity.targetCategory
-    get() = when (this) {
-        is Player -> Targets.PLAYERS
-        is WaterAnimal -> Targets.WATER_CREATURE
-        is AgeableMob, is Bat, is Allay -> Targets.PASSIVE
-        is ArmorStand -> Targets.ARMOR_STAND
-        is Monster, is Enemy -> Targets.HOSTILE
-        is NeutralMob -> Targets.ANGERABLE
-        else -> null
+    get() = when (type.category) {
+        MobCategory.MONSTER -> Targets.HOSTILE
+        MobCategory.WATER_CREATURE, MobCategory.UNDERGROUND_WATER_CREATURE,
+        MobCategory.WATER_AMBIENT, MobCategory.AXOLOTLS -> Targets.WATER_CREATURE
+        else -> when (this) {
+            is Player -> Targets.PLAYERS
+            is ArmorStand -> Targets.ARMOR_STAND
+            is Enemy -> Targets.HOSTILE
+            is WaterAnimal -> Targets.WATER_CREATURE
+            is AgeableMob, is Bat, is Allay -> Targets.PASSIVE
+            is NeutralMob -> Targets.ANGERABLE
+            else -> null
+        }
     }
 
 internal fun ClientLevel.targetCategories() = BuiltInRegistries.ENTITY_TYPE

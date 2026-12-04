@@ -69,8 +69,12 @@ class TargetsGameTest : SingleplayerGameTest({
                 for ((type, category) in listOf(
                     EntityTypes.PLAYER to Targets.PLAYERS,
                     EntityTypes.ZOMBIFIED_PIGLIN to Targets.HOSTILE,
+                    EntityTypes.SLIME to Targets.HOSTILE,
+                    EntityTypes.HOGLIN to Targets.HOSTILE,
                     EntityTypes.IRON_GOLEM to Targets.ANGERABLE,
                     EntityTypes.COD to Targets.WATER_CREATURE,
+                    EntityTypes.SQUID to Targets.WATER_CREATURE,
+                    EntityTypes.AXOLOTL to Targets.WATER_CREATURE,
                     EntityTypes.COW to Targets.PASSIVE,
                 )) {
                     check(categories[type] == category) { "$type is listed under ${categories[type]}" }
