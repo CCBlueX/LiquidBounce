@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleSca
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext
+import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.Items
@@ -73,7 +74,11 @@ private object ScaffoldBridge {
         var fellAt: String? = null
 
         val blocksPerSecond
-            get() = if (lastTick > firstTick) (placed - 1) * 20.0 / (lastTick - firstTick) else 0.0
+            get() = if (lastTick > firstTick) {
+                (placed - 1) * SharedConstants.TICKS_PER_SECOND.toDouble() / (lastTick - firstTick)
+            } else {
+                0.0
+            }
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
             "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps".format(blocksPerSecond) +
@@ -101,7 +106,8 @@ private object ScaffoldBridge {
                 logger.info(
                     "[ScaffoldBridge] total ${key.first} ${key.second}: %.2f blocks/s, waits %d, sneaks %d, jumps %d"
                         .format(
-                            blocks * 20.0 / ticks, attempts.sumOf { it.waits }, attempts.sumOf { it.sneaks },
+                            blocks * SharedConstants.TICKS_PER_SECOND.toDouble() / ticks,
+                            attempts.sumOf { it.waits }, attempts.sumOf { it.sneaks },
                             attempts.sumOf { it.jumps },
                         )
                 )

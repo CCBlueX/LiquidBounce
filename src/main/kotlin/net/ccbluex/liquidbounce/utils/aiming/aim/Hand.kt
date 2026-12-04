@@ -19,8 +19,9 @@
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.minecraft.SharedConstants
+import net.minecraft.util.Mth
 import java.util.random.RandomGenerator
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -91,7 +92,7 @@ class Hand(private val random: RandomGenerator) {
     ): RotationDelta {
         val isLetGo = kind == AimGoal.Kind.CAMERA && this.kind == AimGoal.Kind.CAMERA
         this.kind = kind
-        val nearYaw = viewYaw + wrap(goalYaw - viewYaw)
+        val nearYaw = viewYaw + Mth.wrapDegrees(goalYaw - viewYaw)
         remember(nearYaw, goalPitch, if (kind == AimGoal.Kind.FLICK) 0f else max(width, height) * 2f, isLetGo)
         if (kind == AimGoal.Kind.FLICK && reached && width > 0f) {
             yaw.reset()
@@ -219,7 +220,7 @@ class Hand(private val random: RandomGenerator) {
     }
 
     private fun remember(yaw: Float, pitch: Float, size: Float, isLetGo: Boolean) {
-        val moved = hypot((yaw - seenYaw[0]) * cos(pitch * DEG_TO_RAD), pitch - seenPitch[0])
+        val moved = hypot((yaw - seenYaw[0]) * cos(pitch * Mth.DEG_TO_RAD), pitch - seenPitch[0])
         if (seen > 0 && moved > max(JUMP, size)) {
             seen = 0
             if (!isLetGo) {
@@ -339,8 +340,7 @@ class Hand(private val random: RandomGenerator) {
     }
 
     private companion object {
-        const val TICK = 0.05f
-        const val DEG_TO_RAD = (PI / 180).toFloat()
+        const val TICK = 1f / SharedConstants.TICKS_PER_SECOND
 
         const val FITTS_A = 0.06f
         const val FITTS_B = 0.09f
@@ -407,15 +407,6 @@ class Hand(private val random: RandomGenerator) {
         fun minimumJerk(t: Float) = t * t * t * (10f + t * (6f * t - 15f))
 
         fun progress(t: Float) = minimumJerk(t.pow(SKEW))
-
-        fun wrap(degrees: Float): Float {
-            val wrapped = degrees % 360f
-            return when {
-                wrapped >= 180f -> wrapped - 360f
-                wrapped < -180f -> wrapped + 360f
-                else -> wrapped
-            }
-        }
     }
 
 }

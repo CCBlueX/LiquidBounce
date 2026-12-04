@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.minecraft.util.Mth
 import java.util.random.RandomGenerator
 import kotlin.math.abs
 import kotlin.math.cos
@@ -86,7 +87,7 @@ class Pursuit(private val random: RandomGenerator) {
         isReached: Boolean,
         step: Float,
     ): RotationDelta {
-        remember(viewYaw + wrap(goalYaw - viewYaw), goalPitch, max(width, height) * 2f)
+        remember(viewYaw + Mth.wrapDegrees(goalYaw - viewYaw), goalPitch, max(width, height) * 2f)
         if (reactIn > 0) {
             reactIn--
             return RotationDelta(0f, 0f)
@@ -162,15 +163,6 @@ class Pursuit(private val random: RandomGenerator) {
     }
 
     private fun nextReaction() = random.nextInt(reaction.first, reaction.last + 1)
-
-    private fun wrap(degrees: Float): Float {
-        val wrapped = degrees % 360f
-        return when {
-            wrapped >= 180f -> wrapped - 360f
-            wrapped < -180f -> wrapped + 360f
-            else -> wrapped
-        }
-    }
 
     private companion object {
         const val HISTORY = 4

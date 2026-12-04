@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.food.FoodConstants
 import net.minecraft.world.item.Item
 
 class InventoryBench(val context: ClientGameTestContext, val server: TestServerContext) {
@@ -48,7 +49,7 @@ class InventoryBench(val context: ClientGameTestContext, val server: TestServerC
         command("tp @a ${origin.x + 0.5} ${origin.y} ${origin.z + 0.5} 0 0")
         onServer { player ->
             player.health = player.maxHealth
-            player.foodData.foodLevel = 20
+            player.foodData.foodLevel = FoodConstants.MAX_FOOD
             player.inventory.selectedSlot = 0
         }
         context.onClient { client ->

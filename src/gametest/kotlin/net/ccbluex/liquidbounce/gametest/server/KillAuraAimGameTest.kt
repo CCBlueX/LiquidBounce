@@ -43,6 +43,8 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.minecraft.SharedConstants
+import net.minecraft.world.entity.LivingEntity
 import java.util.Locale
 import java.util.Random
 import kotlin.math.cos
@@ -93,7 +95,9 @@ class KillAuraAimGameTest : ServerGameTest({
         aim("Human")
         enable(ModuleKillAura)
         val (hits, low) = attacks.during("Human", opponent) { fight(FIGHT_TICKS) }
-        check(hits >= 60) { "the Human aim landed $hits hits in ${FIGHT_TICKS / 20} seconds" }
+        check(hits >= 60) {
+            "the Human aim landed $hits hits in ${FIGHT_TICKS / SharedConstants.TICKS_PER_SECOND} seconds"
+        }
         check(low >= 0.28) {
             "a quarter of the Human aim's hits land below %.2f of the opponent's height, on its legs".format(low)
         }
@@ -280,12 +284,12 @@ private class Opponent(private val scope: GameTestScope) {
         distance = (distance + approach).coerceIn(2.2, 3.0)
 
         if (--jumpIn <= 0 && height == 0.0) {
-            lift = 0.42
+            lift = LivingEntity.BASE_JUMP_POWER.toDouble()
             jumpIn = 15 + random.nextInt(40)
         }
         if (height > 0.0 || lift > 0.0) {
             height += lift
-            lift = (lift - 0.08) * 0.98
+            lift = (lift - LivingEntity.DEFAULT_BASE_GRAVITY) * LivingEntity.BASE_VERTICAL_AIR_DRAG
             if (height <= 0.0) {
                 height = 0.0
                 lift = 0.0
