@@ -117,7 +117,6 @@ class MultiChoiceListValue<T : Tagged>(
 
     private fun copyActive(active: MutableSet<T> = get()): MutableSet<T> {
         return when (active) {
-            // Callers cast enum-backed selections back to EnumSet, so keep the concrete type
             is EnumSet<*> -> active.clone() as MutableSet<T>
             is SortedSet<T> -> TreeSet(active)
             else -> LinkedHashSet(active)
