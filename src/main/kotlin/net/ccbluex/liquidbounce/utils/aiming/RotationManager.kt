@@ -74,9 +74,6 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.Relative
 import net.minecraft.world.phys.AABB
 
-private const val MAX_BDS_RESET_STALL_TICKS = 3
-private const val BDS_RESET_PROGRESS_EPSILON = 1.0E-6f
-
 /**
  * A rotation manager. Will also actively affect our F5 model.
  */
@@ -428,7 +425,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         view: BdsView?,
         isResetting: Boolean,
     ) {
-        // StackAnvil reads the player's look during physics and when sending the completed movement frame.
         val previousManaged = currentRotation
         if (previousManaged != null) {
             currentRotation = null
@@ -453,8 +449,8 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val normalized = rawNext.normalizeWithGcd(fromRotation, RotationUtil.bdsGcd)
         val remainingDistSqr = normalized.rotationDeltaLengthSqrTo(activeView.rotation)
         val previousDistSqr = fromRotation.rotationDeltaLengthSqrTo(activeView.rotation)
-        val resetStalled = if (isResetting && remainingDistSqr >= previousDistSqr - BDS_RESET_PROGRESS_EPSILON) {
-            ++activeView.stalledResetTicks >= MAX_BDS_RESET_STALL_TICKS
+        val resetStalled = if (isResetting && remainingDistSqr >= previousDistSqr - 1.0E-6f) {
+            ++activeView.stalledResetTicks >= 3
         } else {
             activeView.stalledResetTicks = 0
             false

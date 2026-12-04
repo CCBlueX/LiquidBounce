@@ -41,7 +41,6 @@ public enum VfpCompatibility {
 
     public boolean isBedrockConnection(Connection connection) {
         var version = ViaFabricPlus.api().protocolTranslation().targetVersion(connection);
-        // ViaBedrock registers its supported release as a special protocol named "Bedrock <version>".
         return version != null && version.getVersionType() == VersionType.SPECIAL
                 && version.getName().startsWith("Bedrock ");
     }

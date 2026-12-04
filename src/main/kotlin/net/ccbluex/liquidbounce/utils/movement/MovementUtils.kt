@@ -41,8 +41,6 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.roundToInt
 
-private const val BDS_OCTANT_DEGREES = 45f
-
 private val BDS_OCTANT_INPUTS = arrayOf(
     DirectionalInput.FORWARDS,
     DirectionalInput.FORWARDS_RIGHT,
@@ -111,7 +109,7 @@ private fun shiftBdsOctant(
 ): DirectionalInput {
     val index = BDS_OCTANT_INPUTS.indexOf(DirectionalInput(forward, strafe))
     if (index < 0) return DirectionalInput.NONE
-    val offset = if (deltaYaw.isFinite()) (Mth.wrapDegrees(deltaYaw) / BDS_OCTANT_DEGREES).roundToInt() else 0
+    val offset = if (deltaYaw.isFinite()) (Mth.wrapDegrees(deltaYaw) / 45f).roundToInt() else 0
     val signedOffset = if (inverse) -offset else offset
     return BDS_OCTANT_INPUTS[(index + signedOffset).mod(BDS_OCTANT_INPUTS.size)]
 }

@@ -278,7 +278,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         val attackPlayer = player
         val wasSprintingOnBedrock = !preserveSprint && attackPlayer.isSprinting && isBedrockConnection
         val attacked = attackEntity(target, SwingMode.DO_NOT_HIDE, preserveSprint)
-        // Carry the attack's sprint stop through movement and its input sample.
         if (attacked && wasSprintingOnBedrock && !attackPlayer.isSprinting) {
             bedrockSprintStopPlayer = attackPlayer
         }

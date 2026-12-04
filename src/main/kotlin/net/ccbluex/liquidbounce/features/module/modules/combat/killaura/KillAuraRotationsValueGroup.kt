@@ -36,7 +36,6 @@ object KillAuraRotationsValueGroup : RotationsValueGroup(
         get() = isBedrockConnection &&
             (movementCorrection == MovementCorrection.SILENT || movementCorrection == MovementCorrection.STRICT)
 
-    // OnTick can send a turn and a restore before the bridge emits the next movement frame.
     val rotationTiming: KillAuraRotationTiming
         get() = if (usesBdsMovementCorrection) KillAuraRotationTiming.NORMAL else configuredRotationTiming
 
