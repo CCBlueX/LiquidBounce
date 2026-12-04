@@ -42,8 +42,8 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleSca
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingDirect
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingExpand
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBackward
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingForward
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingGodBridge
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAccelerationFeature
@@ -131,8 +131,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             get() = super.running && ModuleClutch.fall == null
     }, "Bridging", listOf("Technique"), { 0 }) {
         arrayOf<ScaffoldBridging>(
-            ScaffoldBridgingDirect,
-            ScaffoldBridgingExpand,
+            ScaffoldBridgingBackward,
+            ScaffoldBridgingForward,
             ScaffoldBridgingGodBridge,
             ScaffoldBridgingBreezily,
             ScaffoldBridgingTelly,
@@ -648,7 +648,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (isResting && hitFor(target, view) != null) {
             return false
         }
-        if (ModuleClutch.fall != null || ScaffoldBridgingExpand.isExpanding) {
+        if (ModuleClutch.fall != null || ScaffoldBridgingForward.isExpanding) {
             return true
         }
         promised = target.takeIf { ScaffoldPlacement.canPlaceInTime(it, view, input) }

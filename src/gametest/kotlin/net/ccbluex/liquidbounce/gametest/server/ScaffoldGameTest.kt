@@ -41,21 +41,21 @@ import kotlin.math.hypot
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
     val runs = buildList {
-        for (bridging in listOf("Direct", "GodBridge", "Breezily")) {
+        for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
             COURSES.forEach { course -> add(Row(bridging, "Human", course)) }
         }
         COURSES.forEach { course -> add(Row("GodBridge", "Human", course, action = "Sneak")) }
         if (anticheats.none { it == Anticheat.INTAVE }) {
             COURSES.take(2).forEach { course -> add(Row("Telly", "Human", course)) }
         }
-        add(Row("Direct", "Human", JUMPING))
+        add(Row("Backward", "Human", JUMPING))
         add(Row("GodBridge", "Human", JUMPING))
         if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            for (bridging in listOf("Direct", "GodBridge", "Breezily", "Telly")) {
-                CUSTOM_COURSES.forEach { course -> add(Row(bridging, "Custom", course)) }
+            for (bridging in listOf("Backward", "GodBridge", "Breezily", "Telly")) {
+                CONSTANT_COURSES.forEach { course -> add(Row(bridging, "Constant", course)) }
             }
-            CUSTOM_COURSES.forEach { course -> add(Row("GodBridge", "Custom", course, action = "Sneak")) }
-            add(Row("Direct", "Custom", JUMPING))
+            CONSTANT_COURSES.forEach { course -> add(Row("GodBridge", "Constant", course, action = "Sneak")) }
+            add(Row("Backward", "Constant", JUMPING))
         }
     }
 
@@ -105,7 +105,7 @@ private val COURSES = listOf(
 
 private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(it.keyUp, it.keySprint, it.keyJump) })
 
-private val CUSTOM_COURSES = listOf(
+private val CONSTANT_COURSES = listOf(
     Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
 )

@@ -89,48 +89,48 @@ private object ScaffoldBridge {
     )
 
     private val RUNS = buildList {
-        val modes = listOf("Direct", "GodBridge", "Breezily", "Telly")
+        val modes = listOf("Backward", "GodBridge", "Breezily", "Telly")
         for (bridging in modes) {
-            for (aim in listOf("Custom", "Human")) {
+            for (aim in listOf("Constant", "Human")) {
                 Course.entries.mapTo(this) { Run(bridging, aim, it) }
             }
         }
-        Course.entries.mapTo(this) { Run("Expand", "Custom", it) }
+        Course.entries.mapTo(this) { Run("Forward", "Constant", it) }
 
         for (bridging in modes) {
-            Course.entries.mapTo(this) { Run(bridging, "Custom", it, BLATANT) }
+            Course.entries.mapTo(this) { Run(bridging, "Constant", it, BLATANT) }
         }
-        for (bridging in listOf("Direct", "GodBridge", "Breezily")) {
+        for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
             Course.entries.mapTo(this) { Run(bridging, "Human", it, BLATANT) }
         }
-        add(Run("Expand", "Custom", Course.STRAIGHT, BLATANT))
-        add(Run("Expand", "Custom", Course.DIAGONAL, BLATANT))
+        add(Run("Forward", "Constant", Course.STRAIGHT, BLATANT))
+        add(Run("Forward", "Constant", Course.DIAGONAL, BLATANT))
 
-        for (aim in listOf("Custom", "Human")) {
+        for (aim in listOf("Constant", "Human")) {
             Course.entries.mapTo(this) { Run("GodBridge", aim, it, SNEAK) }
         }
         for (early in listOf(RANDOM, COUNT)) {
             for (course in listOf(Course.STRAIGHT, Course.DIAGONAL)) {
-                add(Run("GodBridge", "Custom", course, early))
-                add(Run("GodBridge", "Custom", course, early + SNEAK))
-                add(Run("Direct", "Custom", course, early + SNEAK))
+                add(Run("GodBridge", "Constant", course, early))
+                add(Run("GodBridge", "Constant", course, early + SNEAK))
+                add(Run("Backward", "Constant", course, early + SNEAK))
             }
         }
 
         for (course in listOf(Course.STRAIGHT, Course.DIAGONAL, Course.OFFSET)) {
-            add(Run("Telly", "Custom", course, REPORTED, REPORTED_MODULES))
+            add(Run("Telly", "Constant", course, REPORTED, REPORTED_MODULES))
         }
-        add(Run("Telly", "Custom", Course.STRAIGHT, REPORTED, REPORTED_MODULES, isSprinting = false))
+        add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, isSprinting = false))
 
         for (bridging in modes) {
             add(Run(bridging, "Human", Course.STRAIGHT, RESET))
-            add(Run(bridging, "Custom", Course.DIAGONAL, RESET))
+            add(Run(bridging, "Constant", Course.DIAGONAL, RESET))
         }
-        add(Run("Direct", "Custom", Course.STRAIGHT, RESET))
+        add(Run("Backward", "Constant", Course.STRAIGHT, RESET))
 
         val holding = mapOf("AutoBlock/Always" to "true")
-        add(Run("Direct", "Custom", Course.STRAIGHT, holding))
-        add(Run("Direct", "Custom", Course.TOWER, holding))
+        add(Run("Backward", "Constant", Course.STRAIGHT, holding))
+        add(Run("Backward", "Constant", Course.TOWER, holding))
     }
 
     private class Run(
@@ -217,18 +217,18 @@ private object ScaffoldBridge {
 
         val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
         val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
-            it.aim == "Custom" && it.sneaks > 0 ||
+            it.aim == "Constant" && it.sneaks > 0 ||
                 it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
         }
         check(sneaked.isEmpty()) { "Scaffold sneaked or jumped at edges:\n" + sneaked.joinToString("\n") }
 
-        val direct = walked.filter { it.bridging == "Direct" && it.aim == "Custom" }
-        val flicked = direct.filter { it.sneaks > 0 || it.degreesPerBlock > 15.0 }
-        check(flicked.isEmpty()) { "Direct sneaked or left the next placement:\n" + flicked.joinToString("\n") }
+        val backward = walked.filter { it.bridging == "Backward" && it.aim == "Constant" }
+        val flicked = backward.filter { it.sneaks > 0 || it.degreesPerBlock > 15.0 }
+        check(flicked.isEmpty()) { "Backward sneaked or left the next placement:\n" + flicked.joinToString("\n") }
 
         for (bridging in listOf("GodBridge", "Breezily", "Telly")) {
-            val legit = runs.filter { it.bridging == bridging && it.aim == "Custom" && it.settings.isEmpty() }
-            val blatant = runs.filter { it.bridging == bridging && it.aim == "Custom" && it.settings == BLATANT }
+            val legit = runs.filter { it.bridging == bridging && it.aim == "Constant" && it.settings.isEmpty() }
+            val blatant = runs.filter { it.bridging == bridging && it.aim == "Constant" && it.settings == BLATANT }
             check(blatant.blocksPerSecond() >= legit.blocksPerSecond() * 0.9) {
                 "$bridging places %.2f blocks/s with SafeWalk Blatant, %.2f with Legit".format(
                     blatant.blocksPerSecond(), legit.blocksPerSecond()

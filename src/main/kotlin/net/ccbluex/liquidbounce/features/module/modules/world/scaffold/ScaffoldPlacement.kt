@@ -26,8 +26,8 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.getTargetedPosition
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.isValidCrosshairTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingDirect
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingExpand
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBackward
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingForward
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
@@ -92,7 +92,7 @@ internal object ScaffoldPlacement {
         get() = ModuleScaffold.bridging.activeMode
 
     private val throughWalls
-        get() = ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingExpand.isSelected
+        get() = ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingForward.isSelected
 
     fun reset() {
         keptLook = null
@@ -113,7 +113,7 @@ internal object ScaffoldPlacement {
         heldLook = bridging.look()
         val start = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
         var needed = BlockPos.ZERO
-        val best = ScaffoldBridgingExpand.positions(start, optimalLine).firstNotNullOfOrNull { position ->
+        val best = ScaffoldBridgingForward.positions(start, optimalLine).firstNotNullOfOrNull { position ->
             needed = getTargetedPosition(position.toBlockPos())
             search(position, needed, predictedPose, optimalLine)
         }
@@ -248,10 +248,10 @@ internal object ScaffoldPlacement {
 
         keptLook?.let { return it }
         val target = target ?: return ScaffoldBridgingTelly.waitingLook()
-        if (ScaffoldBridgingExpand.isSelected) {
+        if (ScaffoldBridgingForward.isSelected) {
             return Rotation.lookingAt(Vec3.atCenterOf(target.placedBlock), player.eyePosition)
         }
-        val isHidden = bridging === ScaffoldBridgingDirect &&
+        val isHidden = bridging === ScaffoldBridgingBackward &&
             traceFromPlayer(rotation = target.rotation).let { raycast ->
                 raycast.type != HitResult.Type.BLOCK || raycast.blockPos != target.interactedBlockPos
             }
@@ -261,7 +261,7 @@ internal object ScaffoldPlacement {
     val isHoldingLook
         get() = keptLook != null && bridging.shouldHoldLook
 
-    fun surface(target: BlockPlacementTarget) = if (ScaffoldBridgingExpand.isSelected) {
+    fun surface(target: BlockPlacementTarget) = if (ScaffoldBridgingForward.isSelected) {
         Surface(AABB(target.placedBlock), throughWalls = true)
     } else {
         target.surface(throughWalls)

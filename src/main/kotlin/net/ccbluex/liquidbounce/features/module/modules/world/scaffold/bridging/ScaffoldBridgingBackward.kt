@@ -18,23 +18,4 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
-import net.ccbluex.liquidbounce.utils.math.geometry.Line
-import net.minecraft.world.phys.Vec3
-
-object ScaffoldBridgingExpand : ScaffoldBridging("Expand") {
-
-    private val length by int("Length", 4, 1..10, "blocks")
-
-    val isExpanding
-        get() = isSelected && !ModuleScaffold.isTowering
-
-    fun positions(from: Vec3, line: Line?): List<Vec3> {
-        if (!isExpanding) {
-            return listOf(from)
-        }
-        val step = line?.direction ?: Vec3.directionFromRotation(0f, player.yRot)
-        return List(length) { from.add(step.scale(it.toDouble())) }
-    }
-
-}
+object ScaffoldBridgingBackward : ScaffoldBridging("Backward", listOf("Direct", "Normal"))
