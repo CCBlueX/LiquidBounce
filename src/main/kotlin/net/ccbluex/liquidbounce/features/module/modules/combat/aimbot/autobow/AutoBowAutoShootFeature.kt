@@ -36,7 +36,6 @@ import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
 import net.minecraft.world.InteractionHand
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
 import net.minecraft.world.item.ItemStack
@@ -53,7 +52,6 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         suffix = "ticks"
     )
     private val delayBetweenShots by float("DelayBetweenShots", 0.0F, 0.0F..5.0F, suffix = "s")
-    private val requiresHypotheticalHit by boolean("RequiresHypotheticalHit", false)
     private val usePrechargedCrossbow by boolean("UsePrechargedCrossbow", false)
 
     private var currentChargeRandom: Int? = null
@@ -64,10 +62,8 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
     }
 
     internal fun shootWithAim(request: RotationTarget, going: Rotation) {
-        val isShotOnRelease = player.usingItemOrNull?.item.let { it is BowItem || it is TridentItem }
-        val sent = if (isShotOnRelease) RotationManager.serverRotation else going
-        if (running && !requiresHypotheticalHit && request.isMetBy(sent)) {
-            shoot()
+        if (running) {
+            shoot { stack -> if (stack.item is CrossbowItem) request.isMetBy(going) else canHitTarget(stack) }
         }
     }
 
@@ -92,13 +88,13 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
     @Suppress("unused")
     private val tickHandler = handler<GameTickEvent> {
-        if (requiresHypotheticalHit || !AutoBowAimbotFeature.enabled) {
-            shoot()
+        if (!AutoBowAimbotFeature.enabled) {
+            shoot(::canHitTarget)
         }
     }
 
     @Suppress("CognitiveComplexMethod", "ReturnCount")
-    private fun shoot() {
+    private fun shoot(isHit: (ItemStack) -> Boolean) {
         val usingItemHand = player.usingItemHand
             ?: if (usePrechargedCrossbow) {
                 InteractionHand.entries.find { player.getItemInHand(it).isChargedCrossbow } ?: return
@@ -136,15 +132,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             return
         }
 
-        if (requiresHypotheticalHit) {
-            val hypotheticalHit = getHypotheticalHit()
-
-            if (hypotheticalHit == null ||
-                !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit)
-            ) {
-                return
-            }
-        } else if (AutoBowAimbotFeature.enabled && AutoBowAimbotFeature.targetTracker.target == null) {
+        if (!isHit(usingItemStack)) {
             return
         }
 
@@ -171,14 +159,12 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         }
     }
 
-    private fun getHypotheticalHit(): Entity? {
-        player.usingItemHand ?: return null
-        val projectile = HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, player.activeItem, false)
-            ?: return null
+    private fun canHitTarget(stack: ItemStack): Boolean {
+        val projectile = HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, stack, false) ?: return false
         val eyes = player.eyePosition
         val aimed = Line(eyes, player.rotation.directionVector)
 
-        return world.entitiesForRendering().firstOrNull { entity ->
+        return world.entitiesForRendering().any { entity ->
             AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
                 aimed.distanceToSqr(entity.position()) < 10.0 * 10.0 &&
                 ProjectileSurface(entity, projectile).isHitBy(eyes, RotationManager.serverRotation)
