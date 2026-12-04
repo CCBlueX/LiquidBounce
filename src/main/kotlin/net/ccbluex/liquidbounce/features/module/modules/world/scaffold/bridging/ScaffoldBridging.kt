@@ -30,11 +30,7 @@ import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import kotlin.math.abs
 import kotlin.math.round
 
-sealed class ScaffoldBridging(
-    name: String,
-    aliases: List<String> = emptyList(),
-    val jumpsAtEdge: Boolean = false,
-) : Mode(name, aliases) {
+sealed class ScaffoldBridging(name: String, aliases: List<String> = emptyList()) : Mode(name, aliases) {
 
     final override val parent: ModeValueGroup<*>
         get() = bridging

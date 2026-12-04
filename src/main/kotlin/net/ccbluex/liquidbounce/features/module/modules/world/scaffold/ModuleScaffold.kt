@@ -45,7 +45,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingDirect
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingExpand
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingGodBridge
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingNinja
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAccelerationFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAutoBlockFeature
@@ -134,7 +133,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         arrayOf<ScaffoldBridging>(
             ScaffoldBridgingDirect,
             ScaffoldBridgingExpand,
-            ScaffoldBridgingNinja,
             ScaffoldBridgingGodBridge,
             ScaffoldBridgingBreezily,
             ScaffoldBridgingTelly,
@@ -163,13 +161,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             get() = super.running && ModuleClutch.fall == null
     }, "SafeWalk", { 0 }) {
         ModuleSafeWalk.safeWalkChoices(it, object : ModuleSafeWalk.Edge {
-            override val hasActions
-                get() = bridging.activeMode.jumpsAtEdge
+            override val placements
+                get() = ModuleScaffold.placements
 
-            override val shouldSneak
-                get() = isLiningUp() || blockCount < 3
-
-            override fun shouldStop(input: DirectionalInput) = shouldStopAtEdge(input)
+            override fun missesPlacement(input: DirectionalInput) = ModuleScaffold.missesPlacement(input)
 
             override fun canJump(input: DirectionalInput) = canJumpAtEdge(input)
         })
@@ -376,6 +371,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         isAimed = false
         aim = null
         hasStarted = false
+        placements = 0
         rawInput = DirectionalInput.NONE
         renderer.clearSilently()
     }
@@ -411,7 +407,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val predictedPos = prediction ?: player.position()
         // Check if the player is probably going to sneak at the predicted position
         val predictedPose = when {
-            (safeWalk.activeMode as? ModuleSafeWalk.Legit)?.isEagling == true -> Pose.CROUCHING
+            (safeWalk.activeMode as? ModuleSafeWalk.Legit)?.isSneakingEarly == true -> Pose.CROUCHING
             prediction == null -> player.pose
             else -> Pose.STANDING
         }
@@ -423,7 +419,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         promised = null
 
         isAimed = false
-        val rotation = aimAt(target)
+        val rotation = aimAt(target) ?: aim.takeIf { isPreAiming }
         debugTarget(target, rotation) { rotation?.let { hitFor(target, it) }?.location ?: target?.interactionPoint }
         rotation ?: return@handler
         debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.calculateTicks(rotation)} ticks" }
@@ -460,6 +456,12 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     private val isResetting
         get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.RESET && !ScaffoldBridgingTelly.isTellying
+
+    private val isPreAiming
+        get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.PRE_AIM && rawInput.isMoving &&
+            ModuleClutch.fall == null && !ScaffoldBridgingTelly.isTellying
+
+    internal fun willClickAt(ticks: Int) = clicker.willClickAt(ticks)
 
     private fun isPlacementDue(ticks: Int): Boolean {
         val target = currentTarget ?: return false
@@ -536,8 +538,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
+    private var placements = 0
+
     private fun onPlaced(placed: BlockPos) {
         hasStarted = true
+        placements++
         ScaffoldMovementPlanner.trackPlacedBlock(placed)
         renderer.addBlock(placed)
         ScaffoldBlinkFeature.onBlockPlacement()
@@ -556,11 +561,14 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     internal val isHopping
         get() = !player.onGround() && !canPlaceInAir && player.y >= placementY + 1
 
-    internal fun canJumpAtEdge(input: DirectionalInput): Boolean =
-        canPlaceInAir || hasStarted && sameYMode == SameYMode.OFF && bridging.activeMode.shouldHoldLook &&
-            currentTarget?.let {
-                ScaffoldPlacement.canPlaceInJump(it, RotationManager.currentRotation ?: player.rotation, input)
-            } == true
+    internal fun canJumpAtEdge(input: DirectionalInput): Boolean = when {
+        !hasStarted || blockCount < 3 || isLiningUp() -> false
+        ScaffoldBridgingTelly.isTellying -> ScaffoldBridgingTelly.canJump(input)
+        canPlaceInAir -> true
+        else -> sameYMode == SameYMode.OFF && bridging.activeMode.shouldHoldLook && currentTarget?.let {
+            ScaffoldPlacement.canPlaceInJump(it, RotationManager.currentRotation ?: player.rotation, input)
+        } == true
+    }
 
     @Suppress("unused")
     private val jumpHandler = handler<MovementInputEvent>(
@@ -623,7 +631,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    internal fun shouldStopAtEdge(input: DirectionalInput): Boolean {
+    internal fun missesPlacement(input: DirectionalInput): Boolean {
         val target = currentTarget
         if (blockCount <= 0 || target == null || !clicker.willClickAt(1)) {
             return true

@@ -27,7 +27,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.core.Direction
 
-object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily", jumpsAtEdge = true) {
+object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily") {
 
     private var lastSideways = 0f
     private var lastAirTime = 0L

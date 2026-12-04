@@ -128,7 +128,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         isLanding = false
 
         val view = RotationManager.currentRotation
-        val isForward = view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
+        val isForward = isForward(view)
 
         if (event.jump && !ModuleScaffold.hasInstantAim && !ModuleScaffold.isTowering &&
             !(isForward && landsOnBlocks(event.directionalInput, jump = true))
@@ -136,7 +136,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             event.jump = false
         }
 
-        val isStraight = view == null || straightTicks == 0
+        val isStraight = straightTicks == 0 || view == null || abs(view.pitch - player.xRot) <= FORWARD_TOLERANCE
 
         if (isStraight && isForward && ticksUntilJump >= jumpTicks &&
             player.isCloseToEdge(event.directionalInput, 0.5) &&
@@ -145,6 +145,13 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             event.jump = true
         }
     }
+
+    private fun isForward(view: Rotation?) =
+        view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
+
+    fun canJump(input: DirectionalInput) =
+        (ModuleScaffold.hasInstantAim || isForward(RotationManager.currentRotation)) &&
+            landsOnBlocks(input, jump = true)
 
     private fun landsOnBlocks(input: DirectionalInput, jump: Boolean): Boolean {
         val simulation = SimulatedPlayer.fromClientPlayer(
@@ -176,7 +183,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             val cell = BlockPos.containing(pos.x - lag * sideOf(motion.x), rowY, pos.z - lag * sideOf(motion.z))
             steps(last, cell).filterTo(reached) { it !in placed && it !in reached && world.getBlockState(it).isAir }
             last = cell
-            if (reached.isNotEmpty() && tick >= due) {
+            if (reached.isNotEmpty() && tick >= due && ModuleScaffold.willClickAt(tick)) {
                 placed += reached.removeFirst()
                 due = tick + if (isInstant) 1 else 2
             }

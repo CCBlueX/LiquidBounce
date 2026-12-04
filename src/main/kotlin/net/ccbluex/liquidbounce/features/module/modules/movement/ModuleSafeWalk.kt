@@ -31,10 +31,10 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
-import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
 import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import kotlin.random.Random
 
 /**
  * SafeWalk module
@@ -51,13 +51,10 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
     interface Edge {
 
-        val hasActions: Boolean
-            get() = true
+        val placements: Int
+            get() = 0
 
-        val shouldSneak: Boolean
-            get() = false
-
-        fun shouldStop(input: DirectionalInput) = true
+        fun missesPlacement(input: DirectionalInput) = true
 
         fun canJump(input: DirectionalInput) = false
 
@@ -88,16 +85,23 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
         private val actions by multiEnumChoice("Actions", Action.JUMP, canBeNone = false)
         private val sneakTime by intRange("SneakTime", 1..1, 1..10, suffix = "ticks")
-        private val eagle by boolean("Eagle", false)
+        private val early = modes(this, "Early") { arrayOf(Never(it), ByChance(it), ByCount(it)) }
         private var sneakTicks = 0
-        private var wasClose = false
+        private var isAtEdge = false
+        private var isEarly = false
 
-        val isEagling
-            get() = running && eagle && player.onGround() && leavesBlock(DirectionalInput(player.input))
+        val isSneakingEarly
+            get() = running && isEarly && actions.singleOrNull() == Action.SNEAK && player.onGround() &&
+                leavesBlock(DirectionalInput(player.input))
+
+        override fun enable() {
+            isEarly = early.activeMode.isDue(edge.placements)
+            super.enable()
+        }
 
         override fun disable() {
             sneakTicks = 0
-            wasClose = false
+            isAtEdge = false
             super.disable()
         }
 
@@ -106,6 +110,7 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
             priority = EventPriorityConvention.SAFETY_FEATURE
         ) { event ->
             val action = action(event)
+            debugParameter("Action") { action?.tag ?: "None" }
             when (action) {
                 Action.JUMP -> event.jump = true
                 Action.SNEAK -> event.sneak = true
@@ -113,15 +118,6 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
                 Action.BACKWARDS -> event.directionalInput = event.directionalInput.invert()
                 null -> {}
             }
-
-            val input = event.directionalInput
-            val isClose = !edge.hasActions && player.onGround() && !event.jump && edge.shouldStop(input) &&
-                player.isCloseToEdge(input)
-            if (isClose || wasClose) {
-                event.sneak = true
-            }
-            wasClose = isClose
-            debugParameter("Action") { action?.tag ?: if (event.sneak) Action.SNEAK.tag else "None" }
         }
 
         private fun action(event: MovementInputEvent): Action? {
@@ -132,16 +128,23 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
             val input = event.directionalInput
             if (!player.onGround() || event.jump || !input.isMoving || !leavesBlock(input)) {
+                if (isAtEdge) {
+                    isAtEdge = false
+                    isEarly = early.activeMode.isDue(edge.placements)
+                }
                 return null
             }
-            if (!eagle && !(edge.hasActions && edge.shouldStop(input))) {
+            isAtEdge = true
+
+            val isMissed = edge.missesPlacement(input)
+            if (!isMissed && !isEarly) {
                 return null
             }
 
-            val wanted = if (eagle || edge.shouldSneak) Action.SNEAK else actions.random()
+            val wanted = actions.random()
             val action = when {
                 wanted != Action.JUMP || edge.canJump(input) -> wanted
-                !leavesBlock(input, margin = 0.02) -> null
+                !isMissed || !leavesBlock(input, margin = 0.02) -> null
                 leavesBlock(DirectionalInput.NONE) -> Action.SNEAK
                 else -> Action.STOP_INPUT
             }
@@ -153,15 +156,56 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
     }
 
+    private abstract class Early(name: String, final override val parent: ModeValueGroup<*>) : Mode(name) {
+        abstract fun isDue(placements: Int): Boolean
+    }
+
+    private class Never(parent: ModeValueGroup<*>) : Early("Off", parent) {
+        override fun isDue(placements: Int) = false
+    }
+
+    private class ByChance(parent: ModeValueGroup<*>) : Early("Random", parent) {
+
+        private val chance by float("Chance", 50f, 0f..100f, "%")
+
+        override fun isDue(placements: Int) = Random.nextFloat() * 100f < chance
+
+    }
+
+    private class ByCount(parent: ModeValueGroup<*>) : Early("Count", parent) {
+
+        private val blocks by int("Blocks", 1, 1..10)
+        private var last = 0
+
+        override fun isDue(placements: Int): Boolean {
+            if (placements - last in 0 until blocks) {
+                return false
+            }
+            last = placements
+            return true
+        }
+
+    }
+
     private class Blatant(
         override val parent: ModeValueGroup<Mode>,
         private val edge: Edge,
     ) : Mode("Blatant", listOf("Safe")) {
 
+        private var isStopping = true
+
+        @Suppress("unused")
+        private val inputHandler = handler<MovementInputEvent>(
+            priority = EventPriorityConvention.SAFETY_FEATURE
+        ) { event ->
+            val input = event.directionalInput
+            isStopping = !player.onGround() || !leavesBlock(input) || edge.missesPlacement(input)
+            debugParameter("Action") { if (isStopping) "Stop" else "None" }
+        }
+
         @Suppress("unused")
         val safeWalkHandler = handler<PlayerSafeWalkEvent> { event ->
-            event.isSafeWalk = edge.shouldStop(DirectionalInput(player.input))
-            debugParameter("Action") { if (event.isSafeWalk) "Stop" else "None" }
+            event.isSafeWalk = isStopping
         }
 
     }

@@ -22,6 +22,7 @@ import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.agent.v26_3.toAgent
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.getTargetedPosition
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.isValidCrosshairTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
@@ -132,8 +133,14 @@ internal object ScaffoldPlacement {
         val now = placementTargetClickedBy(clicking, player.eyePosition, bestStack, positions)
             ?.takeIf { isValidCrosshairTarget(it.blockHitResult) }
         val isWaiting = now == null && player.onGround()
-        val isStalled = isWaiting && hypot(player.x - player.xo, player.z - player.zo) < 0.01
-        stalledTicks = if (isStalled) stalledTicks + 1 else 0
+        val moved = hypot(player.x - player.xo, player.z - player.zo)
+        val input = ModuleScaffold.rawInput
+        stalledTicks = when {
+            !isWaiting -> 0
+            input.isMoving && moved < 0.05 && ModuleSafeWalk.leavesBlock(input) -> STALL_TICKS
+            moved < 0.01 -> stalledTicks + 1
+            else -> 0
+        }
         idleTicks = if (isWaiting && isSettled) idleTicks + 1 else 0
         keptLook = look.takeIf { now != null || shouldKeepLook(look, bestStack, positions) }
         return now ?: best
