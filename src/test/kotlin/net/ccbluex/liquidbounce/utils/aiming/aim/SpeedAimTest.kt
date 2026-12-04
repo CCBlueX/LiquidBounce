@@ -36,7 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class CustomAimTest {
+class SpeedAimTest {
 
     companion object {
         init {
@@ -44,42 +44,38 @@ class CustomAimTest {
         }
 
         private val GOAL = Rotation(90f, 0f)
-        private val FLAT = listOf(0f to 100f, 100f to 100f)
         private val SPEEDS_UP = listOf(0f to 10f, 100f to 100f)
     }
 
-    private class Limits(
-        val speed: Float? = null,
-        val curve: List<Pair<Float, Float>> = FLAT,
-        val acceleration: Float? = null,
-    )
-
     @Suppress("UNCHECKED_CAST")
-    private fun aim(horizontal: Limits, vertical: Limits = horizontal): CustomAim {
-        lateinit var aim: CustomAim
-        ModeValueGroup<Aim>(null, "Aim", { 0 }, { arrayOf(CustomAim(it).also { custom -> aim = custom }) })
+    private fun <T : SpeedAim> aim(create: (ModeValueGroup<*>) -> T, settings: Map<String, Any> = emptyMap()): T {
+        lateinit var aim: T
+        ModeValueGroup<Aim>(null, "Aim", { 0 }, { arrayOf(create(it).also { created -> aim = created }) })
         val values = aim.containedValues.associateBy { it.name }
-        fun range(name: String, value: Float?) {
-            if (value != null) {
-                (values.getValue(name) as Value<ClosedFloatingPointRange<Float>>).set(value..value)
+        for ((name, value) in settings) {
+            when (value) {
+                is Float -> (values.getValue(name) as Value<ClosedFloatingPointRange<Float>>).set(value..value)
+                is List<*> -> (values.getValue(name) as CurveValue).set(
+                    (value as List<Pair<Float, Float>>).mapTo(ArrayList()) { (progress, share) ->
+                        Vector2f(progress, share)
+                    }
+                )
             }
-        }
-        for ((name, axis) in listOf("Horizontal" to horizontal, "Vertical" to vertical)) {
-            range("${name}MaxSpeed", axis.speed)
-            range("${name}Acceleration", axis.acceleration)
-            val points = axis.curve.mapTo(ArrayList()) { (progress, share) -> Vector2f(progress, share) }
-            (values.getValue("${name}SpeedCurve") as CurveValue).set(points)
         }
         return aim
     }
 
-    private fun aim(
-        speed: Float? = null,
-        curve: List<Pair<Float, Float>> = FLAT,
-        acceleration: Float? = null,
-    ) = aim(Limits(speed, curve, acceleration))
+    private fun both(name: String, value: Any) = mapOf("Horizontal$name" to value, "Vertical$name" to value)
 
-    private fun CustomAim.steps(rotation: Rotation = GOAL): List<RotationDelta> {
+    private fun constant(speed: Float) = aim({ ConstantAim(it) }, both("TurnSpeed", speed))
+
+    private fun curve(curve: List<Pair<Float, Float>>) =
+        aim({ CurveAim(it) }, both("MaxSpeed", 30f) + both("SpeedCurve", curve))
+
+    private fun acceleration(acceleration: Float) =
+        aim({ AccelerationAim(it) }, both("MaxSpeed", 30f) + both("Acceleration", acceleration))
+
+    private fun Aim.steps(rotation: Rotation = GOAL): List<RotationDelta> {
         var view = Rotation(0f, 0f)
         val goal = AimGoal(rotation, 0f, 0f, false)
         val ticks = ticksToReach(view, goal) + 1
@@ -96,21 +92,27 @@ class CustomAimTest {
         return steps
     }
 
-    private fun CustomAim.yawSteps(rotation: Rotation = GOAL) = steps(rotation).map { it.deltaYaw }
+    private fun Aim.yawSteps(rotation: Rotation = GOAL) = steps(rotation).map { it.deltaYaw }
 
     @Test
-    fun `the defaults turn at once`() {
-        assertEquals(listOf(90f), aim().yawSteps())
+    fun `Constant turns at once by default and in even steps at a lower speed`() {
+        assertEquals(listOf(90f), aim({ ConstantAim(it) }).yawSteps())
+        assertEquals(listOf(30f, 30f, 30f), constant(30f).yawSteps())
     }
 
     @Test
-    fun `a flat curve takes even steps at the max speed`() {
-        assertEquals(listOf(30f, 30f, 30f), aim(30f).yawSteps())
+    fun `Constant turns each direction at its own speed`() {
+        val even = constant(30f).steps(Rotation(60f, 60f))
+        assertTrue(even.all { abs(it.deltaYaw - it.deltaPitch) < 1e-3f }, "$even")
+
+        val speeds = mapOf("HorizontalTurnSpeed" to 30f, "VerticalTurnSpeed" to 10f)
+        val slowPitch = aim({ ConstantAim(it) }, speeds).steps(Rotation(60f, 60f))
+        assertTrue(slowPitch.first().deltaPitch < slowPitch.first().deltaYaw / 2, "$slowPitch")
     }
 
     @Test
     fun `a curve that rises starts slow and takes longer`() {
-        val steps = aim(30f, SPEEDS_UP).yawSteps()
+        val steps = curve(SPEEDS_UP).yawSteps()
         assertTrue(steps.size > 3, "$steps")
         assertTrue(steps[0] < steps[1] && steps[1] < steps[2], "$steps")
         assertTrue(steps.all { abs(it) <= 30f }, "$steps")
@@ -118,7 +120,7 @@ class CustomAimTest {
 
     @Test
     fun `a curve that falls ends slow`() {
-        val steps = aim(30f, listOf(0f to 100f, 100f to 10f)).yawSteps()
+        val steps = curve(listOf(0f to 100f, 100f to 10f)).yawSteps()
         assertTrue(steps.size > 3, "$steps")
         assertTrue(steps.last() < steps.first(), "$steps")
         assertTrue(steps.all { abs(it) <= 30f }, "$steps")
@@ -126,8 +128,8 @@ class CustomAimTest {
 
     @Test
     fun `the curve runs from where the turn started to the goal, whatever its size`() {
-        val long = aim(30f, SPEEDS_UP).yawSteps(Rotation(120f, 0f))
-        val short = aim(30f, SPEEDS_UP).yawSteps(Rotation(30f, 0f))
+        val long = curve(SPEEDS_UP).yawSteps(Rotation(120f, 0f))
+        val short = curve(SPEEDS_UP).yawSteps(Rotation(30f, 0f))
         assertEquals(3f, long.first(), 1e-3f)
         assertEquals(3f, short.first(), 1e-3f)
         assertTrue(short[2] > long[2] * 2, "the short turn is no further along the curve: $short, $long")
@@ -142,35 +144,32 @@ class CustomAimTest {
             listOf(0f to 100f, 50f to 5f, 100f to 100f),
             listOf(0f to 5f, 30f to 60f, 60f to 100f, 100f to 5f),
         )
-        for (curve in curves) {
-            for (acceleration in listOf(null, 4f, 25f)) {
-                val steps = aim(30f, curve, acceleration).yawSteps(Rotation(90f, 40f))
-                assertTrue(steps.all { abs(it) <= 30f }, "$curve, $acceleration: $steps")
-            }
+        for (aim in curves.map { curve(it) } + listOf(4f, 25f).map { acceleration(it) }) {
+            val steps = aim.yawSteps(Rotation(90f, 40f))
+            assertTrue(steps.all { abs(it) <= 30f }, "${aim.name}: $steps")
         }
     }
 
     @Test
     fun `acceleration limits how fast a turn speeds up and it still lands on the goal`() {
-        val steps = aim(30f, acceleration = 10f).yawSteps()
+        val steps = acceleration(10f).yawSteps()
         listOf(10f, 20f, 30f).forEachIndexed { tick, step -> assertEquals(step, steps[tick], 1e-3f) }
         assertTrue(steps.all { it > 0f }, "turned back: $steps")
         assertEquals(90f, steps.sum(), 1e-3f)
+
+        val first = aim({ AccelerationAim(it) }).turn(Rotation(0f, 0f), AimGoal(GOAL, 0f, 0f, false), true)
+        assertTrue(first.deltaYaw in 20f..25f, "the default starts with ${first.deltaYaw} degrees")
     }
 
     @Test
-    fun `each direction has its own max speed, acceleration and curve`() {
-        val even = aim(Limits(30f)).steps(Rotation(60f, 60f))
-        assertTrue(even.all { abs(it.deltaYaw - it.deltaPitch) < 1e-3f }, "$even")
-
-        val slowPitch = aim(Limits(30f), Limits(10f)).steps(Rotation(60f, 60f))
-        assertTrue(slowPitch.first().deltaPitch < slowPitch.first().deltaYaw / 2, "$slowPitch")
-
-        val heavyPitch = aim(Limits(30f), Limits(30f, acceleration = 2f)).steps(Rotation(60f, 60f))
+    fun `each direction has its own acceleration and curve`() {
+        val thrusts = both("MaxSpeed", 30f) + mapOf("HorizontalAcceleration" to 180f, "VerticalAcceleration" to 2f)
+        val heavyPitch = aim({ AccelerationAim(it) }, thrusts).steps(Rotation(60f, 60f))
         assertEquals(2f, heavyPitch.first().deltaPitch, 1e-3f)
         assertTrue(heavyPitch.first().deltaYaw > 20f, "$heavyPitch")
 
-        val latePitch = aim(Limits(30f), Limits(30f, SPEEDS_UP)).steps(Rotation(60f, 60f))
+        val curves = both("MaxSpeed", 30f) + mapOf("VerticalSpeedCurve" to SPEEDS_UP)
+        val latePitch = aim({ CurveAim(it) }, curves).steps(Rotation(60f, 60f))
         assertTrue(latePitch.first().deltaPitch < latePitch.first().deltaYaw / 5, "$latePitch")
     }
 

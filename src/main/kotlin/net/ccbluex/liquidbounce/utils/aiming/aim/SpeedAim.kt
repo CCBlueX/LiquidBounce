@@ -18,7 +18,6 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
-import net.ccbluex.liquidbounce.config.types.CurveValue.Axis.Companion.axis
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
@@ -29,21 +28,29 @@ import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussi
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorHeight
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
-import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.minecraft.world.phys.Vec3
-import org.joml.Vector2f
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
-class CustomAim(
+abstract class SpeedAim(
+    name: String,
     parent: ModeValueGroup<*>,
-    hasPoint: Boolean = false,
-) : Aim("Custom", parent, listOf("Constant", "Linear")) {
+    aliases: List<String>,
+    hasPoint: Boolean,
+    limits: SpeedAim.(direction: String) -> Limits,
+) : Aim(name, parent, aliases) {
 
-    private val horizontal = Limits("Horizontal")
-    private val vertical = Limits("Vertical")
+    fun interface Limits {
+        fun pace(isSlowest: Boolean): Pace
+    }
+
+    fun interface Pace {
+        fun step(rest: Float, length: Float, progress: Float, velocity: Float): Float
+    }
+
+    private val horizontal = limits("Horizontal")
+    private val vertical = limits("Vertical")
     private val height = if (hasPoint) tree(PointProcessorHeight(this)) else null
     private val delay = if (hasPoint) PointProcessorDelay(this) else null
     private val deadzone = if (hasPoint) PointProcessorDeadzone(this) else null
@@ -51,44 +58,13 @@ class CustomAim(
 
     private var turn: Turn? = null
 
-    private inner class Limits(name: String) {
-        private val maxSpeed by floatRange(
-            "${name}MaxSpeed", 180f..180f, 0f..180f, "°/tick", listOf("${name}TurnSpeed"),
-        )
-        private val acceleration by floatRange("${name}Acceleration", 180f..180f, 1f..180f, "°/tick²")
-        private val speedCurve = curve(
-            "${name}SpeedCurve",
-            mutableListOf(Vector2f(0f, 100f), Vector2f(100f, 100f)),
-            xAxis = "Turn progress (%)" axis 0f..100f,
-            yAxis = "Share of max speed (%)" axis 5f..100f,
-        )
-
-        fun pace(isSlowest: Boolean) = if (isSlowest) {
-            Pace(maxSpeed.start, acceleration.start)
-        } else {
-            Pace(maxSpeed.random(), acceleration.random())
-        }
-
-        inner class Pace(private val speed: Float, private val acceleration: Float) {
-
-            fun step(rest: Float, length: Float, progress: Float, velocity: Float): Float {
-                val share = speedCurve.transform(progress * 100f) / 100f
-                val wanted = Math.copySign(min(abs(rest), abs(rest) / length * speed * share), rest)
-                if (acceleration >= 180f) {
-                    return wanted
-                }
-
-                val braked = Math.copySign(min(abs(wanted), sqrt(2f * acceleration * abs(rest))), wanted)
-                val step = velocity + (braked - velocity).coerceIn(-acceleration, acceleration)
-                return if (step * rest > 0f && abs(step) > abs(rest)) rest else step
-            }
-        }
-    }
+    fun along(rest: Float, length: Float, speed: Float) =
+        Math.copySign(min(abs(rest), abs(rest) / length * speed), rest)
 
     private inner class Turn(
         val origin: Rotation,
-        val yaw: Limits.Pace,
-        val pitch: Limits.Pace,
+        val yaw: Pace,
+        val pitch: Pace,
         var velocity: RotationDelta,
     ) {
         var from = origin

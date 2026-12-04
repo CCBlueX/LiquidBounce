@@ -32,7 +32,7 @@ import kotlin.math.min
 class HumanAim(parent: ModeValueGroup<*>) : Aim(
     "Human",
     parent,
-    listOf("Sigmoid", "Interpolation", "Acceleration"),
+    listOf("Sigmoid", "Interpolation"),
 ) {
 
     private val speed by float("Speed", 1f, 0.3f..3f, "x")
