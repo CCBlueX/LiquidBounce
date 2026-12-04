@@ -131,15 +131,7 @@ object CydhranianProjectileAngleCalculator : ProjectileAngleCalculator {
 
                 emitInboundDebug(projectileInfo, firstCenterRoot, centerDir, targetPosFunction)
 
-                if (verifyCurvedTrajectory(
-                        trajectoryInfo = projectileInfo,
-                        spawnPos = spawnPos,
-                        rotation = rot,
-                        targetPosFunction = targetPosFunction,
-                        targetShape = targetShape,
-                        maxTicks = ceil(firstCenterRoot).toInt() + SIMULATION_TICK_PADDING,
-                    )
-                ) {
+                if (isClear(projectileInfo, spawnPos, rot, targetPosFunction, targetShape, firstCenterRoot)) {
                     return rot
                 }
             }
@@ -149,29 +141,73 @@ object CydhranianProjectileAngleCalculator : ProjectileAngleCalculator {
         val basePos = targetPosFunction.getPositionInTicks(firstCenterRoot ?: 0.0)
         val candidateOffsets = buildCandidateOffsets(spawnPos, basePos, targetShape)
 
-        // Pass 1: flat-arc solutions across candidate hitbox points
+        clearFlatArc(projectileInfo, spawnPos, targetPosFunction, targetShape, candidateOffsets) { rot ->
+            if (fallbackRotation == null) {
+                fallbackRotation = rot
+            }
+        }?.let { return it }
+
+        clearHighArc(
+            projectileInfo,
+            spawnPos,
+            targetPosFunction,
+            targetShape,
+            centerOffset,
+            centerRoots,
+            candidateOffsets,
+        )?.let { return it }
+
+        return if (requireClearPath) null else fallbackRotation
+    }
+
+    private fun isClear(
+        projectileInfo: TrajectoryInfo,
+        spawnPos: Vec3,
+        rotation: Rotation,
+        targetPosFunction: PositionExtrapolation,
+        targetShape: EntityDimensions,
+        ticks: Double,
+    ) = verifyCurvedTrajectory(
+        trajectoryInfo = projectileInfo,
+        spawnPos = spawnPos,
+        rotation = rotation,
+        targetPosFunction = targetPosFunction,
+        targetShape = targetShape,
+        maxTicks = ceil(ticks).toInt() + SIMULATION_TICK_PADDING,
+    )
+
+    // Pass 1: flat-arc solutions across candidate hitbox points
+    private fun clearFlatArc(
+        projectileInfo: TrajectoryInfo,
+        spawnPos: Vec3,
+        targetPosFunction: PositionExtrapolation,
+        targetShape: EntityDimensions,
+        candidateOffsets: List<Vec3>,
+        onCandidate: (Rotation) -> Unit,
+    ): Rotation? {
         for (offset in candidateOffsets) {
             val roots = findTravelTimeSolutions(projectileInfo, spawnPos, targetPosFunction, offset)
             val flatTicks = roots.firstOrNull() ?: continue
             val dir = directionForTime(projectileInfo, spawnPos, targetPosFunction, offset, flatTicks) ?: continue
             val rot = Rotation.fromRotationVec(dir)
-            if (fallbackRotation == null) {
-                fallbackRotation = rot
-            }
-            if (verifyCurvedTrajectory(
-                    trajectoryInfo = projectileInfo,
-                    spawnPos = spawnPos,
-                    rotation = rot,
-                    targetPosFunction = targetPosFunction,
-                    targetShape = targetShape,
-                    maxTicks = ceil(flatTicks).toInt() + SIMULATION_TICK_PADDING,
-                )
-            ) {
+            onCandidate(rot)
+            if (isClear(projectileInfo, spawnPos, rot, targetPosFunction, targetShape, flatTicks)) {
                 return rot
             }
         }
+        return null
+    }
 
-        // Pass 2: high-arc solutions (e.g. lobbing over an intervening wall)
+    // Pass 2: high-arc solutions (e.g. lobbing over an intervening wall)
+    private fun clearHighArc(
+        projectileInfo: TrajectoryInfo,
+        spawnPos: Vec3,
+        targetPosFunction: PositionExtrapolation,
+        targetShape: EntityDimensions,
+        centerOffset: Vec3,
+        centerRoots: List<Double>,
+        candidateOffsets: List<Vec3>,
+    ): Rotation? {
         val highArcOffsets = buildList {
             add(centerOffset)
             addAll(candidateOffsets.take(6))
@@ -186,20 +222,11 @@ object CydhranianProjectileAngleCalculator : ProjectileAngleCalculator {
             val highTicks = roots[1]
             val dir = directionForTime(projectileInfo, spawnPos, targetPosFunction, offset, highTicks) ?: continue
             val rot = Rotation.fromRotationVec(dir)
-            if (verifyCurvedTrajectory(
-                    trajectoryInfo = projectileInfo,
-                    spawnPos = spawnPos,
-                    rotation = rot,
-                    targetPosFunction = targetPosFunction,
-                    targetShape = targetShape,
-                    maxTicks = ceil(highTicks).toInt() + SIMULATION_TICK_PADDING,
-                )
-            ) {
+            if (isClear(projectileInfo, spawnPos, rot, targetPosFunction, targetShape, highTicks)) {
                 return rot
             }
         }
-
-        return if (requireClearPath) null else fallbackRotation
+        return null
     }
 
     private fun emitInboundDebug(
@@ -287,103 +314,6 @@ object CydhranianProjectileAngleCalculator : ProjectileAngleCalculator {
         return dir
     }
 
-    private fun getDirectionByTime(
-        trajectoryInfo: TrajectoryInfo,
-        enemyPosition: Vec3,
-        playerHeadPosition: Vec3,
-        time: Double
-    ): Vec3 {
-        val vA = trajectoryInfo.initialVelocity
-        val resistanceFactor = trajectoryInfo.drag
-        val g = trajectoryInfo.gravity
-        val dragPowT = resistanceFactor.pow(time)
-        val denom = vA * (dragPowT - 1.0)
-
-        return Vec3(
-            (enemyPosition.x - playerHeadPosition.x) * (resistanceFactor - 1.0) / denom,
-            (enemyPosition.y - playerHeadPosition.y) * (resistanceFactor - 1.0) / denom
-                + g * (dragPowT - resistanceFactor * time + time - 1.0)
-                / (vA * (resistanceFactor - 1.0) * (dragPowT - 1.0)),
-            (enemyPosition.z - playerHeadPosition.z) * (resistanceFactor - 1.0) / denom
-        )
-    }
-
-    private fun getVelocityOnImpact(trajectoryInfo: TrajectoryInfo, ticksPassed: Double, initialDir: Vec3): Vec3 {
-        val dX = initialDir.x
-        val dY = initialDir.y
-        val dZ = initialDir.z
-
-        val rProj = trajectoryInfo.drag
-        val vProj = trajectoryInfo.initialVelocity
-        val g = trajectoryInfo.gravity
-        val t = ticksPassed
-
-        val fResistance = rProj - 1.0
-
-        return Vec3(
-            (dX * rProj.pow(t) * ln(rProj) * vProj) / fResistance,
-            (dY * fResistance * rProj.pow(t) * ln(rProj) * vProj - g * (rProj.pow(t) * ln(rProj) - rProj + 1.0))
-                / fResistance.pow(2),
-            (dZ * rProj.pow(t) * ln(rProj) * vProj) / fResistance
-        )
-    }
-
-    /**
-     * Scans for all valid travel-time roots (typically 1 flat arc and optionally 1 high arc)
-     * where `|getDirectionByTime(t)| == 1.0`, refining each bracketed minimum via bisection.
-     */
-    private fun findTravelTimeSolutions(
-        trajectoryInfo: TrajectoryInfo,
-        spawnPos: Vec3,
-        positionFunction: PositionExtrapolation,
-        boxOffset: Vec3,
-    ): List<Double> {
-        fun errorAt(ticks: Double): Double {
-            val dir = getDirectionByTime(
-                trajectoryInfo = trajectoryInfo,
-                enemyPosition = positionFunction.getPositionInTicks(ticks).add(boxOffset),
-                playerHeadPosition = spawnPos,
-                time = ticks,
-            )
-            val len = dir.length()
-            return if (len.isFinite()) abs(len - 1.0) else Double.POSITIVE_INFINITY
-        }
-
-        val roots = ArrayList<Double>(2)
-        var prevT = 0.25
-        var prevErr = errorAt(prevT)
-        var currT = 0.5
-        var currErr = errorAt(currT)
-
-        while (currT < MAX_SEARCH_TICKS && roots.size < 2) {
-            val step = when {
-                currT < 10.0 -> 0.5
-                currT < 60.0 -> 1.0
-                else -> 2.0
-            }
-            val nextT = (currT + step).coerceAtMost(MAX_SEARCH_TICKS)
-            val nextErr = errorAt(nextT)
-
-            if (currErr <= prevErr && currErr < nextErr) {
-                val (refinedT, refinedErr) = findFunctionMinimumByBisect(prevT, nextT, minDelta = 1e-4) { t ->
-                    errorAt(t)
-                }
-                if (refinedErr <= ROOT_TOLERANCE && refinedT.isFinite() && refinedT > 0.0) {
-                    if (roots.isEmpty() || abs(refinedT - roots.last()) > 0.5) {
-                        roots += refinedT
-                    }
-                }
-            }
-
-            prevT = currT
-            prevErr = currErr
-            currT = nextT
-            currErr = nextErr
-        }
-
-        return roots
-    }
-
     /**
      * Simulates the discrete Minecraft projectile trajectory tick-by-tick and checks whether it
      * intersects the predicted [targetShape] bounding box before hitting any solid block.
@@ -446,4 +376,105 @@ object CydhranianProjectileAngleCalculator : ProjectileAngleCalculator {
 
         return false
     }
+}
+
+private fun getDirectionByTime(
+    trajectoryInfo: TrajectoryInfo,
+    enemyPosition: Vec3,
+    playerHeadPosition: Vec3,
+    time: Double
+): Vec3 {
+    val vA = trajectoryInfo.initialVelocity
+    val resistanceFactor = trajectoryInfo.drag
+    val g = trajectoryInfo.gravity
+    val dragPowT = resistanceFactor.pow(time)
+    val denom = vA * (dragPowT - 1.0)
+
+    return Vec3(
+        (enemyPosition.x - playerHeadPosition.x) * (resistanceFactor - 1.0) / denom,
+        (enemyPosition.y - playerHeadPosition.y) * (resistanceFactor - 1.0) / denom
+            + g * (dragPowT - resistanceFactor * time + time - 1.0)
+            / (vA * (resistanceFactor - 1.0) * (dragPowT - 1.0)),
+        (enemyPosition.z - playerHeadPosition.z) * (resistanceFactor - 1.0) / denom
+    )
+}
+
+private fun getVelocityOnImpact(trajectoryInfo: TrajectoryInfo, ticksPassed: Double, initialDir: Vec3): Vec3 {
+    val dX = initialDir.x
+    val dY = initialDir.y
+    val dZ = initialDir.z
+
+    val rProj = trajectoryInfo.drag
+    val vProj = trajectoryInfo.initialVelocity
+    val g = trajectoryInfo.gravity
+    val t = ticksPassed
+
+    val fResistance = rProj - 1.0
+
+    return Vec3(
+        (dX * rProj.pow(t) * ln(rProj) * vProj) / fResistance,
+        (dY * fResistance * rProj.pow(t) * ln(rProj) * vProj - g * (rProj.pow(t) * ln(rProj) - rProj + 1.0))
+            / fResistance.pow(2),
+        (dZ * rProj.pow(t) * ln(rProj) * vProj) / fResistance
+    )
+}
+
+/**
+ * Scans for all valid travel-time roots (typically 1 flat arc and optionally 1 high arc)
+ * where `|getDirectionByTime(t)| == 1.0`, refining each bracketed minimum via bisection.
+ */
+private fun findTravelTimeSolutions(
+    trajectoryInfo: TrajectoryInfo,
+    spawnPos: Vec3,
+    positionFunction: PositionExtrapolation,
+    boxOffset: Vec3,
+): List<Double> {
+    fun errorAt(ticks: Double): Double {
+        val dir = getDirectionByTime(
+            trajectoryInfo = trajectoryInfo,
+            enemyPosition = positionFunction.getPositionInTicks(ticks).add(boxOffset),
+            playerHeadPosition = spawnPos,
+            time = ticks,
+        )
+        val len = dir.length()
+        return if (len.isFinite()) abs(len - 1.0) else Double.POSITIVE_INFINITY
+    }
+
+    val roots = ArrayList<Double>(2)
+    var prevT = 0.25
+    var prevErr = errorAt(prevT)
+    var currT = 0.5
+    var currErr = errorAt(currT)
+
+    while (currT < MAX_SEARCH_TICKS && roots.size < 2) {
+        val nextT = (currT + searchStep(currT)).coerceAtMost(MAX_SEARCH_TICKS)
+        val nextErr = errorAt(nextT)
+
+        if (currErr <= prevErr && currErr < nextErr) {
+            val refinedT = refinedRoot(prevT, nextT, ::errorAt)
+            if (refinedT != null && (roots.isEmpty() || abs(refinedT - roots.last()) > 0.5)) {
+                roots += refinedT
+            }
+        }
+
+        prevT = currT
+        prevErr = currErr
+        currT = nextT
+        currErr = nextErr
+    }
+
+    return roots
+}
+
+private fun searchStep(ticks: Double) = when {
+    ticks < 10.0 -> 0.5
+    ticks < 60.0 -> 1.0
+    else -> 2.0
+}
+
+private fun refinedRoot(prevT: Double, nextT: Double, errorAt: (Double) -> Double): Double? {
+    val (refinedT, refinedErr) = findFunctionMinimumByBisect(prevT, nextT, minDelta = 1e-4) { t ->
+        errorAt(t)
+    }
+    return refinedT.takeIf { refinedErr <= ROOT_TOLERANCE && it.isFinite() && it > 0.0 }
 }

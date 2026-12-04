@@ -75,7 +75,8 @@ object PolynomialProjectileAngleCalculator : ProjectileAngleCalculator {
         val velocity4 = velocity2 * velocity2
         val y = diff.y
 
-        val discriminant = velocity4 - gravity * (gravity * horizontalDistance * horizontalDistance + 2.0 * y * velocity2)
+        val discriminant =
+            velocity4 - gravity * (gravity * horizontalDistance * horizontalDistance + 2.0 * y * velocity2)
         if (discriminant < 0.0) {
             return null
         }

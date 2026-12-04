@@ -34,6 +34,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.en
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuInferenceClient.DecisionResult
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuInferenceClient.PredictionResult
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.enshuu.EnshuuWorldSampler
+import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawLinesWithWidth
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
@@ -46,6 +47,7 @@ import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
+import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BowItem
@@ -119,7 +121,7 @@ object AutoBowEnshuuFeature : ToggleableValueGroup(ModuleAutoBow, "EnshuuML", fa
     private data class TargetBatchInput(
         val targetId: Int,
         val targetMap: EnshuuInferenceClient.TargetMapInput,
-        val targetDims: net.minecraft.world.entity.EntityDimensions,
+        val targetDims: EntityDimensions,
         val targetPos: Vec3,
         val fallbackModeHint: Int?,
     )
@@ -625,7 +627,7 @@ private fun renderEnshuuOverlay(
 }
 
 @Suppress("MagicNumber", "LongParameterList")
-private fun net.ccbluex.liquidbounce.render.WorldRenderEnvironment.drawModeTrajectory(
+private fun WorldRenderEnvironment.drawModeTrajectory(
     pred: PredictionResult,
     mode: Int,
     elapsedSec: Double,
