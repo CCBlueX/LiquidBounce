@@ -126,7 +126,6 @@
     "minecraft.network.MixinServerboundUseItemPacket",
     "minecraft.network.MixinServerNameResolver",
     "minecraft.network.MixinServerStatusPinger",
-    "minecraft.registry.MixinBuiltInRegistries",
     "minecraft.render.MixinBakedQuadMaterialInfo",
     "minecraft.render.MixinCamera",
     "minecraft.render.MixinEnchantTableRenderer",

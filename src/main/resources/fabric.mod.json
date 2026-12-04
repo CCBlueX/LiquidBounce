@@ -17,7 +17,18 @@
   "icon": "resources/liquidbounce/icon_64x64.png",
   "environment": "client",
   "entrypoints": {
-    "main": []
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "net.ccbluex.liquidbounce.features.creativetab.CustomCreativeModeTabs"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "net.ccbluex.liquidbounce.LiquidBounceKt::initInRunningGame"
+      }
+    ]
   },
   "custom": {
     "liquidbounce": {
