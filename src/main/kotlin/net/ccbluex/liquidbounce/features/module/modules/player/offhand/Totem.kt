@@ -27,7 +27,6 @@ import net.ccbluex.liquidbounce.utils.block.getSortedSphere
 import net.ccbluex.liquidbounce.utils.block.isCharged
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.Chronometer
-import net.ccbluex.liquidbounce.utils.combat.findEnemies
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.entity.getDamageFromExplosion
 import net.ccbluex.liquidbounce.utils.entity.getEffectiveDamage
@@ -286,7 +285,7 @@ internal object Totem : ToggleableValueGroup(ModuleOffhand, "Totem", true) {
         private fun danger(): Float {
             val health = player.health + player.absorptionAmount
             val damage = Health.predictedDamage(health) / health
-            val enemy = world.findEnemies(0f, range).minOfOrNull { it.rightDouble() }
+            val enemy = ModuleOffhand.customTargets.findEnemies(0f, range).minOfOrNull { it.rightDouble() }
                 ?.let { 1f - sqrt(it).toFloat() / range } ?: 0f
 
             return maxOf(1f - health / player.maxHealth, damage, enemy).coerceIn(0f, 1f)

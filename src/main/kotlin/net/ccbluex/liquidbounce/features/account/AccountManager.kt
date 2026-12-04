@@ -36,6 +36,8 @@ import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.with
 import net.minecraft.client.multiplayer.ProfileKeyPairManager
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -291,7 +293,75 @@ object AccountManager : Config("Accounts"), EventListener {
         }
     }
 
-    private fun handleNewMicrosoftAccount(account: MicrosoftAccount) {
+    fun newMicrosoftAccountViaCookieFile(path: Path) {
+        if (!Files.isRegularFile(path)) {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Cookie file not found!"))
+            return
+        }
+
+        val bytes = runCatching {
+            if (Files.size(path) > MAX_COOKIE_FILE_BYTES) {
+                error("Cookie file is too large!")
+            }
+            Files.readAllBytes(path)
+        }.getOrElse {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = it.message ?: "Failed to read file"))
+            return
+        }
+        newMicrosoftAccountViaCookies(path.fileName.toString(), bytes)
+    }
+
+    fun newMicrosoftAccountViaCookies(fileName: String, fileBytes: ByteArray) {
+        if (fileBytes.size > MAX_COOKIE_FILE_BYTES) {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Cookie file is too large!"))
+            return
+        }
+
+        if (!microsoftLoginInProgress.compareAndSet(false, true)) {
+            EventManager.callEvent(
+                AccountManagerAdditionResultEvent(error = "A Microsoft sign-in is already in progress!")
+            )
+            return
+        }
+
+        thread(name = "microsoft-account-cookie", isDaemon = true) {
+            runCatching {
+                val entries = parseCookieFile(fileName, fileBytes)
+                if (entries.isEmpty()) {
+                    error("No cookies found in file!")
+                }
+                importCookieEntries(entries)
+            }.onFailure {
+                logger.error("Failed to import cookie account", it)
+                EventManager.callEvent(AccountManagerAdditionResultEvent(error = it.message ?: "Unknown error"))
+            }
+
+            microsoftLoginInProgress.set(false)
+        }
+    }
+
+    private fun importCookieEntries(entries: List<Pair<String, List<BrowserCookie>>>) {
+        var succeeded = 0
+        var lastError: String? = null
+
+        for ((entryName, cookies) in entries) {
+            runCatching {
+                authenticateWithCookies(cookies)
+            }.onSuccess { account ->
+                succeeded++
+                handleNewMicrosoftAccount(account)
+            }.onFailure { error ->
+                logger.error("Failed to sign in with cookie entry '$entryName'", error)
+                lastError = error.message ?: "Unknown error"
+            }
+        }
+
+        if (succeeded == 0) {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = lastError ?: "Cookie sign-in failed"))
+        }
+    }
+
+    private fun handleNewMicrosoftAccount(account: MinecraftAccount) {
         val profile = account.profile
         if (profile == null) {
             logger.error("Failed to get profile")

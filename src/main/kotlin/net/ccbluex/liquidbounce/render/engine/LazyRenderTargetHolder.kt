@@ -60,7 +60,7 @@ class LazyRenderTargetHolder private constructor(
     /**
      * Initializes the RenderTarget with the requested size.
      */
-    fun initAndGet(width: Int, height: Int): RenderTarget {
+    fun initAndGet(width: Int, height: Int, clear: Boolean = true): RenderTarget {
         require(width > 0 && height > 0) { "RenderTarget dimensions must be positive: ${width}x$height" }
 
         val current = this.raw
@@ -72,7 +72,7 @@ class LazyRenderTargetHolder private constructor(
         } else {
             if (width != current.width || height != current.height) {
                 current.resize(width, height) // Resizing includes clearing the framebuffer
-            } else {
+            } else if (clear) {
                 current.clearColorAndDepth()
             }
             return current

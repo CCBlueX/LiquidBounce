@@ -23,33 +23,19 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
 import net.ccbluex.liquidbounce.utils.inventory.ItemSlot
 import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
 
 class CleanupPlanGenerator(
     private val template: CleanupPlanPlacementTemplate,
     availableItems: List<ItemSlot>,
-) : ItemPacker.ItemAmountConstraintProvider {
+) {
     private val availableItems = availableItems.filterNot {
         it.itemStack.item in template.itemBlacklist
     }
 
-    private val hotbarSwaps: ArrayList<InventorySwap> = ArrayList()
-
-    private val packer = ItemPacker()
+    private val usefulItems = HashSet<ItemSlot>()
 
     private val currentLimit = Object2IntOpenHashMap<ItemNumberConstraintGroup>()
-
-    // TODO Implement greedy check
-    /**
-     * Keeps track of where a specific type of item should be placed. e.g. BLOCK -> [Hotbar 7, Hotbar 8]
-     */
-    private val categoryToSlotsMap: Map<ItemCategory, List<ItemSlot>> =
-        buildMap<ItemCategory, ArrayList<ItemSlot>> {
-            for ((slot, itemType) in template.slotContentMap) {
-                val category = itemType.category.takeUnless { it.isEmpty() } ?: continue
-                getOrPut(category) { ArrayList(2) }
-                    .add(slot)
-            }
-        }
 
     fun generatePlan(): InventoryCleanupPlan {
         val categorizer = ItemCategorization(availableItems)
@@ -58,50 +44,97 @@ class CleanupPlanGenerator(
         // (Axe(Slot 5), Weapon(Slot 5)) since the axe can also function as a weapon.
         val itemFacets = availableItems.flatMap { categorizer.getItemFacets(it) }
 
-        // i.e. BLOCK -> [Block(Slot 5), Block(Slot 6)]
-        // Keep priority in mind (Tool slots are processed before weapon slots)
-        val facetsGroupedByType =
-            itemFacets
-                .groupBy { it.category }
-                .entries
-                .sortedByDescending { it.key.type.allocationPriority }
+        val hotbarSwaps = fillHotbarSlots(itemFacets)
 
-        for ((category, availableItems) in facetsGroupedByType) {
-            processItemCategory(category, availableItems)
-        }
+        keepDesiredItems(itemFacets)
+
+        // Keep items that should be kept
+        itemFacets.filter(ItemFacet::shouldKeep).forEach { this.usefulItems.add(it.itemSlot) }
 
         // We aren't allowed to touch those, so we just consider them as useful.
-        packer.usefulItems.addAll(this.template.forbiddenSlots)
+        usefulItems.addAll(this.template.forbiddenSlots)
 
         return InventoryCleanupPlan(
-            usefulItems = packer.usefulItems,
+            usefulItems = usefulItems,
             swaps = hotbarSwaps,
             mergeableItems = groupItemsByType(),
         )
     }
 
-    private fun processItemCategory(
-        category: ItemCategory,
-        availableItems: List<ItemFacet>,
-    ) {
-        val hotbarSlotsToFill = this.categoryToSlotsMap[category]
-
-        // We need to fill all hotbar slots with this item type.
-
+    private fun fillHotbarSlots(itemFacets: List<ItemFacet>): MutableList<InventorySwap> {
         // Use a descending sort order so that we can fill the slots with the best items first.
-        val prioritizedItemList = availableItems.sortedDescending()
+        val facetsByCategory = itemFacets
+            .filterNot { it.itemSlot in template.forbiddenSlots }
+            .groupBy { it.category }
+            .mapValues { (_, facets) -> facets.sortedDescending() }
 
-        // Decide where the items should go.
-        val requiredMoves =
-            this.packer.packItems(
-                itemsToFillIn = prioritizedItemList,
-                hotbarSlotsToFill = hotbarSlotsToFill,
-                constraintProvider = this,
-                forbiddenSlots = this.template.forbiddenSlots,
-                forbiddenSlotsToFill = this.template.forbiddenSlotsToFill
-            )
+        val swaps = ArrayList<InventorySwap>()
+        val filledSlots = HashSet(template.forbiddenSlotsToFill)
+        val alreadyAllocatedItems = HashSet<ItemSlot>()
 
-        this.hotbarSwaps.addAll(requiredMoves)
+        for (request in template.slotRequests) {
+            if (request.slot in filledSlots) {
+                continue
+            }
+
+            val bestItem = facetsByCategory[request.category]
+                ?.firstOrNull { it.itemSlot !in alreadyAllocatedItems }
+                ?.itemSlot
+                ?: continue
+
+            // We don't need to move around equivalent items
+            val areStacksSame = request.slot !in alreadyAllocatedItems &&
+                ItemStack.matches(bestItem.itemStack, request.slot.itemStack)
+            val filledInItem = if (areStacksSame) request.slot else bestItem
+
+            filledSlots.add(request.slot)
+            alreadyAllocatedItems.add(filledInItem)
+            usefulItems.add(filledInItem)
+
+            if (filledInItem != request.slot) {
+                swaps.add(InventorySwap(filledInItem, request.slot, request.category.type.allocationPriority))
+            }
+        }
+
+        return swaps
+    }
+
+    private fun keepDesiredItems(itemFacets: List<ItemFacet>) {
+        val facetsGroupedByType = itemFacets
+            .groupBy { it.category }
+            .values
+            .sortedBy { facets ->
+                template.itemAmountConstraintProvider(facets.first()).minOfOrNull { it.group.priority } ?: Int.MAX_VALUE
+            }
+
+        for (facet in facetsGroupedByType.flatMap { it.sortedDescending() }) {
+            val constraints = this.template.itemAmountConstraintProvider(facet)
+
+            if (isDesired(constraints)) {
+                for (constraintInfo in constraints) {
+                    this.currentLimit.addTo(constraintInfo.group, constraintInfo.amountAddedByItem)
+                }
+
+                usefulItems.add(facet.itemSlot)
+            }
+        }
+    }
+
+    private fun isDesired(constraints: List<ItemConstraintInfo>): Boolean {
+        for (constraintInfo in constraints.sortedBy { it.group.priority }) {
+            val currentCount = this.currentLimit.getOrDefault(constraintInfo.group, 0)
+            val projectedCount = currentCount + constraintInfo.amountAddedByItem
+
+            // Evaluate the post-addition state so a single accepted stack cannot push the plan
+            // beyond the configured maximum for this constraint group.
+            if (projectedCount > constraintInfo.group.acceptableRange.last) {
+                return false
+            } else if (currentCount < constraintInfo.group.acceptableRange.first) {
+                return true
+            }
+        }
+
+        return false
     }
 
     private fun groupItemsByType(): MutableMap<ItemAndComponents, MutableList<ItemSlot>> {
@@ -125,52 +158,31 @@ class CleanupPlanGenerator(
 
         return itemsByType
     }
-
-    override fun getSatisfactionStatus(item: ItemFacet): ItemPacker.ItemAmountConstraintProvider.SatisfactionStatus {
-        val constraints = this.template.itemAmountConstraintProvider(item)
-
-        constraints.sortBy { it.group.priority }
-
-        for (constraintInfo in constraints) {
-            val currentCount = this.currentLimit.getOrDefault(constraintInfo.group, 0)
-            val projectedCount = currentCount + constraintInfo.amountAddedByItem
-
-            // Evaluate the post-addition state so a single accepted stack cannot push the plan
-            // beyond the configured maximum for this constraint group.
-            if (projectedCount > constraintInfo.group.acceptableRange.last) {
-                return ItemPacker.ItemAmountConstraintProvider.SatisfactionStatus.OVERSATURATED
-            } else if (currentCount < constraintInfo.group.acceptableRange.first) {
-                return ItemPacker.ItemAmountConstraintProvider.SatisfactionStatus.NOT_SATISFIED
-            }
-        }
-
-        return ItemPacker.ItemAmountConstraintProvider.SatisfactionStatus.SATISFIED
-    }
-
-    override fun addItem(item: ItemFacet) {
-        val constraints = this.template.itemAmountConstraintProvider(item)
-
-        for (constraintInfo in constraints) {
-            this.currentLimit.addTo(constraintInfo.group, constraintInfo.amountAddedByItem)
-        }
-    }
 }
 
 class CleanupPlanPlacementTemplate(
     /**
-     * Contains requests for each slot (e.g. Slot 1 -> SWORD, Slot 8 -> BLOCK, etc.)
+     * Contains requests for each slot, the preferred one first (e.g. Slot 1 -> SWORD, Slot 8 -> BLOCK, etc.)
      */
-    val slotContentMap: Map<out ItemSlot, ItemSortChoice>,
+    val slotContentMap: Map<out ItemSlot, List<ItemCategory>>,
     /**
      * A function which provides constraint groups for each item category and the number which the item counts against
      * the given constraint. More info on how constraints work at [ItemNumberConstraintGroup].
      */
-    val itemAmountConstraintProvider: (ItemFacet) -> MutableList<ItemConstraintInfo>,
+    val itemAmountConstraintProvider: (ItemFacet) -> List<ItemConstraintInfo>,
     val itemBlacklist: Set<Item>,
-    /**
-     * If false, slots which also contains items of that category, those items are not replaced with other items.
-     */
-    val isGreedy: Boolean,
     val forbiddenSlots: Set<ItemSlot>,
     val forbiddenSlotsToFill: Set<ItemSlot>
-)
+) {
+    val slotRequests: List<SlotRequest> = slotContentMap
+        .flatMap { (slot, categories) -> categories.mapIndexed { rank, category -> SlotRequest(slot, rank, category) } }
+        .sortedWith(requestOrder)
+
+    class SlotRequest(val slot: ItemSlot, val rank: Int, val category: ItemCategory)
+
+    companion {
+        private val requestOrder = compareBy<SlotRequest> { it.rank }
+            .thenByDescending { it.category.subtype is ItemSubtype.SpecificItem }
+            .thenByDescending { it.category.type.allocationPriority }
+    }
+}

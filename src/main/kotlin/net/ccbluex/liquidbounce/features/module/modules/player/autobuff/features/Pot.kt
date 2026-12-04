@@ -28,7 +28,6 @@ import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAu
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
@@ -67,7 +66,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 // This means we will only care about entities that are our enemies and are close enough to us
                 // That means we will still throw the potion if there is a friendly friend or team member nearby
                 val benefits = world.entitiesForRendering().any {
-                    it is LivingEntity && it.shouldBeAttacked() && isAffectedByPotionInRange(it)
+                    it is LivingEntity && ModuleAutoBuff.customTargets.shouldAttack(it) &&
+                        isAffectedByPotionInRange(it)
                 }
 
                 if (benefits) {

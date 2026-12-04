@@ -54,7 +54,6 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
@@ -207,7 +206,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         val hit = if (aimed) aimedHit else attackHit(target, rotation)
 
         val attacked = hit?.entity ?: target
-        if (attacked is LivingEntity && attacked.shouldBeAttacked() && attacked != target) {
+        if (attacked is LivingEntity && targetTracker.customTargets.shouldAttack(attacked) && attacked != target) {
             targetTracker.target = attacked
         }
 
@@ -356,7 +355,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         val entity = when (raycast) {
             TRACE_NONE -> null
             else -> findEntityInCrosshair(range.interactionRange.toDouble(), rotation) {
-                raycast == TRACE_ALL || it.shouldBeAttacked()
+                raycast == TRACE_ALL || targetTracker.customTargets.shouldAttack(it)
             }?.entity
         } ?: target
 

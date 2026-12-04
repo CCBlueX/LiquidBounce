@@ -150,7 +150,7 @@ object ModuleStorageESP : ClientModule("StorageESP", ModuleCategories.RENDER, al
         markDirtyForModes()
     }
 
-    private val distanceFade = tree(DistanceFadeUniformValueGroup())
+    val distanceFade = tree(DistanceFadeUniformValueGroup())
 
     override fun onEnabled() {
         ChunkScanner.subscribe(StorageScanner)

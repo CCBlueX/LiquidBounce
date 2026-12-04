@@ -18,14 +18,12 @@
  */
 package net.ccbluex.liquidbounce.gametest.server
 
-import com.google.gson.JsonArray
 import net.ccbluex.gametest.harness.Anticheat
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.gametest.harness.verdict.ServerReport
 import net.ccbluex.liquidbounce.config.ConfigSystem
-import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
@@ -65,7 +63,7 @@ class KillAuraAimGameTest : ServerGameTest({
 
     try {
         client {
-            GlobalSettingsTarget.combatChoices.deserializeFrom(GSON_DEFAULT, JsonArray().apply { add("Passive") })
+            GlobalSettingsTarget.combat.criteria.entities.setByString("minecraft:villager")
             // Anticheats allow no more than the reach of the game
             ModuleKillAura.range.containedValues.first { it.name == "RangeIncrease" }.setByString("0")
             val player = checkNotNull(it.player)

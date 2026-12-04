@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.config.types.ValueType.INT_RANGE
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.config.types.mapReadOnly
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.client.DummyRangedValueProvider
 import net.ccbluex.liquidbounce.utils.client.NoneRangedValueProvider
@@ -114,6 +115,8 @@ open class TargetSelector(
         ComparatorChain(comparators = set.toTypedArray())
     }
 
+    internal val customTargets = tree(CustomTargets(null, GlobalSettingsTarget.combat))
+
     /**
      * Counts available targets.
      */
@@ -150,7 +153,7 @@ open class TargetSelector(
             && !entity.isRemoved
             && entity.hurtTime <= hurtTime
             && validateRange(entity)
-            && entity.shouldBeAttacked()
+            && customTargets.shouldAttack(entity)
             && isInFov(entity)
 
     fun isInFov(entity: Entity) =

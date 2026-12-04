@@ -79,10 +79,22 @@ Every rule below holds for every contributor and overrides a tool's own defaults
 - Write the least code that fully solves it. Search first and extend what the client has (a parameter, an overload, an
   extension in the file that owns the type). Delete what the change makes obsolete, debug helpers and empty branches
   included. No abstraction, option or helper "for later".
+- A function lives on the type it works on, not in the module that needed it first. One that builds or converts a
+  `Color4b` is a companion function next to `Color4b.ofHSB`; one on an `AABB`, `Vec3` or `Std140Builder` is an
+  extension in the file that holds that type's others (`AABB.firstHit` in `utils/math/BoxExtensions.kt`,
+  `putVec4(Color4b)` in `utils/render/RenderExtensions.kt`); plain math goes to `utils/math/`. A `private fun` in a
+  module that only builds, converts or measures such a type (a color from a temperature, a hit point on a box) is in
+  the wrong place. A block written a second time becomes a function on the type it builds, and a near miss of an
+  existing function becomes a parameter of it, not a workaround next to it.
+- Before calling a change done, read its diff for every new function and copied block, and search for each by name
+  and by formula: `Mth`, `ARGB`, `Easing`, `CachedUniform`, `LazyRenderTargetHolder` and the extension files above
+  already hold most of what new code writes again.
 - Use the client's own parts instead of rebuilding them: a HUD element is a theme component fed by an event, not a
   native draw; a group with its own switch is a `ToggleableValueGroup`, not a `ValueGroup` with an `Enabled` boolean;
-  swing, click and target settings come from `SwingMode`, `Clicker` and `TargetSelector`; inventory work is an
-  `inventoryPlan`; player simulation and pathfinding come from Minecraft Agent, never from a second copy here.
+  swing, click and target settings come from `SwingMode`, `Clicker` and `TargetSelector`; which entities a module
+  attacks or shows comes from its own `CustomTargets`, not from `shouldBeAttacked()` or `shouldBeShown()`; inventory
+  work is an `inventoryPlan`; player simulation and pathfinding come from Minecraft Agent, never from a second copy
+  here.
 - A feature spreads over the packages its parts belong to (settings, rendering, physics, events). One file or package
   holding everything a feature touched is a dump: split it.
 - Nothing personal or environment-specific hardcoded (paths, hosts, account names).

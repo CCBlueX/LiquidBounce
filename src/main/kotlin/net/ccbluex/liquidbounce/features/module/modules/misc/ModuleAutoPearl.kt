@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
@@ -32,7 +33,7 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -84,6 +85,7 @@ object ModuleAutoPearl : ClientModule(
 
     private val combatPauseTime by int("CombatPauseTime", 0, 0..40, "ticks")
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..40, "ticks")
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
     private val queue = ArrayDeque<Rotation>()
     private var aimTicksLeft = 0
@@ -179,7 +181,7 @@ object ModuleAutoPearl : ClientModule(
         }
 
         return when(mode) {
-            Modes.TRIGGER -> pearl.owner!!.shouldBeAttacked()
+            Modes.TRIGGER -> customTargets.shouldAttack(pearl.owner!!)
             Modes.TARGET -> ModuleKillAura.targetTracker.target === pearl.owner
         }
     }

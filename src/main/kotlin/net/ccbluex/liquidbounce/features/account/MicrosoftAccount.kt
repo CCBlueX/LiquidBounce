@@ -152,6 +152,13 @@ class MicrosoftAccount internal constructor(
             applicationConfig: MsaApplicationConfig = JAVA_APPLICATION_CONFIG,
         ): MicrosoftAccount = build(applicationConfig) { it.login(refreshToken) }
 
+        internal fun buildFromCookies(
+            cookies: List<BrowserCookie>,
+            applicationConfig: MsaApplicationConfig = JAVA_APPLICATION_CONFIG,
+        ): MicrosoftAccount = build(applicationConfig) {
+            it.login { httpClient, config -> CookieMsaAuthService(httpClient, config, cookies) }
+        }
+
         private inline fun build(
             applicationConfig: MsaApplicationConfig,
             login: (JavaAuthManager.Builder) -> JavaAuthManager,

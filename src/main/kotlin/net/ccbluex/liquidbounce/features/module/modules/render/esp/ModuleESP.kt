@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.module.modules.render.esp
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.misc.FriendManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -33,8 +34,8 @@ import net.ccbluex.liquidbounce.render.GenericEntityHealthColorMode
 import net.ccbluex.liquidbounce.render.GenericRainbowColorMode
 import net.ccbluex.liquidbounce.render.GenericStaticColorMode
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.combat.EntityTaggingManager
-import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
 import net.ccbluex.liquidbounce.utils.entity.RenderedEntities
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -77,14 +78,16 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
     private val objects by multiEnumChoice<EspObject>("Objects")
     private val objectColor by color("ObjectColor", Color4b.WHITE.with(a = 100))
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
+
     /**
-     * The [RenderedEntities] and the selected [objects], refreshed together.
+     * The [RenderedEntities] of [customTargets] and the selected [objects], refreshed together.
      */
     val targets: List<Entity>
         field = ReferenceArrayList<Entity>()
 
     override fun onEnabled() {
-        RenderedEntities.subscribe(this)
+        RenderedEntities.subscribe(this, customTargets)
         RenderedEntities.onUpdated(::refreshTargets)
     }
 
@@ -95,7 +98,7 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
 
     private fun refreshTargets() {
         targets.clear()
-        targets.addAll(RenderedEntities)
+        targets.addAll(RenderedEntities.of(customTargets))
 
         if (objects.isEmpty()) {
             return
@@ -113,7 +116,7 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
      */
     fun isObject(entity: Entity) = entity !== mc.player?.vehicle && objects.any { it.matches(entity) }
 
-    fun shouldShow(entity: Entity) = entity.shouldBeShown() || isObject(entity)
+    fun shouldShow(entity: Entity) = customTargets.shouldShow(entity) || isObject(entity)
 
     fun getColor(entity: Entity): Color4b {
         if (entity !is LivingEntity) {
@@ -143,7 +146,7 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
      * Check if the entity requires true sight to be shown with the current ESP mode
      */
     fun requiresTrueSight(entity: LivingEntity) =
-        modes.activeMode.requiresTrueSight && entity.shouldBeShown()
+        modes.activeMode.requiresTrueSight && customTargets.shouldShow(entity)
 
     private enum class EspObject(override val tag: String, val matches: (Entity) -> Boolean) : Tagged {
         END_CRYSTALS("EndCrystals", { it is EndCrystal }),

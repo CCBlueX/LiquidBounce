@@ -470,6 +470,26 @@ export async function addMicrosoftAccountCredentials(email: string, password: st
     });
 }
 
+export async function addMicrosoftAccountCookieFile(filePath: string) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({filePath})
+    });
+}
+
+export async function addMicrosoftAccountCookieContent(fileName: string, contentBase64: string) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({fileName, contentBase64})
+    });
+}
+
 export async function setAccountFavorite(id: number, favorite: boolean) {
     if (favorite) {
         await fetch(`${API_BASE}/client/account/favorite`, {

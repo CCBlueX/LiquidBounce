@@ -25,12 +25,14 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.GameRenderEvent;
 import net.ccbluex.liquidbounce.event.events.PerspectiveEvent;
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent;
 import net.ccbluex.liquidbounce.features.module.modules.fun.ModuleDankBobbing;
 import net.ccbluex.liquidbounce.features.module.modules.render.*;
+import net.ccbluex.liquidbounce.features.module.modules.render.customambience.CustomAmbienceColorGrading;
 import net.ccbluex.liquidbounce.features.module.modules.render.customambience.ModuleCustomAmbience;
 import net.ccbluex.liquidbounce.render.engine.ItemChamsEffectRenderer;
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
@@ -171,6 +173,11 @@ public abstract class MixinGameRenderer {
             ModuleItemChams.Lightmap.doOverride(() -> original.call(instance, submitNodeStorage));
         ItemChamsEffectRenderer.capture(frame);
         return frame;
+    }
+
+    @Inject(method = "renderItemInHand", at = @At("RETURN"))
+    private void gradeHand(CallbackInfo ci, @Local(argsOnly = true) GpuTextureView depthTextureView) {
+        CustomAmbienceColorGrading.gradeHand(this.mainRenderTarget, depthTextureView);
     }
 
     /**

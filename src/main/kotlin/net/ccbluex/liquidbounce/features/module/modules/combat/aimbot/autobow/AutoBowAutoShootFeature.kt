@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.useItem
 import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
@@ -140,7 +139,9 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         if (requiresHypotheticalHit) {
             val hypotheticalHit = getHypotheticalHit()
 
-            if (hypotheticalHit == null || !hypotheticalHit.shouldBeAttacked()) {
+            if (hypotheticalHit == null ||
+                !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit)
+            ) {
                 return
             }
         } else if (AutoBowAimbotFeature.enabled && AutoBowAimbotFeature.targetTracker.target == null) {
@@ -178,7 +179,8 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         val aimed = Line(eyes, player.rotation.directionVector)
 
         return world.entitiesForRendering().firstOrNull { entity ->
-            entity.shouldBeAttacked() && aimed.distanceToSqr(entity.position()) < 10.0 * 10.0 &&
+            AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
+                aimed.distanceToSqr(entity.position()) < 10.0 * 10.0 &&
                 ProjectileSurface(entity, projectile).isHitBy(eyes, RotationManager.serverRotation)
         }
     }
