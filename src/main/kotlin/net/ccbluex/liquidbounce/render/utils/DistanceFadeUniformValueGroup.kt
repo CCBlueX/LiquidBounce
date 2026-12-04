@@ -23,7 +23,9 @@ import com.mojang.renderpearl.api.commands.RenderPass
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.render.ClientUniformDefine
+import net.ccbluex.liquidbounce.utils.entity.cameraDistance
 import net.ccbluex.liquidbounce.utils.render.writeStd140
+import net.minecraft.core.Position
 
 class DistanceFadeUniformValueGroup : ValueGroup("DistanceFade") {
 
@@ -56,6 +58,18 @@ class DistanceFadeUniformValueGroup : ValueGroup("DistanceFade") {
 
     fun bindUniform(pass: RenderPass) {
         pass.setUniform(ClientUniformDefine.DISTANCE_FADE.uboName, ubo)
+    }
+
+    fun alphaAt(pos: Position): Float {
+        val distance = pos.cameraDistance().toFloat()
+        return smoothstep(nearStart, nearEnd, distance) * (1f - smoothstep(farStart, farEnd, distance))
+    }
+
+    private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+        if (x >= edge1) return 1f
+        if (x <= edge0) return 0f
+        val t = (x - edge0) / (edge1 - edge0)
+        return t * t * (3f - 2f * t)
     }
 
 }

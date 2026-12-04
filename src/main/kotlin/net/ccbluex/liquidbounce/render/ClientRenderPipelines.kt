@@ -460,6 +460,32 @@ object ClientRenderPipelines {
         withDepthStencilState(optional())
     }
 
+    val ChamsVisible = newPipeline("chams/visible_blit") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ChamsSplit)
+        withBindGroupLayout {
+            withSampler("entityColor")
+            withSampler("entityDepth")
+            withSampler("sceneDepth")
+        }
+        withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        withDepthStencilState(optional())
+    }
+
+    val ChamsHidden = newPipeline("chams/hidden_silhouette") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.ChamsSplit)
+        withShaderDefine("HIDDEN", 1)
+        withBindGroupLayout {
+            withSampler("entityColor")
+            withSampler("entityDepth")
+            withSampler("sceneDepth")
+        }
+        withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        withDepthStencilState(optional())
+    }
+
     @JvmField
     val ItemChams = newPipeline("item_chams") {
         screenQuadSnippet()

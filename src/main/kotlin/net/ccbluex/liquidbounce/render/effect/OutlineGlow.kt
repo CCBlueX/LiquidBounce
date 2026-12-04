@@ -40,6 +40,7 @@ import net.minecraft.client.renderer.PostPass
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.UniformValue
 import net.minecraft.resources.Identifier
+import kotlin.math.roundToInt
 
 /**
  * Style choices of the glow modes.
@@ -60,7 +61,8 @@ object OutlineGlow {
     private const val MAX_COMBINED = 4
 
     private class Owner(val mode: Mode, val tag: Int, val styles: ModeValueGroup<ShaderStyle>) {
-        val chain = StyleChain(styles, OUTLINE)
+        val chain = StyleChain(styles, OUTLINE, tagged = true)
+        val meshChain = StyleChain(styles, OUTLINE)
     }
 
     private val OUTLINE = LevelTargetBundle.ENTITY_OUTLINE_TARGET_ID
@@ -103,12 +105,14 @@ object OutlineGlow {
     }
 
     /**
-     * [argb] as outline color of a model [mode] makes glow.
+     * [argb] as outline color of a model [mode] makes glow, faded out to [alpha].
      */
     @JvmStatic
-    fun outlineColor(mode: Mode, argb: Int): Int {
+    fun outlineColor(mode: Mode, argb: Int, alpha: Float): Int {
         drawn += mode
-        return argb and TAG_BITS.inv() or ownerOf[mode]!!.tag
+        val fade = (alpha.coerceIn(0f, 1f) * 31f).roundToInt()
+        val color = argb and 0x070300.inv() or (fade shr 2 shl 16) or (fade and 3 shl 8)
+        return color and TAG_BITS.inv() or ownerOf[mode]!!.tag
     }
 
     /**
@@ -140,7 +144,7 @@ object OutlineGlow {
         }
 
         val owner = ownerOf[mode]!!
-        val chain = owner.chain.get()
+        val chain = owner.meshChain.get()
             ?: mc.shaderManager.getPostChain(VANILLA, setOf(OUTLINE))
         chain?.let { process(it, target) }
         target.blitAndBlendToTexture(scene.colorTextureView!!, scene.depthTextureView!!)
@@ -179,7 +183,7 @@ object OutlineGlow {
             when (val style = owner.styles.activeMode) {
                 is PostStyle -> {
                     if (!StyleChain.compiles(style)) return null
-                    passes += StyleChain.stylePasses(style, mask, styled[index], combinedViews)
+                    passes += StyleChain.stylePasses(style, mask, styled[index], combinedViews, tagged = true)
                 }
                 is VanillaStyle -> passes += StyleChain.pass(Sobel, mask, styled[index])
             }

@@ -33,14 +33,20 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderTypeAccessor
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines
 import net.ccbluex.liquidbounce.render.ClientUniformDefine
+import net.ccbluex.liquidbounce.render.bindDynamicTransformsUniform
 import net.ccbluex.liquidbounce.render.bindGlobalsUniform
 import net.ccbluex.liquidbounce.render.buffers.CachedUniform
 import net.ccbluex.liquidbounce.render.createRenderPass
+import net.ccbluex.liquidbounce.render.effect.StyleChain
+import net.ccbluex.liquidbounce.render.effect.postStyles
 import net.ccbluex.liquidbounce.render.engine.LazyRenderTargetHolder
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.render.getDynamicTransformsUniform
 import net.ccbluex.liquidbounce.render.setPipeline
 import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.io.PNG_AND_JPG
 import net.minecraft.client.model.Model
+import net.minecraft.client.renderer.PostChain
 import net.minecraft.client.renderer.RenderBuffers
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
@@ -58,7 +64,7 @@ import java.util.OptionalDouble
 @Suppress("TooManyFunctions")
 object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
-    private val modes = choices("Mode", Normal, arrayOf(Normal, Image))
+    private val modes = choices("Mode", Normal, arrayOf(Normal, Image, Shader))
 
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
 
@@ -337,6 +343,50 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
                 pass.setUniform(ClientUniformDefine.CHAMS.uboName, ubo)
                 pass.draw(3, 1, 0, 0)
             }
+        }
+    }
+
+    private object Shader : ChamsMode("Shader") {
+        private val color by color("Color", Color4b.LIQUID_BOUNCE)
+        private val styles = modes(this, "Style", { 2 }) { postStyles(it, fill = 0.35f) }
+        private val chain = StyleChain(styles, PostChain.MAIN_TARGET_ID)
+        private val silhouettes = LazyRenderTargetHolder("Chams silhouettes", useDepth = false)
+
+        override fun render(target: RenderTarget, chamsTarget: RenderTarget) {
+            val colorTexture = chamsTarget.colorTextureView
+            val chamsDepth = chamsTarget.depthTextureView
+            val sceneColor = target.colorTextureView
+            val sceneDepth = target.depthTextureView
+            if (colorTexture == null || chamsDepth == null || sceneColor == null || sceneDepth == null) {
+                Normal.render(target, chamsTarget)
+                return
+            }
+
+            target.createRenderPass({ "Chams visible blit pass" }, useDepthAttachment = false).use { pass ->
+                pass.setPipeline(ClientRenderPipelines.ChamsVisible)
+                pass.setUniform("entityColor", colorTexture, blitSampler)
+                pass.setUniform("entityDepth", chamsDepth, blitSampler)
+                pass.setUniform("sceneDepth", sceneDepth, blitSampler)
+                pass.draw(3, 1, 0, 0)
+            }
+
+            val silhouette = silhouettes.initAndGet()
+            silhouette.createRenderPass({ "Chams hidden silhouette pass" }).use { pass ->
+                pass.setPipeline(ClientRenderPipelines.ChamsHidden)
+                pass.setUniform("entityColor", colorTexture, blitSampler)
+                pass.setUniform("entityDepth", chamsDepth, blitSampler)
+                pass.setUniform("sceneDepth", sceneDepth, blitSampler)
+                pass.bindDynamicTransformsUniform(getDynamicTransformsUniform(colorModulator = color))
+                pass.draw(3, 1, 0, 0)
+            }
+            chain.get()?.process(silhouette, mc.gameRenderer.resourcePool)
+            silhouette.blitAndBlendToTexture(sceneColor, sceneDepth)
+        }
+
+        override fun disable() {
+            chain.close()
+            silhouettes.close()
+            super.disable()
         }
     }
 
