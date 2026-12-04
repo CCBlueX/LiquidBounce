@@ -8,7 +8,6 @@
     import SettingButton from "../common/SettingButton.svelte";
     import ListItem from "../list/ListItem.svelte";
     import SearchableList from "../list/SearchableList.svelte";
-    import {itemValue} from "./presetItems";
 
     export let items: PresetItem[];
     export let choices: NamedItem[];
@@ -23,7 +22,8 @@
     const layer = escapeLayer(() => showChooser = false);
     $: layer.setOpen(showChooser);
 
-    $: values = items.map(itemValue);
+    $: values = items.map(item =>
+        item.type === "SINGLE" ? item.item : item.type === "GROUP" ? item.group : item.type);
     $: selected = values.map(value =>
         choices.find(choice => choice.value === value) ?? {value, name: value, icon: undefined});
 

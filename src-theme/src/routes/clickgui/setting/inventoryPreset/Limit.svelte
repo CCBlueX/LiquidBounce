@@ -7,7 +7,6 @@
     import ExpandArrow from "../common/ExpandArrow.svelte";
     import ValueInput from "../common/ValueInput.svelte";
     import ItemList from "./ItemList.svelte";
-    import {itemValue} from "./presetItems";
 
     export let limit: PresetLimit;
     export let choices: NamedItem[];
@@ -41,8 +40,10 @@
         });
     });
 
-    $: name = limit.items.map(itemValue)
-        .map(value => choices.find(choice => choice.value === value)?.name ?? value).join(", ");
+    $: name = limit.items
+        .map(item => item.type === "SINGLE" ? item.item : item.type === "GROUP" ? item.group : item.type)
+        .map(value => choices.find(choice => choice.value === value)?.name ?? value)
+        .join(", ");
 
     function setItems(items: PresetItem[]) {
         limit.items = items;
