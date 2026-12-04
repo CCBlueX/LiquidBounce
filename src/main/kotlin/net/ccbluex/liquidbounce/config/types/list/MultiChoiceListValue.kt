@@ -84,19 +84,16 @@ class MultiChoiceListValue<T : Tagged>(
     private val choiceByName = choices.makeLookupTable()
 
     @Exclude @ProtocolExclude
-    private val defaultSelection = copyActive()
+    private val defaultSelection = value.copy()
 
     override fun restore() {
-        val defaults = copyActive(defaultSelection)
-        if (isOrderSensitive && defaults.toList() != get().toList()) {
-            set(defaults) { inner = it }
-        } else {
-            set(defaults)
+        if (get().toList() != defaultSelection.toList()) {
+            set(defaultSelection.copy()) { inner = it }
         }
     }
 
     override fun deserializeFrom(gson: Gson, element: JsonElement) {
-        val active = copyActive()
+        val active = get().copy()
         active.clear()
 
         when (element) {
@@ -115,12 +112,11 @@ class MultiChoiceListValue<T : Tagged>(
         choiceByName[name]?.let { add(it) }
     }
 
-    private fun copyActive(active: MutableSet<T> = get()): MutableSet<T> {
-        return when (active) {
-            is EnumSet<*> -> active.clone() as MutableSet<T>
-            is SortedSet<T> -> TreeSet(active)
-            else -> LinkedHashSet(active)
-        }
+    @Suppress("UNCHECKED_CAST")
+    private fun MutableSet<T>.copy(): MutableSet<T> = when (this) {
+        is EnumSet<*> -> clone() as MutableSet<T>
+        is SortedSet<T> -> TreeSet(this)
+        else -> LinkedHashSet(this)
     }
 
     fun toggle(value: T): Boolean {
@@ -128,7 +124,7 @@ class MultiChoiceListValue<T : Tagged>(
             "Provided value is not in the choices: $value"
         }
 
-        val current = copyActive()
+        val current = get().copy()
 
         val isActive = value in current
 
