@@ -61,7 +61,17 @@ object SelfDestruct {
     fun destructClient() {
         isDestructed = true
         mc.schedule(::restoreVanilla)
+        removeTraces()
 
+        // Cancel all async tasks
+        ioScope.cancel()
+
+        callEvent(ClientShutdownEvent)
+        EventManager.unregisterAll()
+        disableModules()
+    }
+
+    internal fun removeTraces() {
         if (modMenuPresent) {
             for (id in clientModIds) {
                 ModMenuCompatibility.INSTANCE.removeModUnchecked(id)
@@ -74,14 +84,9 @@ object SelfDestruct {
         mc.gui.hud.chat.recentChat.removeIf {
             it.startsWith(CommandManager.GlobalSettings.prefix)
         }
+    }
 
-        // Cancel all async tasks
-        ioScope.cancel()
-
-        callEvent(ClientShutdownEvent)
-        EventManager.unregisterAll()
-
-        // Disable all modules
+    internal fun disableModules() {
         // Be careful to not trigger ConfigManager saving, but this should be prevented by [isDestructed]
         // and unregistering all events
         for (module in ModuleManager) {
@@ -90,7 +95,7 @@ object SelfDestruct {
         ModuleManager.clear()
     }
 
-    private fun restoreVanilla() {
+    internal fun restoreVanilla() {
         ScreenManager.restoreOriginalScreen()
         mc.updateTitle()
         mc.window.setIcon(

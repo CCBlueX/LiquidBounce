@@ -16,21 +16,21 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.injection.mixins.minecraft.registry;
 
-import net.ccbluex.liquidbounce.features.creativetab.CustomCreativeModeTabs;
-import net.minecraft.core.registries.BuiltInRegistries;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+package net.ccbluex.liquidbounce.config.types.list
 
-@Mixin(BuiltInRegistries.class)
-public abstract class MixinBuiltInRegistries {
+import com.google.common.base.CaseFormat
+import net.minecraft.world.item.Item
 
-    @Inject(method = "bootStrap", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/registries/BuiltInRegistries;freeze()V"))
-    private static void injectInitializeTabs(CallbackInfo ci) {
-        CustomCreativeModeTabs.INSTANCE.init();
-    }
+interface ElementGroup : Tagged {
+    val icon: Item
 
+    val key: String
+        get() = "#" + CaseFormat.UPPER_CAMEL.to(CaseFormat.LOWER_UNDERSCORE, tag)
+}
+
+sealed interface GroupOrElement<out G : ElementGroup, out E> {
+    data class Group<G : ElementGroup>(val group: G) : GroupOrElement<G, Nothing>
+
+    data class Element<E>(val element: E) : GroupOrElement<Nothing, E>
 }
