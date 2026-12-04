@@ -272,6 +272,14 @@ sealed interface InventoryAction {
 
         fun requiresInventoryOpen() = actions.any { it is Click && it.screen == null }
 
+        fun canContinue() = actions.all {
+            if (it is Click) {
+                it.screen.syncId == player.containerMenu.containerId
+            } else {
+                it.canPerformAction(inventoryConstraints)
+            }
+        }
+
     }
 
 }

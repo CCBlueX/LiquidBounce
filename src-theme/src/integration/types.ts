@@ -59,7 +59,27 @@ export type ModuleSetting =
     | Vec3Setting
     | KeySetting
     | FileSetting
-    | CurveSetting;
+    | CurveSetting
+    | InventoryLayoutSetting;
+
+export interface LayoutSlot {
+    items: string[];
+    ignored: boolean;
+}
+
+export interface LayoutLimit {
+    count: number;
+    items: string[];
+}
+
+export interface InventoryLayout {
+    hotbar: LayoutSlot[];
+    limits: LayoutLimit[];
+}
+
+export interface InventoryLayoutSetting extends Setting<InventoryLayout> {
+    groups: { value: string, name: string, icon: string }[];
+}
 
 export type File = string;
 

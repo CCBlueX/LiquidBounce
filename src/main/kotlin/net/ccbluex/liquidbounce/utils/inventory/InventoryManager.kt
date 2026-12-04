@@ -498,7 +498,7 @@ object InventoryManager : EventListener {
             moveCursor(action, constraints)
 
             // The waits may outlive the chain, e.g. when its menu closes meanwhile
-            if (!chain.canPerformAction()) {
+            if (if (index == 0) !chain.canPerformAction() else !chain.canContinue()) {
                 logger.warn("Cannot perform action $action because it is not possible")
                 request.continuation.cancel(CancellationException("The chain is no longer possible"))
                 return 0
