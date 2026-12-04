@@ -53,19 +53,6 @@ val jij = configurations.create("jij")
 
 jij.excludeProvidedLibs()
 
-val hotwire = configurations.create("hotwire") {
-    isTransitive = false
-}
-
-val hotwireApi = tasks.register<Sync>("hotwireApi") {
-    from(zipTree(hotwire.singleFile)) {
-        include("META-INF/jars/hotwire-core.jar")
-        eachFile { path = name }
-    }
-    includeEmptyDirs = false
-    into(layout.buildDirectory.dir("hotwire"))
-}
-
 allprojects {
     repositories {
         mavenCentral()
@@ -246,8 +233,6 @@ dependencies {
     localRuntime(libs.exploitPreventer)
 
     compileOnly(libs.modloader.api)
-    hotwire(libs.hotwire)
-    compileOnly(files(hotwireApi.map { it.destinationDir.resolve("hotwire-core.jar") }))
 
     // Minecraft account authentication (Microsoft/Xbox Live/XSTS token chain)
     jij(libs.minecraftauth)

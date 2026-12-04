@@ -100,7 +100,6 @@ import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.clientIdentifier
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
 import net.ccbluex.liquidbounce.utils.client.error.ErrorScreen
-import net.ccbluex.liquidbounce.utils.client.hotwire.HotwireCompatibility
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.TotemPopTracker
@@ -115,7 +114,6 @@ import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
-import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
@@ -567,10 +565,6 @@ object LiquidBounce : EventListener {
             ).thenCompose {
                 ThemeManager.reloader.reload()
             }
-        }
-
-        if (FabricLoader.getInstance().isModLoaded("hotwire")) {
-            HotwireCompatibility.storeConfigsBeforeOff()
         }
     }
 
