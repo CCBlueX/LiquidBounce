@@ -71,7 +71,6 @@
 
             cSetting.value = filtered;
         } else {
-            // Append enabled value to tail
             cSetting.value = [...cSetting.value, v];
         }
 
@@ -113,7 +112,6 @@
                         on:mouseenter={() => hoveringChoice = i}
                         on:mouseleave={() => hoveringChoice = -1}
                 >
-                    <!-- Move left -->
                     <span
                         class="choice-action move-left"
                         class:visible={showLeftArrow}
@@ -122,12 +120,10 @@
                         ◀
                     </span>
 
-                    <!-- Toggle -->
                     <span class="choice-name" on:click={() => handleChange(choice)}>
                         {$spaceSeperatedNames ? convertToSpacedString(choice) : choice}
                     </span>
 
-                    <!-- Move right -->
                     <span
                         class="choice-action move-right"
                         class:visible={showRightArrow}
