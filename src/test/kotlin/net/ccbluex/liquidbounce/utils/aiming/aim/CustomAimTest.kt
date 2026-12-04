@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDeadzone
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
@@ -31,12 +32,11 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector2f
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ConstantAimTest {
+class CustomAimTest {
 
     companion object {
         init {
@@ -44,51 +44,42 @@ class ConstantAimTest {
         }
 
         private val GOAL = Rotation(90f, 0f)
+        private val FLAT = listOf(0f to 100f, 100f to 100f)
         private val SPEEDS_UP = listOf(0f to 10f, 100f to 100f)
     }
 
+    private class Limits(
+        val speed: Float? = null,
+        val curve: List<Pair<Float, Float>> = FLAT,
+        val acceleration: Float? = null,
+    )
+
     @Suppress("UNCHECKED_CAST")
-    private fun aim(
-        speed: Float? = null,
-        curve: List<Pair<Float, Float>> = listOf(0f to 100f, 100f to 100f),
-        acceleration: Float? = null,
-        factors: Map<String, Float> = emptyMap(),
-    ): ConstantAim {
-        lateinit var aim: ConstantAim
-        ModeValueGroup<Aim>(null, "Aim", { 0 }, { arrayOf(ConstantAim(it).also { constant -> aim = constant }) })
+    private fun aim(horizontal: Limits, vertical: Limits = horizontal): CustomAim {
+        lateinit var aim: CustomAim
+        ModeValueGroup<Aim>(null, "Aim", { 0 }, { arrayOf(CustomAim(it).also { custom -> aim = custom }) })
         val values = aim.containedValues.associateBy { it.name }
-        fun range(name: String, value: Float) =
-            (values.getValue(name) as Value<ClosedFloatingPointRange<Float>>).set(value..value)
-        if (speed != null) {
-            range("HorizontalTurnSpeed", speed)
-            range("VerticalTurnSpeed", speed)
+        fun range(name: String, value: Float?) {
+            if (value != null) {
+                (values.getValue(name) as Value<ClosedFloatingPointRange<Float>>).set(value..value)
+            }
         }
-        if (acceleration != null) {
-            range("Acceleration", acceleration)
-        }
-        val points = curve.mapTo(ArrayList()) { (done, share) -> Vector2f(done, share) }
-        (values.getValue("SpeedCurve") as CurveValue).set(points)
-        for ((name, factor) in factors) {
-            (values.getValue(name) as Value<Float>).set(factor)
+        for ((name, axis) in listOf("Horizontal" to horizontal, "Vertical" to vertical)) {
+            range("${name}MaxSpeed", axis.speed)
+            range("${name}Acceleration", axis.acceleration)
+            val points = axis.curve.mapTo(ArrayList()) { (progress, share) -> Vector2f(progress, share) }
+            (values.getValue("${name}SpeedCurve") as CurveValue).set(points)
         }
         return aim
     }
 
-    private fun ConstantAim.turnOnto(goal: AimGoal): Pair<Int, Float> {
-        var view = Rotation(0f, 0f)
-        var largest = 0f
-        repeat(50) { tick ->
-            if (view.rotationDeltaLengthTo(goal.rotation) < 1e-3f) {
-                return tick to largest
-            }
-            val step = turn(view, goal, tick == 0)
-            largest = max(largest, abs(step.deltaYaw))
-            view = view.add(step.deltaPitch, step.deltaYaw)
-        }
-        error("never got onto ${goal.rotation}")
-    }
+    private fun aim(
+        speed: Float? = null,
+        curve: List<Pair<Float, Float>> = FLAT,
+        acceleration: Float? = null,
+    ) = aim(Limits(speed, curve, acceleration))
 
-    private fun ConstantAim.yawSteps(rotation: Rotation = GOAL): List<Float> {
+    private fun CustomAim.steps(rotation: Rotation = GOAL): List<RotationDelta> {
         var view = Rotation(0f, 0f)
         val goal = AimGoal(rotation, 0f, 0f, false)
         val ticks = ticksToReach(view, goal) + 1
@@ -99,11 +90,13 @@ class ConstantAimTest {
                 assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach after tick $tick")
             }
             view = view.add(step.deltaPitch, step.deltaYaw)
-            step.deltaYaw
+            step
         }
         assertTrue(view.rotationDeltaLengthTo(rotation) < 1e-3f, "ended at $view")
         return steps
     }
+
+    private fun CustomAim.yawSteps(rotation: Rotation = GOAL) = steps(rotation).map { it.deltaYaw }
 
     @Test
     fun `the defaults turn at once`() {
@@ -111,7 +104,7 @@ class ConstantAimTest {
     }
 
     @Test
-    fun `a flat curve takes even steps at the turn speed`() {
+    fun `a flat curve takes even steps at the max speed`() {
         assertEquals(listOf(30f, 30f, 30f), aim(30f).yawSteps())
     }
 
@@ -166,30 +159,19 @@ class ConstantAimTest {
     }
 
     @Test
-    fun `a short turn goes slower`() {
-        val aim = aim(30f, factors = mapOf("ShortTurnSpeed" to 0.4f))
-        assertEquals(3 to 30f, aim.turnOnto(AimGoal(Rotation(90f, 0f), 0f, 0f, false)))
-        val (ticks, largest) = aim.turnOnto(AimGoal(Rotation(45f, 0f), 0f, 0f, false))
-        assertEquals(3, ticks)
-        assertTrue(largest <= 21f + 1e-3f, "$largest")
-        aim(30f, factors = mapOf("ShortTurnSpeed" to 0.4f)).yawSteps(Rotation(45f, 0f))
-    }
+    fun `each direction has its own max speed, acceleration and curve`() {
+        val even = aim(Limits(30f)).steps(Rotation(60f, 60f))
+        assertTrue(even.all { abs(it.deltaYaw - it.deltaPitch) < 1e-3f }, "$even")
 
-    @Test
-    fun `a turn slows down for far targets and once on target`() {
-        val aim = aim(30f, factors = mapOf("FarTargetSpeed" to 0.6f, "OnTargetSpeed" to 0.3f))
-        val goal = Rotation(90f, 0f)
-        fun ticks(reached: Boolean, distance: Float) =
-            aim.turnOnto(AimGoal(goal, 4f, 4f, reached, AimGoal.Kind.ENTITY, distance)).first
-        assertEquals(3, ticks(false, 3f))
-        assertEquals(4, ticks(false, 4.5f))
-        assertEquals(5, ticks(false, 9f))
-        assertEquals(10, ticks(true, 3f))
-    }
+        val slowPitch = aim(Limits(30f), Limits(10f)).steps(Rotation(60f, 60f))
+        assertTrue(slowPitch.first().deltaPitch < slowPitch.first().deltaYaw / 2, "$slowPitch")
 
-    @Test
-    fun `the speed factors change nothing at 1x`() {
-        assertEquals(3 to 30f, aim(30f).turnOnto(AimGoal(Rotation(90f, 0f), 4f, 4f, true, AimGoal.Kind.ENTITY, 9f)))
+        val heavyPitch = aim(Limits(30f), Limits(30f, acceleration = 2f)).steps(Rotation(60f, 60f))
+        assertEquals(2f, heavyPitch.first().deltaPitch, 1e-3f)
+        assertTrue(heavyPitch.first().deltaYaw > 20f, "$heavyPitch")
+
+        val latePitch = aim(Limits(30f), Limits(30f, SPEEDS_UP)).steps(Rotation(60f, 60f))
+        assertTrue(latePitch.first().deltaPitch < latePitch.first().deltaYaw / 5, "$latePitch")
     }
 
     @Test

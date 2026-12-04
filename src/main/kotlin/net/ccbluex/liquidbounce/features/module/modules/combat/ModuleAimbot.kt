@@ -32,7 +32,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
-import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.CustomAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
@@ -107,7 +107,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     private val aim = modes<Aim>(this, "Aim", listOf("AngleSmooth"), { 0 }) {
         val human = HumanAim(it)
-        arrayOf(human, HumanAiAim(it, human), ConstantAim(it, hasPoint = true))
+        arrayOf(human, HumanAiAim(it, human), CustomAim(it, hasPoint = true))
     }
     private val pointTracker = PointTracker(this, this, aim)
 

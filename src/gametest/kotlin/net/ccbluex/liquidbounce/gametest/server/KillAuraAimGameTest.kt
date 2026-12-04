@@ -128,28 +128,18 @@ class KillAuraAimGameTest : ServerGameTest({
         check(largest < way * 0.7f) { "the view jumped $largest of the $way degrees back to the camera in one tick" }
         expectNoObjection("the Human aim", human)
 
-        aim("Constant")
-        val constant = server.console.size
+        aim("Custom")
+        val custom = server.console.size
+        enable(ModuleKillAura)
+        attacks.during("Custom", opponent) { fight(600) }
+        disable(ModuleKillAura)
         if (anticheats.any { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            enable(ModuleKillAura)
-            attacks.during("Constant", opponent) { fight(600) }
-            disable(ModuleKillAura)
             ticks(40)
-            check(objections(constant).any { it.report == ServerReport.FLAG }) {
-                "no aim check caught the Constant aim, see ${server.log}"
+            check(objections(custom).any { it.report == ServerReport.FLAG }) {
+                "no aim check caught the Custom aim, see ${server.log}"
             }
         } else {
-            for (factors in listOf(listOf("1.0", "1.0", "1.0"), listOf("0.4", "0.6", "0.3"))) {
-                client {
-                    listOf("ShortTurnSpeed", "FarTargetSpeed", "OnTargetSpeed").forEachIndexed { index, name ->
-                        KillAuraRotationsValueGroup.set("Aim/Constant/$name", factors[index])
-                    }
-                }
-                enable(ModuleKillAura)
-                attacks.during("Constant, speed factors $factors", opponent) { fight(600) }
-                disable(ModuleKillAura)
-            }
-            expectNoObjection("the Constant aim", constant)
+            expectNoObjection("the Custom aim", custom)
         }
     } finally {
         client {

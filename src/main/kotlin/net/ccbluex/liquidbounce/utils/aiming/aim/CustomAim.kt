@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorHeight
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.kotlin.random
-import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector2f
 import kotlin.math.abs
@@ -38,23 +37,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-class ConstantAim(
+class CustomAim(
     parent: ModeValueGroup<*>,
     hasPoint: Boolean = false,
-) : Aim("Constant", parent, listOf("Linear")) {
+) : Aim("Custom", parent, listOf("Constant", "Linear")) {
 
-    private val horizontalTurnSpeed by floatRange("HorizontalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
-    private val verticalTurnSpeed by floatRange("VerticalTurnSpeed", 180f..180f, 0f..180f, "°/tick")
-    private val acceleration by floatRange("Acceleration", 180f..180f, 1f..180f, "°/tick²")
-    private val speedCurve = curve(
-        "SpeedCurve",
-        mutableListOf(Vector2f(0f, 100f), Vector2f(100f, 100f)),
-        xAxis = "Turn progress (%)" axis 0f..100f,
-        yAxis = "Turn speed (%)" axis 5f..100f,
-    )
-    private val shortTurnSpeed by float("ShortTurnSpeed", 1f, 0.05f..1f, "x")
-    private val farTargetSpeed by float("FarTargetSpeed", 1f, 0.05f..1f, "x")
-    private val onTargetSpeed by float("OnTargetSpeed", 1f, 0.05f..1f, "x")
+    private val horizontal = Limits("Horizontal")
+    private val vertical = Limits("Vertical")
     private val height = if (hasPoint) tree(PointProcessorHeight(this)) else null
     private val delay = if (hasPoint) PointProcessorDelay(this) else null
     private val deadzone = if (hasPoint) PointProcessorDeadzone(this) else null
@@ -62,11 +51,44 @@ class ConstantAim(
 
     private var turn: Turn? = null
 
+    private inner class Limits(name: String) {
+        private val maxSpeed by floatRange(
+            "${name}MaxSpeed", 180f..180f, 0f..180f, "°/tick", listOf("${name}TurnSpeed"),
+        )
+        private val acceleration by floatRange("${name}Acceleration", 180f..180f, 1f..180f, "°/tick²")
+        private val speedCurve = curve(
+            "${name}SpeedCurve",
+            mutableListOf(Vector2f(0f, 100f), Vector2f(100f, 100f)),
+            xAxis = "Turn progress (%)" axis 0f..100f,
+            yAxis = "Share of max speed (%)" axis 5f..100f,
+        )
+
+        fun pace(isSlowest: Boolean) = if (isSlowest) {
+            Pace(maxSpeed.start, acceleration.start)
+        } else {
+            Pace(maxSpeed.random(), acceleration.random())
+        }
+
+        inner class Pace(private val speed: Float, private val acceleration: Float) {
+
+            fun step(rest: Float, length: Float, progress: Float, velocity: Float): Float {
+                val share = speedCurve.transform(progress * 100f) / 100f
+                val wanted = Math.copySign(min(abs(rest), abs(rest) / length * speed * share), rest)
+                if (acceleration >= 180f) {
+                    return wanted
+                }
+
+                val braked = Math.copySign(min(abs(wanted), sqrt(2f * acceleration * abs(rest))), wanted)
+                val step = velocity + (braked - velocity).coerceIn(-acceleration, acceleration)
+                return if (step * rest > 0f && abs(step) > abs(rest)) rest else step
+            }
+        }
+    }
+
     private inner class Turn(
         val origin: Rotation,
-        val yawSpeed: Float,
-        val pitchSpeed: Float,
-        val acceleration: Float,
+        val yaw: Limits.Pace,
+        val pitch: Limits.Pace,
         var velocity: RotationDelta,
     ) {
         var from = origin
@@ -88,49 +110,30 @@ class ConstantAim(
         private fun isAt(view: Rotation, other: Rotation, tolerance: Float) =
             abs(angleDifference(view.yaw, other.yaw)) <= tolerance && abs(view.pitch - other.pitch) <= tolerance
 
-        fun step(view: Rotation, goal: AimGoal, velocity: RotationDelta, whole: Float): RotationDelta {
-            val rest = view.rotationDeltaTo(goal.rotation)
+        fun step(view: Rotation, goal: Rotation, velocity: RotationDelta, whole: Float): RotationDelta {
+            val rest = view.rotationDeltaTo(goal)
             val length = rest.length()
             if (length == 0f) {
                 return rest
             }
 
-            var share = speedCurve.transform((1f - length / whole) * 100f) / 100f *
-                Mth.lerp(min(whole / 90f, 1f), shortTurnSpeed, 1f) *
-                Mth.lerp(((goal.distance - 3f) / 3f).coerceIn(0f, 1f), 1f, farTargetSpeed)
-            if (goal.isReached) {
-                share *= onTargetSpeed
-            }
-
-            val yaw = min(abs(rest.deltaYaw), abs(rest.deltaYaw) / length * yawSpeed * share)
-            val pitch = min(abs(rest.deltaPitch), abs(rest.deltaPitch) / length * pitchSpeed * share)
-            val wanted = RotationDelta(Math.copySign(yaw, rest.deltaYaw), Math.copySign(pitch, rest.deltaPitch))
-            return if (acceleration < 180f) accelerate(velocity, wanted, rest) else wanted
-        }
-
-        private fun accelerate(velocity: RotationDelta, wanted: RotationDelta, rest: RotationDelta): RotationDelta {
-            val brake = min(1f, sqrt(2f * acceleration * rest.length()) / wanted.length().coerceAtLeast(1e-3f))
-            val yaw = wanted.deltaYaw * brake - velocity.deltaYaw
-            val pitch = wanted.deltaPitch * brake - velocity.deltaPitch
-            val limit = min(1f, acceleration / Mth.length(yaw, pitch).coerceAtLeast(1e-3f))
+            val progress = 1f - length / whole
             return RotationDelta(
-                land(velocity.deltaYaw + yaw * limit, rest.deltaYaw),
-                land(velocity.deltaPitch + pitch * limit, rest.deltaPitch),
+                yaw.step(rest.deltaYaw, length, progress, velocity.deltaYaw),
+                pitch.step(rest.deltaPitch, length, progress, velocity.deltaPitch),
             )
         }
 
-        private fun land(step: Float, rest: Float) = if (step * rest > 0f && abs(step) > abs(rest)) rest else step
-
-        fun turnsOnto(from: Rotation, goal: AimGoal): Int {
+        fun turnsOnto(from: Rotation, goal: Rotation): Int {
             var view = from
             var last = velocity
             var whole = whole
             repeat(400) { turns ->
-                if (view.rotationDeltaLengthTo(goal.rotation) < 1e-3f) {
+                if (view.rotationDeltaLengthTo(goal) < 1e-3f) {
                     return turns
                 }
 
-                whole = whole(view, goal.rotation, whole)
+                whole = whole(view, goal, whole)
                 last = step(view, goal, last, whole)
                 if (last.length() == 0f) {
                     return Int.MAX_VALUE / 2
@@ -141,18 +144,15 @@ class ConstantAim(
         }
     }
 
+    private fun begin(view: Rotation, last: Turn?, isSlowest: Boolean) =
+        Turn(view, horizontal.pace(isSlowest), vertical.pace(isSlowest), last?.velocity ?: RotationDelta(0f, 0f))
+
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         val last = turn?.takeIf { !isFresh && it.isAt(view) }
-        val turn = last?.takeUnless { it.isOver(goal) } ?: Turn(
-            view,
-            horizontalTurnSpeed.random(),
-            verticalTurnSpeed.random(),
-            acceleration.random(),
-            last?.velocity ?: RotationDelta(0f, 0f),
-        ).also { this.turn = it }
+        val turn = last?.takeUnless { it.isOver(goal) } ?: begin(view, last, false).also { this.turn = it }
 
         turn.whole = turn.whole(view, goal.rotation, turn.whole)
-        val step = turn.step(view, goal, turn.velocity, turn.whole)
+        val step = turn.step(view, goal.rotation, turn.velocity, turn.whole)
         turn.from = view
         turn.view = view.add(step.deltaPitch, step.deltaYaw)
         turn.velocity = step
@@ -163,18 +163,12 @@ class ConstantAim(
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
         val turn = turn
         if (turn != null && from != turn.view && turn.wasAt(from)) {
-            return turn.turnsOnto(turn.view, goal)
+            return turn.turnsOnto(turn.view, goal.rotation)
         }
 
         val last = turn?.takeIf { it.isAt(from) }
-        val next = last?.takeUnless { it.isOver(goal) } ?: Turn(
-            from,
-            horizontalTurnSpeed.start,
-            verticalTurnSpeed.start,
-            acceleration.start,
-            last?.velocity ?: RotationDelta(0f, 0f),
-        )
-        return max(0, next.turnsOnto(from, goal) - 1)
+        val next = last?.takeUnless { it.isOver(goal) } ?: begin(from, last, true)
+        return max(0, next.turnsOnto(from, goal.rotation) - 1)
     }
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
