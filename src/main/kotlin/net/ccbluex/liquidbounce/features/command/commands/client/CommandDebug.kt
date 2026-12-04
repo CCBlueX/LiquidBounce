@@ -25,6 +25,7 @@ import com.google.gson.JsonPrimitive
 import com.mojang.brigadier.CommandDispatcher
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.thirdparty.LogsApi
+import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.autoconfig.AutoConfig.serializeAutoConfig
 import net.ccbluex.liquidbounce.config.gson.publicGson
 import net.ccbluex.liquidbounce.config.gson.serializer.minecraft.accountType
@@ -174,7 +175,7 @@ object CommandDebug : CommandRegistrar {
             }
         })
 
-        add("enemies", publicGson.toJsonTree(GlobalSettingsTarget.combat.entities.get()))
+        add("enemies", ConfigSystem.serializeValueGroup(GlobalSettingsTarget.combat, publicGson))
     }
 
 }

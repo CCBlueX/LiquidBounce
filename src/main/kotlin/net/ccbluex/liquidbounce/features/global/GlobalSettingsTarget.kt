@@ -19,14 +19,11 @@
 
 package net.ccbluex.liquidbounce.features.global
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
-import com.google.gson.JsonPrimitive
 import net.ccbluex.fastutil.enumSetAllOf
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.utils.combat.TargetCriteria
 import net.ccbluex.liquidbounce.utils.combat.Targets
+import net.ccbluex.liquidbounce.utils.combat.TargetsValueGroup
 
 object GlobalSettingsTarget : ValueGroup(
     name = "Targets",
@@ -41,18 +38,9 @@ object GlobalSettingsTarget : ValueGroup(
         Targets.INVISIBLE,
     )
 
-    internal val combat =
-        TargetCriteria(this, "Combat", default, choices = enumSetAllOf<Targets>().apply { remove(Targets.SELF) })
+    internal val combat = tree(
+        TargetsValueGroup("Combat", default, choices = enumSetAllOf<Targets>().apply { remove(Targets.SELF) })
+    )
 
-    internal val visual = TargetCriteria(this, "Visual", default, choices = enumSetAllOf())
-
-    override fun prepareDeserialize(jsonObject: JsonObject) {
-        for (stored in jsonObject.getAsJsonArray("value")) {
-            val values = stored.asJsonObject["value"] as? JsonArray ?: continue
-            for (index in 0 until values.size()) {
-                val category = Targets.entries.find { it.tag == values[index].asString } ?: continue
-                values.set(index, JsonPrimitive(category.key))
-            }
-        }
-    }
+    internal val visual = tree(TargetsValueGroup("Visual", default, choices = enumSetAllOf()))
 }

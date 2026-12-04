@@ -46,7 +46,7 @@ class TargetsGameTest : SingleplayerGameTest({
                 EntityTypes.CREEPER in espTypes() && EntityTypes.HUSK in espTypes()
             }
 
-            client { GlobalSettingsTarget.visual.entities.setByString("#players,minecraft:creeper") }
+            client { GlobalSettingsTarget.visual.criteria.entities.setByString("#players,minecraft:creeper") }
             awaitClient("the creeper to be the only visual target") { espTypes() == setOf(EntityTypes.CREEPER) }
 
             val customTargets = ModuleESP.setting<Any>("CustomTargets") as ValueGroup
@@ -68,18 +68,20 @@ class TargetsGameTest : SingleplayerGameTest({
 
                 val husk = level.entitiesForRendering().first { it.type === EntityTypes.HUSK }
                 check(husk.shouldBeAttacked()) { "the husk is no combat target" }
-                GlobalSettingsTarget.combat.entities.setByString("#players")
+                GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
                 check(!husk.shouldBeAttacked()) { "the husk is still a combat target" }
-                GlobalSettingsTarget.combat.entities.setByString("#players,minecraft:husk")
+                GlobalSettingsTarget.combat.criteria.entities.setByString("#players,minecraft:husk")
                 check(husk.shouldBeAttacked()) { "the listed husk is no combat target" }
 
                 ConfigSystem.deserializeValueGroup(
                     GlobalSettingsTarget,
                     """{"name":"Targets","value":[{"name":"Visual","value":["Passive","Invisible"]}]}""",
                 )
-                val entities = GlobalSettingsTarget.visual.entities.get()
-                val expected = setOf(GroupOrElement.Group(Targets.PASSIVE), GroupOrElement.Group(Targets.INVISIBLE))
-                check(entities == expected) { "the categories of an old config became $entities" }
+                val criteria = GlobalSettingsTarget.visual.criteria
+                val entities = criteria.entities.get()
+                check(entities == setOf(GroupOrElement.Group(Targets.PASSIVE))) { "the categories became $entities" }
+                val allow = criteria.allow.get()
+                check(allow == setOf(Targets.INVISIBLE)) { "the states of an old config became $allow" }
             }
         } finally {
             client { ConfigSystem.deserializeValueGroup(GlobalSettingsTarget, savedTargets) }

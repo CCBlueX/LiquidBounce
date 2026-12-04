@@ -98,18 +98,22 @@ enum class EntityTargetClassification {
 /**
  * Configurable to configure which entities and their state (like being dead) should be considered as a target
  */
-enum class Targets(override val tag: String, override val icon: Item) : ElementGroup {
-    SELF("Self", Items.SPYGLASS),
+enum class Targets(
+    override val tag: String,
+    override val icon: Item,
+    val isCategory: Boolean = true,
+) : ElementGroup {
+    SELF("Self", Items.SPYGLASS, isCategory = false),
     PLAYERS("Players", Items.PLAYER_HEAD),
     HOSTILE("Hostile", Items.ZOMBIE_SPAWN_EGG),
     ANGERABLE("Angerable", Items.IRON_GOLEM_SPAWN_EGG),
     WATER_CREATURE("WaterCreature", Items.COD_SPAWN_EGG),
     PASSIVE("Passive", Items.COW_SPAWN_EGG),
     ARMOR_STAND("ArmorStand", Items.ARMOR_STAND),
-    INVISIBLE("Invisible", Items.GLASS),
-    DEAD("Dead", Items.SKELETON_SKULL),
-    SLEEPING("Sleeping", Items.BED.red()),
-    FRIENDS("Friends", Items.POPPY);
+    INVISIBLE("Invisible", Items.GLASS, isCategory = false),
+    DEAD("Dead", Items.SKELETON_SKULL, isCategory = false),
+    SLEEPING("Sleeping", Items.BED.red(), isCategory = false),
+    FRIENDS("Friends", Items.POPPY, isCategory = false);
 }
 
 internal fun Set<Targets>.shouldAttack(entity: Entity, criteria: TargetCriteria? = null): Boolean {
@@ -191,7 +195,7 @@ internal fun ClientLevel.targetCategories() = BuiltInRegistries.ENTITY_TYPE
 @JvmOverloads
 fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
     this == null -> false
-    enemyConf == null -> GlobalSettingsTarget.visual.shouldShow(this)
+    enemyConf == null -> GlobalSettingsTarget.visual.criteria.shouldShow(this)
     else -> enemyConf.shouldShow(this)
 }
 
@@ -199,7 +203,7 @@ fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
 @JvmOverloads
 fun Entity?.shouldBeAttacked(enemyConf: Set<Targets>? = null) = when {
     this == null -> false
-    enemyConf == null -> GlobalSettingsTarget.combat.shouldAttack(this)
+    enemyConf == null -> GlobalSettingsTarget.combat.criteria.shouldAttack(this)
     else -> enemyConf.shouldAttack(this)
 }
 

@@ -19,6 +19,8 @@
 
 package net.ccbluex.liquidbounce.utils.combat
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import net.ccbluex.liquidbounce.config.types.ValueType
@@ -30,57 +32,99 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import java.util.EnumSet
 
-internal class TargetCriteria(group: ValueGroup, name: String, val default: Set<Targets>, val choices: Set<Targets>) {
+internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices: Set<Targets>) {
 
-    private val groups = EnumSet.noneOf(Targets::class.java)
+    private val targets = EnumSet.noneOf(Targets::class.java)
     private val entityTypes = ReferenceOpenHashSet<EntityType<*>>()
 
     val entities = group.registryList(
-        name,
-        default.mapTo(ObjectLinkedOpenHashSet<GroupOrElement<Targets, EntityType<*>>>()) { GroupOrElement.Group(it) },
+        "Entities",
+        default.filter(Targets::isCategory)
+            .mapTo(ObjectLinkedOpenHashSet<GroupOrElement<Targets, EntityType<*>>>()) { GroupOrElement.Group(it) },
         ValueType.LIVING_ENTITY_TYPE,
-        choices,
-    ).onChanged(::split)
+        choices.filter(Targets::isCategory),
+    )
+
+    val allow = group.multiEnumChoice(
+        "Allow",
+        default.filterNotTo(EnumSet.noneOf(Targets::class.java), Targets::isCategory),
+        choices.filterNotTo(EnumSet.noneOf(Targets::class.java), Targets::isCategory),
+    )
 
     init {
-        split(entities.get())
+        entities.onChanged { update() }
+        allow.onChanged { update() }
+        update()
     }
 
-    private fun split(entries: Collection<GroupOrElement<Targets, EntityType<*>>>) {
-        groups.clear()
+    private fun update() {
+        targets.clear()
         entityTypes.clear()
-        for (entry in entries) {
+        targets += allow.get()
+        for (entry in entities.get()) {
             when (entry) {
-                is GroupOrElement.Group -> groups += entry.group
+                is GroupOrElement.Group -> targets += entry.group
                 is GroupOrElement.Element -> entityTypes += entry.element
             }
         }
     }
 
-    fun shouldShow(entity: Entity) = groups.shouldShow(entity, this)
+    fun shouldShow(entity: Entity) = targets.shouldShow(entity, this)
 
-    fun shouldAttack(entity: Entity) = groups.shouldAttack(entity, this)
+    fun shouldAttack(entity: Entity) = targets.shouldAttack(entity, this)
 
     fun lists(type: EntityType<*>) = type in entityTypes
 
-    fun toggle(group: Targets): Boolean {
+    fun toggle(target: Targets): Boolean {
+        if (!target.isCategory) {
+            return allow.toggle(target)
+        }
+
         val entries = entities.get()
-        val entry = GroupOrElement.Group(group)
+        val entry = GroupOrElement.Group(target)
         val isListed = !entries.remove(entry) && entries.add(entry)
         entities.set(entries) { }
         return isListed
     }
 }
 
+internal class TargetsValueGroup(
+    name: String,
+    val default: Set<Targets>,
+    val choices: Set<Targets>,
+) : ValueGroup(name) {
+
+    val criteria = TargetCriteria(this, default, choices)
+
+    override fun prepareDeserialize(jsonObject: JsonObject) {
+        val stored = jsonObject.getAsJsonArray("value")
+        if (stored.any { it.isJsonObject }) {
+            return
+        }
+
+        val (categories, states) = stored.mapNotNull { tag -> Targets.entries.find { it.tag == tag.asString } }
+            .partition(Targets::isCategory)
+        jsonObject.add("value", JsonArray().apply {
+            add(storedValue(criteria.entities.name, categories.map { it.key }))
+            add(storedValue(criteria.allow.name, states.map { it.tag }))
+        })
+    }
+
+    private fun storedValue(name: String, values: List<String>) = JsonObject().apply {
+        addProperty("name", name)
+        add("value", JsonArray().apply { values.forEach { add(it) } })
+    }
+}
+
 internal class CustomTargets(
     parent: EventListener?,
-    private val global: TargetCriteria,
+    private val global: TargetsValueGroup,
 ) : ToggleableValueGroup(parent, "CustomTargets", false) {
 
-    private val own = TargetCriteria(this, "Entities", global.default, global.choices)
+    private val own = TargetCriteria(this, global.default, global.choices)
 
     private val criteria
-        get() = if (enabled) own else global
+        get() = if (enabled) own else global.criteria
 
     fun shouldShow(entity: Entity) = criteria.shouldShow(entity)
 
