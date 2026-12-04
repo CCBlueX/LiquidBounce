@@ -34,15 +34,12 @@ class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
     private val speed by float("Speed", 1f, 0.3f..3f, "x")
 
     private val hand = Hand(Random())
-    private var kind = AimGoal.Kind.FLICK
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         hand.speed = speed
-        val kind = flickOr(goal.kind)
-        if (isFresh || kind != this.kind) {
-            hand.reset(kind)
+        if (isFresh) {
+            hand.reset(AimGoal.Kind.FLICK)
         }
-        this.kind = kind
 
         return hand.step(
             view.yaw,
@@ -52,7 +49,7 @@ class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
             goal.width,
             goal.height,
             goal.isReached,
-            kind,
+            AimGoal.Kind.FLICK,
             RotationUtil.gcd.toFloat(),
         )
     }
@@ -66,14 +63,12 @@ class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
 
         hand.speed = speed
         val width = if (abs(delta.deltaYaw) >= abs(delta.deltaPitch)) goal.width else goal.height
-        return hand.ticksFor(distance, width, flickOr(goal.kind)) - 1
+        return hand.ticksFor(distance, width, AimGoal.Kind.FLICK) - 1
     }
 
     override fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int) = (0..max(ticks, 1)).any(isDue)
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean) =
         point.atViewHeight(eyes).takeUnless { isExempt(it.pos) } ?: point
-
-    private fun flickOr(kind: AimGoal.Kind) = if (kind == AimGoal.Kind.CAMERA) kind else AimGoal.Kind.FLICK
 
 }
