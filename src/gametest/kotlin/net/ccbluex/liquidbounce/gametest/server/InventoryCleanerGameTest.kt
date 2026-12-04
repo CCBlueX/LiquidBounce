@@ -20,6 +20,7 @@
 
 package net.ccbluex.liquidbounce.gametest.server
 
+import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
@@ -41,11 +42,14 @@ import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.Invent
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
 import net.ccbluex.liquidbounce.gametest.carried
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
+import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
+import net.ccbluex.liquidbounce.utils.inventory.InventoryRequirements
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.BlockPos
@@ -122,6 +126,7 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         rejectionsWhileMovingDoNotLock()
         inventoryScreenWaitsForPendingContainer()
         fillsSlotAlternativesAndKeepsPresetLimits()
+        startedMergeFinishesWhenCombatStarts()
     }
 })
 
@@ -660,6 +665,43 @@ private fun GameTestScope.fillsSlotAlternativesAndKeepsPresetLimits() {
     }
     check(carried("minecraft:snowball") == 16) { "the alternative of the slot was thrown once the preferred item came" }
     disable(ModuleInventoryCleaner)
+}
+
+private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
+    val constraints = client { ModuleInventoryCleaner.settings.getValue("Constraints") as ValueGroup }
+    configure(
+        constraints,
+        "ClickDelay" to "300..300",
+        "Requires" to enumSetOf(InventoryRequirements.NOT_DURING_COMBAT),
+    )
+    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false") }
+
+    setSlot("inventory.0", "minecraft:string", 20)
+    setSlot("inventory.1", "minecraft:string", 30)
+    awaitClient("two string stacks") { checkNotNull(it.player).inventory.countItem(Items.STRING) == 50 }
+    client { it.gui.setScreen(InventoryScreen(checkNotNull(it.player))) }
+
+    try {
+        enable(ModuleInventoryCleaner)
+        awaitClient("a stack on the cursor") { !checkNotNull(it.player).containerMenu.carried.isEmpty }
+        client { CombatManager.duringCombat = CombatManager.PAUSE_COMBAT }
+        awaitCondition("the merged string put down") {
+            client { mc ->
+                val player = checkNotNull(mc.player)
+                val inventory = player.inventory
+                player.containerMenu.carried.isEmpty &&
+                    (0 until inventory.containerSize).count { inventory.getItem(it).`is`(Items.STRING) } == 1
+            }
+        }
+        awaitCondition("the server holding all string") { carried("minecraft:string") == 50 }
+    } finally {
+        client { CombatManager.duringCombat = 0 }
+        client { it.gui.setScreen(null) }
+        configure(constraints, "Requires" to enumSetOf<InventoryRequirements>())
+        disable(ModuleInventoryCleaner)
+    }
 }
 
 private fun setPreset(change: (InventoryCleanerPreset) -> InventoryCleanerPreset) {
