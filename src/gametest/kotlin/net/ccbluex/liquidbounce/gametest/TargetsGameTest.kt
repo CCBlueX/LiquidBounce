@@ -23,6 +23,7 @@ import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.modules.render.esp.ModuleESP
 import net.ccbluex.liquidbounce.gametest.harness.configure
@@ -30,7 +31,6 @@ import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.utils.combat.Targets
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
-import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.EntityTypes
 
 class TargetsGameTest : SingleplayerGameTest({
@@ -45,35 +45,33 @@ class TargetsGameTest : SingleplayerGameTest({
                 EntityTypes.CREEPER in espTypes() && EntityTypes.HUSK in espTypes()
             }
 
-            client { GlobalSettingsTarget.visual.entityTypes() += EntityTypes.CREEPER }
-            awaitClient("the creeper to leave the visual targets") {
-                EntityTypes.CREEPER !in espTypes() && EntityTypes.HUSK in espTypes()
-            }
+            configure(GlobalSettingsTarget.visual, "Entities" to "#players,minecraft:creeper")
+            awaitClient("the creeper to be the only visual target") { espTypes() == setOf(EntityTypes.CREEPER) }
 
             val customTargets = ModuleESP.setting<Any>("CustomTargets") as ValueGroup
-            client { customTargets.entityTypes() += EntityTypes.CREEPER }
-            configure(customTargets, "EntityTypeFilter" to "Whitelist", "Enabled" to true)
-            awaitClient("the creeper to be the only target of ESP") { espTypes() == setOf(EntityTypes.CREEPER) }
+            configure(customTargets, "Entities" to "minecraft:husk", "Enabled" to true)
+            awaitClient("the husk to be the only target of ESP") { espTypes() == setOf(EntityTypes.HUSK) }
 
             client { minecraft ->
                 val husk = checkNotNull(minecraft.level).entitiesForRendering().first { it.type === EntityTypes.HUSK }
                 check(husk.shouldBeAttacked()) { "the husk is no combat target" }
-                GlobalSettingsTarget.combat.entityTypes() += EntityTypes.HUSK
+                GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
                 check(!husk.shouldBeAttacked()) { "the husk is still a combat target" }
+                GlobalSettingsTarget.combat.criteria.entities.setByString("#players,minecraft:husk")
+                check(husk.shouldBeAttacked()) { "the listed husk is no combat target" }
 
                 ConfigSystem.deserializeValueGroup(
                     GlobalSettingsTarget,
-                    """{"name":"Targets","value":[{"name":"Visual","value":["Passive"]}]}""",
+                    """{"name":"Targets","value":[{"name":"Visual","value":["Passive","Invisible"]}]}""",
                 )
-                val categories = GlobalSettingsTarget.visual.criteria.categories.get()
-                check(categories == setOf(Targets.PASSIVE)) { "categories of an old config became $categories" }
+                val entities = GlobalSettingsTarget.visual.criteria.entities.get()
+                val expected = setOf(GroupOrElement.Group(Targets.PASSIVE), GroupOrElement.Group(Targets.INVISIBLE))
+                check(entities == expected) { "the categories of an old config became $entities" }
             }
         } finally {
             client { ConfigSystem.deserializeValueGroup(GlobalSettingsTarget, savedTargets) }
         }
     }
 })
-
-private fun ValueGroup.entityTypes() = setting<MutableSet<EntityType<*>>>("EntityTypes").get()
 
 private fun espTypes() = ModuleESP.targets.mapTo(HashSet()) { it.type }

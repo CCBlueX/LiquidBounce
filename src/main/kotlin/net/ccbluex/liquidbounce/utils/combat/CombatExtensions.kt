@@ -24,7 +24,7 @@ import it.unimi.dsi.fastutil.objects.ObjectDoubleImmutablePair
 import it.unimi.dsi.fastutil.objects.ObjectDoublePair
 import net.ccbluex.fastutil.component1
 import net.ccbluex.fastutil.component2
-import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.config.types.list.ElementGroup
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
 import net.ccbluex.liquidbounce.features.addon.AddonApi
@@ -64,6 +64,8 @@ import net.minecraft.world.entity.monster.Enemy
 import net.minecraft.world.entity.monster.Monster
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
 
@@ -93,18 +95,18 @@ enum class EntityTargetClassification {
 /**
  * Configurable to configure which entities and their state (like being dead) should be considered as a target
  */
-enum class Targets(override val tag: String) : Tagged {
-    SELF("Self"),
-    PLAYERS("Players"),
-    HOSTILE("Hostile"),
-    ANGERABLE("Angerable"),
-    WATER_CREATURE("WaterCreature"),
-    PASSIVE("Passive"),
-    ARMOR_STAND("ArmorStand"),
-    INVISIBLE("Invisible"),
-    DEAD("Dead"),
-    SLEEPING("Sleeping"),
-    FRIENDS("Friends");
+enum class Targets(override val tag: String, override val icon: Item) : ElementGroup {
+    SELF("Self", Items.SPYGLASS),
+    PLAYERS("Players", Items.PLAYER_HEAD),
+    HOSTILE("Hostile", Items.ZOMBIE_SPAWN_EGG),
+    ANGERABLE("Angerable", Items.IRON_GOLEM_SPAWN_EGG),
+    WATER_CREATURE("WaterCreature", Items.COD_SPAWN_EGG),
+    PASSIVE("Passive", Items.COW_SPAWN_EGG),
+    ARMOR_STAND("ArmorStand", Items.ARMOR_STAND),
+    INVISIBLE("Invisible", Items.GLASS),
+    DEAD("Dead", Items.SKELETON_SKULL),
+    SLEEPING("Sleeping", Items.BED.red()),
+    FRIENDS("Friends", Items.POPPY);
 }
 
 internal fun Set<Targets>.shouldAttack(entity: Entity, criteria: TargetCriteria? = null): Boolean {
@@ -163,20 +165,21 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
         }
     }
 
-    criteria?.listsEntityType(suspect.type)?.let { return it }
-
     // Check if enemy is a player and should be considered as a target
-    return when (suspect) {
-        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
-        is Player -> Targets.PLAYERS in this || (info.isFriend && Targets.FRIENDS in this)
-        is WaterAnimal -> Targets.WATER_CREATURE in this
-        is AgeableMob, is Bat, is Allay -> Targets.PASSIVE in this
-        is ArmorStand -> Targets.ARMOR_STAND in this
-        is Monster, is Enemy -> Targets.HOSTILE in this
-        is NeutralMob -> Targets.ANGERABLE in this
-
-        else -> false
+    val kind = when (suspect) {
+        is Player -> Targets.PLAYERS
+        is WaterAnimal -> Targets.WATER_CREATURE
+        is AgeableMob, is Bat, is Allay -> Targets.PASSIVE
+        is ArmorStand -> Targets.ARMOR_STAND
+        is Monster, is Enemy -> Targets.HOSTILE
+        is NeutralMob -> Targets.ANGERABLE
+        else -> null
     }
+
+    return kind != null && kind in this ||
+        criteria?.lists(suspect.type) == true ||
+        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
+        suspect is Player && info.isFriend && Targets.FRIENDS in this
 }
 
 // Extensions

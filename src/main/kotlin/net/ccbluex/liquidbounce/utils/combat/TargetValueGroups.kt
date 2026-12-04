@@ -21,39 +21,63 @@ package net.ccbluex.liquidbounce.utils.combat
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import net.ccbluex.fastutil.objectRBTreeSetOf
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
+import net.ccbluex.liquidbounce.config.types.ValueType
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.collection.Filter
-import net.ccbluex.liquidbounce.utils.collection.asComparator
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import java.util.EnumSet
 import java.util.TreeSet
 
-internal class TargetCriteria(group: ValueGroup, default: EnumSet<Targets>, choices: EnumSet<Targets>) {
+internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices: Set<Targets>) {
 
-    val categories = group.multiEnumChoice("Categories", EnumSet.copyOf(default), choices)
-    private val entityTypeFilter by group.enumChoice("EntityTypeFilter", Filter.BLACKLIST)
-    private val entityTypes by group.entityTypes(
-        "EntityTypes",
-        objectRBTreeSetOf(BuiltInRegistries.ENTITY_TYPE.asComparator()),
-    )
+    private val groups = EnumSet.noneOf(Targets::class.java)
+    private val entityTypes = ReferenceOpenHashSet<EntityType<*>>()
+
+    val entities = group.registryList(
+        "Entities",
+        default.mapTo(ObjectLinkedOpenHashSet<GroupOrElement<Targets, EntityType<*>>>()) { GroupOrElement.Group(it) },
+        ValueType.LIVING_ENTITY_TYPE,
+        choices,
+    ).onChanged(::split)
     private val usernameFilter by group.enumChoice("UsernameFilter", Filter.BLACKLIST)
     private val usernames by group.textList("Usernames", TreeSet(String.CASE_INSENSITIVE_ORDER))
 
-    fun shouldShow(entity: Entity) = categories.get().shouldShow(entity, this)
-
-    fun shouldAttack(entity: Entity) = categories.get().shouldAttack(entity, this)
-
-    fun listsEntityType(type: EntityType<*>) = when (entityTypeFilter) {
-        Filter.WHITELIST -> type in entityTypes
-        Filter.BLACKLIST -> if (type in entityTypes) false else null
+    init {
+        split(entities.get())
     }
 
+    private fun split(entries: Collection<GroupOrElement<Targets, EntityType<*>>>) {
+        groups.clear()
+        entityTypes.clear()
+        for (entry in entries) {
+            when (entry) {
+                is GroupOrElement.Group -> groups += entry.group
+                is GroupOrElement.Element -> entityTypes += entry.element
+            }
+        }
+    }
+
+    fun shouldShow(entity: Entity) = groups.shouldShow(entity, this)
+
+    fun shouldAttack(entity: Entity) = groups.shouldAttack(entity, this)
+
+    fun lists(type: EntityType<*>) = type in entityTypes
+
     fun acceptsUsername(name: String) = usernameFilter(name, usernames)
+
+    fun toggle(group: Targets): Boolean {
+        val entries = entities.get()
+        val entry = GroupOrElement.Group(group)
+        val isListed = !entries.remove(entry) && entries.add(entry)
+        entities.set(entries) { }
+        return isListed
+    }
 }
 
 internal class TargetsValueGroup(
@@ -67,10 +91,14 @@ internal class TargetsValueGroup(
     override fun prepareDeserialize(jsonObject: JsonObject) {
         val stored = jsonObject.getAsJsonArray("value")
         if (stored.none { it.isJsonObject }) {
-            val categories = JsonObject()
-            categories.addProperty("name", criteria.categories.name)
-            categories.add("value", stored)
-            jsonObject.add("value", JsonArray().apply { add(categories) })
+            val entities = JsonObject()
+            entities.addProperty("name", criteria.entities.name)
+            entities.add("value", JsonArray().apply {
+                for (tag in stored) {
+                    Targets.entries.find { it.tag == tag.asString }?.let { add(it.key) }
+                }
+            })
+            jsonObject.add("value", JsonArray().apply { add(entities) })
         }
     }
 }

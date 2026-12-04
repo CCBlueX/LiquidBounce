@@ -48,7 +48,6 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Style
 import okio.Buffer
 import java.net.URI
-import java.util.EnumSet
 
 /**
  * Debug Command to collect information about the client
@@ -175,10 +174,7 @@ object CommandDebug : CommandRegistrar {
             }
         })
 
-        add(
-            "enemies",
-            publicGson.toJsonTree(GlobalSettingsTarget.combat.criteria.categories.get(), EnumSet::class.javaObjectType),
-        )
+        add("enemies", publicGson.toJsonTree(GlobalSettingsTarget.combat.criteria.entities.get()))
     }
 
 }

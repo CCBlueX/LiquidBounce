@@ -46,6 +46,7 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
@@ -185,11 +186,12 @@ private fun <T : Any> constructMap(
 
 private inline fun <T : Any> Registry<T>.buildOutput(
     name: (Identifier, T) -> String,
+    includes: (T) -> Boolean = { true },
     iconUrl: (Identifier) -> String? = { null },
 ): Map<String, RegistryItemOutput> {
     val obj = Object2ObjectOpenHashMap<String, RegistryItemOutput>(this.size())
     for (item in this) {
-        val id = this.getKey(item) ?: continue
+        val id = this.getKey(item)?.takeIf { includes(item) } ?: continue
         obj[id.toString()] = RegistryItemOutput(name(id, item), iconUrl(id))
     }
     return obj
@@ -263,6 +265,14 @@ private fun Route.getRegistry() = get {
             BuiltInRegistries.ENTITY_TYPE.buildOutput(
                 name = { _, id -> id.description.string },
                 iconUrl = ::entityTextureUrl,
+            )
+        }
+
+        "living_entity_type" -> {
+            BuiltInRegistries.ENTITY_TYPE.buildOutput(
+                name = { _, id -> id.description.string },
+                iconUrl = ::entityTextureUrl,
+                includes = DefaultAttributes::hasSupplier,
             )
         }
 

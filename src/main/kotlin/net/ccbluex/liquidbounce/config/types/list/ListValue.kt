@@ -22,7 +22,6 @@ package net.ccbluex.liquidbounce.config.types.list
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
-import net.ccbluex.fastutil.enumMapOf
 import net.ccbluex.liquidbounce.config.gson.stategies.Exclude
 import net.ccbluex.liquidbounce.config.gson.stategies.ProtocolExclude
 import net.ccbluex.liquidbounce.config.types.Value
@@ -161,17 +160,18 @@ class RegistryListValue<T : SequencedSet<E>, E>(
 
 }
 
-private val VALUE_TYPE_TO_REGISTRY_NAME = enumMapOf(
-    ValueType.BLOCK, "block",
-    ValueType.ITEM, "item",
-    ValueType.SOUND_EVENT, "sound_event",
-    ValueType.MOB_EFFECT, "mob_effect",
-    ValueType.C2S_PACKET, "c2s_packet",
-    ValueType.S2C_PACKET, "s2c_packet",
-    ValueType.ENTITY_TYPE, "entity_type",
-    ValueType.ENCHANTMENT, "enchantment",
-    ValueType.MENU, "menu",
-    ValueType.CLIENT_MODULE, "client_module",
+private val VALUE_TYPE_TO_REGISTRY_NAME = mapOf(
+    ValueType.BLOCK to "block",
+    ValueType.ITEM to "item",
+    ValueType.SOUND_EVENT to "sound_event",
+    ValueType.MOB_EFFECT to "mob_effect",
+    ValueType.C2S_PACKET to "c2s_packet",
+    ValueType.S2C_PACKET to "s2c_packet",
+    ValueType.ENTITY_TYPE to "entity_type",
+    ValueType.LIVING_ENTITY_TYPE to "living_entity_type",
+    ValueType.ENCHANTMENT to "enchantment",
+    ValueType.MENU to "menu",
+    ValueType.CLIENT_MODULE to "client_module",
 )
 
 

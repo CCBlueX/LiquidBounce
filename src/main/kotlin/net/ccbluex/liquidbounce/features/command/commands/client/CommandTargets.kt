@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.command.commands.client
 
 import com.mojang.brigadier.CommandDispatcher
-import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.arguments.TaggedArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
@@ -33,6 +32,7 @@ import net.ccbluex.liquidbounce.utils.client.MessageMetadata
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.regular
 import net.ccbluex.liquidbounce.utils.combat.Targets
+import net.ccbluex.liquidbounce.utils.combat.TargetsValueGroup
 
 /**
  * Enemy Command
@@ -44,24 +44,24 @@ object CommandTargets : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("targets", aliases = listOf("target", "enemies", "enemy")) {
             literal("combat") {
-                targetsChoice("category", GlobalSettingsTarget.combat.criteria.categories, "combat")
+                targetsChoice("category", GlobalSettingsTarget.combat, "combat")
             }
             literal("visual") {
-                targetsChoice("category", GlobalSettingsTarget.visual.criteria.categories, "visual")
+                targetsChoice("category", GlobalSettingsTarget.visual, "visual")
             }
         }
     }
 
     private fun CmdLiteralScope.targetsChoice(
         name: String,
-        targets: MultiChoiceListValue<Targets>,
+        targets: TargetsValueGroup,
         subcommand: String,
     ) {
         argument(name, TaggedArgumentType<Targets>(name) { it in targets.choices }) { category ->
             exec { ctx ->
                 val entry = ctx.get(category)
 
-                val state = targets.toggle(entry)
+                val state = targets.criteria.toggle(entry)
                 val localizedState = if (state) "enabled" else "disabled"
                 chat(
                     regular(
