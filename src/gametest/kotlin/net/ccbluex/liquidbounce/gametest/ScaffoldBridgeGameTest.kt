@@ -44,20 +44,33 @@ class ScaffoldBridgeGameTest : ClientGameTest(ScaffoldBridge::test)
 private object ScaffoldBridge {
 
     /** A bridge from the block at the origin: where on it the player stands, looking where, [jumps] with jump held. */
-    private enum class Course(val x: Double, val z: Double, val yaw: Float, val jumps: Boolean = false) {
+    private enum class Course(
+        val x: Double,
+        val z: Double,
+        val yaw: Float,
+        val jumps: Boolean = false,
+        val walks: Boolean = true,
+        val blocks: Int = BLOCKS,
+    ) {
         STRAIGHT(0.5, 0.5, -90f),
         DIAGONAL(0.5, 0.5, -45f),
 
         // Off the middle of the block and off the diagonal
         OFFSET(0.3, 0.7, -50f),
         JUMPING(0.5, 0.5, -90f, jumps = true),
+        TOWER(0.5, 0.5, -90f, jumps = true, walks = false, blocks = 8),
     }
 
-    private val COMBINATIONS = listOf("Normal", "Ninja", "GodBridge", "Breezily", "Telly").flatMap { bridging ->
-        listOf("Constant", "Human").map { aim -> bridging to aim }
+    private val RUNS = listOf("Normal", "Ninja", "GodBridge", "Breezily", "Telly").flatMap { bridging ->
+        listOf("Constant", "Human").flatMap { aim -> Course.entries.map { course -> Triple(bridging, aim, course) } }
     }
 
-    private class Run(val bridging: String, val aim: String, val course: Course) {
+    private class Run(
+        val bridging: String,
+        val aim: String,
+        val course: Course,
+        val isAlwaysHolding: Boolean = false,
+    ) {
         var placed = 0
         var firstTick = -1
         var lastTick = -1
@@ -72,7 +85,7 @@ private object ScaffoldBridge {
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
             "placed $placed, %.2f blocks/s, waits $waits, sneaks $sneaks, jumps $jumps".format(blocksPerSecond) +
-            (fellAt?.let { ", fell at $it" } ?: "")
+            (if (isAlwaysHolding) ", always holding" else "") + (fellAt?.let { ", fell at $it" } ?: "")
     }
 
     fun test(context: ClientGameTestContext) {
@@ -83,10 +96,9 @@ private object ScaffoldBridge {
 
             val runs = mutableListOf<Run>()
             context.restoring(ModuleScaffold) {
-                for ((bridging, aim) in COMBINATIONS) {
-                    for (course in Course.entries) {
-                        runs += bridge(context, world, Run(bridging, aim, course))
-                    }
+                RUNS.mapTo(runs) { (bridging, aim, course) -> bridge(context, world, Run(bridging, aim, course)) }
+                listOf(Course.STRAIGHT, Course.TOWER).mapTo(runs) { course ->
+                    bridge(context, world, Run("Normal", "Constant", course, isAlwaysHolding = true))
                 }
             }
 
@@ -103,13 +115,14 @@ private object ScaffoldBridge {
                 )
             }
 
-            val failed = runs.filter { it.fellAt != null || it.placed < BLOCKS }
+            val failed = runs.filter { it.fellAt != null || it.placed < it.course.blocks }
             check(failed.isEmpty()) { "Scaffold did not bridge:\n" + failed.joinToString("\n") }
 
             // GodBridge and Breezily walk over their edges. Where a step would miss the block GodBridge jumps, and
             // Breezily's taps keep a straight bridge free of that too. Nothing sneaks but the first block going
             // down, which lasts a tick or two longer, and a diagonal with Human now and then
-            val sneaked = runs.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
+            val walked = runs.filter { it.course.walks }
+            val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
                 it.aim == "Constant" && it.sneaks > 0 ||
                     it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
             }
@@ -120,6 +133,7 @@ private object ScaffoldBridge {
     private fun bridge(context: ClientGameTestContext, world: TestSingleplayerContext, run: Run): Run {
         val course = run.course
         world.server.runCommand("clear @p")
+        world.server.runCommand("give @p minecraft:diamond_sword")
         world.server.runCommand("give @p minecraft:stone $STACK")
         // Every bridge starts from a single block. They all lead to +x and +z, and a jumping one climbs
         world.server.runCommand("fill -2 ${BRIDGE_Y - 1} -2 40 ${BRIDGE_Y + 15} 40 air")
@@ -134,9 +148,10 @@ private object ScaffoldBridge {
         context.onClient { client ->
             ModuleScaffold.set("Bridging", run.bridging)
             ModuleScaffold.set("Rotations/Aim", run.aim)
+            ModuleScaffold.set("AutoBlock/Always", run.isAlwaysHolding.toString())
             ModuleScaffold.enabled = true
-            client.options.keyUp.isDown = true
-            client.options.keySprint.isDown = true
+            client.options.keyUp.isDown = course.walks
+            client.options.keySprint.isDown = course.walks
             client.options.keyJump.isDown = course.jumps
         }
 
@@ -193,7 +208,7 @@ private object ScaffoldBridge {
             return true
         }
 
-        return run.placed >= BLOCKS
+        return run.placed >= run.course.blocks
     }
 
     private fun blocks(client: Minecraft) = checkNotNull(client.player).inventory.countItem(Items.STONE)

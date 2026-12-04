@@ -574,12 +574,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     }
 
     private fun handToPlaceWith(): InteractionHand? {
-        var hasBlockInMainHand = isValidBlock(player.inventory.getItem(player.inventory.selectedSlot))
         val hasBlockInOffHand = isValidBlock(player.offhandItem)
-
-        if (!ScaffoldAutoBlockFeature.alwaysHoldBlock) {
-            hasBlockInMainHand = handleSilentBlockSelection(hasBlockInMainHand, hasBlockInOffHand)
-        }
+        val hasBlockInMainHand = handleSilentBlockSelection(
+            isValidBlock(player.inventory.getItem(player.inventory.selectedSlot)),
+            hasBlockInOffHand,
+        )
 
         return when {
             hasBlockInMainHand -> InteractionHand.MAIN_HAND
