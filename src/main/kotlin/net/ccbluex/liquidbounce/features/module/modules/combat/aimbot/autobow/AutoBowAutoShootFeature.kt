@@ -64,36 +64,17 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
     private var currentChargeRandom: Int? = null
 
-    /**
-     * Whether the rotation going out this tick is on target. A crossbow shoots with it.
-     */
-    private var aimed = false
-
-    /**
-     * Whether the rotation that went out last tick was on target. A bow or trident shoots with it, since the release
-     * reaches the server before this tick's rotation.
-     */
-    private var aimedLastTick = false
-
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        aimedLastTick = aimed
-        aimed = false
         forceUncharged = false
     }
 
-    fun isAimedAt(going: Rotation, rotation: Rotation) = going.directionAngleTo(rotation) <= aimThreshold
-
-    /**
-     * Shoots once the aimbot's rotation went out, [onTarget] telling whether this tick's is within [aimThreshold].
-     */
-    internal fun shootWithAim(onTarget: Boolean) {
-        if (!running || requiresHypotheticalHit) {
-            return
+    internal fun shootWithAim(going: Rotation, planned: Rotation) {
+        val isShotOnRelease = player.usingItemOrNull?.item.let { it is BowItem || it is TridentItem }
+        val sent = if (isShotOnRelease) RotationManager.serverRotation else going
+        if (running && !requiresHypotheticalHit && sent.directionAngleTo(planned) <= aimThreshold) {
+            shoot()
         }
-
-        aimed = onTarget
-        shoot()
     }
 
     private fun updateChargeRandom() {
@@ -117,11 +98,9 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
     @Suppress("unused")
     private val tickHandler = handler<GameTickEvent> {
-        if (!requiresHypotheticalHit && AutoBowAimbotFeature.enabled) {
-            return@handler
+        if (requiresHypotheticalHit || !AutoBowAimbotFeature.enabled) {
+            shoot()
         }
-
-        shoot()
     }
 
     @Suppress("CognitiveComplexMethod", "ReturnCount")
@@ -169,15 +148,8 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             if (hypotheticalHit == null || !hypotheticalHit.shouldBeAttacked()) {
                 return
             }
-        } else if (AutoBowAimbotFeature.enabled) {
-            if (AutoBowAimbotFeature.targetTracker.target == null) {
-                return
-            }
-
-            val onTarget = if (usingItemStack.item is CrossbowItem) aimed else aimedLastTick
-            if (!onTarget) {
-                return
-            }
+        } else if (AutoBowAimbotFeature.enabled && AutoBowAimbotFeature.targetTracker.target == null) {
+            return
         }
 
         if (usingItemStack.item is CrossbowItem) {

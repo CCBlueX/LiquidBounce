@@ -18,15 +18,12 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
-import kotlinx.coroutines.Job
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerInteractItemEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.FULL_BOX
@@ -39,9 +36,10 @@ import net.ccbluex.liquidbounce.render.engine.font.VerticalAnchor
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.chat
@@ -77,10 +75,6 @@ object ModuleEasyPearl :
 
     private var targetPosition: Vec3? = null
 
-    /** The rotation that throws at [targetPosition], planned once per tick. */
-    private var planned: Rotation? = null
-    private var throwing: Job? = null
-
     private val fontRenderer get() = FontManager.FONT_RENDERER
 
     var currentTargetRotation : Rotation? = null
@@ -92,7 +86,6 @@ object ModuleEasyPearl :
     override fun onDisabled() {
         currentTargetRotation = null
         targetPosition = null
-        planned = null
         super.onDisabled()
     }
 
@@ -117,28 +110,30 @@ object ModuleEasyPearl :
         }
 
         // The pearl goes once the rotation towards the target is ready
-        planned = getTargetRotation(hitResult.location) ?: return@handler
+        if (getTargetRotation(hitResult.location) == null) {
+            return@handler
+        }
+
         targetPosition = hitResult.location
         event.cancelEvent()
-        throwing = launchSequence(throwing) { throwPearl() }
     }
 
     @Suppress("unused")
     private val rotationHandler = handler<RotationUpdateEvent> {
-        planned = targetPosition?.let(::getTargetRotation)?.also { currentTargetRotation = it }
-    }
-
-    private suspend fun throwPearl() {
-        try {
-            val aim by requires { planned }
-            val going = lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-                rotation.toRotationTarget(aim, tolerance = aimOffThreshold)
-            })
-
-            useHotbarSlotOrOffhand(enderPearlSlot ?: return, 0, going.yaw, going.pitch)
-            currentTargetRotation = null
-        } finally {
+        val aim = targetPosition?.let(::getTargetRotation)
+        if (aim == null) {
             targetPosition = null
+            return@handler
+        }
+
+        currentTargetRotation = aim
+        val target = rotation.toRotationTarget(aim, tolerance = aimOffThreshold)
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, this) { going ->
+            if (target.isMetBy(going)) {
+                targetPosition = null
+                useHotbarSlotOrOffhand(enderPearlSlot ?: return@setRotationTarget, 0, going.yaw, going.pitch)
+                currentTargetRotation = null
+            }
         }
     }
 

@@ -24,13 +24,11 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventState
 import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
 import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.waitMatches
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
@@ -74,54 +72,35 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
     : BlockPlacerRotationMode("Normal", modeValueGroup, placer) {
 
     private val rotations = tree(RotationsValueGroup(this))
-
-    /** The placement the rotation is planned for this tick; null on ticks nothing is scheduled. */
-    private var planned: Placement? = null
     private var placing: Job? = null
 
     override fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean {
-        planned = Placement(isSupport, pos, placementTarget)
-        placing = placer.launchSequence(placing) { placeOnHit() }
-        return true
-    }
-
-    override fun onTickStart() {
-        planned = null
-    }
-
-    /**
-     * Asks for the rotation of the placement planned each tick and places on the tick the rotation going out hits
-     * the block it clicks.
-     */
-    private suspend fun placeOnHit() {
-        requires { running }
-        val placement by requires { planned }
-        val (clicked, going) = placer.parent.lookAt(placer.priority, {
+        RotationManager.setRotationTarget(
             rotations.toRotationTarget(
-                placement.target.rotation,
+                placementTarget.rotation,
                 considerInventory = !placer.ignoreOpenInventory,
-                surface = placement.target.surface(
-                    throughWalls = placer.wallRange > 0f || placer.constructFailResult
-                ),
-            )
-        }) { going ->
-            raytraceBlockHit(
-                max(placer.range, placer.wallRange).toDouble(),
-                going,
-                placement.target.interactedBlockPos,
-            )?.let { placement to going }
-        }
+                surface = placementTarget.surface(throughWalls = placer.wallRange > 0f || placer.constructFailResult),
+            ),
+            placer.priority,
+            placer.parent,
+        ) { going ->
+            val range = max(placer.range, placer.wallRange).toDouble()
+            if (raytraceBlockHit(range, going, placementTarget.interactedBlockPos) != null) {
+                placing = placer.launchSequence(placing) {
+                    if (postMove) {
+                        placer.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+                            it.state == EventState.POST
+                        }
+                    }
 
-        if (postMove) {
-            placer.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+                    if (placer.ticksToWait <= 0) {
+                        placer.doPlacement(isSupport, pos, placementTarget, going)
+                        placer.ranAction = true
+                    }
+                }
+            }
         }
-
-        if (placer.ticksToWait > 0) {
-            return
-        }
-
-        placer.doPlacement(clicked.isSupport, clicked.pos, clicked.target, going)
-        placer.ranAction = true
+        return true
     }
 
 }

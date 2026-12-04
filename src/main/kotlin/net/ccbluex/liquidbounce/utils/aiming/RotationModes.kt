@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventState
 import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
+import net.ccbluex.liquidbounce.event.launchSequence
 import net.ccbluex.liquidbounce.event.waitMatches
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
@@ -55,25 +56,30 @@ sealed class RotationMode(
      */
     val instant by boolean("Instant", false)
 
-    /**
-     * Turns to the rotation [plan] gives on each tick, aimed at [surface], and suspends until the action may go out.
-     * Returns what [hit] makes of the rotation it goes out with, or null when this mode acts without one that hits.
-     */
-    abstract suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T?
+    abstract fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit)
 
     /**
      * With [postMove], waits for the movement packet, which is enough while nothing rotates. Otherwise waits for the
      * next tick.
      */
-    protected suspend fun afterMovementPacket() {
-        if (postMove) {
-            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
-            if (RotationManager.currentRotation == null) {
-                return
-            }
+    protected fun afterMovementPacket(action: () -> Unit) {
+        if (instant) {
+            return action()
         }
 
-        waitTicks(1)
+        eventListener.launchSequence(null) {
+            if (postMove) {
+                eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+                    it.state == EventState.POST
+                }
+            }
+
+            if (!postMove || RotationManager.currentRotation != null) {
+                waitTicks(1)
+            }
+
+            action()
+        }
     }
 
     override val parent: ModeValueGroup<*>
@@ -94,24 +100,31 @@ class NormalRotationMode(
     val rotations = tree(RotationsValueGroup(this))
     val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        fun target() = rotations.toRotationTarget(plan(), considerInventory = !ignoreOpenInventory, surface = surface)
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) {
+        val target = rotations.toRotationTarget(rotation, considerInventory = !ignoreOpenInventory, surface = surface)
 
         // Sent at once, so the server judges it with the rotation it already has
-        if (instant) {
-            hit(RotationManager.serverRotation)?.let { found ->
-                if (aimAfterInstantAction) {
-                    RotationManager.setRotationTarget(target(), priority, eventListener)
-                }
-                return found
+        val found = if (instant) hit(RotationManager.serverRotation) else null
+        if (found != null) {
+            if (aimAfterInstantAction) {
+                RotationManager.setRotationTarget(target, priority, eventListener)
             }
+            return onHit(found)
         }
 
-        val found = eventListener.lookAt(priority, ::target) { going -> hit(going) }
-        if (postMove) {
-            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+        RotationManager.setRotationTarget(target, priority, eventListener) { going ->
+            val met = hit(going) ?: return@setRotationTarget
+            if (!postMove) {
+                return@setRotationTarget onHit(met)
+            }
+
+            eventListener.launchSequence(null) {
+                eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+                    it.state == EventState.POST
+                }
+                onHit(met)
+            }
         }
-        return found
     }
 
 }
@@ -121,40 +134,31 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 
     val send by boolean("SendRotationPacket", false)
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        if (!instant) {
-            afterMovementPacket()
-        }
-
-        val rotation = plan()
-        if (send) {
-            val fixedRotation = rotation.normalize()
-            network.send(
-                ServerboundMovePlayerPacket.Rot(
-                    fixedRotation.yaw, fixedRotation.pitch, player.onGround(),
-                    player.horizontalCollision
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
+        afterMovementPacket {
+            if (send) {
+                val fixedRotation = rotation.normalize()
+                network.send(
+                    ServerboundMovePlayerPacket.Rot(
+                        fixedRotation.yaw, fixedRotation.pitch, player.onGround(),
+                        player.horizontalCollision
+                    )
                 )
-            )
-        }
+            }
 
-        return hit(rotation)
-    }
+            hit(rotation)?.let(onHit)
+        }
 
 }
 
 /**
- * Never rotates. The action only goes out when [look]'s hit holds for the rotation the player already has, so the
+ * Never rotates. The action only goes out when [rotate]'s hit holds for the rotation the player already has, so the
  * player's own crosshair decides what gets hit.
  */
 class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
     : RotationMode("Crosshair", modeValueGroup, eventListener) {
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        if (!instant) {
-            afterMovementPacket()
-        }
-
-        return hit(player.rotation)
-    }
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
+        afterMovementPacket { hit(player.rotation)?.let(onHit) }
 
 }

@@ -20,10 +20,9 @@ package net.ccbluex.liquidbounce.utils.block.placer
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.utils.aiming.NoRotationMode
 import net.ccbluex.liquidbounce.utils.aiming.NormalRotationMode
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
@@ -84,51 +83,49 @@ class CrystalDestroyFeature(private val eventListener: EventListener) :
         currentTarget = null
     }
 
-    val repeatable = tickHandler {
-        val target = currentTarget ?: return@tickHandler
+    val repeatable = handler<GameTickEvent> {
+        val target = currentTarget ?: return@handler
 
         if (!chronometer.hasElapsed(delay.toLong())) {
-            return@tickHandler
+            return@handler
         }
 
         if (wouldKill(target)) {
             clearTarget()
-            return@tickHandler
+            return@handler
         }
 
-        val surface = Surface(target.boundingBox, throughWalls = wallRange > 0f)
-        requires { currentTarget === target }
-        // The best spot; stops once no spot is in reach
-        val spot by requires {
+        // find the best spot (and skip if no spot was found)
+        val (rotation, _) =
             raytraceBox(
                 player.eyePosition,
                 target.boundingBox,
                 range = range.toDouble(),
                 wallsRange = wallRange.toDouble(),
-            )
-        }
+            ) ?: return@handler
 
-        rotationMode.activeMode.look({ spot.rotation }, surface) { view ->
+        val surface = Surface(target.boundingBox, throughWalls = wallRange > 0f)
+        rotationMode.activeMode.rotate(rotation, surface, hit = { view ->
             isLookingAtEntity(
                 toEntity = target,
                 rotation = view,
                 range = range.toDouble(),
                 throughWallsRange = wallRange.toDouble()
             )
-        } ?: return@tickHandler
+        }, onHit = {
+            if (currentTarget !== target || !chronometer.hasElapsed(delay.toLong())) {
+                return@rotate
+            }
 
-        if (!chronometer.hasElapsed(delay.toLong())) {
-            return@tickHandler
-        }
+            if (wouldKill(target)) {
+                clearTarget()
+                return@rotate
+            }
 
-        if (wouldKill(target)) {
+            attackEntity(target, swingMode)
+            chronometer.reset()
             clearTarget()
-            return@tickHandler
-        }
-
-        attackEntity(target, swingMode)
-        chronometer.reset()
-        clearTarget()
+        })
     }
 
     /**

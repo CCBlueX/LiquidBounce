@@ -561,8 +561,11 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         looks.settle()
         requests.mapNotNullTo(due) { watchers.remove(it) }
         watchers.clear()
-        going?.let { going -> due.forEach { it(going) } }
-        due.clear()
+        try {
+            going?.let { going -> due.forEach { it(going) } }
+        } finally {
+            due.clear()
+        }
     }
 
     /**

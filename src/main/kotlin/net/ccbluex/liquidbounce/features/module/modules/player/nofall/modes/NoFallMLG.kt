@@ -28,13 +28,11 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.waitMatches
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.fallDamageMultiplier
 import net.ccbluex.liquidbounce.utils.block.isInteractable
@@ -70,7 +68,6 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.Fluids
 import net.minecraft.world.phys.BlockHitResult
 
-@Suppress("TooManyFunctions")
 internal object NoFallMLG : NoFallMode("MLG") {
     private const val PICKUP_TRACKER_CAPACITY = 8
     private const val SCAFFOLDING_ATTEMPT_TIMEOUT_TICKS = 20
@@ -86,15 +83,11 @@ internal object NoFallMLG : NoFallMode("MLG") {
 
     private val rotations = tree(RotationsValueGroup(this))
 
-    private var currentTarget: PlacementAction? = null
-
-    /** What this tick aims at; [currentTarget] unless the player still has to sneak for it. */
-    private var goal: PlacementAction? = null
-    private var placing: Job? = null
     private val pickupTracker = TimedPickupTracker(PICKUP_TRACKER_CAPACITY)
     private var scaffoldingTarget: BlockPos? = null
     private var scaffoldingPlacedAtTick = 0
     private var forceSneak = false
+    private var placing: Job? = null
 
     private val netherItems =
         setOf(
@@ -127,8 +120,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }
 
     private fun resetState() {
-        currentTarget = null
-        goal = null
         pickupTracker.clear()
         scaffoldingTarget = null
         forceSneak = false
@@ -150,10 +141,8 @@ internal object NoFallMLG : NoFallMode("MLG") {
     private val tickMovementHandler =
         handler<RotationUpdateEvent> {
             forceSneak = false
-            goal = null
 
             if (maintainScaffoldingAttempt()) {
-                currentTarget = null
                 return@handler
             }
 
@@ -165,39 +154,33 @@ internal object NoFallMLG : NoFallMode("MLG") {
                     player.isShiftKeyDown,
                 )
             ) {
-                currentTarget = null
                 return@handler
             }
 
             forceSneak = currentGoal.requiresSneak
-            currentTarget = currentGoal.takeUnless { it.requiresSneak && !player.isShiftKeyDown }
-            goal = currentGoal
-            placing = launchSequence(placing) { place() }
-        }
-
-    private suspend fun place() {
-        val aimed by requires { goal }
-
-        val (action, hit, rotation) = lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-            val placementTarget = aimed.plan.placementTarget
-            rotations.toRotationTarget(
+            val isSneakMissing = currentGoal.requiresSneak && !player.isShiftKeyDown
+            val placementTarget = currentGoal.plan.placementTarget
+            val target = rotations.toRotationTarget(
                 placementTarget.rotation,
                 considerInventory = true,
                 surface = placementTarget.surface(),
             )
-        }) { going ->
-            // Not before the player sneaks, when the placement needs it
-            val action = currentTarget ?: return@lookAt null
-            aimed.plan.placementTarget.verifyClick(going)?.let { hit -> Triple(action, hit, going) }
-        }
+            RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, this) { going ->
+                val hit = placementTarget.verifyClick(going)
+                if (hit == null || isSneakMissing) {
+                    return@setRotationTarget
+                }
 
-        if (isOlderThan1_21) {
-            currentTarget = null
-            waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+                if (isOlderThan1_21) {
+                    placing = launchSequence(placing) {
+                        waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+                        executePlacement(currentGoal, hit, going)
+                    }
+                } else {
+                    executePlacement(currentGoal, hit, going)
+                }
+            }
         }
-
-        executePlacement(action, hit, rotation)
-    }
 
     private fun executePlacement(action: PlacementAction, rayTraceResult: BlockHitResult, rotation: Rotation) {
         val target = action.plan
@@ -205,7 +188,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
         if (target.hotbarItemSlot.itemStack.item !== action.item ||
             !SilentHotbar.selectSlotSilently(this, target.hotbarItemSlot, 1)
         ) {
-            currentTarget = null
             return
         }
 
@@ -236,8 +218,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
             onItemUseSuccess = onSuccess,
             onPlacementSuccess = onSuccess,
         )
-
-        currentTarget = null
     }
 
     /**

@@ -33,16 +33,12 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
@@ -157,46 +153,31 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
     }
 
-    /** Aims from the attack position ahead of the teleport. */
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         val engagement = engagement ?: return@handler
-        val destination = when (phase) {
+        val feet = when (phase) {
             Phase.READY, Phase.APPROACH -> engagement.route?.destination?.toMinecraft()
+            Phase.ATTACK -> trip.position.toMinecraft()
             else -> null
         } ?: return@handler
 
-        RotationManager.setRotationTarget(
-            aimFrom(destination, engagement.target),
-            priority = Priority.IMPORTANT_FOR_USAGE_2,
-            provider = this@ModuleTpAura
-        )
-    }
-
-    /** Runs the attack phase each tick, once the rotation going out is known. */
-    @Suppress("unused")
-    private val attackHandler = tickHandler {
-        requires { phase == Phase.ATTACK }
-        val current by requires { engagement }
-        val facing = lookAt(Priority.IMPORTANT_FOR_USAGE_2, {
-            aimFrom(trip.position.toMinecraft(), current.target)
-        }) { going ->
-            isFacing(player.getEyePositionAt(trip.position.toMinecraft()), current.target, going)
-        }
-
-        attack(facing)
-    }
-
-    /** Aims at [target] from the eyes of a player standing at [feet]. */
-    private fun aimFrom(feet: Vec3, target: LivingEntity): RotationTarget {
         val eyes = player.getEyePositionAt(feet)
-        val box = target.boundingBox
+        val box = engagement.target.boundingBox
         val rotation = raytraceBox(eyes, box, range = reach, wallsRange = 0.0)?.rotation
             ?: Rotation.lookingAt(box.center, eyes)
 
         // The aim is judged from the client's eyes, so it gets the box as the attacking eyes see it
-        val seen = box.inflate(target.pickRadius.toDouble()).move(player.eyePosition.subtract(eyes))
-        return rotations.toRotationTarget(rotation, target, surface = Surface(seen, throughWalls = true))
+        val seen = box.inflate(engagement.target.pickRadius.toDouble()).move(player.eyePosition.subtract(eyes))
+        RotationManager.setRotationTarget(
+            rotations.toRotationTarget(rotation, engagement.target, surface = Surface(seen, throughWalls = true)),
+            priority = Priority.IMPORTANT_FOR_USAGE_2,
+            provider = this@ModuleTpAura
+        ) { going ->
+            if (phase == Phase.ATTACK) {
+                attack(going)
+            }
+        }
     }
 
     private fun engage() {
@@ -290,7 +271,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         phase = Phase.ATTACK
     }
 
-    private fun attack(facing: Boolean) {
+    private fun attack(going: Rotation) {
         if (trip.run?.state == Teleport.State.REJECTED) {
             return rejected()
         }
@@ -304,7 +285,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
 
         view.engaged = true
-        if (clicker.isClickTick && facing &&
+        if (clicker.isClickTick && isFacing(player.getEyePositionAt(feet), target, going) &&
             !player.cannotAttackWithItem(player.mainHandItem, 0)
         ) {
             clicker.click {

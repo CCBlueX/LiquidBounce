@@ -25,18 +25,19 @@ import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
+import net.ccbluex.liquidbounce.event.tickConditional
 import net.ccbluex.liquidbounce.event.tickHandler
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.ModuleChestStealer
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.anotherChestPartDirection
 import net.ccbluex.liquidbounce.utils.block.searchBlocksInRangeSorted
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.shouldSwingHand
 import net.ccbluex.liquidbounce.utils.inventory.findBlocksEndingWith
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_STATE
@@ -50,6 +51,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ChestBlock
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.BlockHitResult
 import java.util.function.BooleanSupplier
 
 /**
@@ -109,8 +111,8 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
     // Rotation configuration settings
     private val rotations = tree(RotationsValueGroup(this))
 
-    // The block position currently being interacted with and the target that aims at it
-    private var currentTarget: Pair<BlockPos, RotationTarget>? = null
+    // The block position currently being interacted with
+    private var currentTargetBlock: BlockPos? = null
     val interactedBlocksSet: Set<BlockPos>
         field = hashSetOf<BlockPos>()
 
@@ -133,9 +135,7 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
     private fun forget() {
         interactedBlocksSet.clear()
         interactionAttempts = 0
-        currentTarget = null
-        awaitedContainer = null
-        cooldownLeft = 0
+        currentTargetBlock = null
     }
 
     // Event handler responsible for updating the target block
@@ -149,7 +149,7 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
         }
 
         if (notDuringCombat && CombatManager.isInCombat) {
-            currentTarget = null
+            currentTargetBlock = null
             return@handler
         }
 
@@ -167,12 +167,14 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
         )
 
         // If the current target has changed, reset the retries counter
-        if (currentTarget?.first != nextTarget?.first) {
+        if (currentTargetBlock != nextTarget?.first) {
             interactionAttempts = 0
         }
 
         // Update the current target block
-        currentTarget = nextTarget
+        currentTargetBlock = nextTarget?.first
+
+        RotationManager.setRotationTarget(nextTarget?.second ?: return@handler, Priority.IMPORTANT_FOR_USAGE_1, this)
     }
 
     @Suppress("unused")
@@ -184,77 +186,55 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
         }
     }
 
-    // The storage block interacted with last, while waiting for its container to open
-    private var awaitedContainer: BlockPos? = null
-    private var awaitTicksLeft = 0
-
-    /** Ticks of [interactionDelay] left after the last interaction. */
-    private var cooldownLeft = 0
-
     // Task that repeats to interact with the target block
     @Suppress("unused")
     private val interactionRepeatableTask = tickHandler {
-        val containerOpen = mc.gui.screen() is AbstractContainerScreen<*>
-
-        awaitedContainer?.let { pos ->
-            when {
-                // TODO: check if the inner type matches?
-                containerOpen -> finish(pos)
-                awaitTicksLeft > 0 -> {
-                    awaitTicksLeft--
-                    return@tickHandler
-                }
-                interactionAttempts >= AwaitContainerSettings.maxInteractionRetries -> finish(pos)
-                else -> {
-                    interactionAttempts++
-                    awaitedContainer = null
-                }
-            }
-        }
-
-        // Do not proceed if a screen is open which implies player might be in a GUI
-        if (containerOpen) {
+        if (mc.gui.screen() is AbstractContainerScreen<*>) {
+            // Do not proceed if a screen is open which implies player might be in a GUI
             return@tickHandler
         }
 
-        if (cooldownLeft > 0) {
-            cooldownLeft--
-            return@tickHandler
-        }
-
-        val target by requires { currentTarget }
-        requires { mc.gui.screen() !is AbstractContainerScreen<*> }
-
-        val rayTraceResult = lookAt(Priority.IMPORTANT_FOR_USAGE_1, { target.second }) { going ->
-            raytraceBlockHit(interactionRange.toDouble(), going, target.first)
-        }
+        val targetBlockPos = currentTargetBlock ?: return@tickHandler
+        val view = RotationManager.currentRotation ?: player.rotation
+        val rayTraceResult = raytraceBlockHit(interactionRange.toDouble(), view, targetBlockPos) ?: return@tickHandler
 
         // Attempt to interact with the block
         val useItemOnResult = interaction.useItemOn(player, InteractionHand.MAIN_HAND, rayTraceResult)
-        if (useItemOnResult !is InteractionResult.Success) {
-            return@tickHandler
-        }
+        if (useItemOnResult is InteractionResult.Success) {
+            if (useItemOnResult.shouldSwingHand()) {
+                swingMode.interactSwing(InteractionHand.MAIN_HAND)
+            }
 
-        if (useItemOnResult.shouldSwingHand()) {
-            swingMode.interactSwing(InteractionHand.MAIN_HAND)
-        }
+            var wasInteractionSuccessful = false
 
-        if (AwaitContainerSettings.enabled) {
-            awaitedContainer = rayTraceResult.blockPos
-            awaitTicksLeft = AwaitContainerSettings.retryTimeout
-        } else {
-            finish(rayTraceResult.blockPos)
-            cooldownLeft = interactionDelay
-        }
-    }
+            if (AwaitContainerSettings.enabled) {
+                tickConditional(AwaitContainerSettings.retryTimeout) {
+                    val currentScreen = mc.gui.screen()
+                    if (currentScreen is AbstractContainerScreen<*>) { // TODO: check if the inner type matches?
+                        // Interaction was successful if the inventory screen is open
+                        wasInteractionSuccessful = true
+                        true
+                    } else {
+                        false
+                    }
+                }
+            } else {
+                track(targetBlockPos)
+                currentTargetBlock = null
+                wasInteractionSuccessful = true
 
-    /**
-     * Done with the storage block at [pos], whether its container opened or it ran out of retries.
-     */
-    private fun finish(pos: BlockPos) {
-        track(pos)
-        currentTarget = null
-        awaitedContainer = null
+                // Delay until next interaction
+                waitTicks(interactionDelay)
+            }
+
+            // Update interacted block set and reset target if successful or exceeded retries
+            if (wasInteractionSuccessful || interactionAttempts >= AwaitContainerSettings.maxInteractionRetries) {
+                track(targetBlockPos)
+                currentTargetBlock = null
+            } else {
+                interactionAttempts++
+            }
+        }
     }
 
     private fun track(blockPos: BlockPos) {

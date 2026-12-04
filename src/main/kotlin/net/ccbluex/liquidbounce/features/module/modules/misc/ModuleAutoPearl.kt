@@ -18,20 +18,18 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
-import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
@@ -88,7 +86,7 @@ object ModuleAutoPearl : ClientModule(
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..40, "ticks")
 
     private val queue = ArrayDeque<Rotation>()
-    private var throwing: Job? = null
+    private var aimTicksLeft = 0
 
     @Suppress("unused")
     private val pearlSpawnHandler = handler<PacketEvent> { event ->
@@ -113,35 +111,26 @@ object ModuleAutoPearl : ClientModule(
     }
 
     @Suppress("unused")
-    private val combatPauseHandler = handler<RotationUpdateEvent> {
-        if (queue.isNotEmpty()) {
-            CombatManager.pauseCombatForAtLeast(combatPauseTime)
-        }
-    }
+    private val rotationHandler = handler<RotationUpdateEvent> {
+        val rotation = queue.firstOrNull() ?: return@handler
+        CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
-    private suspend fun throwQueued() {
-        val rotation = queue.firstOrNull() ?: return
-
-        // Leaves the queue once thrown, and as well when the throw gives up
-        try {
-            val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
-
-            if (!Rotate.enabled) {
-                CombatManager.pauseCombatForAtLeast(combatPauseTime)
-                val (yaw, pitch) = rotation.normalize()
-                useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), yaw, pitch)
-                return
-            }
-
-            // Gives up when the rotation is not there after 20 ticks
-            val until = player.tickCount + 20
-            requires { player.tickCount <= until }
-            val (yaw, pitch) = lookAt(Priority.IMPORTANT_FOR_USAGE_3, {
-                Rotate.rotations.toRotationTarget(rotation, tolerance = 1f)
-            })
+        val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL)
+        // Gives up when the rotation is not there after 20 ticks
+        if (itemSlot == null || aimTicksLeft-- < 0) {
+            queue.removeFirst()
+        } else if (!Rotate.enabled) {
+            queue.removeFirst()
+            val (yaw, pitch) = rotation.normalize()
             useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), yaw, pitch)
-        } finally {
-            queue.removeFirstOrNull()
+        } else {
+            val target = Rotate.rotations.toRotationTarget(rotation, tolerance = 1f)
+            RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_3, this) { going ->
+                if (target.isMetBy(going)) {
+                    queue.removeFirst()
+                    useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), going.yaw, going.pitch)
+                }
+            }
         }
     }
 
@@ -175,7 +164,7 @@ object ModuleAutoPearl : ClientModule(
         }
 
         queue.add(aim.rotation)
-        throwing = launchSequence(throwing) { throwQueued() }
+        aimTicksLeft = 20
     }
 
     private fun canTrigger(pearl: ThrownEnderpearl): Boolean {

@@ -89,7 +89,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             rotations.toRotationTarget(planned, considerInventory = true),
             Priority.IMPORTANT_FOR_USAGE_1,
             ModuleAutoBow,
-        ) { going -> AutoBowAutoShootFeature.shootWithAim(AutoBowAutoShootFeature.isAimedAt(going, planned)) }
+        ) { going -> AutoBowAutoShootFeature.shootWithAim(going, planned) }
     }
 
 }

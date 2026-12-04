@@ -21,10 +21,8 @@ package net.ccbluex.liquidbounce.features.module.modules.player
 import com.mojang.blaze3d.platform.InputConstants
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWindCharge.Rotate.rotations
@@ -32,7 +30,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.isMetBy
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
@@ -93,73 +90,51 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
      * so jump and knockback add up.
      */
     @Suppress("unused")
-    private val autoWindChargeHandler = tickHandler {
+    private val autoWindChargeHandler = handler<RotationUpdateEvent> {
         holdJump = false
 
-        if (!isBoosting) {
+        if (player.isFallFlying || player.isSwimming || player.isInLiquid || !mc.options.keyJump.isDown) {
             aimTicks = 0
-            return@tickHandler
+            return@handler
         }
 
-        val slot = chargeSlot() ?: return@tickHandler
+        val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.WIND_CHARGE) ?: return@handler
+        if (player.cooldowns.isOnCooldown(itemSlot.itemStack)) {
+            return@handler
+        }
+
         val (yaw, pitch) = throwAngles()
-
-        if (!player.onGround()) {
-            // Face down before landing, so the throw does not wait for the turn
-            val turn = Rotation(yaw ?: RotationManager.serverRotation.yaw, pitch)
-            if (Rotate.enabled && isLandingWithin(rotations.calculateTicks(turn) + 1)) {
-                CombatManager.pauseCombatForAtLeast(combatPauseTime)
-                RotationManager.setRotationTarget(
-                    target(yaw, pitch),
-                    Priority.IMPORTANT_FOR_USAGE_3,
-                    this@ModuleAutoWindCharge,
-                )
-            }
-            return@tickHandler
-        }
+        val isOnGround = player.onGround()
 
         if (!Rotate.enabled) {
-            throwCharge(slot, Rotation(yaw ?: player.yRot, pitch).normalize())
-            return@tickHandler
+            if (isOnGround) {
+                throwCharge(itemSlot, Rotation(yaw ?: player.yRot, pitch).normalize())
+            }
+            return@handler
         }
 
-        // Turned down before landing, the rotation going out this tick may already be the one to throw with
-        val ready = RotationManager.currentRotation?.takeIf { target(yaw, pitch).isMetBy(it) }
-        if (ready != null) {
-            throwCharge(slot, ready)
-            return@tickHandler
+        // Face down before landing, so the throw does not wait for the turn
+        val turn = Rotation(yaw ?: RotationManager.serverRotation.yaw, pitch)
+        if (!isOnGround && !isLandingWithin(rotations.calculateTicks(turn) + 1)) {
+            return@handler
         }
 
-        requires { isBoosting }
-        requires { player.onGround() }
-        val charge by requires { chargeSlot() }
+        CombatManager.pauseCombatForAtLeast(combatPauseTime)
         // Stays on the ground while turning down, until it gives up and jumps without a charge
-        holdJump = aimTicks++ < MAX_AIM_TICKS
-        val going = lookAt(Priority.IMPORTANT_FOR_USAGE_3) {
-            holdJump = aimTicks++ < MAX_AIM_TICKS
-            CombatManager.pauseCombatForAtLeast(combatPauseTime)
-            val (nextYaw, nextPitch) = throwAngles()
-            target(nextYaw, nextPitch)
+        holdJump = isOnGround && aimTicks++ < MAX_AIM_TICKS
+        val target = rotations.toRotationTarget(yaw = yaw, pitch = pitch, tolerance = 1f)
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_3, this) { going ->
+            if (isOnGround && target.isMetBy(going)) {
+                throwCharge(itemSlot, going)
+            }
         }
-        throwCharge(charge, going)
     }
 
-    private val isBoosting
-        get() = !player.isFallFlying && !player.isSwimming && !player.isInLiquid && mc.options.keyJump.isDown
-
-    private fun chargeSlot() =
-        Slots.OffhandWithHotbar.findSlot(Items.WIND_CHARGE)?.takeUnless { player.cooldowns.isOnCooldown(it.itemStack) }
-
-    private fun target(yaw: Float?, pitch: Float) =
-        rotations.toRotationTarget(yaw = yaw, pitch = pitch, tolerance = 1f)
-
-    private suspend fun throwCharge(slot: HotbarItemSlot, rotation: Rotation) {
+    private fun throwCharge(slot: HotbarItemSlot, rotation: Rotation) {
         aimTicks = 0
         horizontalPitch = null
         holdJump = true
         useHotbarSlotOrOffhand(slot, slotResetDelay.random(), rotation.yaw, rotation.pitch)
-        // The jump goes on the tick after the throw
-        waitTicks(1)
     }
 
     /** Straight down needs no particular yaw; a horizontal boost throws against the direction of the input. */

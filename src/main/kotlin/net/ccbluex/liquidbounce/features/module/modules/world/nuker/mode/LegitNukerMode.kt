@@ -23,8 +23,6 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.events.CancelBlockBreakingEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleBlink
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.areaMode
@@ -32,10 +30,10 @@ import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.mode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.wasTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
 import net.ccbluex.liquidbounce.utils.block.doBreak
@@ -52,8 +50,7 @@ object LegitNukerMode : Mode("Legit") {
 
     private var currentTarget: BlockPos? = null
 
-    /** Aims at [currentTarget], chosen anew every tick; null while PacketMine breaks it. */
-    private var aim: RotationTarget? = null
+    private var switchTicks = 0
 
     override val parent: ModeValueGroup<Mode>
         get() = mode
@@ -82,8 +79,6 @@ object LegitNukerMode : Mode("Legit") {
 
     @Suppress("unused")
     private val simulatedTickHandler = handler<RotationUpdateEvent> {
-        aim = null
-
         if (!ignoreOpenInventory && mc.gui.screen() is AbstractContainerScreen<*>) {
             this.currentTarget = null
             return@handler
@@ -95,6 +90,9 @@ object LegitNukerMode : Mode("Legit") {
         }
 
         val target = lookupTarget()
+        if (target?.first != currentTarget) {
+            switchTicks = 0
+        }
         this.currentTarget = target?.first
 
         if (target == null) {
@@ -105,35 +103,19 @@ object LegitNukerMode : Mode("Legit") {
         val (pos, plan) = target
         if (ModulePacketMine.running) {
             ModulePacketMine.setTarget(pos)
-        } else {
-            aim = plan
-        }
-    }
-
-    @Suppress("unused")
-    private val tickHandler = tickHandler {
-        val target = currentTarget ?: return@tickHandler
-
-        if (ModulePacketMine.running) {
-            return@tickHandler
+            return@handler
         }
 
-        requires { currentTarget == target }
-        val plan by requires { aim }
-
-        // Keeps aiming while the switch delay passes
-        val switching = wasTarget != null && target != wasTarget
-        val delayEnd = player.tickCount + switchDelay
-        val rayTraceResult = lookAt(Priority.IMPORTANT_FOR_USAGE_1, { plan }) { going ->
-            if (switching && player.tickCount < delayEnd) {
-                null
-            } else {
-                raytraceBlockHit(max(range, wallRange).toDouble() + 1.0, going, target)
+        RotationManager.setRotationTarget(plan, Priority.IMPORTANT_FOR_USAGE_1, this) { going ->
+            if (wasTarget != null && pos != wasTarget && switchTicks++ < switchDelay) {
+                return@setRotationTarget
             }
-        }
 
-        doBreak(rayTraceResult, forceImmediateBreak)
-        wasTarget = target
+            val rayTraceResult = raytraceBlockHit(max(range, wallRange).toDouble() + 1.0, going, pos)
+                ?: return@setRotationTarget
+            doBreak(rayTraceResult, forceImmediateBreak)
+            wasTarget = pos
+        }
     }
 
     @Suppress("unused")

@@ -18,10 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.destroy
 
-import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.post.CrystalAuraSpeedDebugger
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.post.SubmoduleSetDead
@@ -53,32 +50,13 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
     var postAttackHandlers = arrayOf(CrystalAuraSpeedDebugger, SubmoduleSetDead.CrystalTracker)
     val chronometer = Chronometer()
 
-    /**
-     * A crystal to attack, with the rotation that hits it.
-     */
-    private class Attack(val rotation: Rotation, val target: EndCrystal)
-
-    /** The latest attack [tick] found, which may be computed off-thread. */
-    @Volatile
-    private var attack: Attack? = null
-    private var attacking: Job? = null
-    private var attackingTarget: EndCrystal? = null
-
     fun tick(providedCrystal: EndCrystal? = null) {
-        val next = findAttack(providedCrystal)
-        attack = next
-        if (next != null) {
-            mc.execute { follow(next) }
-        }
-    }
-
-    private fun findAttack(providedCrystal: EndCrystal?): Attack? {
         if (!enabled || !chronometer.hasAtLeastElapsed(delay.toLong())) {
-            return null
+            return
         }
 
         val crystal = if (ModuleCrystalAura.crosshairOnly) {
-            (mc.hitResult as? EntityHitResult)?.entity as? EndCrystal ?: return null
+            (mc.hitResult as? EntityHitResult)?.entity as? EndCrystal ?: return
         } else {
             providedCrystal
         }
@@ -91,7 +69,7 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
             CrystalAuraDestroyTargetFactory.updateTarget()
         }
 
-        val target = CrystalAuraDestroyTargetFactory.currentTarget ?: return null
+        val target = CrystalAuraDestroyTargetFactory.currentTarget ?: return
 
         val base = FULL_BOX.move(target.blockPosition().below())
         mc.execute {
@@ -99,51 +77,39 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
         }
 
         // find the best spot (and skip if no spot was found)
-        val spot = raytraceBox(
-            player.eyePosition,
-            target.boundingBox,
-            range = range.toDouble(),
-            wallsRange = wallsRange.toDouble(),
-            futureTarget = base,
-            prioritizeVisible = prioritizeVisibleFaces
-        ) ?: return null
+        val (rotation, _) =
+            raytraceBox(
+                player.eyePosition,
+                target.boundingBox,
+                range = range.toDouble(),
+                wallsRange = wallsRange.toDouble(),
+                futureTarget = base,
+                prioritizeVisible = prioritizeVisibleFaces
+            ) ?: return
 
-        return Attack(spot.rotation, target)
+        queueDestroy(rotation, target)
     }
 
-    /**
-     * Keeps one sequence attacking the current [attack], started over when it moves to another crystal.
-     */
-    private fun follow(next: Attack) {
-        if (attackingTarget !== next.target) {
-            attacking?.cancel()
-            attackingTarget = next.target
-        }
-
-        attacking = launchSequence(attacking) { destroy(next.target) }
-    }
-
-    private suspend fun destroy(target: EndCrystal) {
+    private fun queueDestroy(rotation: Rotation, target: EndCrystal) = mc.execute {
         val surface = Surface(target.boundingBox, throughWalls = wallsRange > 0f)
-        val current by requires { attack?.takeIf { it.target === target } }
-        ModuleCrystalAura.rotationMode.activeMode.look({ current.rotation }, surface) { view ->
+        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation, surface, hit = { view ->
             isLookingAtEntity(
                 toEntity = target,
                 rotation = view,
                 range = range.toDouble(),
                 throughWallsRange = wallsRange.toDouble()
             )
-        } ?: return
+        }, onHit = {
+            if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
+                return@rotate
+            }
 
-        if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
-            return
-        }
+            val target1 = CrystalAuraDestroyTargetFactory.currentTarget ?: return@rotate
 
-        val crystal = CrystalAuraDestroyTargetFactory.currentTarget ?: return
-
-        attackEntity(crystal, swingMode)
-        postAttackHandlers.forEach { it.attacked(crystal.id) }
-        chronometer.reset()
+            attackEntity(target1, swingMode)
+            postAttackHandlers.forEach { it.attacked(target1.id) }
+            chronometer.reset()
+        })
     }
 
     fun getMaxRange() = max(range, wallsRange)

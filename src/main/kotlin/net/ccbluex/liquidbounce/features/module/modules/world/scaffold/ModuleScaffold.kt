@@ -18,7 +18,6 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold
 
-import kotlinx.coroutines.Job
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.agent.v26_3.toAgent
@@ -33,8 +32,6 @@ import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
@@ -78,7 +75,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -281,10 +277,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     /** Ticks until the next block may go down, counted down at the start of every tick, see [delay]. */
     private var cooldown = 0
 
-    /** The rotation asked for this tick under [NORMAL] timing; null on ticks scaffold asks for none. */
-    private var planned: Rotation? = null
-    private var placing: Job? = null
-
     private val swingMode by enumChoice("Swing", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
     private object SimulatePlacementAttempts : ToggleableValueGroup(this, "SimulatePlacementAttempts", false) {
@@ -387,7 +379,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         promised = null
         isAimed = false
         aim = null
-        planned = null
         cooldown = 0
         hasStarted = false
         rawInput = DirectionalInput.NONE
@@ -460,21 +451,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
 
         isAimed = false
-        planned = null
         val rotation = aimAt(target) ?: return@handler
         isAimed = target != null
         aim = rotation
-        planned = rotation
-        placing = launchSequence(placing) { placeOnHit() }
-    }
-
-    /**
-     * Asks for the planned rotation every tick and places the current target on the tick the rotation going out
-     * clicks it.
-     */
-    private suspend fun placeOnHit() {
-        val rotation by requires { planned }
-        val (target, hit, going) = lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
+        RotationManager.setRotationTarget(
             ScaffoldRotationValueGroup.toRotationTarget(
                 rotation,
                 considerInventory = considerInventory,
@@ -483,17 +463,13 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 // Telly's turns round are the rehearsed ones of a telly bridger
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
                 isDue = { currentTarget != null && cooldown <= it },
-            )
-        }) { going ->
-            val target = currentTarget
-            if (target == null || cooldown > 0) {
-                null
-            } else {
-                hitFor(target, going)?.let { hit -> Triple(target, hit, going.normalize()) }
-            }
+            ),
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            this,
+        ) { going ->
+            val aimed = currentTarget?.takeIf { cooldown <= 0 } ?: return@setRotationTarget
+            hitFor(aimed, going)?.let { hit -> place(aimed, hit, going.normalize()) }
         }
-
-        place(target, hit, going)
     }
 
     private fun hitFor(target: BlockPlacementTarget?, rotation: Rotation) =
@@ -780,7 +756,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             )
         }
 
-        // An aimed target goes down once the rotation hits it, see placeOnHit
+        // An aimed target goes down once the rotation hits it, see the rotation update
         if (target == null || isAimed || cooldown > 0) {
             return@handler
         }

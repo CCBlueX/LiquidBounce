@@ -19,13 +19,12 @@
 package net.ccbluex.liquidbounce.features.module.modules.world.packetmine
 
 import net.ccbluex.liquidbounce.event.events.BlockAttackEvent
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.MouseButtonEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.mode.CivMineMode
@@ -37,11 +36,9 @@ import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.tool.On
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.tool.PostStartToolMode
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.immutable
@@ -130,8 +127,7 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
     private val chronometer = Chronometer()
     private var rotation: Rotation? = null
 
-    /** Aims at the current target this tick; null when the player has to look at it on their own. */
-    private var aim: RotationTarget? = null
+    private var isRotating = false
     private var tickCounter = 0L
     private var nextAllowedStartTick = 0L
 
@@ -178,34 +174,24 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         tickCounter++
-        aim = null
+        isRotating = false
         val mineTarget = currentTarget ?: return@handler
         mineTarget.updateBlockState()
         rotate(mineTarget)
     }
 
     @Suppress("unused")
-    private val repeatable = tickHandler {
-        val mineTarget = currentTarget ?: return@tickHandler
+    private val repeatable = handler<GameTickEvent> {
+        val mineTarget = currentTarget ?: return@handler
         if (mineTarget.isInvalidOrOutOfRange()) {
             currentTarget = null
-            return@tickHandler
+            return@handler
         }
 
         mineTarget.updateBlockState()
-        if (aim == null) {
-            // Without rotations of its own, the player has to look at the target itself
+        if (!isRotating) {
             handleBreaking(mineTarget, RotationManager.currentRotation ?: player.rotation)
-            return@tickHandler
         }
-
-        // Goes on with the rotation going out on the next tick, whether it hits or not
-        requires { currentTarget === mineTarget }
-        requires { !mineTarget.isInvalidOrOutOfRange() }
-        val plan by requires { aim }
-        val going = lookAt(Priority.IMPORTANT_FOR_USAGE_2, { plan }) { it }
-        mineTarget.updateBlockState()
-        handleBreaking(mineTarget, going)
     }
 
     private fun rotate(mineTarget: MineTarget) {
@@ -224,11 +210,20 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
         }
 
         if (rotate) {
-            aim = rotations.toRotationTarget(
-                raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                surface = Surface.of(mineTarget.targetPos, throughWalls = wallsRange > 0f),
-            )
+            isRotating = true
+            RotationManager.setRotationTarget(
+                rotations.toRotationTarget(
+                    raytrace.rotation,
+                    considerInventory = !ignoreOpenInventory,
+                    surface = Surface.of(mineTarget.targetPos, throughWalls = wallsRange > 0f),
+                ),
+                Priority.IMPORTANT_FOR_USAGE_2,
+                ModulePacketMine,
+            ) { going ->
+                if (currentTarget === mineTarget && !mineTarget.isInvalidOrOutOfRange()) {
+                    handleBreaking(mineTarget, going)
+                }
+            }
         }
 
         rotation = raytrace.rotation

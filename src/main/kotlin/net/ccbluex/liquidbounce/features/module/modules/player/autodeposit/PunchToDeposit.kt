@@ -22,11 +22,10 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.event.waitTicks
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.searchBlocksInRangeSorted
@@ -34,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
@@ -77,15 +77,13 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
     private val rotateToTarget by boolean("RotateToTarget", false)
     private val rotations = tree(RotationsValueGroup(this))
 
-    /** The storage block to punch and the target that aims at it, chosen anew every tick. */
-    private var currentTarget: Pair<BlockPos, RotationTarget>? = null
+    private var currentTargetBlock: BlockPos? = null
 
     override val running: Boolean
         get() = super.running && pauseOn.none { it.asBoolean }
 
     override fun onDisabled() {
-        currentTarget = null
-        cooldownLeft = 0
+        currentTargetBlock = null
         super.onDisabled()
     }
 
@@ -109,17 +107,12 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
     @Suppress("unused")
     private val simulatedTickHandler = handler<RotationUpdateEvent> {
-        // Counted here, so a deposit waits the same whether a look or the tick handler made it
-        if (cooldownLeft > 0) {
-            cooldownLeft--
-        }
-
-        currentTarget = null
+        currentTargetBlock = null
         if (!rotateToTarget || ModuleAutoDeposit.matchingSlots(inventory = false).isEmpty()) {
             return@handler
         }
 
-        currentTarget = selectBlockTarget(
+        val (blockPos, target) = selectBlockTarget(
             player.eyePosition,
             interactionRange,
             wallInteractionRange,
@@ -127,54 +120,38 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
                 state.block in validStorageBlocks
             },
             rotations,
-        )
+        ) ?: return@handler
+        currentTargetBlock = blockPos
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_1, this)
     }
-
-    private fun depositSlot() = ModuleAutoDeposit.matchingSlots(inventory = false).firstOrNull() as? HotbarItemSlot
-
-    /** Ticks of [interactionDelay] left after the last deposit. */
-    private var cooldownLeft = 0
 
     @Suppress("unused")
     private val tickHandler = tickHandler {
-        if (cooldownLeft > 0) {
-            return@tickHandler
-        }
-
         if (mc.gui.screen() is AbstractContainerScreen<*>) {
             return@tickHandler
         }
 
-        if (rotateToTarget) {
-            val slot by requires { depositSlot() }
-            val target by requires { currentTarget }
-            requires { rotateToTarget }
-            requires { mc.gui.screen() !is AbstractContainerScreen<*> }
+        val slot = ModuleAutoDeposit.matchingSlots(inventory = false)
+            .firstOrNull() as? HotbarItemSlot ?: return@tickHandler
 
-            val hit = lookAt(Priority.IMPORTANT_FOR_USAGE_1, { target.second }) { going ->
-                raytraceBlockHit(interactionRange.toDouble(), going, target.first)
-            }
-
-            deposit(slot, hit)
-            currentTarget = null
+        val rayTraceResult = if (rotateToTarget) {
+            val targetBlockPos = currentTargetBlock ?: return@tickHandler
+            val view = RotationManager.currentRotation ?: player.rotation
+            raytraceBlockHit(interactionRange.toDouble(), view, targetBlockPos) ?: return@tickHandler
         } else {
-            val slot = depositSlot() ?: return@tickHandler
             val hit = mc.hitResult as? BlockHitResult ?: return@tickHandler
             val state = hit.blockPos.state ?: return@tickHandler
             if (state.block !in validStorageBlocks) {
                 return@tickHandler
             }
-
-            deposit(slot, hit)
+            hit
         }
 
-        cooldownLeft = interactionDelay
-    }
-
-    private fun deposit(slot: HotbarItemSlot, hit: BlockHitResult) {
         SilentHotbar.selectSlotSilently(this@PunchToDeposit, slot, 1)
-        clickStorage(hit)
+        clickStorage(rayTraceResult)
         swingMode.attackSwing()
+
+        waitTicks(interactionDelay)
     }
 
 }

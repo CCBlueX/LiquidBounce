@@ -18,17 +18,14 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world
 
-import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
-import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.liquid.TimedPickupTracker
 import net.ccbluex.liquidbounce.utils.block.liquid.planPlacementAtPos
@@ -66,16 +63,12 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         tree(Pickup)
     }
 
-    private var currentTarget: PlacementPlan? = null
-    private var placing: Job? = null
-
     private val rotations = tree(RotationsValueGroup(this))
 
     private val cooldownTimer = Chronometer()
     private val pickupTracker = TimedPickupTracker(capacity = 1)
 
     override fun onEnabled() {
-        currentTarget = null
         pickupTracker.clear()
     }
 
@@ -85,20 +78,21 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        this.currentTarget = null
-
         // we can't place water in the nether
         if (world.waterEvaporates) {
             return@handler
         }
 
-        this.currentTarget = findAction() ?: return@handler
-        placing = launchSequence(placing) { place() }
-    }
-
-    @Suppress("unused")
-    private val worldChangeHandler = handler<WorldChangeEvent> {
-        currentTarget = null
+        val target = findAction() ?: return@handler
+        RotationManager.setRotationTarget(
+            rotations.toRotationTarget(
+                target.placementTarget.rotation,
+                considerInventory = true,
+                surface = target.placementTarget.surface(),
+            ),
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            ModuleExtinguish,
+        ) { going -> place(target, going) }
     }
 
     private fun findAction(): PlacementPlan? {
@@ -126,19 +120,10 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         return planExtinguishing()
     }
 
-    private suspend fun place() {
-        val target by requires { currentTarget }
-        val (rayTraceResult, rotation) = lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-            rotations.toRotationTarget(
-                target.placementTarget.rotation,
-                considerInventory = true,
-                surface = target.placementTarget.surface(),
-            )
-        }) { going ->
-            target.placementTarget.verifyClick(going)?.let { hit -> hit to going }
-        }
+    private fun place(target: PlacementPlan, rotation: Rotation) {
+        val rayTraceResult = target.placementTarget.verifyClick(rotation) ?: return
 
-        if (!SilentHotbar.selectSlotSilently(this@ModuleExtinguish, target.hotbarItemSlot, 1)) {
+        if (!SilentHotbar.selectSlotSilently(this, target.hotbarItemSlot, 1)) {
             return
         }
 
