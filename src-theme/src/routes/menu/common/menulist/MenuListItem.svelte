@@ -74,29 +74,9 @@
       }
     }
 
-    &.dimmed {
-      background-color: color-mix(in srgb, var(--menu-list-item-background-color) 75%, transparent);
-
-      .image .preview {
-        filter: grayscale(100%);
-        opacity: 0.55;
-      }
-
-      .title .text,
-      .subtitle,
-      .buttons {
-        opacity: 0.55;
-      }
-
-      &:hover {
-        background-color: var(--menu-list-item-hover-background-color);
-
-        .title .text,
-        .subtitle,
-        .buttons {
-          opacity: 1;
-        }
-      }
+    &.dimmed .preview {
+      filter: grayscale(100%);
+      opacity: 0.55;
     }
   }
 

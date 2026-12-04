@@ -19,10 +19,13 @@
 
 package net.ccbluex.liquidbounce.features.account
 
-import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.api.core.HttpException
 import net.ccbluex.liquidbounce.api.core.HttpMethod
-import java.nio.charset.StandardCharsets
+import net.lenni0451.commons.httpclient.HttpResponse
+import net.lenni0451.commons.httpclient.exceptions.HttpRequestException
+import net.raphimc.minecraftauth.msa.exception.MsaRequestException
+import java.io.IOException
+import java.net.URI
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -31,76 +34,80 @@ import kotlin.test.assertTrue
 
 class AccountValidityTest {
 
-    private fun jwtWithExp(expSeconds: Long): String {
-        val encoder = Base64.getUrlEncoder().withoutPadding()
-        val header = encoder.encodeToString("""{"alg":"RS256"}""".toByteArray(StandardCharsets.UTF_8))
-        val payload = encoder.encodeToString("""{"exp":$expSeconds}""".toByteArray(StandardCharsets.UTF_8))
-        return "$header.$payload.sig"
+    private fun token(payload: String): String {
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.encodeToByteArray())
+        return "e30.$encoded.sig"
     }
+
+    private fun response(code: Int) = HttpResponse(URI("https://example.com").toURL(), code, byteArrayOf(), emptyMap())
 
     @Test
     fun `expired session jwt marks SessionAccount invalid and rejects login`() {
-        val expiredToken = jwtWithExp(1_000_000L)
-        val json = JsonObject().apply {
-            addProperty("type", AccountService.SESSION.serialName)
-            addProperty("name", "OldSessionAlt")
-            addProperty("uuid", "4a8f12c0-7d31-4e92-b1a0-91e4f28c3b11")
-            addProperty("accessToken", expiredToken)
-        }
-        val account = MinecraftAccount.fromJson(json)
-
-        assertTrue(isJwtExpired(expiredToken, nowMillis = 2_000_000_000L))
-        assertTrue(account.isInvalid)
-        assertFailsWith<IllegalStateException> {
-            account.login()
+        val json = SessionAccount(token("""{"exp":1}""")).toJson()
+        json.addProperty("name", "Steve")
+        for (hasProfile in listOf(false, true)) {
+            if (hasProfile) json.addProperty("uuid", "4a8f12c0-7d31-4e92-b1a0-91e4f28c3b11")
+            val account = MinecraftAccount.fromJson(json)
+            assertTrue(account.isInvalid)
+            assertFailsWith<IllegalStateException> { account.login() }
+            assertFalse(account.toJson().has("invalid"))
         }
     }
 
     @Test
-    fun `future session jwt is valid`() {
-        val futureExp = System.currentTimeMillis() / 1000L + 3600L
-        val token = jwtWithExp(futureExp)
-        val account = SessionAccount(token)
-
-        assertFalse(isJwtExpired(token))
-        assertFalse(account.isInvalid)
+    fun `expiry uses seconds including the exact fractional boundary`() {
+        val account = SessionAccount(token("""{"exp":2.5}"""))
+        assertFalse(account.hasExpired(2499))
+        assertTrue(account.hasExpired(2500))
+        assertFalse(SessionAccount(token("""{"exp":${Long.MAX_VALUE}}""")).hasExpired(Long.MAX_VALUE))
     }
 
     @Test
-    fun `opaque non-jwt session token is not treated as expired`() {
-        val account = SessionAccount("not-a-jwt-token")
-
-        assertFalse(isJwtExpired("not-a-jwt-token"))
-        assertFalse(account.isInvalid)
+    fun `opaque and malformed tokens have no known expiry`() {
+        for (value in listOf("opaque", "bad.%.token", token("["), token("{}"), token("""{"exp":"1"}"""))) {
+            assertFalse(SessionAccount(value).isInvalid)
+        }
     }
 
     @Test
-    fun `invalid flag round-trips through json serialization`() {
-        val account = CrackedAccount("Steve")
-        account.markInvalid(true)
-
+    fun `session rejection survives a restart and an unrelated login error`() {
+        val account = SessionAccount("opaque")
+        val legacy = account.toJson()
+        assertFalse(MinecraftAccount.fromJson(legacy).isInvalid)
+        account.recordLoginFailure(HttpRequestException(response(401)))
         val restored = MinecraftAccount.fromJson(account.toJson())
+        restored.recordLoginFailure(IOException("offline"))
         assertTrue(restored.isInvalid)
-
-        restored.markInvalid(false)
-        assertFalse(MinecraftAccount.fromJson(restored.toJson()).isInvalid)
+        assertTrue(restored.toJson().get("invalid").asBoolean)
     }
 
     @Test
-    fun `max long exp jwt does not overflow to expired`() {
-        val token = jwtWithExp(Long.MAX_VALUE)
-        assertFalse(isJwtExpired(token))
+    fun `only an invalid Microsoft grant marks the account for sign-in`() {
+        val account = MicrosoftAccount()
+        account.recordLoginFailure(HttpRequestException(response(401)))
+        account.recordLoginFailure(MsaRequestException(response(400), "invalid_client", ""))
+        account.recordLoginFailure(MsaRequestException(response(503), "invalid_grant", ""))
+        assertFalse(account.isInvalid)
+        account.recordLoginFailure(MsaRequestException(response(400), "invalid_grant", ""))
+        assertTrue(account.isInvalid)
     }
 
     @Test
-    fun `rate limit and timeout errors do not invalidate accounts`() {
-        fun httpError(code: Int) = HttpException(HttpMethod.POST, "https://example.com", code, "")
-
-        assertTrue(isAccountInvalidationError(httpError(401)))
-        assertTrue(isAccountInvalidationError(httpError(403)))
-        assertFalse(isAccountInvalidationError(httpError(408)))
-        assertFalse(isAccountInvalidationError(httpError(429)))
-        assertFalse(isAccountInvalidationError(httpError(500)))
+    fun `permission failures and temporary errors leave accounts usable`() {
+        val session = SessionAccount("opaque")
+        val altening = AlteningAccount()
+        for (code in listOf(400, 403, 404, 408, 429, 500)) {
+            session.recordLoginFailure(HttpRequestException(response(code)))
+            altening.recordLoginFailure(HttpException(HttpMethod.POST, "https://example.com", code, ""))
+        }
+        session.recordLoginFailure(IllegalStateException("profile not available"))
+        session.recordLoginFailure(IOException("offline"))
+        assertFalse(session.isInvalid)
+        assertFalse(altening.isInvalid)
+        altening.recordLoginFailure(HttpException(HttpMethod.POST, "https://example.com", 401, ""))
+        assertTrue(altening.isInvalid)
+        val cracked = CrackedAccount("Steve").toJson().apply { addProperty("invalid", true) }
+        assertFalse(MinecraftAccount.fromJson(cracked).isInvalid)
     }
 
 }

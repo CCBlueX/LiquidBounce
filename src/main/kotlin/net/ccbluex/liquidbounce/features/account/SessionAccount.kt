@@ -22,7 +22,6 @@ package net.ccbluex.liquidbounce.features.account
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.mojang.authlib.GameProfile
-import net.ccbluex.liquidbounce.config.gson.util.long
 import net.ccbluex.liquidbounce.config.gson.util.string
 import net.raphimc.minecraftauth.java.model.MinecraftToken
 import net.raphimc.minecraftauth.java.request.MinecraftProfileRequest
@@ -42,10 +41,21 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
     @Suppress("unused")
     constructor() : this("")
 
+    private val expiresAt by lazy {
+        val parts = session.split('.', limit = 4)
+        if (parts.size != 3) return@lazy null
+        runCatching {
+            val payload = Base64.getUrlDecoder().decode(parts[1]).decodeToString()
+            val exp = JsonParser.parseString(payload).asJsonObject.getAsJsonPrimitive("exp")
+            exp?.takeIf { it.isNumber }?.asDouble
+        }.getOrNull()
+    }
+
+    internal fun hasExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        expiresAt?.let { it <= nowMillis / 1000.0 } == true
+
     override fun refresh() {
-        check(!isJwtExpired(session)) { "Session token has expired" }
-        // The token is opaque to us, so it is handed to MinecraftAuth as an already valid one.
-        val token = MinecraftToken(Long.MAX_VALUE, "Bearer", session)
+        val token = MinecraftToken(Long.MAX_VALUE, "Bearer", acquireAccessToken())
         val minecraftProfile = minecraftAuthHttpClient.executeAndHandle(MinecraftProfileRequest(token))
 
         username = minecraftProfile.name
@@ -53,10 +63,10 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
     }
 
     override val isInvalid: Boolean
-        get() = super.isInvalid || isJwtExpired(session)
+        get() = super.isInvalid || hasExpired()
 
     override fun acquireAccessToken(): String {
-        check(!isJwtExpired(session)) { "Session token has expired" }
+        check(!hasExpired()) { "Session token has expired" }
         return session
     }
 
@@ -74,18 +84,4 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
         fun fromToken(token: String) = SessionAccount(token).apply { refresh() }
     }
 
-}
-
-internal fun isJwtExpired(token: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
-    val parts = token.split('.')
-    if (parts.size != 3) {
-        return false
-    }
-    val payload = runCatching {
-        Base64.getUrlDecoder().decode(parts[1]).decodeToString()
-    }.getOrNull() ?: return false
-    val exp = runCatching {
-        JsonParser.parseString(payload).asJsonObject.long("exp")
-    }.getOrNull() ?: return false
-    return exp <= nowMillis / 1000L
 }

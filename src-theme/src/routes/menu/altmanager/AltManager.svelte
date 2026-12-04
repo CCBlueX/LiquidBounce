@@ -19,7 +19,7 @@
     import Search from "../common/Search.svelte";
     import MenuListItemButton from "../common/menulist/MenuListItemButton.svelte";
     import type {Account} from "../../../integration/types";
-    import {onMount} from "svelte";
+    import {onMount, tick} from "svelte";
     import MultiSelect from "../common/setting/select/MultiSelect.svelte";
     import AddAccountModal from "./addaccount/AddAccountModal.svelte";
     import {listen} from "../../../integration/ws";
@@ -59,15 +59,13 @@
         }
         renderedAccounts = filteredAccounts;
     }
+    $: validAccounts = renderedAccounts.filter(account => !account.invalid);
 
     async function refreshAccounts() {
         accounts = await getAccounts();
     }
 
-    onMount(async () => {
-        await refreshAccounts();
-        renderedAccounts = accounts;
-    });
+    onMount(refreshAccounts);
 
     function handleSearch(e: CustomEvent<{ query: string }>) {
         searchQuery = e.detail.query;
@@ -77,7 +75,6 @@
         try {
             await orderAccounts(e.detail.newOrder);
             await refreshAccounts();
-            renderedAccounts = accounts;
         } finally {
             e.detail.complete();
         }
@@ -89,7 +86,8 @@
     }
 
     async function loginToRandomAccount() {
-        const validAccounts = renderedAccounts.filter(a => !a.invalid);
+        await refreshAccounts();
+        await tick();
         const account = validAccounts[Math.floor(Math.random() * validAccounts.length)];
         if (account) {
             await loginToAccount(account.id);
@@ -170,7 +168,7 @@
     <ButtonContainer>
         <IconTextButton icon="icon-plus-circle.svg" title="Add" on:click={() => addAccountModalVisible = true}/>
         <IconTextButton icon="icon-plane.svg" title="Direct" on:click={() => directLoginModalVisible = true}/>
-        <IconTextButton icon="icon-random.svg" disabled={!renderedAccounts.some(a => !a.invalid)} title="Random"
+        <IconTextButton icon="icon-random.svg" disabled={validAccounts.length === 0} title="Random"
                         on:click={loginToRandomAccount}/>
         <IconTextButton icon="icon-refresh.svg" title="Restore" on:click={restoreSession}/>
     </ButtonContainer>

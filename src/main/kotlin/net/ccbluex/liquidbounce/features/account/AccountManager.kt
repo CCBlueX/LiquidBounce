@@ -19,7 +19,6 @@
 
 package net.ccbluex.liquidbounce.features.account
 
-import net.ccbluex.liquidbounce.api.core.HttpException
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.types.Config
 import net.ccbluex.liquidbounce.config.types.ValueType
@@ -36,11 +35,7 @@ import net.ccbluex.liquidbounce.integration.screen.impl.MicrosoftLoginScreen
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.with
-import net.lenni0451.commons.httpclient.exceptions.HttpRequestException
 import net.minecraft.client.multiplayer.ProfileKeyPairManager
-import java.net.Proxy
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -85,7 +80,14 @@ object AccountManager : Config("Accounts"), EventListener {
 
     fun loginDirectAccount(account: MinecraftAccount) = try {
         logger.info("Start logging in with username '${account.username}'")
-        val (session, service) = account.login()
+        val wasRejected = account.isRejected
+        val (session, service) = try {
+            account.login()
+        } finally {
+            if (account.isRejected != wasRejected && account in accounts) {
+                ConfigSystem.store(this@AccountManager)
+            }
+        }
 
         // TheAltening tokens cannot be used with Mojang's profile-key API.
         val profileKeys = if (account.service == AccountService.THEALTENING) {
@@ -105,23 +107,11 @@ object AccountManager : Config("Accounts"), EventListener {
         )
         mc.profileKeyPairManager = profileKeys
         invalidateRealms()
-        if (account.isInvalid) {
-            account.markInvalid(false)
-            if (account in accounts) {
-                ConfigSystem.store(this@AccountManager)
-            }
-        }
 
         EventManager.callEvent(SessionEvent(session))
         EventManager.callEvent(AccountManagerLoginResultEvent(username = account.username))
     } catch (e: Exception) {
         logger.error("Failed to login into account", e)
-        if (account.service.canJoinOnline && isAccountInvalidationError(e)) {
-            account.markInvalid(true)
-            if (account in accounts) {
-                ConfigSystem.store(this@AccountManager)
-            }
-        }
         EventManager.callEvent(AccountManagerLoginResultEvent(error = e.message ?: "Unknown error"))
     }
 
@@ -301,77 +291,7 @@ object AccountManager : Config("Accounts"), EventListener {
         }
     }
 
-    fun newMicrosoftAccountViaCookieFile(path: Path) {
-        if (!Files.isRegularFile(path)) {
-            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Cookie file not found!"))
-            return
-        }
-
-        val bytes = runCatching {
-            if (Files.size(path) > MAX_COOKIE_FILE_BYTES) {
-                error("Cookie file is too large!")
-            }
-            Files.readAllBytes(path)
-        }.getOrElse {
-            EventManager.callEvent(AccountManagerAdditionResultEvent(error = it.message ?: "Failed to read file"))
-            return
-        }
-        newMicrosoftAccountViaCookies(path.fileName.toString(), bytes)
-    }
-
-    fun newMicrosoftAccountViaCookies(fileName: String, fileBytes: ByteArray) {
-        if (fileBytes.size > MAX_COOKIE_FILE_BYTES) {
-            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Cookie file is too large!"))
-            return
-        }
-
-        if (!microsoftLoginInProgress.compareAndSet(false, true)) {
-            EventManager.callEvent(
-                AccountManagerAdditionResultEvent(error = "A Microsoft sign-in is already in progress!")
-            )
-            return
-        }
-
-        thread(name = "microsoft-account-cookie", isDaemon = true) {
-            try {
-                runCatching {
-                    val entries = parseCookieFile(fileName, fileBytes)
-                    if (entries.isEmpty()) {
-                        error("No cookies found in file!")
-                    }
-                    importCookieEntries(entries)
-                }.onFailure {
-                    logger.error("Failed to import cookie account", it)
-                    EventManager.callEvent(AccountManagerAdditionResultEvent(error = it.message ?: "Unknown error"))
-                }
-            } finally {
-                microsoftLoginInProgress.set(false)
-            }
-        }
-    }
-
-    private fun importCookieEntries(entries: List<Pair<String, List<BrowserCookie>>>) {
-        var succeeded = 0
-        var lastError: String? = null
-
-        for ((entryName, cookies) in entries) {
-            runCatching {
-                authenticateWithCookies(cookies)
-            }.onSuccess { account ->
-                succeeded++
-                handleNewMicrosoftAccount(account)
-            }.onFailure { error ->
-                logger.error("Failed to sign in with cookie entry '$entryName'", error)
-                lastError = error.message ?: "Unknown error"
-            }
-        }
-
-        if (succeeded == 0) {
-            EventManager.callEvent(AccountManagerAdditionResultEvent(error = lastError ?: "Cookie sign-in failed"))
-        }
-    }
-
-    private fun handleNewMicrosoftAccount(account: MinecraftAccount) {
+    private fun handleNewMicrosoftAccount(account: MicrosoftAccount) {
         val profile = account.profile
         if (profile == null) {
             logger.error("Failed to get profile")
@@ -534,12 +454,3 @@ object AccountManager : Config("Accounts"), EventListener {
     }
 
 }
-
-internal fun isAccountInvalidationError(error: Throwable): Boolean = when (error) {
-    is HttpRequestException -> isRejectedStatus(error.response.statusCode)
-    is HttpException -> isRejectedStatus(error.code)
-    is IllegalStateException -> true
-    else -> error.cause?.let(::isAccountInvalidationError) == true
-}
-
-private fun isRejectedStatus(status: Int) = status in 400..499 && status != 408 && status != 429

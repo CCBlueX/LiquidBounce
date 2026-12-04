@@ -20,15 +20,7 @@
     transform: translateY(-3px);
 
     &.error {
-      background-color: color-mix(in srgb, var(--menu-error-color) 20%, transparent);
-      color: var(--menu-error-color);
-      border: 1px solid color-mix(in srgb, var(--menu-error-color) 60%, transparent);
-
-      :global(.menu-list-item:hover) & {
-        background-color: var(--menu-error-color);
-        color: var(--menu-text-color);
-        border-color: var(--menu-error-color);
-      }
+      border: 1px solid var(--menu-error-color);
     }
   }
 </style>

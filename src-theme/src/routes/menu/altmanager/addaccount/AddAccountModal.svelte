@@ -8,7 +8,6 @@
     import CredentialsTab from "./microsoft/CredentialsTab.svelte";
     import WebViewTab from "./microsoft/WebViewTab.svelte";
     import DeviceCodeTab from "./microsoft/DeviceCodeTab.svelte";
-    import CookieTab from "./microsoft/CookieTab.svelte";
 
     export let visible: boolean;
 
@@ -28,10 +27,6 @@
                 {
                     title: "Credentials",
                     content: CredentialsTab
-                },
-                {
-                    title: "Cookie",
-                    content: CookieTab
                 }
             ]
         },
