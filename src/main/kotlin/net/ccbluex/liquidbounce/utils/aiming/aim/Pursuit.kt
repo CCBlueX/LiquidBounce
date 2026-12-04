@@ -50,6 +50,7 @@ class Pursuit(private val random: RandomGenerator) {
     private var velocityPitch = 0f
     private var carryYaw = 0f
     private var carryPitch = 0f
+    private var besideFor = 0
 
     private val pull
         get() = min(PULL * speed, 0.9f)
@@ -60,6 +61,7 @@ class Pursuit(private val random: RandomGenerator) {
         moodIn = 0
         along = 1f
         across = 0f
+        besideFor = 0
         rest()
     }
 
@@ -109,14 +111,15 @@ class Pursuit(private val random: RandomGenerator) {
         val toleranceYaw = max(width * hold, step / 2)
         val tolerancePitch = max(height * 0.1f, step / 2)
         val isMoving = hypot(goalSpeedYaw, goalSpeedPitch) >= MOVING
-        val isHeld = isReached && abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch
+        val isLoose = mayTrail(isReached, isMoving)
+        val isHeld = isLoose && abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch
         if (isHeld && !isMoving) {
             rest()
             return RotationDelta(0f, 0f)
         }
 
         val correction = if (isHeld) 0f else pull
-        val slack = if (isReached) 1f else 0f
+        val slack = if (isLoose) 1f else 0f
         val landingYaw = toleranceYaw * (0.7f - 0.2f * precision) * slack
         val landingPitch = tolerancePitch / 2 * slack
         val changeYaw = (goalSpeedYaw * gain + beyond(errorYaw, landingYaw) * correction - velocityYaw) * INERTIA
@@ -147,6 +150,11 @@ class Pursuit(private val random: RandomGenerator) {
         carryPitch = 0f
     }
 
+    private fun mayTrail(isReached: Boolean, isMoving: Boolean): Boolean {
+        besideFor = if (isReached) 0 else besideFor + 1
+        return isReached || isMoving && precision < 0.5f && besideFor <= BESIDE
+    }
+
     private fun beyond(error: Float, tolerance: Float) =
         if (abs(error) <= tolerance) 0f else error - sign(error) * tolerance
 
@@ -170,6 +178,7 @@ class Pursuit(private val random: RandomGenerator) {
         const val SIGHT_DELAY = 1
         const val JUMP = 8f
         const val MOVING = 0.3f
+        const val BESIDE = 8
         const val PULL = 0.6f
         const val INERTIA = 0.8f
         const val THRUST = 9f
