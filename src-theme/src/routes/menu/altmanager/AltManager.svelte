@@ -89,7 +89,8 @@
     }
 
     async function loginToRandomAccount() {
-        const account = renderedAccounts[Math.floor(Math.random() * renderedAccounts.length)];
+        const validAccounts = renderedAccounts.filter(a => !a.invalid);
+        const account = validAccounts[Math.floor(Math.random() * validAccounts.length)];
         if (account) {
             await loginToAccount(account.id);
         }
@@ -116,6 +117,7 @@
 
     listen("accountManagerLogin", (e: AccountManagerLoginEvent) => {
         directLoginModalVisible = false;
+        refreshAccounts();
     });
 
 </script>
@@ -138,6 +140,7 @@
                 image={account.avatar}
                 title={account.username}
                 favorite={account.favorite}
+                dimmed={account.invalid}
                 on:dblclick={() => loginToAccount(account.id)}>
             <svelte:fragment slot="subtitle">
                 <pre class="uuid">{account.uuid}</pre>
@@ -145,6 +148,9 @@
 
             <svelte:fragment slot="tag">
                 <MenuListItemTag text={account.type}/>
+                {#if account.invalid}
+                    <MenuListItemTag text="Invalid" variant="error"/>
+                {/if}
             </svelte:fragment>
 
             <svelte:fragment slot="active-visible">
@@ -164,7 +170,7 @@
     <ButtonContainer>
         <IconTextButton icon="icon-plus-circle.svg" title="Add" on:click={() => addAccountModalVisible = true}/>
         <IconTextButton icon="icon-plane.svg" title="Direct" on:click={() => directLoginModalVisible = true}/>
-        <IconTextButton icon="icon-random.svg" disabled={renderedAccounts.length === 0} title="Random"
+        <IconTextButton icon="icon-random.svg" disabled={!renderedAccounts.some(a => !a.invalid)} title="Random"
                         on:click={loginToRandomAccount}/>
         <IconTextButton icon="icon-refresh.svg" title="Restore" on:click={restoreSession}/>
     </ButtonContainer>

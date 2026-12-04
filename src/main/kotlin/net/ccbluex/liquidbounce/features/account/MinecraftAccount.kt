@@ -73,6 +73,15 @@ sealed class MinecraftAccount(val service: AccountService) {
 
     val bans = hashMapOf<String, Ban>()
 
+    private var invalidated: Boolean = false
+
+    open val isInvalid: Boolean
+        get() = invalidated
+
+    internal fun markInvalid(invalid: Boolean) {
+        invalidated = invalid
+    }
+
     /** Allows providers using legacy session endpoints to keep Mojang discovery for other services. */
     internal open fun createMinecraftSessionService(service: MinecraftServicesDiscoveryService): SessionService =
         service.createMinecraftSessionService()
@@ -109,6 +118,9 @@ sealed class MinecraftAccount(val service: AccountService) {
         toRawJson(this)
         addProperty("type", service.serialName)
         addProperty("favorite", favorite)
+        if (invalidated) {
+            addProperty("invalid", true)
+        }
         add("bans", JsonObject().apply {
             bans.forEach { (serverName, ban) -> add(serverName, ban.toJson()) }
         })
@@ -170,6 +182,7 @@ sealed class MinecraftAccount(val service: AccountService) {
             }
 
             account.favorite = json.boolean("favorite") == true
+            account.invalidated = json.boolean("invalid") == true
 
             return account
         }

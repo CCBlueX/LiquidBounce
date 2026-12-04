@@ -340,6 +340,7 @@ export interface Account {
     avatar: string;
     favorite: boolean;
     id: number;
+    invalid: boolean;
     type: string;
     username: string;
     uuid: string;

@@ -7,6 +7,7 @@
     export let imageTextBackgroundColor: string | null = null;
     export let title: string;
     export let favorite = false;
+    export let dimmed = false;
 
     const dispatch = createEventDispatcher();
 
@@ -15,7 +16,7 @@
 
 <!-- svelte-ignore a11y-click-events-have-key-events -->
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="menu-list-item" on:dblclick={() => dispatch("dblclick")}>
+<div class="menu-list-item" class:dimmed on:dblclick={() => dispatch("dblclick")}>
     <div class="image">
         {#if !previewImageLoaded}
             <div class="loader">
@@ -70,6 +71,31 @@
 
       .buttons .active {
         opacity: 1;
+      }
+    }
+
+    &.dimmed {
+      background-color: color-mix(in srgb, var(--menu-list-item-background-color) 75%, transparent);
+
+      .image .preview {
+        filter: grayscale(100%);
+        opacity: 0.55;
+      }
+
+      .title .text,
+      .subtitle,
+      .buttons {
+        opacity: 0.55;
+      }
+
+      &:hover {
+        background-color: var(--menu-list-item-hover-background-color);
+
+        .title .text,
+        .subtitle,
+        .buttons {
+          opacity: 1;
+        }
       }
     }
   }

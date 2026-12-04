@@ -20,10 +20,13 @@
 package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.mojang.authlib.GameProfile
+import net.ccbluex.liquidbounce.config.gson.util.long
 import net.ccbluex.liquidbounce.config.gson.util.string
 import net.raphimc.minecraftauth.java.model.MinecraftToken
 import net.raphimc.minecraftauth.java.request.MinecraftProfileRequest
+import java.util.Base64
 
 /**
  * A premium account represented by nothing but a Minecraft access token.
@@ -40,6 +43,7 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
     constructor() : this("")
 
     override fun refresh() {
+        check(!isJwtExpired(session)) { "Session token has expired" }
         // The token is opaque to us, so it is handed to MinecraftAuth as an already valid one.
         val token = MinecraftToken(Long.MAX_VALUE, "Bearer", session)
         val minecraftProfile = minecraftAuthHttpClient.executeAndHandle(MinecraftProfileRequest(token))
@@ -48,7 +52,13 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
         profile = GameProfile(minecraftProfile.id, minecraftProfile.name)
     }
 
-    override fun acquireAccessToken() = session
+    override val isInvalid: Boolean
+        get() = super.isInvalid || isJwtExpired(session)
+
+    override fun acquireAccessToken(): String {
+        check(!isJwtExpired(session)) { "Session token has expired" }
+        return session
+    }
 
     override fun toRawJson(json: JsonObject) = json.run {
         writeProfile()
@@ -64,4 +74,18 @@ class SessionAccount(private var session: String) : MinecraftAccount(AccountServ
         fun fromToken(token: String) = SessionAccount(token).apply { refresh() }
     }
 
+}
+
+internal fun isJwtExpired(token: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    val parts = token.split('.')
+    if (parts.size != 3) {
+        return false
+    }
+    val payload = runCatching {
+        Base64.getUrlDecoder().decode(parts[1]).decodeToString()
+    }.getOrNull() ?: return false
+    val exp = runCatching {
+        JsonParser.parseString(payload).asJsonObject.long("exp")
+    }.getOrNull() ?: return false
+    return exp <= nowMillis / 1000L
 }
