@@ -30,7 +30,9 @@ jobs:
           fail() {
             echo "::error::$1"
             printf '%s\n' \
-              'End the pull request body with these boxes, exactly one of them ticked ([x]):' \
+              'End the pull request body with these lines, exactly one box ticked ([x]):' \
+              '' \
+              '***' \
               '' \
               "- [ ] $none" \
               "- [ ] $reviewed:" \

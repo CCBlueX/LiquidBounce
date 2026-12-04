@@ -13,6 +13,8 @@ Guidelines:
 
 
 
+***
+
 - [ ] No agent wrote code
 - [ ] Agent wrote code, I read the diff in my IDE and ran it in game:
 - [ ] Agent wrote code, nobody read or ran it:
