@@ -39,8 +39,15 @@ object GlobalSettingsTarget : ValueGroup(
     )
 
     internal val combat = tree(
-        TargetsValueGroup("Combat", default, choices = enumSetAllOf<Targets>().apply { remove(Targets.SELF) })
+        TargetsValueGroup(
+            "Combat",
+            default,
+            choices = enumSetAllOf<Targets>().apply {
+                remove(Targets.SELF)
+                remove(Targets.TEAMMATES)
+            },
+        )
     )
 
-    internal val visual = tree(TargetsValueGroup("Visual", default, choices = enumSetAllOf()))
+    internal val visual = tree(TargetsValueGroup("Visual", default + Targets.TEAMMATES, choices = enumSetAllOf()))
 }

@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.gametest
 
+import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.liquidbounce.config.ConfigSystem
@@ -53,6 +54,15 @@ class TargetsGameTest : SingleplayerGameTest({
             configure(customTargets, "Entities" to "minecraft:husk", "Enabled" to true)
             awaitClient("the husk to be the only target of ESP") { espTypes() == setOf(EntityTypes.HUSK) }
 
+            run("team add allies")
+            run("team join allies @a")
+            run("team join allies @e[type=minecraft:husk]")
+            configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE))
+            awaitClient("the husk in the player's team to be hidden") { espTypes().isEmpty() }
+            configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE, Targets.TEAMMATES))
+            awaitClient("the allowed teammate to be shown") { espTypes() == setOf(EntityTypes.HUSK) }
+            run("team remove allies")
+
             client { minecraft ->
                 val level = checkNotNull(minecraft.level)
                 val categories = level.targetCategories().toMap()
@@ -81,7 +91,7 @@ class TargetsGameTest : SingleplayerGameTest({
                 val entities = criteria.entities.get()
                 check(entities == setOf(GroupOrElement.Group(Targets.PASSIVE))) { "the categories became $entities" }
                 val allow = criteria.allow.get()
-                check(allow == setOf(Targets.INVISIBLE)) { "the states of an old config became $allow" }
+                check(allow == setOf(Targets.INVISIBLE, Targets.TEAMMATES)) { "the old states became $allow" }
             }
         } finally {
             client { ConfigSystem.deserializeValueGroup(GlobalSettingsTarget, savedTargets) }

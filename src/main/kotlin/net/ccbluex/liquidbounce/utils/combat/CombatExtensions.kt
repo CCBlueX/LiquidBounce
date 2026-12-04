@@ -113,7 +113,8 @@ enum class Targets(
     INVISIBLE("Invisible", Items.GLASS, isCategory = false),
     DEAD("Dead", Items.SKELETON_SKULL, isCategory = false),
     SLEEPING("Sleeping", Items.BED.red(), isCategory = false),
-    FRIENDS("Friends", Items.POPPY, isCategory = false);
+    FRIENDS("Friends", Items.POPPY, isCategory = false),
+    TEAMMATES("Teammates", Items.LEATHER_CHESTPLATE, isCategory = false);
 }
 
 internal fun Set<Targets>.shouldAttack(entity: Entity, criteria: TargetCriteria? = null): Boolean {

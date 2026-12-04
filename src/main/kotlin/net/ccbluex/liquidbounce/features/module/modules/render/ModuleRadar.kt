@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTeams
 import net.ccbluex.liquidbounce.render.GenericDistanceHSBColorMode
 import net.ccbluex.liquidbounce.render.GenericEntityHealthColorMode
 import net.ccbluex.liquidbounce.render.GenericRainbowColorMode
@@ -68,8 +67,6 @@ import org.joml.Vector2f
  */
 object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = listOf("PointerESP")) {
 
-    private val onlyPlayers by boolean("OnlyPlayers", false)
-    private val hideTeammates by boolean("HideTeammates", false)
     private val show by multiEnumChoice("Show", enumSetAllOf<IndicatorVisibility>(), canBeNone = false)
     private val edgeInset by float("EdgeInset", 0f, 0f..0.9f)
 
@@ -202,8 +199,7 @@ object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = li
         val colorMode = colorModes.activeMode
 
         for (entity in RenderedEntities.of(customTargets)) {
-            if (entity === player || (onlyPlayers && entity !is Player)) continue
-            if (hideTeammates && ModuleTeams.isInClientPlayersTeam(entity)) continue
+            if (entity === player) continue
 
             val pos = entity.interpolateCurrentPosition(it.tickDelta)
             val distance = pos.cameraDistance().toFloat()

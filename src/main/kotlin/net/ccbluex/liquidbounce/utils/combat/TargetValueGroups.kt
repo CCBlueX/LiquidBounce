@@ -28,8 +28,11 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleTeams
+import net.ccbluex.liquidbounce.utils.client.player
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.LivingEntity
 import java.util.EnumSet
 
 internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices: Set<Targets>) {
@@ -69,7 +72,8 @@ internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices:
         }
     }
 
-    fun shouldShow(entity: Entity) = targets.shouldShow(entity, this)
+    fun shouldShow(entity: Entity) = targets.shouldShow(entity, this) && (Targets.TEAMMATES in targets ||
+        entity === player || entity !is LivingEntity || !ModuleTeams.isInClientPlayersTeam(entity))
 
     fun shouldAttack(entity: Entity) = targets.shouldAttack(entity, this)
 
@@ -104,9 +108,10 @@ internal class TargetsValueGroup(
 
         val (categories, states) = stored.mapNotNull { tag -> Targets.entries.find { it.tag == tag.asString } }
             .partition(Targets::isCategory)
+        val teammates = listOfNotNull(Targets.TEAMMATES.takeIf { it in choices })
         jsonObject.add("value", JsonArray().apply {
             add(storedValue(criteria.entities.name, categories.map { it.key }))
-            add(storedValue(criteria.allow.name, states.map { it.tag }))
+            add(storedValue(criteria.allow.name, (states + teammates).map { it.tag }))
         })
     }
 
