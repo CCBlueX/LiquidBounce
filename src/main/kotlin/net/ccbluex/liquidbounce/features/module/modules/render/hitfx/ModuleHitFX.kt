@@ -30,6 +30,8 @@ import net.ccbluex.liquidbounce.render.drawTorus
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.ccbluex.liquidbounce.utils.math.Easing
+import net.ccbluex.liquidbounce.utils.math.firstHit
 import net.minecraft.SharedConstants
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
@@ -79,7 +81,7 @@ object ModuleHitFX : ClientModule("HitFX", ModuleCategories.RENDER) {
             val box = event.entity.boundingBox
             val eye = player.eyePosition
             val reach = player.lookAngle.scale(eye.distanceTo(box.center) * 2.0)
-            val pos = box.clip(eye, eye.add(reach)).orElseGet { box.clip(eye, box.center).orElse(box.center) }
+            val pos = box.firstHit(eye, eye.add(reach)) ?: box.firstHit(eye, box.center) ?: box.center
             val facing = eye.subtract(pos).normalize().toVector3f()
 
             val rotation = Quaternionf().rotationTo(0f, 1f, 0f, facing.x, facing.y, facing.z)
@@ -96,7 +98,7 @@ object ModuleHitFX : ClientModule("HitFX", ModuleCategories.RENDER) {
             event.renderEnvironment {
                 for (wave in waves) {
                     val progress = wave.progress()
-                    val spread = 1f - (1f - progress) * (1f - progress)
+                    val spread = Easing.QUAD_OUT.transform(progress)
 
                     withPositionRelativeToCamera(wave.pos) {
                         poseStack.rotate(wave.rotation)
