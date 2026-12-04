@@ -291,7 +291,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
         val registryName = call.parameters["name"]
             ?: call.forbidden("Missing registry name parameter")
         when (registryName.lowercase(Locale.ENGLISH)) {
-            "items" -> {
+            "items", "item" -> {
                 for ((k, v) in constructMap(BuiltInRegistries.ITEM, ACCEPTED_ITEM_TAGS)) {
                     add(
                         k.toString(),
@@ -303,7 +303,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
                 }
             }
 
-            "blocks" -> {
+            "blocks", "block" -> {
                 val parentMap = hashMapOf<Identifier, Identifier>()
                 val world = mc.level ?: call.forbidden("No world")
 
