@@ -21,7 +21,7 @@
     import ItemListSetting from "../list/ItemListSetting.svelte";
     import RegistryListSetting from "../list/RegistryListSetting.svelte";
     import CurveSetting from "../CurveSetting.svelte";
-    import InventoryPresetSetting from "../inventoryPreset/InventoryPresetSetting.svelte";
+    import InventoryLayoutSetting from "../inventoryLayout/InventoryLayoutSetting.svelte";
 
     export let setting: ModuleSetting;
     export let path: string;
@@ -73,8 +73,8 @@
         <KeySetting bind:setting={setting} on:change/>
     {:else if setting.valueType === "CURVE"}
         <CurveSetting {path} bind:setting={setting} on:change/>
-    {:else if setting.valueType === "INVENTORY_PRESET"}
-        <InventoryPresetSetting {path} bind:setting={setting} on:change/>
+    {:else if setting.valueType === "INVENTORY_LAYOUT"}
+        <InventoryLayoutSetting {path} bind:setting={setting} on:change/>
     {:else}
         <div style="color: var(--clickgui-text-color)">Unsupported setting {setting.valueType}</div>
     {/if}

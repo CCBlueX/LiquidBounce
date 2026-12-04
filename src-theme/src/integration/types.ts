@@ -60,24 +60,24 @@ export type ModuleSetting =
     | KeySetting
     | FileSetting
     | CurveSetting
-    | InventoryPresetSetting;
+    | InventoryLayoutSetting;
 
-export interface PresetSlot {
+export interface LayoutSlot {
     items: string[];
     ignored: boolean;
 }
 
-export interface PresetLimit {
+export interface LayoutLimit {
     count: number;
     items: string[];
 }
 
-export interface InventoryPreset {
-    hotbar: PresetSlot[];
-    limits: PresetLimit[];
+export interface InventoryLayout {
+    hotbar: LayoutSlot[];
+    limits: LayoutLimit[];
 }
 
-export interface InventoryPresetSetting extends Setting<InventoryPreset> {
+export interface InventoryLayoutSetting extends Setting<InventoryLayout> {
     groups: { value: string, name: string, icon: string }[];
 }
 

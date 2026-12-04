@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type {NamedItem, PresetSlot} from "../../../../integration/types";
+    import type {NamedItem, LayoutSlot} from "../../../../integration/types";
     import {itemTextureUrl} from "../../../../integration/rest";
     import Swatch from "../common/Swatch.svelte";
 
-    export let slots: PresetSlot[];
+    export let slots: LayoutSlot[];
     export let groups: NamedItem[];
     export let selected: number | null;
 </script>

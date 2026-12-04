@@ -25,6 +25,9 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Limit
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Slot
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
@@ -37,10 +40,8 @@ import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
@@ -97,8 +98,8 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         awaitClient("survival mode") { checkNotNull(it.player).hasInfiniteMaterials().not() }
 
         client {
-            setPreset {
-                InventoryCleanerPreset(
+            setLayout {
+                InventoryLayout(
                     listOf(
                         Slot(listOf(Group(ItemGroup.SHIELD))),
                         Slot(listOf(Group(ItemGroup.WEAPON))),
@@ -125,7 +126,7 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         staleResyncIsNotCountedAsRejection()
         rejectionsWhileMovingDoNotLock()
         inventoryScreenWaitsForPendingContainer()
-        fillsSlotAlternativesAndKeepsPresetLimits()
+        fillsSlotAlternativesAndKeepsLayoutLimits()
         startedMergeFinishesWhenCombatStarts()
     }
 })
@@ -183,8 +184,8 @@ private fun GameTestScope.autoBuffRefillFullHotbarDoesNotStarveCleaner() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        setPreset { preset ->
-            InventoryCleanerPreset(preset.hotbar.withSlot(HotbarItemSlot.SLOT_5, Slot()), preset.limits)
+        setLayout { layout ->
+            InventoryLayout(layout.hotbar.withSlot(HotbarItemSlot.SLOT_5, Slot()), layout.limits)
         }
         (ModuleAutoBuff.settings.getValue("Pot") as ToggleableValueGroup).enabled = true
         (ModuleAutoBuff.settings.getValue("Refill") as ToggleableValueGroup).enabled = true
@@ -630,19 +631,19 @@ private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
     run("item replace entity $playerName $slot with $item $count")
 }
 
-private fun GameTestScope.fillsSlotAlternativesAndKeepsPresetLimits() {
+private fun GameTestScope.fillsSlotAlternativesAndKeepsLayoutLimits() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        setPreset { preset ->
-            InventoryCleanerPreset(
-                preset.hotbar.withSlot(
+        setLayout { layout ->
+            InventoryLayout(
+                layout.hotbar.withSlot(
                     HotbarItemSlot.SLOT_4,
                     Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
                 ),
                 listOf(
-                    InventoryCleanerPreset.Limit(16, listOf(Element(Items.ENDER_PEARL))),
-                    InventoryCleanerPreset.Limit(64, listOf(Group(ItemGroup.ARROWS))),
+                    Limit(16, listOf(Element(Items.ENDER_PEARL))),
+                    Limit(64, listOf(Group(ItemGroup.ARROWS))),
                 ),
             )
         }
@@ -660,7 +661,7 @@ private fun GameTestScope.fillsSlotAlternativesAndKeepsPresetLimits() {
     setSlot("inventory.4", "minecraft:arrow", 64)
     setSlot("inventory.5", "minecraft:arrow", 64)
     awaitServer("items entity $playerName hotbar.4 minecraft:ender_pearl")
-    awaitCondition("items above the preset limits thrown") {
+    awaitCondition("items above the layout limits thrown") {
         carried("minecraft:ender_pearl") == 16 && carried("minecraft:arrow") == 64
     }
     check(carried("minecraft:snowball") == 16) { "the alternative of the slot was thrown once the preferred item came" }
@@ -704,13 +705,13 @@ private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
     }
 }
 
-private fun setPreset(change: (InventoryCleanerPreset) -> InventoryCleanerPreset) {
+private fun setLayout(change: (InventoryLayout<ItemGroup>) -> InventoryLayout<ItemGroup>) {
     @Suppress("UNCHECKED_CAST")
-    val value = ModuleInventoryCleaner.settings.getValue("InventoryPreset") as Value<InventoryCleanerPreset>
+    val value = ModuleInventoryCleaner.settings.getValue("Layout") as Value<InventoryLayout<ItemGroup>>
     value.set(change(value.get()))
 }
 
-private fun List<Slot>.withSlot(slot: HotbarItemSlot, target: Slot) =
+private fun List<Slot<ItemGroup>>.withSlot(slot: HotbarItemSlot, target: Slot<ItemGroup>) =
     toMutableList().also { it[slot.ordinal] = target }
 
 private fun GameTestScope.useFastConstraints(module: ClientModule) {

@@ -20,10 +20,12 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap
 import it.unimi.dsi.fastutil.objects.Reference2IntMap
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
 
 class InventoryCleanerLimits(
-    presetLimits: List<InventoryCleanerPreset.Limit>,
+    presetLimits: List<InventoryLayout.Limit<ItemGroup>>,
     private val desiredItemsPerCategory: Object2IntMap<ItemCategory>,
     private val desiredValuePerFunction: Reference2IntMap<ItemFunction>,
 ) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type {InventoryPresetSetting, ModuleSetting, NamedItem, PresetSlot} from "../../../../integration/types";
+    import type {InventoryLayoutSetting, ModuleSetting, NamedItem, LayoutSlot} from "../../../../integration/types";
     import {createEventDispatcher, onMount} from "svelte";
     import {slide} from "svelte/transition";
     import {setItem} from "../../../../integration/persistent_storage";
@@ -15,7 +15,7 @@
     export let setting: ModuleSetting;
     export let path: string;
 
-    const cSetting = setting as InventoryPresetSetting;
+    const cSetting = setting as InventoryLayoutSetting;
     const limitsPath = `${path}.${cSetting.name}.Limits`;
 
     const dispatch = createEventDispatcher();
@@ -44,7 +44,7 @@
         dispatch("change");
     }
 
-    function setSlot(index: number, slot: PresetSlot) {
+    function setSlot(index: number, slot: LayoutSlot) {
         cSetting.value.hotbar[index] = slot;
         handleChange();
     }

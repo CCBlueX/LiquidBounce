@@ -20,13 +20,17 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import net.ccbluex.fastutil.objectIntArrayMapOf
 import net.ccbluex.fastutil.referenceIntArrayMapOf
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Slot
+import net.ccbluex.liquidbounce.config.types.list.ElementGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Slot
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.MiningToolItemFacet
 import net.ccbluex.liquidbounce.features.module.modules.player.offhand.ModuleOffhand
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
 import net.ccbluex.liquidbounce.utils.inventory.ArmorItemSlot
@@ -41,6 +45,7 @@ import net.ccbluex.liquidbounce.utils.inventory.inventoryPlan
 import net.ccbluex.liquidbounce.utils.item.canMerge
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.item.ArrowItem
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.material.Fluids
 
@@ -56,21 +61,20 @@ object ModuleInventoryCleaner : ClientModule(
 
     private val inventoryConstraints = tree(PlayerInventoryConstraints())
 
-    private val inventoryPreset by value(
-        InventoryCleanerPresetValue(
-            InventoryCleanerPreset(
-                listOf(
-                    Slot(listOf(Group(ItemGroup.SHIELD))),
-                    Slot(listOf(Group(ItemGroup.SWORD), Group(ItemGroup.WEAPON))),
-                    Slot(listOf(Group(ItemGroup.ROD), Group(ItemGroup.AXE))),
-                    Slot(listOf(Element(Items.BOW), Element(Items.CROSSBOW))),
-                    Slot(listOf(Element(Items.GOLDEN_APPLE), Element(Items.ENCHANTED_GOLDEN_APPLE))),
-                    Slot(listOf(Group(ItemGroup.POTION), Element(Items.WATER_BUCKET))),
-                    Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
-                    Slot(listOf(Group(ItemGroup.BLOCK), Group(ItemGroup.POTION))),
-                    Slot(listOf(Group(ItemGroup.BLOCK))),
-                    Slot(listOf(Group(ItemGroup.FOOD))),
-                ),
+    private val layout by inventoryLayout(
+        "Layout",
+        InventoryLayout(
+            listOf(
+                Slot(listOf(Group(ItemGroup.SHIELD))),
+                Slot(listOf(Group(ItemGroup.SWORD), Group(ItemGroup.WEAPON))),
+                Slot(listOf(Group(ItemGroup.ROD), Group(ItemGroup.AXE))),
+                Slot(listOf(Element(Items.BOW), Element(Items.CROSSBOW))),
+                Slot(listOf(Element(Items.GOLDEN_APPLE), Element(Items.ENCHANTED_GOLDEN_APPLE))),
+                Slot(listOf(Group(ItemGroup.POTION), Element(Items.WATER_BUCKET))),
+                Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
+                Slot(listOf(Group(ItemGroup.BLOCK), Group(ItemGroup.POTION))),
+                Slot(listOf(Group(ItemGroup.BLOCK))),
+                Slot(listOf(Group(ItemGroup.FOOD))),
             ),
         ),
     )
@@ -85,6 +89,26 @@ object ModuleInventoryCleaner : ClientModule(
         DISTANCE("Distance"),
     }
 
+    enum class ItemGroup(override val tag: String, override val icon: Item, val category: ItemCategory) :
+        ElementGroup {
+        WEAPON("Weapon", Items.NETHERITE_SWORD, ItemType.WEAPON.defaultCategory),
+        SWORD("Sword", Items.IRON_SWORD, ItemType.SWORD.defaultCategory),
+        KNOCKBACK("Knockback", Items.STICK, ItemType.KNOCKBACK.defaultCategory),
+        SPEAR("Spear", Items.IRON_SPEAR, ItemType.SPEAR.defaultCategory),
+        MACE("Mace", Items.MACE, ItemType.MACE.defaultCategory),
+        SHIELD("Shield", Items.SHIELD, ItemType.SHIELD.defaultCategory),
+        ROD("FishingRod", Items.FISHING_ROD, ItemType.ROD.defaultCategory),
+        FOOD("Food", Items.APPLE, ItemType.FOOD.defaultCategory),
+        BLOCK("Blocks", Items.STONE_BRICKS, ItemType.BLOCK.defaultCategory),
+        AXE("Axe", Items.IRON_AXE, toolCategory(MiningToolItemFacet.MASK_AXE)),
+        PICKAXE("Pickaxe", Items.IRON_PICKAXE, toolCategory(MiningToolItemFacet.MASK_PICKAXE)),
+        SHOVEL("Shovel", Items.IRON_SHOVEL, toolCategory(MiningToolItemFacet.MASK_SHOVEL)),
+        HOE("Hoe", Items.IRON_HOE, toolCategory(MiningToolItemFacet.MASK_HOE)),
+        POTION("Potions", Items.SPLASH_POTION, ItemType.POTION.defaultCategory),
+        THROWABLE("Throwables", Items.EGG, ItemType.THROWABLE.defaultCategory),
+        ARROWS("Arrows", Items.ARROW, ItemType.ARROW.defaultCategory),
+    }
+
     private val maxBlocks by int("MaximumBlocks", 128, 0..2500)
     private val maxArrows by int("MaximumArrows", 32, 0..2500)
     private val maxThrowables by int("MaximumThrowables", 16, 0..600)
@@ -97,8 +121,8 @@ object ModuleInventoryCleaner : ClientModule(
     private val itemsBlackList by items("ItemsBlacklist", itemSortedSetOf())
     private val throwUnknownItems by boolean("ThrowUnknownItems", false)
 
-    private fun buildSlotTargetMap(): Map<HotbarItemSlot, Slot> =
-        HotbarItemSlot.entries.zip(inventoryPreset.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap()
+    private fun buildSlotTargetMap(): Map<HotbarItemSlot, Slot<ItemGroup>> =
+        HotbarItemSlot.entries.zip(layout.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap()
 
     val cleanupTemplateFromSettings: CleanupPlanPlacementTemplate
         get() {
@@ -133,7 +157,7 @@ object ModuleInventoryCleaner : ClientModule(
             }
 
             val constraintProvider = InventoryCleanerLimits(
-                presetLimits = inventoryPreset.limits,
+                presetLimits = layout.limits,
                 desiredItemsPerCategory = objectIntArrayMapOf(
                     ItemType.BLOCK.defaultCategory, maxBlocks,
                     ItemType.THROWABLE.defaultCategory, maxThrowables,
@@ -236,3 +260,15 @@ object ModuleInventoryCleaner : ClientModule(
     }
 
 }
+
+val GroupOrElement<ItemGroup, Item>.category: ItemCategory
+    get() = when (this) {
+        is GroupOrElement.Group -> group.category
+        is GroupOrElement.Element -> when (element) {
+            Items.BOW -> ItemType.BOW.defaultCategory
+            Items.CROSSBOW -> ItemType.CROSSBOW.defaultCategory
+            else -> ItemCategory(ItemType.NONE, ItemSubtype.SpecificItem(element))
+        }
+    }
+
+private fun toolCategory(mask: Int) = ItemCategory(ItemType.TOOL, ItemSubtype.ToolTypes(mask))

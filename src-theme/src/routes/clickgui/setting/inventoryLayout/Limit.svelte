@@ -1,7 +1,7 @@
 <script lang="ts">
     import "nouislider/dist/nouislider.css";
     import "../nouislider.scss";
-    import type {NamedItem, PresetLimit} from "../../../../integration/types";
+    import type {NamedItem, LayoutLimit} from "../../../../integration/types";
     import noUiSlider, {type API} from "nouislider";
     import {createEventDispatcher, onMount} from "svelte";
     import ExpandArrow from "../common/ExpandArrow.svelte";
@@ -9,7 +9,7 @@
     import ValueInput from "../common/ValueInput.svelte";
     import SearchableList from "../list/SearchableList.svelte";
 
-    export let limit: PresetLimit;
+    export let limit: LayoutLimit;
     export let choices: NamedItem[];
 
     const dispatch = createEventDispatcher();

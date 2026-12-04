@@ -20,10 +20,10 @@ package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Limit
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.ItemGroup
-import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.InventoryCleanerPreset.Limit
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ItemFacet
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.PrimitiveItemFacet
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
@@ -115,7 +115,7 @@ class InventoryCleanerLimitsTest {
     }
 
     private fun limits(
-        vararg presetLimits: Limit,
+        vararg presetLimits: Limit<ItemGroup>,
         moduleLimits: Map<ItemCategory, Int> = emptyMap(),
         foodPoints: Int = 1,
     ) = InventoryCleanerLimits(

@@ -32,6 +32,8 @@ import net.ccbluex.liquidbounce.config.types.CurveValue
 import net.ccbluex.liquidbounce.config.types.CurveValue.Axis
 import net.ccbluex.liquidbounce.config.types.FileDialogMode
 import net.ccbluex.liquidbounce.config.types.FileValue
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.config.types.InventoryLayoutValue
 import net.ccbluex.liquidbounce.config.types.RangedValue
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.ValueType
@@ -354,6 +356,9 @@ open class ValueGroup @JvmOverloads constructor(
         valueType: ValueType,
         groups: Collection<G>,
     ) = value(GroupedRegistryListValue(name, defaultValue, valueType, E::class.java, groups))
+
+    inline fun <reified G> inventoryLayout(name: String, default: InventoryLayout<G>)
+        where G : Enum<G>, G : ElementGroup = value(InventoryLayoutValue(name, default, G::class.java))
 
     private fun <T : Any> rangedValue(
         name: String,
