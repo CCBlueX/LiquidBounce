@@ -11,6 +11,7 @@
     export let setting: ModuleSetting;
     export let path: string;
     export let items: NamedItem[];
+    export let sortable = false;
 
     const cSetting = setting as ListSetting;
     const thisPath = `${path}.${cSetting.name}`;
@@ -30,6 +31,12 @@
         setting = {...cSetting};
         dispatch("change");
     }
+
+    function handleSort(e: CustomEvent<string[]>) {
+        cSetting.value = e.detail;
+        setting = {...cSetting};
+        dispatch("change");
+    }
 </script>
 
 <div class="setting">
@@ -40,8 +47,8 @@
     </div>
     {#if expanded}
         <div in:slide|global={{duration: 150, axis: "y"}} out:slide|global={{duration: 120, axis: "y"}}>
-            <SearchableList {items} let:item>
-                <ListItem value={item.value} name={item.name} icon={item.icon}
+            <SearchableList {items} selected={cSetting.value} {sortable} on:sort={handleSort} let:item>
+                <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
                           enabled={cSetting.value.includes(item.value)} on:toggle={handleItemToggle} />
             </SearchableList>
         </div>

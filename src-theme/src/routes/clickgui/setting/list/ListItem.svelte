@@ -13,6 +13,7 @@
     // NOTE: It would be better if enabled state handling was performed by a wrapper element.
     export let showEnabledState = true;
     export let pointerCursor = true;
+    export let grayscale = false;
 
     let showingFallbackImage = false;
 
@@ -29,7 +30,8 @@
 <div class="item" class:has-icon={icon !== undefined} class:has-enabled-state={showEnabledState}
      class:pointer-cursor={pointerCursor} on:click={() => dispatch("toggle", {enabled: !enabled, value: value})}>
     {#if icon}
-        <img class="icon" class:fallback={showingFallbackImage} src="{icon}" alt={value} on:error={showFallbackIcon}/>
+        <img class="icon" class:grayscale={grayscale || showingFallbackImage} src="{icon}" alt={value}
+             on:error={showFallbackIcon}/>
     {/if}
     <div class="name">{name}</div>
     {#if showEnabledState}
@@ -73,7 +75,7 @@
     height: 25px;
     width: 25px;
 
-    &.fallback {
+    &.grayscale {
       filter: grayscale(1);
     }
   }
