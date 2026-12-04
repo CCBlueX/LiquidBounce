@@ -7,14 +7,6 @@ Guidelines:
   of at most five points.
 - Add a screenshot of every visible change, and a clip when something moves.
 - Leave out how it works inside, how it was tested and which files changed.
-- Tick exactly one box below, for the code of the whole pull request. After an agent box, name every tool and model
-  that wrote code, separated by commas.
+- If an agent wrote code, end with one line naming every tool and model that did, for example
+  Agent: Claude Code (claude-opus-5-5)
 -->
-
-
-
-***
-
-- [ ] No agent wrote code
-- [ ] Agent wrote code, I read the diff in my IDE and ran it in game:
-- [ ] Agent wrote code, nobody read or ran it:

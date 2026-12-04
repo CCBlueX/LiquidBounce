@@ -25,16 +25,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.future.future
 import kotlinx.coroutines.internal.isMissing
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ccbluex.agent.v26_3.defineGameTypes
 import net.ccbluex.liquidbounce.api.core.ApiConfig
+import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.core.httpException
 import net.ccbluex.liquidbounce.api.core.ioScope
+import net.ccbluex.liquidbounce.api.core.renderScope
 import net.ccbluex.liquidbounce.api.models.auth.ClientAccount
 import net.ccbluex.liquidbounce.api.services.auth.isInvalidGrant
 import net.ccbluex.liquidbounce.api.services.client.ClientUpdate
@@ -63,6 +67,7 @@ import net.ccbluex.liquidbounce.features.marketplace.SubscribedItem
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.ConfigTracker
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.MarketplaceConfigs
 import net.ccbluex.liquidbounce.features.misc.FriendManager
+import net.ccbluex.liquidbounce.features.misc.SelfDestruct
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.spoofer.SpooferManager
@@ -82,6 +87,7 @@ import net.ccbluex.liquidbounce.render.atlas.ItemImageAtlas
 import net.ccbluex.liquidbounce.render.engine.BlurEffectRenderer
 import net.ccbluex.liquidbounce.render.gui.ItemStackListRenderer
 import net.ccbluex.liquidbounce.render.gui.indicator.IndicatorRenderer
+import net.ccbluex.liquidbounce.render.splash.Splash
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.block.ChunkScanner
 import net.ccbluex.liquidbounce.utils.client.GitInfo
@@ -92,6 +98,7 @@ import net.ccbluex.liquidbounce.utils.client.ServerObserver
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.clientIdentifier
 import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
+import net.ccbluex.liquidbounce.utils.client.error.ErrorScreen
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.TotemPopTracker
@@ -101,13 +108,17 @@ import net.ccbluex.liquidbounce.utils.inventory.EnderChestInventoryTracker
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.io.readText
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_STATE
+import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
+import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
 import net.minecraft.server.packs.resources.ReloadableResourceManager
 import java.io.InputStream
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import kotlin.time.Duration.Companion.seconds
@@ -121,6 +132,7 @@ import net.minecraft.util.Unit as MinecraftUnit
  *
  * @author kawaiinekololis (@team CCBlueX)
  */
+@Suppress("TooManyFunctions")
 object LiquidBounce : EventListener {
 
     /**
@@ -176,6 +188,9 @@ object LiquidBounce : EventListener {
     var isInitialized = false
         private set
 
+    var hasStartedLate = false
+        internal set
+
     /**
      * Creates an [net.minecraft.resources.Identifier] starts with [CLIENT_NAME].
      *
@@ -205,6 +220,8 @@ object LiquidBounce : EventListener {
     fun resourceToString(path: String): String =
         resource(path).use { it.readText() }
 
+    private var initialization: CompletableFuture<Void?>? = null
+
     /**
      * Initializes the client, called when
      * we reached the last stage of the splash screen.
@@ -212,10 +229,10 @@ object LiquidBounce : EventListener {
      * The thread should be the main render thread.
      */
     @OptIn(InternalCoroutinesApi::class)
-    private fun initializeClient(
+    internal fun enable(
         workerDispatcher: CoroutineDispatcher,
         renderThreadDispatcher: CoroutineDispatcher,
-    ): CompletableFuture<Void?> = CoroutineScope(
+    ): CompletableFuture<Void?> = initialization ?: CoroutineScope(
         renderThreadDispatcher + CoroutineName("$CLIENT_NAME Initializer")
     ).future<Void?> {
         if (isInitialized) {
@@ -228,13 +245,13 @@ object LiquidBounce : EventListener {
 
         // Initialize managers and features
         Client
-        initializeManagers(renderThreadDispatcher)
-        initializeFeatures()
-        initializeResources(workerDispatcher)
-        prepareGuiStage(renderThreadDispatcher)
+        loadManagers(renderThreadDispatcher)
+        registerFeatures()
+        loadResources(workerDispatcher)
+        startGui(renderThreadDispatcher)
 
         // Register shutdown hook in case [ClientShutdownEvent] is not called
-        Runtime.getRuntime().addShutdownHook(Thread(::shutdownClient))
+        Runtime.getRuntime().addShutdownHook(Thread(::disable))
 
         // Check for AMD Vega iGPU
         if (HAS_AMD_VEGA_APU) {
@@ -259,14 +276,19 @@ object LiquidBounce : EventListener {
         isInitialized = true
         logger.info("$CLIENT_NAME has been successfully initialized.")
         null
+    }.also {
+        initialization = it
     }.exceptionally { throwable ->
+        if (throwable is CancellationException) {
+            return@exceptionally null
+        }
         ErrorHandler.fatal(throwable, additionalMessage = "$CLIENT_NAME initializer")
     }
 
     /**
      * Initializes managers for Event Listener registration.
      */
-    private suspend fun initializeManagers(
+    private suspend fun loadManagers(
         renderThreadDispatcher: CoroutineDispatcher,
     ) = withContext(renderThreadDispatcher) {
         // Config
@@ -315,7 +337,7 @@ object LiquidBounce : EventListener {
     /**
      * Initializes in-built and add-on features.
      */
-    private fun initializeFeatures() {
+    private fun registerFeatures() {
         // Register commands and modules
         CommandManager.registerInbuilt()
         ModuleManager.registerInbuilt()
@@ -329,7 +351,7 @@ object LiquidBounce : EventListener {
      * such as translations, cosmetics, player heads, configs and so on,
      * which do not rely on the main thread.
      */
-    private suspend fun initializeResources(
+    private suspend fun loadResources(
         dispatcher: CoroutineDispatcher,
     ) = withContext(dispatcher) {
         logger.info("Initializing API...")
@@ -405,7 +427,7 @@ object LiquidBounce : EventListener {
      * Prepares the GUI stage of the client.
      * This will load [ThemeManager], as well as the [BrowserBackendManager] and [ClientInteropServer].
      */
-    private suspend fun prepareGuiStage(
+    private suspend fun startGui(
         dispatcher: CoroutineDispatcher
     ) = withContext(dispatcher) {
         RenderSystem.assertOnRenderThread()
@@ -478,33 +500,138 @@ object LiquidBounce : EventListener {
         logger.info("Fonts: [ ${FontManager.fontFaces.keys.joinToString()} ]")
     }
 
+    private var hasInit = false
+
+    private var initFailure: Throwable? = null
+
+    fun init() {
+        if (hasInit) {
+            initFailure?.let { throw it }
+            return
+        }
+        hasInit = true
+        hasStartedLate = mc.isGameLoadFinished
+        try {
+            runCatching(::register).onFailure {
+                ErrorHandler.fatal(it, additionalMessage = "Client start")
+            }
+            if (hasStartedLate) {
+                mc.resizeGui()
+                val initialization = enable(Dispatchers.Default, Dispatchers.Minecraft.immediate)
+                initialization.getNow(null)
+                initialization.thenRunAsync({
+                    if (isInitialized) {
+                        mc.reloadResourcePacks()
+                    }
+                }, mc)
+            }
+        } catch (e: Throwable) {
+            initFailure = e
+            runCatching { EventManager.callEvent(ClientShutdownEvent) }.onFailure(e::addSuppressed)
+            throw e
+        }
+    }
+
+    private fun register() {
+        logger.info("Launching $CLIENT_NAME v$clientVersion by $CLIENT_AUTHOR")
+        // Print client information
+        logger.info("Client Version: $clientVersion ($clientCommit)")
+        logger.info("Client Branch: $clientBranch")
+        logger.info("Operating System: ${System.getProperty("os.name")} (${System.getProperty("os.version")})")
+        logger.info("Java Version: ${System.getProperty("java.version")}")
+        logger.info("Screen Resolution: ${mc.window.screenWidth}x${mc.window.screenHeight}")
+        logger.info("Refresh Rate: ${mc.window.activeVideoMode?.refreshRate} Hz")
+
+        // Initialize event manager
+        EventManager
+
+        // Minecraft Agent's blocks and items, from the frozen registries
+        defineGameTypes()
+
+        // Register resource reloader
+        val resourceManager = mc.resourceManager
+        if (resourceManager is ReloadableResourceManager) {
+            resourceManager.registerReloadListener(ClientResourceReloader)
+            resourceManager.registerReloadListener(ThemeManager.reloader)
+        } else {
+            logger.warn("Failed to register resource reloader!")
+
+            // Run resource reloader directly as fallback
+            enable(
+                workerDispatcher = Dispatchers.Default,
+                renderThreadDispatcher = Dispatchers.Main,
+            ).thenCompose {
+                ThemeManager.reloader.reload()
+            }
+        }
+    }
+
+    private var isDisabled = false
+
     /**
      * Shuts down the client. This will save all configurations and stop all running tasks.
      */
-    private fun shutdownClient() {
-        if (!isInitialized) {
+    fun disable() {
+        if (isDisabled) {
             return
         }
-        isInitialized = false
-        logger.info("Shutting down client...")
-
-        // Unregister all event listener and stop all running tasks
-        ChunkScanner.stopThread()
-        FontManager.closeGlyphManager()
-        EventManager.unregisterAll()
-
-        // Shutdown HTTP server
-        ioScope.launch {
-            ClientInteropServer.stop()
+        isDisabled = true
+        initialization?.cancel(true)
+        val keepsRunning = mc.isRunning && RenderSystem.isOnRenderThread()
+        if (keepsRunning) {
+            ErrorScreen.dismiss()
         }
 
-        AddonManager.notifyStopping()
+        if (isInitialized) {
+            isInitialized = false
+            logger.info("Shutting down client...")
 
-        // Save all configurations
-        ConfigSystem.storeAll()
+            // Unregister all event listener and stop all running tasks
+            ChunkScanner.stopThread()
+            if (RenderSystem.isOnRenderThread()) {
+                FontManager.closeGlyphManager()
+            }
+            EventManager.unregisterAll()
 
-        // Shutdown browser
-        BrowserBackendManager.stop()
+            AddonManager.notifyStopping()
+
+            // Save all configurations
+            ConfigSystem.storeAll()
+
+            // Shutdown browser
+            BrowserBackendManager.stop()
+
+            // Shutdown HTTP server
+            runBlocking {
+                ClientInteropServer.stop()
+            }
+        }
+
+        if (keepsRunning) {
+            leaveGame()
+        }
+    }
+
+    private fun leaveGame() {
+        SelfDestruct.isDestructed = true
+        val classLoader = javaClass.classLoader
+        if (mc.gui.overlay()?.javaClass?.classLoader == classLoader) {
+            mc.gui.setOverlay(null)
+        }
+        SelfDestruct.restoreVanilla()
+        if (mc.gui.screen()?.javaClass?.classLoader == classLoader) {
+            mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
+        }
+        Splash.release()
+        SelfDestruct.removeTraces()
+        SelfDestruct.disableModules()
+
+        (mc.resourceManager as? ReloadableResourceManager)?.listeners?.removeIf {
+            it.javaClass.classLoader == classLoader
+        }
+        ioScope.cancel()
+        renderScope.cancel()
+        HttpClient.shutdown()
     }
 
     /**
@@ -512,41 +639,7 @@ object LiquidBounce : EventListener {
      */
     @Suppress("unused")
     private val startHandler = handler<ClientStartEvent> {
-        runCatching {
-            logger.info("Launching $CLIENT_NAME v$clientVersion by $CLIENT_AUTHOR")
-            // Print client information
-            logger.info("Client Version: $clientVersion ($clientCommit)")
-            logger.info("Client Branch: $clientBranch")
-            logger.info("Operating System: ${System.getProperty("os.name")} (${System.getProperty("os.version")})")
-            logger.info("Java Version: ${System.getProperty("java.version")}")
-            logger.info("Screen Resolution: ${mc.window.screenWidth}x${mc.window.screenHeight}")
-            logger.info("Refresh Rate: ${mc.window.activeVideoMode?.refreshRate} Hz")
-
-            // Initialize event manager
-            EventManager
-
-            // Minecraft Agent's blocks and items, from the frozen registries
-            defineGameTypes()
-
-            // Register resource reloader
-            val resourceManager = mc.resourceManager
-            if (resourceManager is ReloadableResourceManager) {
-                resourceManager.registerReloadListener(ClientResourceReloader)
-                resourceManager.registerReloadListener(ThemeManager.reloader)
-            } else {
-                logger.warn("Failed to register resource reloader!")
-
-                // Run resource reloader directly as fallback
-                initializeClient(
-                    workerDispatcher = Dispatchers.Default,
-                    renderThreadDispatcher = Dispatchers.Main,
-                ).thenCompose {
-                    ThemeManager.reloader.reload()
-                }
-            }
-        }.onFailure {
-            ErrorHandler.fatal(it, additionalMessage = "Client start")
-        }
+        init()
     }
 
     @Suppress("unused")
@@ -588,7 +681,7 @@ object LiquidBounce : EventListener {
                 .thenCompose {
                     val prepareDispatcher = prepareExecutor.asCoroutineDispatcher()
                     val applyDispatcher = applyExecutor.asCoroutineDispatcher()
-                    initializeClient(
+                    enable(
                         workerDispatcher = prepareDispatcher,
                         renderThreadDispatcher = applyDispatcher,
                     )
@@ -602,8 +695,14 @@ object LiquidBounce : EventListener {
      * Should be executed to stop the client.
      */
     @Suppress("unused")
-    private val shutdownHandler = handler<ClientShutdownEvent> {
-        shutdownClient()
+    private val shutdownHandler = handler<ClientShutdownEvent>(priority = READ_FINAL_STATE) {
+        disable()
     }
 
+}
+
+fun initInRunningGame() {
+    if (mc.isGameLoadFinished) {
+        LiquidBounce.init()
+    }
 }
