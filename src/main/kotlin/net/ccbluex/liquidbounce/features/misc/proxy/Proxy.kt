@@ -18,13 +18,9 @@
  */
 package net.ccbluex.liquidbounce.features.misc.proxy
 
-import io.netty.handler.proxy.HttpProxyHandler
-import io.netty.handler.proxy.Socks5ProxyHandler
-import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
-import okhttp3.OkHttpClient
-import java.net.InetSocketAddress
-import okhttp3.Credentials as HttpCredentials
+import net.ccbluex.liquidproxy.transport.ProxyServer
+import net.ccbluex.liquidproxy.transport.Purpose
 
 /**
  * Contains serializable proxy data
@@ -46,54 +42,26 @@ data class Proxy(
         SOCKS5,
     }
 
-    val address
-        get() = InetSocketAddress(host, port)
-
     /**
      * True when [other] connects to the same proxy as the same user; passwords and settings may differ.
      */
     fun isSameAs(other: Proxy) = host.equals(other.host, ignoreCase = true) && port == other.port &&
         (type ?: Type.SOCKS5) == (other.type ?: Type.SOCKS5) && credentials?.username == other.credentials?.username
 
-    fun handler() = when (type ?: Type.SOCKS5) {
-        Type.HTTP -> if (credentials == null) {
-            HttpProxyHandler(address)
-        } else {
-            HttpProxyHandler(address, credentials.username, credentials.password)
-        }
-        Type.SOCKS5 -> if (credentials == null) {
-            Socks5ProxyHandler(address)
-        } else {
-            Socks5ProxyHandler(address, credentials.username, credentials.password)
-        }
-    }
-
-    /**
-     * An HTTP client that connects through this proxy and leaves hostnames for it to resolve
-     */
-    fun httpClient(): OkHttpClient {
-        val type = type ?: Type.SOCKS5
-        if (type == Type.SOCKS5 && credentials != null) {
-            ProxyAuthenticator.install()
-        }
-
-        val javaProxyType = when (type) {
-            Type.HTTP -> java.net.Proxy.Type.HTTP
-            Type.SOCKS5 -> java.net.Proxy.Type.SOCKS
-        }
-        return HttpClient.client.newBuilder()
-            .cache(null)
-            .proxy(java.net.Proxy(javaProxyType, address))
-            .proxyAuthenticator { _, response ->
-                if (credentials == null || response.request.header("Proxy-Authorization") != null) {
-                    null
-                } else {
-                    val authorization = HttpCredentials.basic(credentials.username, credentials.password)
-                    response.request.newBuilder().header("Proxy-Authorization", authorization).build()
-                }
-            }
-            .build()
-    }
+    fun server() = ProxyServer(
+        if (type == Type.HTTP) ProxyServer.Type.HTTP else ProxyServer.Type.SOCKS5,
+        host,
+        port,
+        credentials?.username,
+        credentials?.password,
+        setOfNotNull(
+            Purpose.PLAY,
+            Purpose.PING,
+            Purpose.LOOKUP.takeIf { proxyDns },
+            Purpose.AUTHENTICATION.takeIf { forwardAuthentication },
+            Purpose.DOWNLOAD.takeIf { proxyResourcePacks },
+        ),
+    )
 
     class Credentials(val username: String, val password: String)
 
@@ -102,54 +70,14 @@ data class Proxy(
         @JvmField
         val NONE = Proxy("", 0, null, Type.SOCKS5)
 
-        /**
-         * Parse a proxy string into a [Proxy] object.
-         *
-         * Detects the proxy type based on the prefix of the string.
-         * - `http://` for HTTP proxy
-         * - `socks5://` or `socks5h://` for SOCKS5 proxy
-         *
-         * Accepts the following formats:
-         * - `hostname:port`
-         * - `hostname:port:username:password`
-         * - `username:password:hostname:port`
-         * - `username:password@hostname:port`
-         *
-         * IPv6 hosts must be enclosed in brackets, for example `[2001:db8::1]:1080`.
-         */
-        fun parse(text: String): Proxy {
-            val proxyType = when {
-                text.startsWith("http://") -> Type.HTTP
-                text.startsWith("socks5://") || text.startsWith("socks5h://") -> Type.SOCKS5
-                else -> Type.SOCKS5
-            }
-
-            val proxyText = text.substringAfter("://")
-            return FORMATS.firstNotNullOfOrNull { format -> format.parse(proxyText, proxyType) }
-                ?: throw IllegalArgumentException("Invalid proxy format: expected a host and valid port")
+        fun parse(text: String) = ProxyServer.parse(text).let { server ->
+            Proxy(
+                server.host,
+                server.port,
+                credentials(server.username.orEmpty(), server.password.orEmpty()),
+                if (server.type == ProxyServer.Type.HTTP) Type.HTTP else Type.SOCKS5,
+            )
         }
-
-        /** The proxy [text] is written in, or null if it is not in this format or its port is not one */
-        private fun Regex.parse(text: String, type: Type): Proxy? {
-            val groups = matchEntire(text)?.groups ?: return null
-            val host = groups["host"]!!.value.removeSurrounding("[", "]")
-            val port = groups["port"]!!.value.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
-            val credentials = groups["username"]?.let { username ->
-                credentials(username.value, groups["password"]!!.value)
-            }
-
-            return Proxy(host, port, credentials, type)
-        }
-
-        /** A hostname or IPv4 address, or an IPv6 address in the brackets that tell its colons from separators */
-        private const val ADDRESS = """(?<host>[^:@\[\]]+|\[[^\[\]]+]):(?<port>\d+)"""
-
-        /** Tried in this order, so a numeric password does not turn `host:port:username:password` around */
-        private val FORMATS = arrayOf(
-            Regex("""(?<username>[^:]+):(?<password>.+)@$ADDRESS"""),
-            Regex("""$ADDRESS(?::(?<username>[^:]+):(?<password>[^:]+))?"""),
-            Regex("""(?<username>[^:]+):(?<password>[^:]+):$ADDRESS"""),
-        )
 
         @JvmStatic
         fun credentials(username: String, password: String): Credentials? {

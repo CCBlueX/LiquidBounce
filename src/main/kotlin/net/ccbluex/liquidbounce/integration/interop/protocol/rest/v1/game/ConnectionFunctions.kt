@@ -24,10 +24,9 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import net.ccbluex.liquidbounce.additions.connectionDetails
-import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.text.hideSensitiveAddress
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy
+import net.ccbluex.liquidproxy.minecraft.network.proxy
 import net.minecraft.client.gui.screens.ConnectScreen
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.network.Connection
@@ -63,7 +62,7 @@ data class ConnectionDetails(
         fun of(connection: Connection, serverAddress: ServerAddress) = ConnectionDetails(
             remoteAddress = connection.remoteAddress.describe(serverAddress.host),
             serverAddress = "${serverAddress.host.hideSensitiveAddress()}:${serverAddress.port}",
-            proxy = LiquidProxy.route(connection) != null || ProxyManager.currentProxy != null,
+            proxy = connection.proxy != null,
         )
     }
 }

@@ -19,22 +19,19 @@
 
 package net.ccbluex.liquidbounce.features.misc.proxy
 
-import io.netty.bootstrap.Bootstrap
 import io.netty.channel.Channel
 import io.netty.channel.ChannelException
-import io.netty.channel.ChannelFuture
 import io.netty.channel.ChannelInitializer
 import io.netty.channel.ChannelOption
 import io.netty.handler.timeout.ReadTimeoutHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidbounce.utils.netty.clientChannelAndGroup
-import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress
+import net.ccbluex.liquidproxy.transport.Purpose
 import net.minecraft.client.multiplayer.resolver.ServerAddress
-import net.minecraft.client.multiplayer.resolver.ServerNameResolver
 import net.minecraft.network.Connection
 import net.minecraft.network.DisconnectionDetails
 import net.minecraft.network.protocol.PacketFlow
@@ -46,7 +43,6 @@ import net.minecraft.network.protocol.status.ServerStatus
 import net.minecraft.network.protocol.status.ServerboundStatusRequestPacket
 import net.minecraft.util.Util
 import java.net.InetSocketAddress
-import kotlin.jvm.optionals.getOrNull
 
 
 /*
@@ -84,18 +80,14 @@ fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = runCat
     logger.info("Request ping server via proxy... [$host:$port]")
 
     val serverAddress = ServerAddress.parseString(PING_SERVER)
-    val socketAddress: InetSocketAddress = ServerNameResolver.DEFAULT.resolveAddress(serverAddress)
-        .map(ResolvedServerAddress::asInetSocketAddress)
-        .getOrNull()
-        ?: error("Failed to resolve $PING_SERVER")
-    logger.info("Resolved ping server [$PING_SERVER]: $socketAddress")
-
     val clientConnection = Connection(PacketFlow.CLIENTBOUND)
-    val channelFuture = connect(socketAddress, true, clientConnection)
-        .syncUninterruptibly()
+    val channel = connect(
+        InetSocketAddress.createUnresolved(serverAddress.host, serverAddress.port),
+        clientConnection
+    )
 
     // Channel is ready after connection future
-    val scope = CoroutineScope(channelFuture.channel().eventLoop().asCoroutineDispatcher())
+    val scope = CoroutineScope(channel.eventLoop().asCoroutineDispatcher())
 
     // Add to tick list
     ProxyManager.addClientConnection(clientConnection)
@@ -154,22 +146,16 @@ fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = runCat
     logger.info("Sent query request via proxy [$host:$port]")
 }.onFailure { throwable -> failure(throwable) }
 
-private fun Proxy.connect(
-    address: InetSocketAddress,
-    useEpoll: Boolean,
-    connection: Connection
-): ChannelFuture {
-    return Bootstrap().clientChannelAndGroup(useEpoll).handler(object : ChannelInitializer<Channel>() {
+private fun Proxy.connect(address: InetSocketAddress, connection: Connection) = runBlocking {
+    server().open(address, object : ChannelInitializer<Channel>() {
         override fun initChannel(channel: Channel) {
             try {
                 channel.config().setOption(ChannelOption.TCP_NODELAY, true)
             } catch (_: ChannelException) {}
 
             val channelPipeline = channel.pipeline().addLast("timeout", ReadTimeoutHandler(PING_TIMEOUT))
-            // Assign proxy before [ClientConnection.addHandlers] to avoid overriding the proxy
-            channelPipeline.addFirst("proxy", handler())
             Connection.configureSerialization(channelPipeline, PacketFlow.CLIENTBOUND, false, null)
             connection.configurePacketHandler(channelPipeline)
         }
-    }).connect(address)
+    }, Purpose.PING)
 }

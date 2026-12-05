@@ -282,7 +282,6 @@ dependencies {
     jij(libs.bundles.okhttp)
 
     // SOCKS5 & HTTP Proxy Support
-    jij(libs.netty.handler.proxy)
 
     // Update Checker
     jij(libs.semver4j)
