@@ -20,9 +20,15 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
+import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup
+import net.ccbluex.liquidbounce.render.FULL_BOX
+import net.ccbluex.liquidbounce.render.drawBox
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.render.renderEnvironment
+import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.collisionShape
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
@@ -35,7 +41,7 @@ import net.minecraft.world.phys.Vec3
 object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
 
     val isBuildingCeiling: Boolean
-        get() = running && !player.blockPosition().below().stateOrEmpty.isAir
+        get() = running && hasStartedCeiling && !hasCeiling && !player.blockPosition().below().stateOrEmpty.isAir
 
     val placementPos: Vec3?
         get() = if (isBuildingCeiling) player.position() else null
@@ -51,9 +57,11 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
 
     private val jumpDelay by intRange("JumpDelay", 0..0, 0..20, "ticks")
     private var nextJumpAt = 0
+    private var hasStartedCeiling = false
 
     override fun enable() {
         nextJumpAt = 0
+        hasStartedCeiling = false
         if (!hasCeiling) {
             chat(warning(ModuleScaffold.message("andromeda.noCeiling")), ModuleScaffold)
         }
@@ -63,6 +71,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     private val movementInputHandler = handler<MovementInputEvent>(
         priority = EventPriorityConvention.MODEL_STATE
     ) { event ->
+        hasStartedCeiling = hasStartedCeiling || hasCeiling
         if (!player.onGround()) {
             return@handler
         }
@@ -79,6 +88,19 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     @Suppress("unused")
     private val afterJumpHandler = handler<PlayerAfterJumpEvent> {
         nextJumpAt = player.tickCount + jumpDelay.random()
+    }
+
+    @Suppress("unused")
+    private val worldRenderHandler = handler<WorldRenderEvent> { event ->
+        if (hasCeiling || hasStartedCeiling) {
+            return@handler
+        }
+
+        event.renderEnvironment {
+            withPositionRelativeToCamera(player.blockPosition().above(2)) {
+                drawBox(FULL_BOX, Color4b.LIQUID_BOUNCE.with(a = 50), Color4b.LIQUID_BOUNCE.with(a = 200))
+            }
+        }
     }
 
 }
