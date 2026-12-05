@@ -140,7 +140,7 @@ private object ScaffoldBridge {
         }
 
         for (effects in EFFECTS) {
-            for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
+            for (bridging in modes) {
                 add(Run(bridging, "Constant", Course.STRAIGHT, effects = effects))
                 add(Run(bridging, "Human", Course.DIAGONAL, effects = effects))
             }

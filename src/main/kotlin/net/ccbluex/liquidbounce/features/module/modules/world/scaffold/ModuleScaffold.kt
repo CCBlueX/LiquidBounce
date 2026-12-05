@@ -615,10 +615,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 SimulatedInput(input.toInput(jump = true, sprint = player.isSprinting).toAgent())
             )
             simulation.yRot += offset
-            val lands = (1..20).any {
-                simulation.tick()
-                simulation.onGround()
-            } && simulation.position().y >= bridgeY - 0.5
+            val lands = generateSequence { simulation.tick() }.take(100)
+                .takeWhile { simulation.position().y >= bridgeY - 0.5 }
+                .any { simulation.onGround() }
             if (lands) {
                 simulation.input = SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())
                 repeat(3) { simulation.tick() }
