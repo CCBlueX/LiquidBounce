@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.event.events.SprintEvent;
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection;
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput;
+import net.ccbluex.liquidbounce.utils.movement.MovementUtilsKt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.util.Mth;
@@ -49,6 +50,9 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
 
         var sprintEvent = new SprintEvent(directionalInput, original.sprint(), SprintEvent.Source.INPUT);
         EventManager.INSTANCE.callEvent(sprintEvent);
+        var sprint = sprintEvent.getSprint()
+                && (RotationManager.INSTANCE.getBdsViewRotation() == null
+                || (directionalInput.getForwards() && !directionalInput.getBackwards()));
 
         // Store the untransformed input for later use
         this.untransformed = new Input(
@@ -68,7 +72,7 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
                 directionalInput.getRight(),
                 event.getJump(),
                 event.getSneak(),
-                sprintEvent.getSprint()
+                sprint
         );
     }
 
@@ -77,17 +81,27 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         var player = Minecraft.getInstance().player;
         var rotation = RotationManager.INSTANCE.getCurrentRotation();
         var configurable = RotationManager.INSTANCE.getActiveRotationTarget();
+        var bdsView = RotationManager.INSTANCE.getBdsViewRotation();
+        if (player == null) {
+            return input;
+        }
 
         float z = KeyboardInput.calculateImpulse(input.getForwards(), input.getBackwards());
         float x = KeyboardInput.calculateImpulse(input.getLeft(), input.getRight());
 
+        if (bdsView != null) {
+            if (configurable != null && configurable.getMovementCorrection() == MovementCorrection.SILENT) {
+                return MovementUtilsKt.snapBdsDirectionalInput(x, z, bdsView.yaw() - player.getYRot());
+            }
+            return input;
+        }
+
         if (configurable == null || configurable.getMovementCorrection() != MovementCorrection.SILENT
-                || rotation == null || player == null) {
+                || rotation == null) {
             return input;
         }
 
         float deltaYaw = player.getYRot() - rotation.yRot();
-
         float newX = x * Mth.cos(deltaYaw * DEG_TO_RAD) - z *
                 Mth.sin(deltaYaw * DEG_TO_RAD);
         float newZ = z * Mth.cos(deltaYaw * DEG_TO_RAD) + x *

@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.events.PlayerPostTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.SprintEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
@@ -58,18 +59,21 @@ import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
 import net.ccbluex.liquidbounce.utils.inventory.isInContainerScreen
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FINAL_DECISION
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
@@ -90,6 +94,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     // Rotation
     private val rotations = tree(KillAuraRotationsValueGroup)
     private val pointTracker = tree(PointTracker(this))
+    private val aimingRotation: Rotation
+        get() = RotationManager.currentRotation?.takeUnless { rotations.usesBdsMovementCorrection } ?: player.rotation
 
     private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 
@@ -100,6 +106,9 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     internal val raycast by enumChoice("Raycast", TRACE_ALL)
     internal val criticalsSelectionMode by enumChoice("Criticals", CriticalsSelectionMode.SMART)
     private val keepSprint by boolean("KeepSprint", true)
+
+    private var bedrockSprintStopPlayer: LocalPlayer? = null
+    private var wasUsingBdsMovementCorrection = false
 
     // Inventory Handling
     internal val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
@@ -124,6 +133,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     override fun onDisabled() {
         targetTracker.reset()
+        bedrockSprintStopPlayer = null
         failedHits.clear()
         KillAuraNotifyWhenFail.failedHitsIncrement = 0
     }
@@ -149,14 +159,26 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         if (isInInventoryScreen && !ignoreOpenInventory || shouldResetTarget) {
             // Reset current target
             targetTracker.reset()
+            updateBdsRotationState()
             return@handler
         }
 
         // Update the current target tracker to make sure you attack the best enemy
         updateTarget()
 
+        updateBdsRotationState()
+
         // Update Auto Weapon
         ModuleAutoWeapon.onTarget(targetTracker.target)
+    }
+
+    private fun updateBdsRotationState() {
+        val usesBds = rotations.usesBdsMovementCorrection
+        if (!usesBds && (wasUsingBdsMovementCorrection || RotationManager.bdsViewRotation != null) &&
+            isBedrockConnection) {
+            RotationManager.clearBdsRotation(this)
+        }
+        wasUsingBdsMovementCorrection = usesBds
     }
 
     @Suppress("unused")
@@ -192,11 +214,19 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             return@tickHandler
         }
 
-        val rotation = (if (rotations.rotationTiming == ON_TICK) {
-            findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
+        if (rotations.usesBdsMovementCorrection && RotationManager.currentRotation != null) {
+            return@tickHandler
+        }
+
+        val rotation = if (rotations.usesBdsMovementCorrection) {
+            RotationManager.bdsCompletedFrameRotation ?: return@tickHandler
         } else {
-            null
-        } ?: RotationManager.currentRotation ?: player.rotation).normalize()
+            (if (rotations.rotationTiming == ON_TICK) {
+                findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
+            } else {
+                null
+            } ?: aimingRotation).normalize()
+        }
 
         val crosshairTarget = when {
             raycast != TRACE_NONE -> {
@@ -226,9 +256,31 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     @Suppress("unused")
     private val sprintHandler = handler<SprintEvent> { event ->
-        if (shouldBlockSprinting && (event.source == SprintEvent.Source.MOVEMENT_TICK ||
-                event.source == SprintEvent.Source.INPUT)) {
+        if (event.source != SprintEvent.Source.NETWORK && !isBedrockConnection && shouldBlockSprinting) {
             event.sprint = false
+        }
+    }
+
+    @Suppress("unused")
+    private val bedrockSprintHandler = handler<SprintEvent>(priority = FINAL_DECISION) { event ->
+        if (event.source != SprintEvent.Source.NETWORK && isBedrockConnection &&
+            (bedrockSprintStopPlayer === player || shouldBlockSprinting)) {
+            event.sprint = false
+        }
+    }
+
+    @Suppress("unused")
+    private val bedrockSprintResetHandler = handler<PlayerPostTickEvent> {
+        bedrockSprintStopPlayer = null
+    }
+
+    private fun attackWithSprintControl(target: Entity) {
+        val preserveSprint = keepSprint && !shouldBlockSprinting
+        val attackPlayer = player
+        val wasSprintingOnBedrock = !preserveSprint && attackPlayer.isSprinting && isBedrockConnection
+        val attacked = attackEntity(target, SwingMode.DO_NOT_HIDE, preserveSprint)
+        if (attacked && wasSprintingOnBedrock && !attackPlayer.isSprinting) {
+            bedrockSprintStopPlayer = attackPlayer
         }
     }
 
@@ -288,7 +340,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                 }
 
                 // Attack enemy
-                attackEntity(target, SwingMode.DO_NOT_HIDE, keepSprint && !shouldBlockSprinting)
+                attackWithSprintControl(target)
                 range.update()
                 KillAuraNotifyWhenFail.failedHitsIncrement = 0
                 KillAuraAutoBlock.hasBlockedSinceAttack = false
@@ -393,7 +445,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
      */
     private fun findRotation(entity: Entity, range: Float, wallsRange: Float): RotationWithVector? {
         if (rotations.lazyRotation) {
-            val currentRotation = RotationManager.currentRotation ?: player.rotation
+            val currentRotation = aimingRotation
             val currentHit = isLookingAtEntity(
                 fromEntity = player,
                 toEntity = entity,

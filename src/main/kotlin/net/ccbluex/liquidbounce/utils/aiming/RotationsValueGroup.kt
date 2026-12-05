@@ -60,9 +60,12 @@ open class RotationsValueGroup(
     private val shortStop = if (combatSpecific) tree(ShortStopRotationProcessor(owner)) else null
     private val fail = if (combatSpecific) tree(FailRotationProcessor(owner)) else null
 
-    private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
+    internal val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
     private val resetThreshold by float("ResetThreshold", 2f, 1f..180f)
     private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
+
+    internal open val usesBdsMovementCorrection: Boolean
+        get() = false
 
     @AddonApi
     fun toRotationTarget(
@@ -82,7 +85,8 @@ open class RotationsValueGroup(
         resetThreshold,
         considerInventory,
         movementCorrection,
-        whenReached
+        whenReached,
+        usesBdsMovementCorrection = usesBdsMovementCorrection,
     )
 
     /**

@@ -20,11 +20,24 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 
-object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura, combatSpecific = true) {
+object KillAuraRotationsValueGroup : RotationsValueGroup(
+    ModuleKillAura,
+    MovementCorrection.SILENT,
+    combatSpecific = true,
+) {
 
-    val rotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
+    private val configuredRotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
     val aimThroughWalls by boolean("ThroughWalls", false)
+
+    override val usesBdsMovementCorrection: Boolean
+        get() = isBedrockConnection &&
+            (movementCorrection == MovementCorrection.SILENT || movementCorrection == MovementCorrection.STRICT)
+
+    val rotationTiming: KillAuraRotationTiming
+        get() = if (usesBdsMovementCorrection) KillAuraRotationTiming.NORMAL else configuredRotationTiming
 
     /**
      * When enabled, if current rotation can still raytrace the target, skip rotating.

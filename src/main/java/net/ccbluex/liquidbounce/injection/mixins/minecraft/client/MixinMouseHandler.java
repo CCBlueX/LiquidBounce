@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.additions.MouseHandlerAddition;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.*;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleZoom;
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -116,7 +117,8 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
         final MouseRotationEvent event = new MouseRotationEvent(cursorDeltaX, cursorDeltaY);
         EventManager.INSTANCE.callEvent(event);
 
-        if (!event.isCancelled()) {
+        if (!event.isCancelled()
+                && !RotationManager.INSTANCE.turnBdsView(event.getCursorDeltaX(), event.getCursorDeltaY())) {
             original.call(instance, event.getCursorDeltaX(), event.getCursorDeltaY());
         }
     }

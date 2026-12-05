@@ -75,6 +75,13 @@ val protocolVersions: Array<ClientProtocolVersion>
 @JvmRecord
 data class ClientProtocolVersion(val name: String, val version: Int)
 
+val isBedrockConnection: Boolean
+    get() = usesViaFabricPlus && runCatching {
+        mc.connection?.let { VfpCompatibility.INSTANCE.isBedrockConnection(it.connection) } == true
+    }.onFailure {
+        logger.error("Failed to get Bedrock connection status", it)
+    }.getOrDefault(false)
+
 val isEqual1_8: Boolean
     get() = runCatching {
         // Check if the ViaFabricPlus mod is loaded - prevents from causing too many exceptions

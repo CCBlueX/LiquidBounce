@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.normalizeWithGcd
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
@@ -48,6 +49,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
 import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.client.inGame
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -61,8 +63,10 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.toVec3f
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.util.Mth
@@ -76,11 +80,14 @@ import net.minecraft.world.phys.AABB
 @Suppress("TooManyFunctions")
 object RotationManager : ValueGroup("RotationManager"), EventListener {
 
+    private val activeRequest
+        get() = rotationTargetHandler.getActiveRequest()
+
     /**
      * Our final target rotation. This rotation is only used to define our current rotation.
      */
     private val rotationTarget
-        get() = rotationTargetHandler.getActiveRequestValue()
+        get() = activeRequest?.value
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
 
     @Suppress("unused")
@@ -89,7 +96,13 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     }
 
     val activeRotationTarget: RotationTarget?
-        get() = rotationTarget ?: previousRotationTarget
+        get() = when {
+            bdsViewRotation != null && rotationTarget?.usesBdsMovementCorrection != true ->
+                previousRotationTarget ?: rotationTarget
+            currentRotation != null && rotationTarget?.usesBdsMovementCorrection == true ->
+                previousRotationTarget ?: rotationTarget
+            else -> rotationTarget ?: previousRotationTarget
+        }
     internal var previousRotationTarget: RotationTarget? = null
         private set
 
@@ -111,6 +124,77 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     // Used for rotation interpolation
     var lastRotation: Rotation? = null
         private set
+
+    private class BdsView(
+        val player: LocalPlayer,
+        var rotation: Rotation,
+        var provider: EventListener?,
+        var stalledResetTicks: Int = 0,
+    )
+
+    private var bdsView: BdsView? = null
+
+    val bdsViewRotation: Rotation?
+        get() = bdsView?.takeIf { it.player === mc.player }?.rotation
+
+    @Volatile
+    internal var bdsCompletedFrameRotation: Rotation? = null
+        private set
+
+    @Volatile
+    private var lastSentMovementRotation: Rotation? = null
+
+    fun turnBdsView(cursorDeltaX: Double, cursorDeltaY: Double): Boolean {
+        val view = bdsView?.takeIf { it.player === mc.player } ?: return false
+        if (cursorDeltaX == 0.0 && cursorDeltaY == 0.0) return true
+        val updated = RotationUtil.applyMouseTurnDelta(view.rotation, cursorDeltaX, cursorDeltaY)
+        if (updated.yaw != view.rotation.yaw || updated.pitch != view.rotation.pitch) {
+            view.rotation = updated
+            view.stalledResetTicks = 0
+        }
+        return true
+    }
+
+    private fun isZeroRelativeRotation(
+        yaw: Float,
+        pitch: Float,
+        relativeYaw: Boolean,
+        relativePitch: Boolean,
+    ): Boolean = relativeYaw && relativePitch && yaw == 0f && pitch == 0f
+
+    fun onServerRotationApplied(
+        yaw: Float,
+        pitch: Float,
+        relativeYaw: Boolean,
+        relativePitch: Boolean,
+        syncView: Boolean,
+    ) {
+        if (isZeroRelativeRotation(yaw, pitch, relativeYaw, relativePitch)) return
+        bdsCompletedFrameRotation = null
+        lastSentMovementRotation = when {
+            !relativeYaw && !relativePitch -> serverboundRotation(yaw, pitch.coerceIn(-90f, 90f))
+            else -> lastSentMovementRotation?.let { base ->
+                serverboundRotation(
+                    yaw = if (relativeYaw) base.yaw + yaw else yaw,
+                    pitch = (if (relativePitch) base.pitch + pitch else pitch).coerceIn(-90f, 90f),
+                )
+            }
+        }
+        val currentPlayer = mc.player ?: return
+        if (syncView) {
+            bdsView?.takeIf { it.player === currentPlayer }?.let { view ->
+                view.rotation = applyRelativeServerRotation(
+                    current = view.rotation,
+                    yaw = yaw,
+                    pitch = pitch,
+                    relativeYaw = relativeYaw,
+                    relativePitch = relativePitch,
+                )
+                view.stalledResetTicks = 0
+                lastRotation = currentPlayer.rotation
+            }
+        }
+    }
 
     // currentRotation of the previous tick. Unlike lastRotation it outlives a reset by one tick, so the
     // F5 model turns back to the vanilla rotation instead of snapping to it.
@@ -152,6 +236,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         currentRotation = null
         lastRotation = null
         lastModelRotation = null
+        bdsView = null
+        bdsCompletedFrameRotation = null
+        lastSentMovementRotation = null
         actualServerRotation = Rotation.ZERO
         theoreticalServerRotation = Rotation.ZERO
     }
@@ -186,6 +273,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         isNormalized = true
     )
 
+    private fun isBdsUnavailable(): Boolean =
+        mc.player?.let { it.isPassenger || it.isSleeping || it.isDeadOrDying } == true
+
     @AddonApi
     @Suppress("LongParameterList")
     fun setRotationTarget(
@@ -208,6 +298,9 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     @AddonApi
     fun setRotationTarget(plan: RotationTarget, priority: Int, provider: EventListener) {
         if (!allowedToUpdate()) {
+            return
+        }
+        if (plan.usesBdsMovementCorrection && isBdsUnavailable()) {
             return
         }
 
@@ -238,15 +331,168 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return true
     }
 
+    private fun restoreBdsView(view: BdsView, clearOldRot: Boolean) {
+        val restoredYaw = RotationUtil.continuousYaw(view.player.yRot, view.rotation.yaw)
+        view.player.setRotation(Rotation(restoredYaw, view.rotation.pitch, isNormalized = true))
+        if (clearOldRot) {
+            view.player.setOldRot()
+        }
+    }
+
+    private fun clearUnavailableBdsView(view: BdsView?) {
+        bdsView = null
+        bdsCompletedFrameRotation = null
+        if (previousRotationTarget?.usesBdsMovementCorrection == true) {
+            previousRotationTarget = null
+        }
+        if (view != null) {
+            lastRotation = null
+            if (!player.isDeadOrDying) {
+                restoreBdsView(view, clearOldRot = false)
+            }
+        }
+    }
+
+    private fun handoffBdsToManaged(view: BdsView, rotationTarget: RotationTarget): Boolean {
+        if (!isRotatingAllowed(rotationTarget)) {
+            rotationTargetHandler.tick()
+            return false
+        }
+
+        val prevAim = player.rotation
+        bdsView = null
+        bdsCompletedFrameRotation = null
+        restoreBdsView(view, clearOldRot = true)
+        currentRotation = prevAim
+        return true
+    }
+
+    internal fun clearBdsRotation(owner: EventListener) {
+        rotationTargetHandler.removeIf { it.provider.isOwnedBy(owner) && it.value.usesBdsMovementCorrection }
+        val view = bdsView?.takeIf { it.provider?.isOwnedBy(owner) == true } ?: return
+        if (rotationTarget != null) {
+            return
+        }
+        clearUnavailableBdsView(view.takeIf { it.player === mc.player })
+    }
+
+    private fun handleBdsUpdate(activeRequest: RequestHandler.Request<RotationTarget>?): Boolean {
+        val rotationTarget = activeRequest?.value
+        val view = bdsView?.takeIf { it.player === mc.player }
+        if (bdsView != null && view == null) {
+            bdsView = null
+            bdsCompletedFrameRotation = null
+            if (previousRotationTarget?.usesBdsMovementCorrection == true) {
+                previousRotationTarget = null
+            }
+        }
+
+        val cannotUseBds = isBdsUnavailable()
+        if (rotationTarget != null && !rotationTarget.usesBdsMovementCorrection) {
+            return if (view != null && !cannotUseBds) {
+                !handoffBdsToManaged(view, rotationTarget)
+            } else {
+                if (view != null) {
+                    clearUnavailableBdsView(view)
+                }
+                false
+            }
+        }
+
+        val activeBdsTarget = rotationTarget
+            ?: previousRotationTarget?.takeIf { it.usesBdsMovementCorrection && view != null }
+            ?: return false
+
+        when {
+            cannotUseBds -> clearUnavailableBdsView(view)
+            isRotatingAllowed(activeBdsTarget) -> stepBdsRotation(
+                rotationTarget = rotationTarget,
+                provider = activeRequest?.provider,
+                activeBdsTarget = activeBdsTarget,
+                view = view,
+                isResetting = rotationTarget == null,
+            )
+        }
+
+        rotationTargetHandler.tick()
+        return true
+    }
+
+    private fun stepBdsRotation(
+        rotationTarget: RotationTarget?,
+        provider: EventListener?,
+        activeBdsTarget: RotationTarget,
+        view: BdsView?,
+        isResetting: Boolean,
+    ) {
+        val previousManaged = currentRotation
+        if (previousManaged != null) {
+            currentRotation = null
+        }
+
+        val activeView = view?.also {
+            if (provider != null) {
+                it.provider = provider
+            }
+        } ?: BdsView(player, player.rotation, provider).also { bdsView = it }
+        val fromRotation = previousManaged ?: player.rotation
+        if (previousManaged != null) {
+            player.yRot = previousManaged.yaw
+            player.xRot = previousManaged.pitch
+        }
+
+        val rawNext = if (!isResetting) {
+            activeBdsTarget.towards(fromRotation, isResetting = false)
+        } else {
+            activeBdsTarget.towardsResetTarget(fromRotation, activeView.rotation)
+        }
+        val normalized = rawNext.normalizeWithGcd(fromRotation, RotationUtil.bdsGcd)
+        val remainingDistSqr = normalized.rotationDeltaLengthSqrTo(activeView.rotation)
+        val previousDistSqr = fromRotation.rotationDeltaLengthSqrTo(activeView.rotation)
+        val resetStalled = if (isResetting && remainingDistSqr >= previousDistSqr - 1.0E-6f) {
+            ++activeView.stalledResetTicks >= 3
+        } else {
+            activeView.stalledResetTicks = 0
+            false
+        }
+
+        if (isResetting && (activeBdsTarget.processors.isEmpty() ||
+                remainingDistSqr <= activeBdsTarget.resetThreshold.sq() || resetStalled)) {
+            val finalYaw = RotationUtil.continuousYaw(fromRotation.yaw, activeView.rotation.yaw)
+            player.setRotation(Rotation(finalYaw, activeView.rotation.pitch, isNormalized = true))
+            bdsView = null
+            previousRotationTarget = null
+            lastRotation = null
+        } else {
+            player.setRotation(normalized)
+            lastRotation = fromRotation
+            previousRotationTarget = activeBdsTarget
+            rotationTarget?.whenReached?.invoke()
+        }
+    }
+
     /**
      * Update current rotation to a new rotation step
      */
     @Suppress("CognitiveComplexMethod", "NestedBlockDepth")
     fun update() {
         lastModelRotation = currentRotation
+        if (isBdsUnavailable()) {
+            rotationTargetHandler.removeIf { it.value.usesBdsMovementCorrection }
+        }
+        val activeRequest = this.activeRequest
+        if (handleBdsUpdate(activeRequest)) {
+            return
+        }
+
+        val rotationTarget = activeRequest?.value
+
+        val activeRotationTarget = rotationTarget ?: previousRotationTarget
+        if (activeRotationTarget == null) {
+            lastRotation = null
+            return
+        }
         val playerRotation = player.rotation
-        val activeRotationTarget = this.activeRotationTarget ?: return
-        val rotationTarget = this.rotationTarget
 
         // Prevents any rotation changes when inventory is opened
         if (isRotatingAllowed(activeRotationTarget)) {
@@ -348,6 +594,55 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         update()
     }
 
+    private fun clearCompletedFrameIfNonZero(
+        event: PacketEvent,
+        yaw: Float,
+        pitch: Float,
+        relativeYaw: Boolean,
+        relativePitch: Boolean,
+    ) {
+        if (event.origin == TransferOrigin.INCOMING &&
+            !isZeroRelativeRotation(yaw, pitch, relativeYaw, relativePitch)
+        ) {
+            bdsCompletedFrameRotation = null
+        }
+    }
+
+    private fun updateBdsCompletedFrame(event: PacketEvent) {
+        when (val packet = event.packet) {
+            is ServerboundMovePlayerPacket -> if (
+                event.origin == TransferOrigin.OUTGOING && !event.isCancelled && packet.hasRot && isBedrockConnection
+            ) {
+                lastSentMovementRotation = serverboundRotation(packet.yRot, packet.xRot)
+            }
+            is ServerboundClientTickEndPacket -> if (
+                event.origin == TransferOrigin.OUTGOING && !event.isCancelled && isBedrockConnection
+            ) {
+                bdsCompletedFrameRotation = lastSentMovementRotation.takeIf {
+                    currentRotation == null && mc.player?.isDeadOrDying == false
+                }
+            }
+            is ClientboundPlayerPositionPacket -> if (isBedrockConnection) {
+                clearCompletedFrameIfNonZero(
+                    event = event,
+                    yaw = packet.change.yRot,
+                    pitch = packet.change.xRot,
+                    relativeYaw = Relative.Y_ROT in packet.relatives,
+                    relativePitch = Relative.X_ROT in packet.relatives,
+                )
+            }
+            is ClientboundPlayerRotationPacket -> if (isBedrockConnection) {
+                clearCompletedFrameIfNonZero(
+                    event = event,
+                    yaw = packet.yRot,
+                    pitch = packet.xRot,
+                    relativeYaw = packet.relativeY,
+                    relativePitch = packet.relativeX,
+                )
+            }
+        }
+    }
+
     /**
      * Track rotation changes
      *
@@ -359,6 +654,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     val packetHandler = handler<PacketEvent>(
         priority = EventPriorityConvention.READ_FINAL_STATE
     ) { event ->
+        updateBdsCompletedFrame(event)
         val rotation = when (val packet = event.packet) {
             is ServerboundMovePlayerPacket -> {
                 // If we are not changing the look, we don't need to update the rotation
@@ -472,6 +768,12 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
 }
 
+private tailrec fun EventListener.isOwnedBy(owner: EventListener): Boolean {
+    if (this === owner) return true
+    val parent = parent() ?: return false
+    return parent.isOwnedBy(owner)
+}
+
 internal fun resolveMovementYaw(
     playerYaw: Float,
     managedYaw: Float,
@@ -481,3 +783,15 @@ internal fun resolveMovementYaw(
 } else {
     playerYaw
 }
+
+internal fun applyRelativeServerRotation(
+    current: Rotation,
+    yaw: Float,
+    pitch: Float,
+    relativeYaw: Boolean,
+    relativePitch: Boolean,
+): Rotation = Rotation(
+    yaw = if (relativeYaw) current.yaw + yaw else RotationUtil.continuousYaw(current.yaw, yaw),
+    pitch = (pitch + if (relativePitch) current.pitch else 0f).coerceIn(-90f, 90f),
+    isNormalized = true,
+)

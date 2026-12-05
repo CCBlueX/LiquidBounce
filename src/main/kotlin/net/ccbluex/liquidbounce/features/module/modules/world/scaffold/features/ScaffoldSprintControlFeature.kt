@@ -24,7 +24,10 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.SprintEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldExpandTechnique
+import net.ccbluex.liquidbounce.utils.client.isBedrockConnection
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
+import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 
 object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "SprintControl", false) {
 
@@ -67,12 +70,15 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
 
     private var wasPlaced = false
 
+    private val usesBedrockSprint: Boolean
+        get() = ModuleScaffold.technique.activeMode == ScaffoldExpandTechnique && isBedrockConnection
+
     /**
      * We want to sprint omnidirectional because we are walking
      * backwards or sideways to place blocks.
      */
     val allowOmnidirectionalSprint
-        get() = running && clientMode == SprintMode.FORCE_SPRINT
+        get() = running && clientMode == SprintMode.FORCE_SPRINT && !usesBedrockSprint
 
     @Suppress("unused")
     private val gameTickHandler = handler<GameTickEvent>(
@@ -88,57 +94,34 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
     private val sprintHandler = handler<SprintEvent>(
         priority = EventPriorityConvention.MODEL_STATE
     ) { event ->
-        val willPlace = false
+        val useBedrockSprint = usesBedrockSprint
 
-        // Movement Tick will affect the client-side sprint state,
-        // while we also apply it to Input to count as pressing the Sprint-Key
-        if (event.source == SprintEvent.Source.MOVEMENT_TICK || event.source == SprintEvent.Source.INPUT) {
-            when (clientMode) {
-                SprintMode.FORCE_SPRINT -> if (event.directionalInput.isMoving) {
-                    event.sprint = true
-                }
-
-                SprintMode.FORCE_NO_SPRINT -> {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_PLACE -> if (wasPlaced) {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_GROUND -> {
-                    event.sprint = !player.onGround()
-                }
-
-                SprintMode.DO_NOT_CHANGE -> { }
-
-            }
+        if (event.source != SprintEvent.Source.NETWORK) {
+            event.sprint = sprintInput(event, clientMode, useBedrockSprint)
         }
 
-        // Network and Input both count as Network Type
-        // which will make the server think we are not sprinting
-        if (event.source == SprintEvent.Source.NETWORK || event.source == SprintEvent.Source.INPUT) {
-            when (serverMode) {
-
-                SprintMode.FORCE_SPRINT -> if (event.directionalInput.isMoving) {
-                    event.sprint = true
-                }
-
-                SprintMode.FORCE_NO_SPRINT -> {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_PLACE -> if (wasPlaced) {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_GROUND -> {
-                    event.sprint = !player.onGround()
-                }
-
-                SprintMode.DO_NOT_CHANGE -> { }
-            }
+        // On Bedrock, local movement determines the sprint transitions for Expand.
+        if (!useBedrockSprint && event.source != SprintEvent.Source.MOVEMENT_TICK) {
+            event.sprint = sprintInput(event, serverMode)
         }
+    }
+
+    private fun sprintInput(
+        event: SprintEvent,
+        mode: SprintMode,
+        useBedrockSprint: Boolean = false,
+    ): Boolean = when (mode) {
+        SprintMode.DO_NOT_CHANGE -> event.sprint
+        SprintMode.FORCE_SPRINT -> if (useBedrockSprint) {
+            val isInput = event.source == SprintEvent.Source.INPUT
+            val direction = if (isInput) event.directionalInput else DirectionalInput(player.input.keyPresses)
+            direction.forwards && !direction.backwards && (isInput || event.sprint)
+        } else {
+            event.directionalInput.isMoving || event.sprint
+        }
+        SprintMode.FORCE_NO_SPRINT -> false
+        SprintMode.NO_SPRINT_ON_PLACE -> !wasPlaced && event.sprint
+        SprintMode.NO_SPRINT_ON_GROUND -> !player.onGround() && (!useBedrockSprint || event.sprint)
     }
 
     fun onBlockPlacement() {

@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.LiquidBounce;
 import net.ccbluex.liquidbounce.utils.client.ClientProtocolVersion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.Connection;
 import org.apache.commons.lang3.ArrayUtils;
 import org.jspecify.annotations.Nullable;
 
@@ -37,6 +38,12 @@ import org.jspecify.annotations.Nullable;
 public enum VfpCompatibility {
 
     INSTANCE;
+
+    public boolean isBedrockConnection(Connection connection) {
+        var version = ViaFabricPlus.api().protocolTranslation().targetVersion(connection);
+        return version != null && version.getVersionType() == VersionType.SPECIAL
+                && version.getName().startsWith("Bedrock ");
+    }
 
     public @Nullable ClientProtocolVersion unsafeGetProtocolVersion() {
         try {

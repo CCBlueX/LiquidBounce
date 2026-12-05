@@ -50,6 +50,23 @@ object RotationUtil {
     private const val MOUSE_TURN_SCALE_FLOAT = 0.15f
     private const val MOUSE_TURN_SCALE_DOUBLE = 0.15
 
+    internal fun bedrockDegreesPerCount(sensitivity: Double): Double {
+        val s = sensitivity.coerceIn(0.0, 1.0)
+        return ((-0.01926283 * s + 0.32868924) * s +
+            0.34532207) * s + 0.0076274
+    }
+
+    internal fun bdsGcdForSensitivity(sensitivity: Double): Double {
+        val factor = (bedrockDegreesPerCount(sensitivity) / MOUSE_TURN_SCALE_DOUBLE).toFloat()
+        return (factor * MOUSE_TURN_SCALE_FLOAT).toDouble()
+    }
+
+    internal val bdsGcd: Double
+        get() = bdsGcdForSensitivity(mc.options.sensitivity().get())
+
+    internal fun continuousYaw(fromYaw: Float, targetYaw: Float): Float =
+        fromYaw + angleDifference(targetYaw, fromYaw)
+
     val gcd: Double
         get() {
             val sensitivityFactor = mouseSensitivityFactor()

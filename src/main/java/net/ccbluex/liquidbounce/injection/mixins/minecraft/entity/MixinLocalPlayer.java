@@ -417,14 +417,14 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
     private boolean hookSprint0(boolean original) {
         var event = new SprintEvent(new DirectionalInput(input), original, SprintEvent.Source.MOVEMENT_TICK);
         EventManager.INSTANCE.callEvent(event);
-        return event.getSprint();
+        return event.getSprint() && liquid_bounce$isBdsSprintAllowed();
     }
 
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))
     private boolean hookSprint1(boolean original) {
         var event = new SprintEvent(new DirectionalInput(input), original, SprintEvent.Source.MOVEMENT_TICK);
         EventManager.INSTANCE.callEvent(event);
-        return event.getSprint();
+        return event.getSprint() && liquid_bounce$isBdsSprintAllowed();
     }
 
     @ModifyExpressionValue(method = "shouldStopRunSprinting", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = Opcodes.GETFIELD))
@@ -435,6 +435,11 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
     @ModifyReturnValue(method = "shouldStopRunSprinting", at = @At("RETURN"))
     private boolean hookForceStopSprinting(boolean shouldStop) {
         return shouldStop || liquid_bounce$shouldForceStopSprinting();
+    }
+
+    @ModifyReturnValue(method = "shouldStopSwimSprinting", at = @At("RETURN"))
+    private boolean hookBdsStopSwimSprinting(boolean shouldStop) {
+        return shouldStop || !liquid_bounce$isBdsSprintAllowed();
     }
 
     /**
@@ -461,6 +466,12 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
     }
 
     @Unique
+    private boolean liquid_bounce$isBdsSprintAllowed() {
+        return RotationManager.INSTANCE.getBdsViewRotation() == null
+                || (this.input.keyPresses.forward() && !this.input.keyPresses.backward());
+    }
+
+    @Unique
     private boolean liquid_bounce$shouldForceStopSprinting() {
         var event = new SprintEvent(
             new DirectionalInput(input),
@@ -469,12 +480,13 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
         );
 
         EventManager.INSTANCE.callEvent(event);
-        return !event.getSprint();
+        return !event.getSprint() || !liquid_bounce$isBdsSprintAllowed();
     }
 
     @ModifyExpressionValue(method = "canStartSprinting", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;hasForwardImpulse()Z"))
     private boolean hookIsWalking(boolean original) {
-        if (!ModuleSprint.INSTANCE.getShouldSprintOmnidirectional()) {
+        if (!ModuleSprint.INSTANCE.getShouldSprintOmnidirectional()
+                || RotationManager.INSTANCE.getBdsViewRotation() != null) {
             return original;
         }
 

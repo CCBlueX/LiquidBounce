@@ -41,13 +41,17 @@ class RequestHandler<T> {
         currentTick = 0L
     }
 
+    internal fun removeIf(predicate: (Request<T>) -> Boolean) {
+        activeRequests.removeIf { predicate(it.request) }
+    }
+
     fun request(request: Request<T>) {
         // we remove all requests provided by module on new request
         activeRequests.removeIf { it.request.provider === request.provider }
         activeRequests.add(ActiveRequest(request, currentTick + request.expiresIn))
     }
 
-    fun getActiveRequestValue(): T? {
+    internal fun getActiveRequest(): Request<T>? {
         var top = activeRequests.peek() ?: return null
 
         if (mc()?.isSameThread != false) {
@@ -58,8 +62,10 @@ class RequestHandler<T> {
             }
         }
 
-        return top.request.value
+        return top.request
     }
+
+    fun getActiveRequestValue(): T? = getActiveRequest()?.value
 
     /**
      * A requested state of the system.

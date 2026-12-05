@@ -41,6 +41,17 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.roundToInt
 
+private val BDS_OCTANT_INPUTS = arrayOf(
+    DirectionalInput.FORWARDS,
+    DirectionalInput.FORWARDS_RIGHT,
+    DirectionalInput.RIGHT,
+    DirectionalInput.BACKWARDS_RIGHT,
+    DirectionalInput.BACKWARDS,
+    DirectionalInput.BACKWARDS_LEFT,
+    DirectionalInput.LEFT,
+    DirectionalInput.FORWARDS_LEFT,
+)
+
 /**
  * Returns the yaw difference the position is from the player position
  *
@@ -84,18 +95,49 @@ fun getDirectionalInputForDegrees(
 /** The yaw the movement keys act relative to: the rotation under strict movement correction, else the view. */
 fun inputFrameYaw(): Float {
     val strict = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.STRICT
+    RotationManager.bdsViewRotation?.let { bdsView ->
+        return if (strict) player.yRot else bdsView.yaw
+    }
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
+private fun shiftBdsOctant(
+    forward: Float,
+    strafe: Float,
+    deltaYaw: Float,
+    inverse: Boolean,
+): DirectionalInput {
+    val index = BDS_OCTANT_INPUTS.indexOf(DirectionalInput(forward, strafe))
+    if (index < 0) return DirectionalInput.NONE
+    val offset = if (deltaYaw.isFinite()) (Mth.wrapDegrees(deltaYaw) / 45f).roundToInt() else 0
+    val signedOffset = if (inverse) -offset else offset
+    return BDS_OCTANT_INPUTS[(index + signedOffset).mod(BDS_OCTANT_INPUTS.size)]
+}
+
+fun snapBdsDirectionalInput(x: Float, z: Float, deltaYaw: Float): DirectionalInput =
+    shiftBdsOctant(forward = z, strafe = x, deltaYaw = deltaYaw, inverse = false)
+
 /** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
 fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
-    val rotation = RotationManager.currentRotation
-    if (rotation == null || RotationManager.activeRotationTarget?.movementCorrection != MovementCorrection.SILENT) {
+    val movementCorrection = RotationManager.activeRotationTarget?.movementCorrection
+    val bdsView = RotationManager.bdsViewRotation
+    if (movementCorrection != MovementCorrection.SILENT ||
+        (bdsView == null && RotationManager.currentRotation == null)
+    ) {
         return DirectionalInput(forward.toFloat(), strafe.toFloat())
     }
 
-    // Silent correction reads the keys relative to the camera at frameYaw and turns them onto the rotation.
-    val delta = (frameYaw - rotation.yaw) * Mth.DEG_TO_RAD
+    if (bdsView != null) {
+        return shiftBdsOctant(
+            forward = forward.toFloat(),
+            strafe = strafe.toFloat(),
+            deltaYaw = bdsView.yaw - player.yRot,
+            inverse = true,
+        )
+    }
+
+    // The keyboard reads the keys in the camera frame before turning them into the movement frame.
+    val delta = (frameYaw - RotationManager.movementYaw) * Mth.DEG_TO_RAD
     val cos = Mth.cos(delta.toDouble())
     val sin = Mth.sin(delta.toDouble())
     for (z in -1..1) {
