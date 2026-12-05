@@ -89,6 +89,13 @@ private object ScaffoldBridge {
         "Criticals",
     )
 
+    private val EFFECTS = listOf(
+        mapOf("speed" to 0),
+        mapOf("speed" to 1),
+        mapOf("jump_boost" to 4),
+        mapOf("speed" to 1, "jump_boost" to 4),
+    )
+
     private val RUNS = buildList {
         val modes = listOf("Backward", "GodBridge", "Breezily", "Telly")
         for (bridging in modes) {
@@ -129,6 +136,14 @@ private object ScaffoldBridge {
         }
         add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, hasFloor = true))
 
+        for (effects in EFFECTS) {
+            for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
+                add(Run(bridging, "Constant", Course.STRAIGHT, effects = effects))
+                add(Run(bridging, "Human", Course.DIAGONAL, effects = effects))
+            }
+            add(Run("Forward", "Constant", Course.DIAGONAL, effects = effects))
+        }
+
         for (bridging in modes) {
             add(Run(bridging, "Human", Course.STRAIGHT, RESET))
             add(Run(bridging, "Constant", Course.DIAGONAL, RESET))
@@ -155,6 +170,7 @@ private object ScaffoldBridge {
         val isSprinting: Boolean = true,
         val hasCeiling: Boolean = false,
         val hasFloor: Boolean = false,
+        val effects: Map<String, Int> = emptyMap(),
     ) {
         var placed = 0
         var firstTick = -1
@@ -189,9 +205,10 @@ private object ScaffoldBridge {
             }
 
         val name
-            get() = (listOf(bridging, aim) + settings.map { "${it.key}=${it.value}" }).joinToString(" ")
+            get() = (listOf(bridging, aim) + settings.map { "${it.key}=${it.value}" } +
+                effects.map { "${it.key} ${it.value + 1}" }).joinToString(" ")
 
-        fun again() = Run(bridging, aim, course, settings, modules, isSprinting, hasCeiling, hasFloor)
+        fun again() = Run(bridging, aim, course, settings, modules, isSprinting, hasCeiling, hasFloor, effects)
             .also { it.isSecondAttempt = true }
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
@@ -200,6 +217,7 @@ private object ScaffoldBridge {
             ) + settings.entries.joinToString("") { ", ${it.key}=${it.value}" } +
             (if (modules.isEmpty()) "" else ", with other modules") + (if (isSprinting) "" else ", no sprint key") +
             (if (hasFloor) ", ground below" else "") +
+            effects.entries.joinToString("") { ", ${it.key} ${it.value + 1}" } +
             (if (bridging == "Andromeda") ", floor $floor, ceiling $ceiling, warned $wasWarned" else "") +
             (if (isSecondAttempt) ", second attempt" else "") + (fellAt?.let { ", fell at $it" } ?: "")
     }
@@ -245,7 +263,7 @@ private object ScaffoldBridge {
         val unbuilt = runs.filterNot { it.isBuilt }
         check(unbuilt.isEmpty()) { "Andromeda missed its floor, ceiling or hint:\n" + unbuilt.joinToString("\n") }
 
-        val walked = runs.filter { it.course.walks && it.settings.isEmpty() }
+        val walked = runs.filter { it.course.walks && it.settings.isEmpty() && it.effects.isEmpty() }
         val sneaked = walked.filter { it.bridging == "GodBridge" || it.bridging == "Breezily" }.filter {
             it.aim == "Constant" && it.sneaks > 0 ||
                 it.course == Course.STRAIGHT && (it.sneaks > 2 || it.bridging == "Breezily" && it.jumps > 0)
@@ -257,8 +275,9 @@ private object ScaffoldBridge {
         check(flicked.isEmpty()) { "Backward sneaked or left the next placement:\n" + flicked.joinToString("\n") }
 
         for (bridging in listOf("GodBridge", "Breezily", "Telly")) {
-            val legit = runs.filter { it.bridging == bridging && it.aim == "Constant" && it.settings.isEmpty() }
-            val blatant = runs.filter { it.bridging == bridging && it.aim == "Constant" && it.settings == BLATANT }
+            val constant = runs.filter { it.bridging == bridging && it.aim == "Constant" && it.effects.isEmpty() }
+            val legit = constant.filter { it.settings.isEmpty() }
+            val blatant = constant.filter { it.settings == BLATANT }
             check(blatant.blocksPerSecond() >= legit.blocksPerSecond() * 0.9) {
                 "$bridging places %.2f blocks/s with SafeWalk Blatant, %.2f with Legit".format(
                     blatant.blocksPerSecond(), legit.blocksPerSecond()
@@ -280,6 +299,9 @@ private object ScaffoldBridge {
         world.server.runCommand("setblock 0 ${BRIDGE_Y - 1} 0 minecraft:stone")
         if (run.hasCeiling) {
             world.server.runCommand("setblock 0 ${BRIDGE_Y + 2} 0 minecraft:stone")
+        }
+        run.effects.forEach { (effect, amplifier) ->
+            world.server.runCommand("effect give @p minecraft:$effect infinite $amplifier true")
         }
         world.server.runCommand("tp @p ${course.x} $BRIDGE_Y ${course.z} ${course.yaw} 0")
         context.waitFor({ client ->
@@ -319,6 +341,7 @@ private object ScaffoldBridge {
                 ModuleScaffold.enabled = false
                 run.modules.forEach { checkNotNull(ModuleManager[it]).enabled = false }
             }
+            world.server.runCommand("effect clear @p")
             context.waitTicks(SETTLE_TICKS)
         }
     }
