@@ -43,6 +43,9 @@ class Hand(private val random: RandomGenerator) {
 
     private var kind = AimGoal.Kind.ENTITY
 
+    private val holdShare
+        get() = if (kind == AimGoal.Kind.FLICK) 0f else HOLD_SHARE
+
     fun reactionFor(kind: AimGoal.Kind) = when (kind) {
         AimGoal.Kind.ENTITY, AimGoal.Kind.CAMERA -> reaction
         AimGoal.Kind.BLOCK -> 0..1
@@ -146,8 +149,8 @@ class Hand(private val random: RandomGenerator) {
         val delay = if (kind == AimGoal.Kind.FLICK) 0 else min(PERCEPTION_DELAY, seen - 1)
         val span = min(VELOCITY_SPAN, seen - 1 - delay)
         var velocityYaw = goalSpeed(seenYaw, delay, span)
-        var velocityPitch = goalSpeed(seenPitch, delay, span) * if (kind == AimGoal.Kind.FLICK) 1f else PITCH_GAIN
-        following = hypot(velocityYaw, velocityPitch) >= MOVING
+        var velocityPitch = goalSpeed(seenPitch, delay, span) * PITCH_GAIN
+        following = kind != AimGoal.Kind.FLICK && hypot(velocityYaw, velocityPitch) >= MOVING
         if (!following) {
             velocityYaw = 0f
             velocityPitch = 0f
@@ -155,8 +158,8 @@ class Hand(private val random: RandomGenerator) {
             pitch.pursue(0f)
         }
 
-        val toleranceYaw = max(width * HOLD_SHARE, step / 2)
-        val tolerancePitch = max(height * HOLD_SHARE, step / 2)
+        val toleranceYaw = max(width * holdShare, step / 2)
+        val tolerancePitch = max(height * holdShare, step / 2)
 
         val busy = max(yaw.busy(), pitch.busy())
         val wait = max(busy, pauseIn)
