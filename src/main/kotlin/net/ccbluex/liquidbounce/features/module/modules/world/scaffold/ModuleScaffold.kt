@@ -623,7 +623,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 simulation.input = SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())
                 repeat(3) { simulation.tick() }
             }
-            !lands || player.wouldBeCloseToFallOff(simulation.position())
+            !lands || simulation.wouldBeCloseToFallOff(simulation.position())
         }
     }
 
