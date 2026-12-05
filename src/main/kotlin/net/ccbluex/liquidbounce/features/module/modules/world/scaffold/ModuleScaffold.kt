@@ -507,7 +507,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     private fun surface(target: BlockPlacementTarget): Surface? = when {
         ModuleClutch.fall != null -> ScaffoldClutchFeature.surface(target) ?: ScaffoldPlacement.surface(target)
-        ScaffoldPlacement.isHoldingLook || ScaffoldBridgingTelly.isFacingForward -> null
+        ScaffoldPlacement.isHoldingLook || bridging.activeMode.isFacingForward -> null
         else -> ScaffoldPlacement.surface(target)
     }
 

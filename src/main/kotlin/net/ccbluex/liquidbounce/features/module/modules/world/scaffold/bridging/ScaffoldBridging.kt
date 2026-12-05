@@ -38,8 +38,11 @@ sealed class ScaffoldBridging(name: String, aliases: List<String> = emptyList())
     open val shouldHoldLook: Boolean
         get() = false
 
-    open val tolerance: Float
-        get() = 0f
+    open val isFacingForward: Boolean
+        get() = false
+
+    val tolerance: Float
+        get() = if (isFacingForward) FORWARD_TOLERANCE else 0f
 
     open fun look(): Rotation? = null
 
@@ -58,6 +61,8 @@ sealed class ScaffoldBridging(name: String, aliases: List<String> = emptyList())
     }
 
     companion object {
+
+        const val FORWARD_TOLERANCE = 3f
 
         private var step: Float? = null
 

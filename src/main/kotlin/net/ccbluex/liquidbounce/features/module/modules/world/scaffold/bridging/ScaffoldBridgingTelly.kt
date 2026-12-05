@@ -49,7 +49,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     val isTellying: Boolean
         get() = running && ModuleScaffold.canPlaceInAir
 
-    val isFacingForward: Boolean
+    override val isFacingForward: Boolean
         get() = isTellying &&
                 (player.airTicks <= straightTicks || isLanding) &&
                 ticksUntilJump >= jumpTicks &&
@@ -106,9 +106,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         }
         return arrival?.value ?: ahead.first()
     }
-
-    override val tolerance: Float
-        get() = if (isFacingForward) FORWARD_TOLERANCE else 0f
 
     private var ticksUntilJump = 0
 
@@ -258,7 +255,5 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         jumpTicks = jumpTicksOpt.random()
         jumpY = player.y
     }
-
-    private const val FORWARD_TOLERANCE = 3f
 
 }

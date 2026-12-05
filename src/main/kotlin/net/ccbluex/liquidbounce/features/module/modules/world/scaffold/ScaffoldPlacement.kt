@@ -250,7 +250,7 @@ internal object ScaffoldPlacement {
     }
 
     fun rotation(target: BlockPlacementTarget?): Rotation? {
-        if (ScaffoldBridgingTelly.isFacingForward) {
+        if (bridging.isFacingForward) {
             return player.rotation
         }
 
