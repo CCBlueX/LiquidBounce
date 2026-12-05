@@ -95,7 +95,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             return player.position().add(player.deltaMovement)
         }
 
-        val simulation = SimulatedPlayer.fromClientPlayer(ModuleScaffold.rawInput, jump = false)
+        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false)
         val ahead = List(6) {
             simulation.tick()
             simulation.position()
@@ -117,6 +117,8 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     private var isLanding = false
 
     private var canLeap = true
+
+    private var input = DirectionalInput.NONE
 
     private var jumpY = 0.0
 
@@ -145,6 +147,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
     @Suppress("unused")
     private val movementInputHandler = handler<MovementInputEvent> { event ->
+        input = event.directionalInput
         if (!event.directionalInput.isMoving || ModuleScaffold.blockCount <= 0 || !ModuleScaffold.canPlaceInAir) {
             return@handler
         }
@@ -157,6 +160,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             ) {
                 val keys = listOf(DirectionalInput.NONE, event.directionalInput.invert(), event.directionalInput)
                 event.directionalInput = keys.firstOrNull { landsOnBlocks(it, jump = false) } ?: DirectionalInput.NONE
+                input = event.directionalInput
             }
             return@handler
         }
