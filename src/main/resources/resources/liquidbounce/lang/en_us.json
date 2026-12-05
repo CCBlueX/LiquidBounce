@@ -465,6 +465,7 @@
   "liquidbounce.liquidchat.writePrivateMessage": "To send a private message: %s",
   "liquidbounce.liquidproxy.connected": "Connected to %s",
   "liquidbounce.liquidproxy.disconnected": "Disconnected from LiquidProxy",
+  "liquidbounce.liquidproxy.error.enrolling": "LiquidProxy is still registering this device. Try again in a moment.",
   "liquidbounce.liquidproxy.error.inactive": "You have no active LiquidProxy subscription.",
   "liquidbounce.liquidproxy.error.loginExpired": "Your LiquidBounce login has expired. Log in again.",
   "liquidbounce.liquidproxy.error.network": "Your subscription does not include this network.",

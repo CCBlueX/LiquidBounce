@@ -36,9 +36,6 @@ import net.ccbluex.liquidbounce.api.services.auth.isInvalidGrant
 import net.ccbluex.liquidbounce.event.events.NotificationEvent.Severity
 import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxy
 import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxyException
-import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.isActive
-import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.isExpired
-import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.matches
 import net.ccbluex.liquidbounce.integration.interop.badRequest
 import net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.game.ServerIcons
 import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
@@ -50,8 +47,11 @@ import net.ccbluex.liquidproxy.api.ApiException
 import net.ccbluex.liquidproxy.api.Location
 import net.ccbluex.liquidproxy.api.Network
 import net.ccbluex.liquidproxy.api.Session
+import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Core
+import net.ccbluex.liquidproxy.minecraft.account.Plan
+import net.ccbluex.liquidproxy.minecraft.catalog.Catalog
+import net.ccbluex.liquidproxy.minecraft.catalog.LocationStatus
 import java.io.IOException
-import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -97,8 +97,6 @@ private suspend fun announce(change: suspend () -> String?) {
 private suspend inline fun <reified T : Any> ApplicationCall.respondOrUnavailable(read: () -> T) =
     respond(attempt(read).getOrElse { serviceUnavailable(it.reason) })
 
-private enum class Status { LOGGED_OUT, UNREACHABLE, NO_SUBSCRIPTION, EXPIRED, UNAVAILABLE, ACTIVE }
-
 private class Notice(val title: String, val text: String)
 
 private fun notice(key: String, vararg args: Any?) = Notice(text(key), text("$key.text", *args))
@@ -109,39 +107,44 @@ private class NetworkInfo(network: Network) {
 }
 
 private class State(
-    val status: Status,
+    val status: Plan.State,
     val notice: Notice?,
     val networks: List<NetworkInfo> = emptyList(),
     val network: String? = null,
     val connected: String? = LiquidProxy.connected,
-    val location: String? = LiquidProxy.location,
+    val location: String? = Core.get().settings().exit(),
 )
 
 private val LONG_DATE = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withZone(ZoneId.systemDefault())
 
 private suspend fun ApplicationCall.respondState() {
     if (LiquidProxy.account == null) {
-        return respond(State(Status.LOGGED_OUT, notice("liquidbounce.liquidproxy.loggedOut")))
+        return respond(State(Plan.State.SIGNED_OUT, notice("liquidbounce.liquidproxy.loggedOut")))
     }
 
-    val entitlement = attempt { LiquidProxy.entitlement() }.getOrElse {
+    val core = LiquidProxy.signIn()
+    val plan = core.plan()
+    val entitlement = attempt { plan.refresh().await() }.getOrElse {
         val notice = Notice(text("liquidbounce.liquidproxy.unreachable"), it.reason)
-        return respond(State(Status.UNREACHABLE, notice))
+        return respond(State(Plan.State.UNREACHABLE, notice))
     }
 
-    val (status, notice) = when {
-        entitlement == null -> Status.NO_SUBSCRIPTION to notice("liquidbounce.liquidproxy.subscription.none")
-        entitlement.isActive -> Status.ACTIVE to null
-        entitlement.isExpired -> Status.EXPIRED to
-            notice("liquidbounce.liquidproxy.subscription.ended", LONG_DATE.format(entitlement.accessUntil()))
-        else -> Status.UNAVAILABLE to notice("liquidbounce.liquidproxy.subscription.unavailable")
+    val state = plan.state()
+    val notice = when (state) {
+        Plan.State.NO_SUBSCRIPTION -> notice("liquidbounce.liquidproxy.subscription.none")
+        Plan.State.EXPIRED -> notice(
+            "liquidbounce.liquidproxy.subscription.ended",
+            entitlement?.let { LONG_DATE.format(it.accessUntil()) },
+        )
+        Plan.State.UNAVAILABLE -> notice("liquidbounce.liquidproxy.subscription.unavailable")
+        else -> null
     }
 
     respond(State(
-        status,
+        state,
         notice,
-        networks = entitlement?.let { LiquidProxy.networks(it).map(::NetworkInfo) }.orEmpty(),
-        network = LiquidProxy.network.takeIf { entitlement != null },
+        networks = entitlement?.let { core.catalog().networks().map(::NetworkInfo) }.orEmpty(),
+        network = entitlement?.let { core.catalog().chosenNetwork().code() },
     ))
 }
 
@@ -154,7 +157,11 @@ private fun Route.putSettings() = put("/settings") {
 
     val settings = call.receive<Settings>()
     announce {
-        LiquidProxy.configure(settings.network)
+        val catalog = LiquidProxy.signIn().catalog()
+        val network = catalog.networks().find { it.code() == settings.network }
+        if (network == null || !catalog.chooseNetwork(network.usernameSuffix())) {
+            throw LiquidProxyException("liquidbounce.liquidproxy.error.network")
+        }
         null
     }
     call.respondState()
@@ -178,26 +185,21 @@ private fun Route.postDisconnect() = post("/disconnect") {
     call.respondState()
 }
 
-private enum class LocationStatus { ONLINE, MAINTENANCE, UNREACHABLE }
-
-private class LocationInfo(location: Location, pings: Map<String, Duration>?) {
+private class LocationInfo(location: Location, catalog: Catalog) {
     val code: String = location.code()
     val name: String = location.name()
     val latitude = location.latitude()
     val longitude = location.longitude()
-    val latency = pings?.get(code)?.toMillis()
-    val status = when {
-        location.maintenance() -> LocationStatus.MAINTENANCE
-        pings != null && latency == null -> LocationStatus.UNREACHABLE
-        else -> LocationStatus.ONLINE
-    }
+    val latency = catalog.ping(location)?.toMillis()
+    val status: LocationStatus = catalog.status(location)
 }
 
 private fun Route.getLocations() = get("/locations") {
     call.respondOrUnavailable {
-        val locations = LiquidProxy.locations().ifEmpty { throw IOException("No LiquidProxy locations") }
-        val pings = LiquidProxy.pings
-        locations.map { location -> LocationInfo(location, pings) }
+        val catalog = Core.get().catalog()
+        catalog.refresh()
+        catalog.visibleLocations().ifEmpty { throw IOException("No LiquidProxy locations") }
+            .map { location -> LocationInfo(location, catalog) }
     }
 }
 
@@ -213,10 +215,9 @@ private class SessionInfo(session: Session, val icon: String?, val canChangeIp: 
 }
 
 private suspend fun ApplicationCall.respondSessions() = respondOrUnavailable {
-    val stickyExits = LiquidProxy.api.stickyExits().await().toMutableList()
-
-    LiquidProxy.api.sessions(20).await().map { session ->
-        SessionInfo(session, ServerIcons.of(session.host()), canChangeIp = stickyExits.removeIf { it.matches(session) })
+    val sessions = LiquidProxy.signIn().sessions()
+    sessions.list().await().map { session ->
+        SessionInfo(session, ServerIcons.of(session.host()), sessions.canChangeIp(session))
     }
 }
 
@@ -230,7 +231,7 @@ private suspend fun ApplicationCall.sessionId() =
 private fun Route.postEndSession() = post("/sessions/{id}/end") {
     val id = call.sessionId()
     announce {
-        LiquidProxy.end(id)
+        LiquidProxy.signIn().sessions().end(id).await()
         text("liquidbounce.liquidproxy.sessionEnded")
     }
     call.respondSessions()
@@ -239,7 +240,13 @@ private fun Route.postEndSession() = post("/sessions/{id}/end") {
 private fun Route.postNewIp() = post("/sessions/{id}/new-ip") {
     val id = call.sessionId()
     announce {
-        val session = LiquidProxy.changeIp(id)
+        val core = LiquidProxy.signIn()
+        val session = core.api().session(id).await()
+        try {
+            core.sessions().changeIp(session).await()
+        } catch (e: IllegalStateException) {
+            throw LiquidProxyException("liquidbounce.liquidproxy.error.noSavedIp", e)
+        }
         text("liquidbounce.liquidproxy.newIp", session.player().orEmpty(), session.rootHost())
     }
     call.respondSessions()

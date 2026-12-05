@@ -149,7 +149,7 @@
 <BottomButtonWrapper>
     <ButtonContainer>
         {#if state === null}
-        {:else if state.status === "LOGGED_OUT"}
+        {:else if state.status === "SIGNED_OUT"}
             <IconTextButton icon="icon-user.svg" title={loggingIn ? "Open Login Again" : "Login"} on:click={login}/>
             <IconTextButton icon="icon-liquidbounce.net.svg" title="View Plans"
                             on:click={() => openLink("PROXY_PLANS")}/>

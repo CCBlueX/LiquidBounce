@@ -102,8 +102,10 @@
         return location.code === connected ? `Disconnect from ${ping}` : `Connect to ${ping}`;
     };
 
+    const usable = (location: LiquidProxyLocation) => location.status === "ONLINE" || location.status === "MEASURING";
+
     function handleLocationClick(location: LiquidProxyLocation) {
-        if (!interactive || location.status !== "ONLINE") {
+        if (!interactive || !usable(location)) {
             return;
         }
         if (location.code === connected) {
@@ -132,7 +134,7 @@
     {#each locations as location, index (location.code)}
         {@const position = positions.get(location.code)}
         {#if position}
-            {@const online = location.status === "ONLINE"}
+            {@const online = usable(location)}
             <button class="location" aria-label={location.name}
                     class:connected={location.code === connected}
                     class:unavailable={!online}

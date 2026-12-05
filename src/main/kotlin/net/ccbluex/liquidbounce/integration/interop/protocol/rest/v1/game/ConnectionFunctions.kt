@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.additions.connectionDetails
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.text.hideSensitiveAddress
+import net.ccbluex.liquidproxy.minecraft.LiquidProxy
 import net.minecraft.client.gui.screens.ConnectScreen
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.network.Connection
@@ -62,7 +63,7 @@ data class ConnectionDetails(
         fun of(connection: Connection, serverAddress: ServerAddress) = ConnectionDetails(
             remoteAddress = connection.remoteAddress.describe(serverAddress.host),
             serverAddress = "${serverAddress.host.hideSensitiveAddress()}:${serverAddress.port}",
-            proxy = ProxyManager.currentProxy != null,
+            proxy = LiquidProxy.get().connector().route(connection) != null || ProxyManager.currentProxy != null,
         )
     }
 }

@@ -379,7 +379,7 @@ export interface World {
 }
 
 export interface LiquidProxyState {
-    status: "LOGGED_OUT" | "UNREACHABLE" | "NO_SUBSCRIPTION" | "EXPIRED" | "UNAVAILABLE" | "ACTIVE";
+    status: "SIGNED_OUT" | "UNREACHABLE" | "NO_SUBSCRIPTION" | "EXPIRED" | "UNAVAILABLE" | "ACTIVE";
     notice?: {
         title: string;
         text: string;
@@ -398,7 +398,7 @@ export interface LiquidProxyLocation {
     name: string;
     latitude?: number;
     longitude?: number;
-    status: "ONLINE" | "MAINTENANCE" | "UNREACHABLE";
+    status: "MEASURING" | "ONLINE" | "MAINTENANCE" | "UNREACHABLE";
     latency?: number;
 }
 
