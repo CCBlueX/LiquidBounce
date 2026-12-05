@@ -378,6 +378,43 @@ export interface World {
     version: string;
 }
 
+export interface LiquidProxyState {
+    status: "SIGNED_OUT" | "UNREACHABLE" | "NO_SUBSCRIPTION" | "EXPIRED" | "UNAVAILABLE" | "ACTIVE";
+    notice?: {
+        title: string;
+        text: string;
+    };
+    networks: {
+        code: string;
+        name: string;
+    }[];
+    network?: string;
+    location?: string;
+    connected?: string;
+}
+
+export interface LiquidProxyLocation {
+    code: string;
+    name: string;
+    latitude?: number;
+    longitude?: number;
+    status: "MEASURING" | "ONLINE" | "MAINTENANCE" | "UNREACHABLE";
+    latency?: number;
+}
+
+export interface LiquidProxySession {
+    id: string;
+    player: string;
+    server: string;
+    icon?: string;
+    country?: string;
+    ipType?: "hosted" | "isp" | "residential" | "mobile";
+    connected: boolean;
+    startedAt: number;
+    endedAt?: number;
+    canChangeIp: boolean;
+}
+
 export interface Proxy {
     id: number;
     host: string;

@@ -254,6 +254,10 @@ dependencies {
     include(libs.liquidbounce.cef)
     localRuntime(libs.liquidbounce.cef) { isTransitive = false }
 
+    compileOnly(libs.liquidproxy.minecraft)
+    include(libs.liquidproxy.fabric)
+    localRuntime(libs.liquidproxy.fabric)
+
     // Minecraft Agent: player simulation and navigation. Its types are part of the client's API, so add-ons get it
     // through the POM.
     api(libs.bundles.minecraft.agent)
@@ -278,7 +282,6 @@ dependencies {
     jij(libs.bundles.okhttp)
 
     // SOCKS5 & HTTP Proxy Support
-    jij(libs.netty.handler.proxy)
 
     // Update Checker
     jij(libs.semver4j)

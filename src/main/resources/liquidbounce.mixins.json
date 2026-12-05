@@ -6,7 +6,6 @@
   "priority": 1337,
   "mixinPriority": 1337,
   "client": [
-    "authlib.MixinMinecraftClient",
     "authlib.MixinMinecraftServicesSessionService",
     "blaze3d.MixinInputConstants",
     "blaze3d.MixinWindow",
@@ -178,7 +177,6 @@
     "minecraft.text.MixinTextColor",
     "minecraft.text.MixinTranslatableContents",
     "minecraft.util.MixinDownloadQueue",
-    "minecraft.util.MixinHttpUtil",
     "minecraft.util.MixinStringUtil",
     "minecraft.util.MixinVec3i",
     "minecraft.world.chuck.MixinSkyLightEngine",
