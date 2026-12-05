@@ -43,6 +43,7 @@ class Pursuit(private val random: RandomGenerator) {
     private var reactIn = 0
     private var gain = 0f
     private var mood = 1f
+    private var lag = 1
     private var moodIn = 0
     private var along = 1f
     private var across = 0f
@@ -98,12 +99,14 @@ class Pursuit(private val random: RandomGenerator) {
             gain = 0.3f + 0.4f * precision + random.nextGaussian().toFloat().coerceIn(-2f, 2f) * 0.1f
             mood = exp(random.nextGaussian().toFloat() * 0.6f).coerceIn(0.4f, 2.5f)
             moodIn = random.nextInt(30, 121)
+            lag = (nextReaction() * (1f - max(0f, 2f * precision - 1f))).roundToInt()
         }
 
         val delay = min(SIGHT_DELAY, seen - 1)
-        val span = min(2, seen - 1 - delay)
-        val goalSpeedYaw = if (span > 0) (seenYaw[delay] - seenYaw[delay + span]) / span else 0f
-        val goalSpeedPitch = if (span > 0) (seenPitch[delay] - seenPitch[delay + span]) * PITCH_GAIN / span else 0f
+        val late = min(max(lag, delay), seen - 1)
+        val span = min(2, seen - 1 - late)
+        val goalSpeedYaw = if (span > 0) (seenYaw[late] - seenYaw[late + span]) / span else 0f
+        val goalSpeedPitch = if (span > 0) (seenPitch[late] - seenPitch[late + span]) * PITCH_GAIN / span else 0f
         val errorYaw = seenYaw[delay] + goalSpeedYaw * delay * LEAD - viewYaw
         val errorPitch = seenPitch[delay] + goalSpeedPitch * delay * LEAD - viewPitch
 
@@ -178,7 +181,7 @@ class Pursuit(private val random: RandomGenerator) {
     private fun nextReaction() = random.nextInt(reaction.first, reaction.last + 1)
 
     private companion object {
-        const val HISTORY = 4
+        const val HISTORY = 13
         const val SIGHT_DELAY = 1
         const val JUMP = 8f
         const val MOVING = 0.3f
