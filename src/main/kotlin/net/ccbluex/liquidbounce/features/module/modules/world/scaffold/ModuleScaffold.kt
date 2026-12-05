@@ -464,7 +464,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         going = null
         if (target != null && rotation != null && clicker.isClickTick) {
             hitFor(target, rotation)
-                ?.takeIf { hit -> isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
+                ?.takeIf { hit ->
+                    bridging.activeMode.canClickWhileTurning || isNeeded(target, 0) || isSeenByServer(hit.blockPos)
+                }
                 ?.let { hit -> place(target, hit, rotation.normalize()) }
         }
 

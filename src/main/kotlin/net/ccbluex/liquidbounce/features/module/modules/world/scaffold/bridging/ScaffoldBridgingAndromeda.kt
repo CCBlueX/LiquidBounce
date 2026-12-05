@@ -52,6 +52,9 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     override val isFacingForward: Boolean
         get() = running && ModuleScaffold.currentTarget == null
 
+    override val canClickWhileTurning: Boolean
+        get() = running
+
     private val hasCeiling: Boolean
         get() = !player.blockPosition().above(2).collisionShape.isEmpty
 
