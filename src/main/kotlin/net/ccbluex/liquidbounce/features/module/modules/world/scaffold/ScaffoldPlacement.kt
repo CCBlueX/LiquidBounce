@@ -184,11 +184,11 @@ internal object ScaffoldPlacement {
         if (bridging.shouldHoldLook) {
             (player.onGround() || ModuleScaffold.isHopping) && stalledTicks < STALL_TICKS && idleTicks < 20
         } else {
-            canPlaceSoon(look, stack, positions)
+            canPlaceSoon(listOf(look), stack, positions)
         }
 
     private fun canPlaceSoon(
-        rotation: Rotation,
+        rotations: List<Rotation>,
         stack: ItemStack,
         positions: List<BlockPos>,
         simulation: SimulatedPlayer =
@@ -201,11 +201,13 @@ internal object ScaffoldPlacement {
             if (!simulation.onGround()) {
                 return false
             }
-            val placement = placementTargetClickedBy(rotation, simulation.eyePosition, stack, positions)
-                ?.takeIf { isValidCrosshairTarget(it.blockHitResult) }
-            if (placement != null &&
-                (!safely || placement.isWellInsideFace() && canStandAt(simulation.position(), placement.placedBlock))
-            ) {
+            val places = rotations.all { rotation ->
+                val placement = placementTargetClickedBy(rotation, simulation.eyePosition, stack, positions)
+                    ?.takeIf { isValidCrosshairTarget(it.blockHitResult) }
+                    ?: return@all false
+                !safely || placement.isWellInsideFace() && canStandAt(simulation.position(), placement.placedBlock)
+            }
+            if (places) {
                 return true
             }
         }
@@ -213,13 +215,15 @@ internal object ScaffoldPlacement {
     }
 
     fun canPlaceInTime(target: BlockPlacementTarget, rotation: Rotation, input: DirectionalInput): Boolean {
-        val held = ModuleScaffold.aim?.let { aim -> rotation.rotationDeltaLengthTo(aim) <= RotationUtil.gcd } == true
-        if (!held && !bridging.shouldHoldLook) {
+        val aim = ModuleScaffold.aim ?: return false
+        val held = rotation.rotationDeltaLengthTo(aim) <= RotationUtil.gcd
+        if (!held && !isHoldingLook) {
             return false
         }
         val jumps = player.input.keyPresses.jump && ModuleScaffold.canPlaceInAir
         val simulation = SimulatedPlayer.fromClientPlayer(input, jumps)
-        return canPlaceSoon(rotation, stack, listOf(target.placedBlock), simulation, safely = true)
+        val rotations = if (held) listOf(rotation) else listOf(rotation, aim)
+        return canPlaceSoon(rotations, stack, listOf(target.placedBlock), simulation, safely = true)
     }
 
     fun canPlaceInJump(target: BlockPlacementTarget, rotation: Rotation, input: DirectionalInput): Boolean {

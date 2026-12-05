@@ -657,8 +657,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (isLiningUp() || !isAimed) {
             return true
         }
-        val isResting = bridging.activeMode.shouldHoldLook ||
-            aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
+        val isResting = aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
         if (isResting && hitFor(target, view) != null) {
             return false
         }
