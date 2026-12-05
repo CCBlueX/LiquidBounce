@@ -40,6 +40,9 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     val placementPos: Vec3?
         get() = if (isBuildingCeiling) player.position() else null
 
+    override val isFacingForward: Boolean
+        get() = running && ModuleScaffold.currentTarget == null
+
     private val hasCeiling: Boolean
         get() = !player.blockPosition().above(2).collisionShape.isEmpty
 
