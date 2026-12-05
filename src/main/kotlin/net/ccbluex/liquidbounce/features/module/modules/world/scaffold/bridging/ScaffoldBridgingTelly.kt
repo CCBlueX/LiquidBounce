@@ -60,6 +60,9 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     override val canClickWhileTurning: Boolean
         get() = isTellying
 
+    override val tolerance: Float
+        get() = if (player.onGround()) 0f else super.tolerance
+
     val isTellyBridging: Boolean
         get() = ticksUntilJump >= jumpTicks && player.moving && isTellying
 
