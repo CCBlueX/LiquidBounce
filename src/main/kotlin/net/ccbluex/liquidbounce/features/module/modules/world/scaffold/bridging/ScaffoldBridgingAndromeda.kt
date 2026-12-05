@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
+import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
@@ -34,6 +35,8 @@ import net.ccbluex.liquidbounce.utils.block.collisionShape
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.warning
+import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
+import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.world.phys.Vec3
@@ -77,12 +80,25 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         }
 
         if (hasCeiling) {
-            if (event.directionalInput.isMoving && canSwing && player.tickCount >= nextJumpAt) {
+            if (event.directionalInput.isMoving && canSwing && player.tickCount >= nextJumpAt &&
+                landsOnFloor(event.directionalInput)
+            ) {
                 event.jump = true
             }
         } else if (ModuleScaffold.currentTarget?.let { it.placedBlock.y > player.blockY } == true) {
             event.directionalInput = DirectionalInput.NONE
         }
+    }
+
+    private fun landsOnFloor(input: DirectionalInput): Boolean {
+        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = true)
+        repeat(10) {
+            simulation.tick()
+            if (simulation.onGround()) {
+                return !player.wouldBeCloseToFallOff(simulation.position())
+            }
+        }
+        return false
     }
 
     @Suppress("unused")
