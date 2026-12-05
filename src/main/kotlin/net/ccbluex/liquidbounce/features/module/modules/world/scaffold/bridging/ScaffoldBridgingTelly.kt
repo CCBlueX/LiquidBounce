@@ -155,15 +155,13 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         }
         isLanding = false
 
-        val view = RotationManager.currentRotation
-        val isForward = isForward(view)
-
         if (event.jump && !ModuleScaffold.hasInstantAim && !ModuleScaffold.isTowering &&
             !(isForward && landsOnBlocks(event.directionalInput, jump = true))
         ) {
             event.jump = false
         }
 
+        val view = RotationManager.currentRotation
         val isStraight = straightTicks == 0 || view == null || abs(view.pitch - player.xRot) <= FORWARD_TOLERANCE
 
         if (isStraight && isForward && ticksUntilJump >= jumpTicks &&
@@ -174,12 +172,13 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         }
     }
 
-    private fun isForward(view: Rotation?) =
-        view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
+    private val isForward: Boolean
+        get() = RotationManager.currentRotation.let { view ->
+            view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
+        }
 
     fun canJump(input: DirectionalInput) =
-        (ModuleScaffold.hasInstantAim || isForward(RotationManager.currentRotation)) &&
-            landsOnBlocks(input, jump = true)
+        (ModuleScaffold.hasInstantAim || isForward) && landsOnBlocks(input, jump = true)
 
     private fun landsOnBlocks(input: DirectionalInput, jump: Boolean): Boolean {
         val simulation = SimulatedPlayer.fromClientPlayer(
@@ -211,13 +210,36 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             val cell = placeableCell(simulation, rowY)
             steps(last, cell).filterTo(reached) { it !in placed && it !in reached && world.getBlockState(it).isAir }
             last = cell
-            if (reached.isNotEmpty() && tick >= due && ModuleScaffold.willClickAt(tick)) {
-                placed += reached.removeFirst()
-                due = tick + gap
+            if (tick >= due && ModuleScaffold.willClickAt(tick)) {
+                nextPlacement(simulation, rowY, reached, placed)?.let { next ->
+                    reached.remove(next)
+                    placed += next
+                    due = tick + gap
+                }
             }
         }
         return false
     }
+
+    private fun nextPlacement(
+        simulation: SimulatedPlayer,
+        rowY: Double,
+        reached: Collection<BlockPos>,
+        placed: List<BlockPos>,
+    ): BlockPos? {
+        val step = placeableCell(simulation, rowY + 1)
+        val isClimbing = ModuleScaffold.sameYPosition(simulation.blockPosition()).y == step.y
+        val isSupported = step.below() in placed || !world.getBlockState(step.below()).isAir
+        return reached.firstOrNull()
+            ?: step.takeIf { isClimbing && isSupported && it !in placed && world.getBlockState(it).isAir }
+    }
+
+    fun supportOf(target: BlockPos) =
+        if (isPlacingInAir && target.y >= floor(jumpY) && world.getBlockState(target.below()).isAir) {
+            target.below()
+        } else {
+            target
+        }
 
     private fun placeableCell(simulation: SimulatedPlayer, rowY: Double): BlockPos {
         val pos = simulation.position()
@@ -231,12 +253,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         val lag = steadyAim * (height + 0.5) * (height + 1)
         val behind = pos.subtract(Vec3(motion.x, 0.0, motion.z).normalize().scale(lag))
         return BlockPos.containing(behind.x, rowY, behind.z)
-    }
-
-    private fun steps(last: BlockPos, cell: BlockPos) = when {
-        cell == last -> emptyList()
-        cell.x != last.x && cell.z != last.z -> listOf(BlockPos(cell.x, cell.y, last.z), cell)
-        else -> listOf(cell)
     }
 
     private fun isStanding(pos: Vec3, rowY: Double, placed: List<BlockPos>): Boolean {
@@ -256,4 +272,10 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         jumpY = player.y
     }
 
+}
+
+private fun steps(last: BlockPos, cell: BlockPos) = when {
+    cell == last -> emptyList()
+    cell.x != last.x && cell.z != last.z -> listOf(BlockPos(cell.x, cell.y, last.z), cell)
+    else -> listOf(cell)
 }

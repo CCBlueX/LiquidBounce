@@ -135,6 +135,9 @@ private object ScaffoldBridge {
             add(Run("Telly", aim, Course.STRAIGHT, mapOf("SameY" to "Off"), hasFloor = true))
         }
         add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, hasFloor = true))
+        for (aim in listOf("Constant", "Human")) {
+            add(Run("Telly", aim, Course.DIAGONAL, mapOf("SameY" to "Off")))
+        }
 
         for (effects in EFFECTS) {
             for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
