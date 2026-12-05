@@ -606,7 +606,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    internal fun landsOffBridge(input: DirectionalInput): Boolean {
+    internal fun landsOffBridge(input: DirectionalInput, bridgeY: Double = player.y): Boolean {
         val isSteady = RotationManager.currentRotation == null ||
             ScaffoldPlacement.heldLook != null && !isLiningUp()
         val ways = if (isSteady) floatArrayOf(0f) else floatArrayOf(-30f, 0f, 30f)
@@ -618,7 +618,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             val lands = (1..20).any {
                 simulation.tick()
                 simulation.onGround()
-            }
+            } && simulation.position().y >= bridgeY - 0.5
             if (lands) {
                 simulation.input = SimulatedInput(input.toInput(sprint = player.isSprinting).toAgent())
                 repeat(3) { simulation.tick() }

@@ -146,7 +146,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         }
 
         if (!player.onGround()) {
-            isLanding = isLanding || !ModuleScaffold.landsOffBridge(event.directionalInput)
+            isLanding = isLanding || !ModuleScaffold.landsOffBridge(event.directionalInput, jumpY)
             val view = RotationManager.currentRotation
             if (!isLanding && !ModuleScaffold.hasInstantAim && view != null &&
                 abs(angleDifference(view.yaw, player.yRot)) > 90f

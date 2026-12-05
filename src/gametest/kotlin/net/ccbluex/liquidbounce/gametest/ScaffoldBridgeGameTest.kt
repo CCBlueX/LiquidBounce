@@ -122,6 +122,11 @@ private object ScaffoldBridge {
             add(Run("Telly", "Constant", course, REPORTED, REPORTED_MODULES))
         }
         add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, isSprinting = false))
+        for (aim in listOf("Constant", "Human")) {
+            add(Run("Telly", aim, Course.STRAIGHT, hasFloor = true))
+            add(Run("Telly", aim, Course.DIAGONAL, hasFloor = true))
+        }
+        add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, hasFloor = true))
 
         for (bridging in modes) {
             add(Run(bridging, "Human", Course.STRAIGHT, RESET))
@@ -148,6 +153,7 @@ private object ScaffoldBridge {
         val modules: List<String> = emptyList(),
         val isSprinting: Boolean = true,
         val hasCeiling: Boolean = false,
+        val hasFloor: Boolean = false,
     ) {
         var placed = 0
         var firstTick = -1
@@ -184,7 +190,7 @@ private object ScaffoldBridge {
         val name
             get() = (listOf(bridging, aim) + settings.map { "${it.key}=${it.value}" }).joinToString(" ")
 
-        fun again() = Run(bridging, aim, course, settings, modules, isSprinting, hasCeiling)
+        fun again() = Run(bridging, aim, course, settings, modules, isSprinting, hasCeiling, hasFloor)
             .also { it.isSecondAttempt = true }
 
         override fun toString() = "${bridging.padEnd(9)} ${aim.padEnd(8)} ${course.name.padEnd(8)} " +
@@ -192,6 +198,7 @@ private object ScaffoldBridge {
                 blocksPerSecond, degreesPerBlock
             ) + settings.entries.joinToString("") { ", ${it.key}=${it.value}" } +
             (if (modules.isEmpty()) "" else ", with other modules") + (if (isSprinting) "" else ", no sprint key") +
+            (if (hasFloor) ", ground below" else "") +
             (if (bridging == "Andromeda") ", floor $floor, ceiling $ceiling, warned $wasWarned" else "") +
             (if (isSecondAttempt) ", second attempt" else "") + (fellAt?.let { ", fell at $it" } ?: "")
     }
@@ -264,7 +271,10 @@ private object ScaffoldBridge {
         world.server.runCommand("clear @p")
         world.server.runCommand("give @p minecraft:diamond_sword")
         world.server.runCommand("give @p minecraft:stone $STACK")
-        world.server.runCommand("fill -2 ${BRIDGE_Y - 1} -2 40 ${BRIDGE_Y + 15} 40 air")
+        world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y + 15} 40 air")
+        if (run.hasFloor) {
+            world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y - 2} 40 minecraft:grass_block")
+        }
         world.server.runCommand("setblock 0 ${BRIDGE_Y - 1} 0 minecraft:stone")
         if (run.hasCeiling) {
             world.server.runCommand("setblock 0 ${BRIDGE_Y + 2} 0 minecraft:stone")
