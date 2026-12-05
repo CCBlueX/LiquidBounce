@@ -21,6 +21,8 @@ package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import net.ccbluex.liquidbounce.api.core.HttpClient
+import net.ccbluex.liquidbounce.api.core.toRequestBody
 import net.ccbluex.liquidbounce.utils.text.decodeHtmlEntities
 import net.raphimc.minecraftauth.msa.model.MsaApplicationConfig
 import net.raphimc.minecraftauth.msa.model.MsaToken
@@ -31,15 +33,12 @@ import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import java.util.concurrent.TimeUnit
 import net.lenni0451.commons.httpclient.HttpClient as MinecraftAuthHttpClient
 
 private const val BROWSER_USER_AGENT =
@@ -112,16 +111,8 @@ internal fun acquireSisuMinecraftToken(cookies: List<BrowserCookie>): String {
         location.host == "www.minecraft.net" && location.fragment?.contains("accessToken=") == true
     } ?: throw IOException("Cookies are expired or require interactive sign-in")
 
-    val accessTokenParam = finalRedirect.fragment.orEmpty()
-        .split('&')
-        .firstNotNullOfOrNull { pair ->
-            val eq = pair.indexOf('=')
-            if (eq > 0 && pair.substring(0, eq) == "accessToken") {
-                URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8)
-            } else {
-                null
-            }
-        }
+    val accessTokenParam = finalRedirect.fragment
+        ?.let { "https://x/?$it".toHttpUrlOrNull()?.queryParameter("accessToken") }
         ?: throw IOException("Missing SISU accessToken in redirect")
 
     val identityToken = extractXblIdentityToken(accessTokenParam)
@@ -155,12 +146,12 @@ private fun exchangeXboxTokenForMinecraft(client: OkHttpClient, identityToken: S
         addProperty("identityToken", identityToken)
         addProperty("platform", "WEB")
         addProperty("ensureLegacyEnabled", true)
-    }.toString()
+    }.toRequestBody()
     val request = Request.Builder()
         .url("https://api.minecraftservices.com/authentication/login_with_xbox")
         .header("User-Agent", BROWSER_USER_AGENT)
         .header("Accept", "application/json")
-        .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+        .post(payload)
         .build()
 
     client.newCall(request).execute().use { response ->
@@ -244,39 +235,39 @@ internal fun extractAutoSubmitForm(html: String, baseUrl: HttpUrl): Request? {
         .build()
 }
 
-private fun createCookieHttpClient(cookies: List<BrowserCookie>): OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(15, TimeUnit.SECONDS)
-    .readTimeout(15, TimeUnit.SECONDS)
-    .writeTimeout(15, TimeUnit.SECONDS)
-    .followRedirects(false)
-    .followSslRedirects(false)
-    .cookieJar(InMemoryCookieJar(cookies))
-    .build()
+private fun createCookieHttpClient(cookies: List<BrowserCookie>): OkHttpClient =
+    HttpClient.defaultClient.newBuilder()
+        .cache(null)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .cookieJar(InMemoryCookieJar(cookies))
+        .build()
 
 private class InMemoryCookieJar(initial: List<BrowserCookie>) : CookieJar {
 
     private val store = mutableListOf<Cookie>()
 
     init {
-        for (item in initial) {
-            val cleanDomain = item.domain.trimStart('.')
-            if (cleanDomain.isEmpty() || item.name.isEmpty()) {
+        @Suppress("DestructuringDeclarationWithTooManyEntries")
+        for ((domain, path, secure, expires, hostOnly, name, value) in initial) {
+            val cleanDomain = domain.trimStart('.')
+            if (cleanDomain.isEmpty() || name.isEmpty()) {
                 continue
             }
             val builder = Cookie.Builder()
-                .name(item.name)
-                .value(item.value)
-                .path(item.path.ifEmpty { "/" })
-            if (item.hostOnly) {
+                .name(name)
+                .value(value)
+                .path(path.ifEmpty { "/" })
+            if (hostOnly) {
                 builder.hostOnlyDomain(cleanDomain)
             } else {
                 builder.domain(cleanDomain)
             }
-            if (item.secure) {
+            if (secure) {
                 builder.secure()
             }
-            if (item.expires > 0L) {
-                builder.expiresAt(item.expires * 1000L)
+            if (expires > 0L) {
+                builder.expiresAt(expires * 1000L)
             }
             runCatching { store += builder.build() }
         }
@@ -285,7 +276,7 @@ private class InMemoryCookieJar(initial: List<BrowserCookie>) : CookieJar {
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val now = System.currentTimeMillis()
         for (incoming in cookies) {
-            store.removeAll { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
+            store.removeIf { it.name == incoming.name && it.domain == incoming.domain && it.path == incoming.path }
             if (incoming.expiresAt > now) {
                 store += incoming
             }

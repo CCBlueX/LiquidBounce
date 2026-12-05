@@ -21,8 +21,8 @@ package net.ccbluex.liquidbounce.features.account
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
+import it.unimi.dsi.fastutil.io.FastByteArrayInputStream
 import net.ccbluex.liquidbounce.utils.io.isZipArchive
-import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 
 internal const val MAX_COOKIE_FILE_BYTES = 10 * 1024 * 1024
@@ -50,15 +50,15 @@ internal fun parseCookieText(text: String): List<BrowserCookie> {
     val trimmed = text.trim()
     return when {
         trimmed.isEmpty() -> emptyList()
-        trimmed.startsWith("[") -> parseJsonCookies(trimmed)
-        else -> trimmed.lineSequence().mapNotNull(::parseNetscapeLine).toList()
+        trimmed.startsWith('[') -> parseJsonCookies(trimmed)
+        else -> trimmed.lines().mapNotNull(::parseNetscapeLine)
     }
 }
 
 private fun parseZipCookies(bytes: ByteArray): List<Pair<String, List<BrowserCookie>>> {
     val result = mutableListOf<Pair<String, List<BrowserCookie>>>()
     var totalRead = 0
-    ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+    ZipInputStream(FastByteArrayInputStream(bytes)).use { zis ->
         while (totalRead < MAX_COOKIE_FILE_BYTES) {
             val entry = zis.nextEntry ?: break
             val entryName = entry.name.substringAfterLast('/')

@@ -480,13 +480,10 @@ export async function addMicrosoftAccountCookieFile(filePath: string) {
     });
 }
 
-export async function addMicrosoftAccountCookieContent(fileName: string, contentBase64: string) {
-    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie`, {
+export async function addMicrosoftAccountCookieContent(fileName: string, content: Blob) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie?fileName=${encodeURIComponent(fileName)}`, {
         method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({fileName, contentBase64})
+        body: content
     });
 }
 

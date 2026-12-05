@@ -7,7 +7,6 @@
         openFileDialog,
     } from "../../../../../integration/rest";
     import {listen} from "../../../../../integration/ws";
-    import {toBase64} from "../../../../../util/utils";
 
     let loading = false;
     let selectedName = "";
@@ -41,8 +40,7 @@
     }
 
     function handleDrop({detail: [file]}: CustomEvent<File[]>) {
-        submit(file.name, async () =>
-            addMicrosoftAccountCookieContent(file.name, toBase64(await file.arrayBuffer())));
+        submit(file.name, () => addMicrosoftAccountCookieContent(file.name, file));
     }
 </script>
 
