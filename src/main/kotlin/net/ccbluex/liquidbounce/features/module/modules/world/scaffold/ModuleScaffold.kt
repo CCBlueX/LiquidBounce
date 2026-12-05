@@ -268,6 +268,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     internal var currentTarget: BlockPlacementTarget? = null
         private set
 
+    private var aimedTarget: BlockPlacementTarget? = null
+
     private var isAimed = false
     private var going: Rotation? = null
 
@@ -370,6 +372,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         nextBlock = null
         updateRenderCount(null)
         currentTarget = null
+        aimedTarget = null
         promised = null
         isAimed = false
         going = null
@@ -419,6 +422,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
 
         val view = RotationManager.currentRotation ?: player.rotation
+        aimedTarget = currentTarget?.takeIf { isAimed }
         val target = findPlacementTarget(predictedPos, predictedPose, optimalLine, bestStack)
             .let { found -> promised?.takeIf { hitFor(it, view) != null } ?: found }
             .also { this.currentTarget = it }
@@ -451,6 +455,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else bridging.activeMode.tolerance,
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
                 isDue = ::isPlacementDue,
+                eyes = clickEyes.takeUnless { bridging.activeMode.canClickUnseen },
             ),
             Priority.IMPORTANT_FOR_PLAYER_LIFE,
             this,
@@ -462,7 +467,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val target = currentTarget
         val rotation = going ?: (RotationManager.currentRotation ?: player.rotation).takeUnless { isAimed }
         going = null
-        if (target != null && rotation != null && clicker.isClickTick) {
+        if (clicker.isClickTick) {
             click(target, rotation)
         }
 
@@ -477,16 +482,28 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
-    private fun click(target: BlockPlacementTarget, rotation: Rotation) {
-        val mode = bridging.activeMode
-        if (!mode.canClickUnseen) {
+    private fun click(target: BlockPlacementTarget?, rotation: Rotation?) {
+        if (!bridging.activeMode.canClickUnseen) {
             val seen = RotationManager.serverRotation
-            hitFor(target, seen)?.let { hit -> place(target, hit, seen.normalize()) }
+            listOfNotNull(aimedTarget, target).firstNotNullOfOrNull { candidate ->
+                hitFor(candidate, seen)?.takeIf { world.getBlockState(candidate.placedBlock).canBeReplaced() }
+                    ?.let { hit -> candidate to hit }
+            }?.let { (candidate, hit) -> place(candidate, hit, seen.normalize()) }
             return
         }
+        target ?: return
+        rotation ?: return
         hitFor(target, rotation)
-            ?.takeIf { hit -> mode.canClickWhileTurning || isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
+            ?.takeIf { hit -> isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
             ?.let { hit -> place(target, hit, rotation.normalize()) }
+    }
+
+    private val clickEyes = {
+        val input = SimulatedInput.fromClientPlayer(DirectionalInput(player.input))
+        val simulation = SimulatedPlayer.fromClientPlayer(input)
+        simulation.yRot = RotationManager.movementYaw
+        simulation.tick()
+        simulation.eyePosition
     }
 
     private fun isSeenByServer(pos: BlockPos) =

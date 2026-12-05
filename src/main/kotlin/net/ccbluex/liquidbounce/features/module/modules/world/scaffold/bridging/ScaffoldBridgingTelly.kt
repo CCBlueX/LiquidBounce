@@ -57,8 +57,8 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
                 (canLeap || !player.onGround()) &&
                 !(ModuleScaffold.isTowering && aimOnTower)
 
-    override val canClickWhileTurning: Boolean
-        get() = isTellying
+    override val canClickUnseen: Boolean
+        get() = !isTellying
 
     override val tolerance: Float
         get() = if (player.onGround()) 0f else super.tolerance
@@ -108,7 +108,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             ahead.withIndex().firstOrNull { (index, pos) ->
                 val ticks = index + 1
                 pos.y > jumpY && ModuleScaffold.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
-                    ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f) <= ticks
+                    ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f) < ticks
                 } == true
             }
         }
@@ -196,22 +196,22 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         val simulation = SimulatedPlayer.fromClientPlayer(
             SimulatedInput(input.toInput(jump = jump, sprint = player.isSprinting).toAgent())
         )
+        val isInstant = ModuleScaffold.hasInstantAim
         if (!jump) {
-            return landsOnBlocks(simulation, jumpY, letGoAt = 0, firstClick = 1)
+            return landsOnBlocks(simulation, jumpY, letGoAt = 0, firstClick = if (isInstant) 1 else 2)
         }
-        val letGoAt = if (ModuleScaffold.hasInstantAim) 0 else 2
+        val letGoAt = if (isInstant) 0 else 2
         val turn = ScaffoldRotationValueGroup.calculateTicks(
             Rotation(180f, 80f),
             AimGoal.Kind.FLICK,
             from = Rotation.ZERO,
             size = 3f,
         )
-        return landsOnBlocks(simulation, player.y, letGoAt, maxOf(letGoAt, straightTicks + turn) + 1)
+        return landsOnBlocks(simulation, player.y, letGoAt, maxOf(letGoAt, straightTicks + maxOf(turn, 1)) + 1)
     }
 
     private fun landsOnBlocks(simulation: SimulatedPlayer, groundY: Double, letGoAt: Int, firstClick: Int): Boolean {
         val rowY = floor(groundY) - 1
-        val gap = if (ModuleScaffold.hasInstantAim) 1 else 2
         val slack = if (letGoAt == 0) 1 else 0
         val reached = ArrayDeque<BlockPos>()
         val placed = ArrayList<BlockPos>()
@@ -239,7 +239,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
                 nextPlacement(simulation, rowY, reached, placed)?.let { next ->
                     reached.remove(next)
                     placed += next
-                    due = tick + gap
+                    due = tick + 2
                 }
             }
         }

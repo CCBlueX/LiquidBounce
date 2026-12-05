@@ -41,9 +41,6 @@ sealed class ScaffoldBridging(name: String, aliases: List<String> = emptyList())
     open val isFacingForward: Boolean
         get() = false
 
-    open val canClickWhileTurning: Boolean
-        get() = false
-
     open val canClickUnseen: Boolean
         get() = true
 
