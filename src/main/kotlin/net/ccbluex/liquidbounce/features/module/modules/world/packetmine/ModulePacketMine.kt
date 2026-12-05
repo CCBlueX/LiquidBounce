@@ -38,6 +38,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.immutable
@@ -45,9 +46,11 @@ import net.ccbluex.liquidbounce.utils.block.outlineBox
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.Chronometer
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
 import net.ccbluex.liquidbounce.utils.render.BreakingProgressRenderer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
@@ -57,7 +60,6 @@ import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 /**
@@ -124,6 +126,8 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
 
     private val chronometer = Chronometer()
     private var rotation: Rotation? = null
+
+    private var isRotating = false
     private var tickCounter = 0L
     private var nextAllowedStartTick = 0L
 
@@ -169,6 +173,8 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
+        tickCounter++
+        isRotating = false
         val mineTarget = currentTarget ?: return@handler
         mineTarget.updateBlockState()
         rotate(mineTarget)
@@ -176,7 +182,6 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
 
     @Suppress("unused")
     private val repeatable = handler<GameTickEvent> {
-        tickCounter++
         val mineTarget = currentTarget ?: return@handler
         if (mineTarget.isInvalidOrOutOfRange()) {
             currentTarget = null
@@ -184,7 +189,9 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
         }
 
         mineTarget.updateBlockState()
-        handleBreaking(mineTarget)
+        if (!isRotating) {
+            handleBreaking(mineTarget, RotationManager.currentRotation ?: player.rotation)
+        }
     }
 
     private fun rotate(mineTarget: MineTarget) {
@@ -203,30 +210,29 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
         }
 
         if (rotate) {
+            isRotating = true
             RotationManager.setRotationTarget(
-                raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
+                rotations.toRotationTarget(
+                    raytrace.rotation,
+                    considerInventory = !ignoreOpenInventory,
+                    surface = Surface.of(mineTarget.targetPos, throughWalls = wallsRange > 0f),
+                ),
                 Priority.IMPORTANT_FOR_USAGE_2,
-                ModulePacketMine
-            )
+                ModulePacketMine,
+            ) { going ->
+                if (currentTarget === mineTarget && !mineTarget.isInvalidOrOutOfRange()) {
+                    handleBreaking(mineTarget, going)
+                }
+            }
         }
 
         rotation = raytrace.rotation
     }
 
     @Suppress("ReturnCount")
-    private fun handleBreaking(mineTarget: MineTarget) {
-        // are we looking at the target?
-        val hit = raytraceBlock(
-            max(range, wallsRange).toDouble(),
-            RotationManager.serverRotation,
-            mineTarget.targetPos,
-            mineTarget.blockState
-        )
-
-        val invalidHit = hit == null || hit.type != HitResult.Type.BLOCK || hit.blockPos != mineTarget.targetPos
-        if (invalidHit && rotationMode.getFailProcedure(mineTarget).execute(mineTarget)) {
+    private fun handleBreaking(mineTarget: MineTarget, going: Rotation) {
+        val hit = raytraceBlockHit(max(range, wallsRange).toDouble(), going, mineTarget.targetPos)
+        if (hit == null && rotationMode.getFailProcedure(mineTarget).execute(mineTarget)) {
             return
         }
 

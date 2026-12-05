@@ -19,50 +19,29 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.point.features
 
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.minecraft.world.phys.Vec3
 
 /**
  * Lazy Point allows you to set a threshold when the point is going to be updated.
  * If the new point is below this threshold, we return the current point instead
  */
-internal class PointProcessorDelay(parent: EventListener) : PointProcessor(parent, "Delay", false) {
+internal class PointProcessorDelay(parent: ValueGroup) : PointProcessor {
 
-    private val delay by intRange(
-        "Delay",
-        2..4,
-        0..5,
-        "ticks"
-    ).onChanged { range ->
-        currentDelay = range.random()
-    }
+    private val delay by parent.intRange("Delay", 0..0, 0..5, "ticks")
 
-    private var currentDelay: Int = delay.random()
-    private var currentPoint: PointInsideBox? = null
+    private var ticksLeft = 0
+    private var held: PointInsideBox? = null
 
-    override fun process(point: PointInsideBox): PointInsideBox {
-        if (point == currentPoint) {
+    override fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox {
+        val held = held
+        if (held == null || held == point || ticksLeft-- <= 0) {
+            this.held = point
+            ticksLeft = delay.random()
             return point
         }
-
-        val currentPoint = currentPoint ?: run {
-            this.currentPoint = point
-            return point
-        }
-
-        debugParameter("Delay") { currentDelay }
-
-        // Check if the current delay has not expired yet
-        currentDelay--
-        if (currentDelay > 0) {
-            return currentPoint
-        }
-
-        this.currentPoint = point
-        this.currentDelay = delay.random()
-        return currentPoint
+        return held
     }
-
 
 }

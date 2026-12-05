@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.utils.block.targetfinding
 
 import net.ccbluex.fastutil.enumMapOf
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.outlineShape
@@ -35,6 +34,7 @@ import net.ccbluex.liquidbounce.utils.math.geometry.AlignedFace
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.plus
+import net.ccbluex.liquidbounce.utils.raytracing.traceFromPoint
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.Vec3i
@@ -49,17 +49,6 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 import java.util.Comparator.comparingDouble
-
-enum class AimMode(override val tag: String) : Tagged {
-    CENTER("Center"),
-    RANDOM("Random"),
-    STABILIZED("Stabilized"),
-    NEAREST_ROTATION("NearestRotation"),
-    REVERSE_YAW("ReverseYaw"),
-    DIAGONAL_YAW("DiagonalYaw"),
-    ANGLE_YAW("AngleYaw"),
-    EDGE_POINT("EdgePoint"),
-}
 
 /**
  * Parameters used when generating a targeting plan for a block placement.
@@ -338,6 +327,29 @@ fun findBestBlockPlacementTarget(pos: BlockPos, options: BlockPlacementTargetFin
     return null
 }
 
+fun placementTargetClickedBy(
+    rotation: Rotation,
+    eyes: Vec3,
+    stack: ItemStack,
+    positions: Collection<BlockPos>,
+    range: Double = player.blockInteractionRange(),
+): BlockPlacementTarget? {
+    val hit = traceFromPoint(range = range, start = eyes, direction = rotation.viewVector)
+    if (hit.type != HitResult.Type.BLOCK) {
+        return null
+    }
+
+    val context = BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit)
+    val placed = positions.firstOrNull { context.resolvePlacementAt(it) != null } ?: return null
+    val local = hit.location - hit.blockPos
+    val box = hit.blockPos.outlineShape(CollisionContext.of(player)).toAabbs()
+        .firstOrNull { it.inflate(FACE_HIT_EPSILON).contains(local) } ?: return null
+    val face = AlignedFace.get(hit.direction, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
+    return BlockPlacementTarget(
+        hit.blockPos, placed, hit.direction, hit.location, face.from.y + hit.blockPos.y, rotation,
+    )
+}
+
 private fun findTargetPointOnFace(
     clickedBlockPos: BlockPos,
     direction: Direction,
@@ -429,6 +441,16 @@ data class BlockPlacementTarget(
             crosshairTarget.location.y < this.minPlacementY - FACE_HIT_EPSILON -> false
             else -> true
         }
+    }
+
+    fun rotationAtYaw(eyes: Vec3, yaw: Float): Rotation? {
+        val look = Vec3.directionFromRotation(0f, yaw)
+        val normal = direction.unitVec3
+        val distance = interactionPoint.subtract(eyes).dot(normal) / look.dot(normal)
+        if (!distance.isFinite() || distance <= 0) {
+            return null
+        }
+        return Rotation.lookingAt(eyes.add(look.scale(distance)).with(Direction.Axis.Y, interactionPoint.y), eyes)
     }
 }
 

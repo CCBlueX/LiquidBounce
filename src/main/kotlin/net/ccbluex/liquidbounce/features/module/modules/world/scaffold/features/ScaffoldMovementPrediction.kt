@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldMovementPlanner
 import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
@@ -67,11 +66,6 @@ object ScaffoldMovementPrediction : ToggleableValueGroup(ModuleScaffold, "Predic
         val lineDirAngle = atan2(optimalLine.direction.z, optimalLine.direction.x).toFloat()
 
         val unrotatedOffset = (player.position() - fallOffPoint).yRot(lineDirAngle)
-
-        debugParameter("AvgPlacementPos") {
-            val x = getAvgPlacementPos()
-            x?.let { it to it.distanceTo(unrotatedOffset) }
-        }
 
         lastPlacementOffsets.addLast(unrotatedOffset)
 

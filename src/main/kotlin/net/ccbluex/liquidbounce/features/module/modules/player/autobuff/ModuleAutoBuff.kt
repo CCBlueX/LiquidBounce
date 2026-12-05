@@ -20,7 +20,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.player.autobuff
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
@@ -90,15 +89,9 @@ object ModuleAutoBuff : ClientModule(
     /**
      * Rotation Configurable for every feature that depends on rotation change
      */
-    internal object Rotations : RotationsValueGroup(this) {
+    internal object Rotations : RotationsValueGroup(this, isTimed = true) {
 
-        val rotationTiming by enumChoice("RotationTiming", RotationTimingMode.NORMAL)
-
-        enum class RotationTimingMode(override val tag: String) : Tagged {
-            NORMAL("Normal"),
-            ON_TICK("OnTick"),
-            ON_USE("OnUse")
-        }
+        val isOnUse by boolean("OnUse", false)
 
     }
 

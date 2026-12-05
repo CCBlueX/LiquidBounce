@@ -31,7 +31,8 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import java.security.SecureRandom
 
-internal class PointProcessorGaussian(parent: EventListener) : PointProcessor(parent, "Gaussian", false) {
+internal class PointProcessorGaussian(parent: EventListener) :
+    ToggleableValueGroup(parent, "Gaussian", false), PointProcessor {
 
     companion object {
 
@@ -119,7 +120,7 @@ internal class PointProcessorGaussian(parent: EventListener) : PointProcessor(pa
         }
     }
 
-    override fun process(point: PointInsideBox): PointInsideBox {
+    override fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox {
         if (yawFactor.random() > 0.0f && pitchFactor.random() > 0.0f && chance.isEnabled) {
             updateGaussianOffset(point)
         }

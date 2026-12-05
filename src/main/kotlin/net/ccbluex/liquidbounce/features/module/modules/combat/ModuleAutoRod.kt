@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
+import kotlinx.coroutines.Job
 import net.ccbluex.fastutil.complement
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -26,9 +27,9 @@ import net.ccbluex.liquidbounce.event.computedOn
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.launchSequence
 import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickConditional
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -39,8 +40,10 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParame
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -59,6 +62,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.world.entityGetter
 import net.ccbluex.liquidbounce.utils.world.firstOrNull
@@ -96,10 +100,8 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         itemSortedSetOf(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FIRE_CHARGE, Items.ENDER_PEARL)
     )
     private val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE))
-    private val pointTracker = tree(PointTracker(this))
 
-    private val rotations = tree(RotationsValueGroup(this))
-    private val aimOffThreshold by float("AimOffThreshold", 5f, 2f..10f)
+    private val rotations = tree(RotationsValueGroup(this, hasPoint = true))
 
     private val swingMode by enumChoice("SwingMode", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
@@ -141,8 +143,12 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         } ?: Slots.OffhandWithHotbar.findSlot(Items.FISHING_ROD)
     }
 
+    private var rodUse: Job? = null
+
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
+        debugParameter("fishingBobberEntity.hookedEntity") { fishingBobberEntity?.hookedIn }
+
         if (!requirementsMet) {
             targetTracker.reset()
             return@handler
@@ -156,29 +162,17 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
                 && enemy.getActualHealth() > minTargetHealth
         } ?: return@handler
 
-        val rotation = gravityType.apply(target) ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, considerInventory = false),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        )
+        val (rotation, surface) = gravityType.apply(target) ?: return@handler
+        val request = rotations.toRotationTarget(rotation, entity = target, surface = surface)
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, this) { going ->
+            if (fishingBobberEntity != null || request.isMetBy(going)) {
+                rodUse = launchSequence(rodUse) { useRod(target) }
+            }
+        }
     }
 
-    @Suppress("unused")
-    private val handleAutoRod = tickHandler {
-        debugParameter("fishingBobberEntity.hookedEntity") { fishingBobberEntity?.hookedIn }
-
-        if (!requirementsMet) {
-            return@tickHandler
-        }
-
-        val slot = availableRodSlot ?: return@tickHandler
-
-        val target = targetTracker.target ?: return@tickHandler
-
-        val rotation = gravityType.apply(target) ?: return@tickHandler
-        val rotationDifference = RotationManager.serverRotation.directionAngleTo(rotation)
-        if (rotationDifference > aimOffThreshold) return@tickHandler
+    private suspend fun useRod(target: LivingEntity) {
+        val slot = availableRodSlot ?: return
 
         // If the player used rod manually, skip use
         if (fishingBobberEntity == null) {
@@ -192,7 +186,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
                 ).consumesAction()
             ) {
                 // Action failed
-                return@tickHandler
+                return
             }
             currentScanExtraRange = scanExtraRange.random()
         }
@@ -211,7 +205,9 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
 
         // 4. pull
         // 5. reset slot (this ticksUntilReset will override prev action)
-        useHotbarSlotOrOffhand(slot, slotResetDelay.random(), swingMode = swingMode)
+        if (fishingBobberEntity != null) {
+            useHotbarSlotOrOffhand(slot, slotResetDelay.random(), swingMode = swingMode)
+        }
         waitTicks(cooldown.random())
     }
 
@@ -229,17 +225,17 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         LINEAR("Linear"),
         PROJECTILE("Projectile");
 
-        fun apply(target: LivingEntity): Rotation? = when (this) {
+        fun apply(target: LivingEntity): Pair<Rotation, Surface>? = when (this) {
             LINEAR -> {
                 val eyes = player.eyePosition
-                val point = pointTracker.findPoint(eyes, target, 1)
-                Rotation.lookingAt(point.pos, eyes)
+                val point = rotations.findPoint(eyes, target, 1)
+                Rotation.lookingAt(point.pos, eyes) to Surface(point.box)
             }
 
             PROJECTILE -> {
                 SituationalProjectileAngleCalculator.calculateAngleForEntity(
                     TrajectoryInfo.FISHING_ROD, target
-                )
+                )?.let { it to ProjectileSurface(target, TrajectoryDescriptor.FISHING_BOBBER) }
             }
         }
     }

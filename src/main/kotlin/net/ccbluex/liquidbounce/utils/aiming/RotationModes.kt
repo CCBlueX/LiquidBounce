@@ -18,15 +18,22 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
+import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.EventState
+import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
+import net.ccbluex.liquidbounce.event.launchSequence
+import net.ccbluex.liquidbounce.event.waitMatches
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import java.util.function.BooleanSupplier
 
 sealed class RotationMode(
     name: String,
@@ -50,7 +57,42 @@ sealed class RotationMode(
      */
     val instant by boolean("Instant", false)
 
-    abstract fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable)
+    abstract fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit)
+
+    protected fun afterMovementPacket(key: Any, action: () -> Unit) {
+        if (instant) {
+            return action()
+        }
+
+        schedule(key, action)
+    }
+
+    private val pending = LinkedHashMap<Class<*>, () -> Unit>()
+    private var job: Job? = null
+
+    protected fun schedule(key: Any, action: () -> Unit) {
+        pending[key.javaClass] = action
+        job = eventListener.launchSequence(job) {
+            try {
+                waitForAction()
+                pending.values.toList().forEach { it() }
+            } finally {
+                pending.clear()
+            }
+        }
+    }
+
+    protected open suspend fun waitForAction() {
+        if (postMove) {
+            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+                it.state == EventState.POST
+            }
+        }
+
+        if (!postMove || RotationManager.currentRotation != null) {
+            waitTicks(1)
+        }
+    }
 
     override val parent: ModeValueGroup<*>
         get() = modeValueGroup
@@ -70,35 +112,30 @@ class NormalRotationMode(
     val rotations = tree(RotationsValueGroup(this))
     val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
 
-    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
-        if (instant && isFinished.asBoolean) {
-            onFinished.run()
-            if (aimAfterInstantAction) {
-                mc.execute {
-                    RotationManager.setRotationTarget(
-                        rotation,
-                        !ignoreOpenInventory,
-                        rotations,
-                        priority,
-                        eventListener
-                    )
-                }
-            }
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) {
+        val target = rotations.toRotationTarget(rotation, considerInventory = !ignoreOpenInventory, surface = surface)
 
-            return
+        val found = if (instant) hit(RotationManager.serverRotation) else null
+        if (found != null) {
+            if (aimAfterInstantAction) {
+                RotationManager.setRotationTarget(target, priority, eventListener)
+            }
+            return onHit(found)
         }
 
-        mc.execute {
-            RotationManager.setRotationTarget(
-                rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                provider = eventListener,
-                priority = priority,
-                whenReached = RestrictedSingleUseAction(canExecute = isFinished, action = {
-                    PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)
-                })
-            )
+        RotationManager.setRotationTarget(target, priority, eventListener) { going ->
+            val met = hit(going) ?: return@setRotationTarget
+            if (!postMove) {
+                return@setRotationTarget onHit(met)
+            }
+
+            schedule(onHit) { onHit(met) }
+        }
+    }
+
+    override suspend fun waitForAction() {
+        eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
+            it.state == EventState.POST
         }
     }
 
@@ -109,8 +146,8 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 
     val send by boolean("SendRotationPacket", false)
 
-    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
-        fun task() {
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
+        afterMovementPacket(onHit) {
             if (send) {
                 val fixedRotation = rotation.normalize()
                 network.send(
@@ -121,17 +158,15 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
                 )
             }
 
-            onFinished.run()
+            hit(rotation)?.let(onHit)
         }
-
-        if (instant) {
-            task()
-            return
-        }
-
-        PostRotationExecutor.addTask(eventListener, postMove) { task() }
-    }
 
 }
 
+class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
+    : RotationMode("Crosshair", modeValueGroup, eventListener) {
 
+    override fun <T : Any> rotate(rotation: Rotation, surface: Surface?, hit: (Rotation) -> T?, onHit: (T) -> Unit) =
+        afterMovementPacket(onHit) { hit(player.rotation)?.let(onHit) }
+
+}

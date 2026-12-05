@@ -23,17 +23,11 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLine
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.utils.VisibilityPredicate
 import net.ccbluex.liquidbounce.utils.math.fma
-import net.ccbluex.liquidbounce.utils.math.yaw
-import net.ccbluex.liquidbounce.utils.math.toRadians
-import net.ccbluex.liquidbounce.utils.math.vertices
 import net.ccbluex.liquidbounce.utils.math.geometry.AlignedFace
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
-import net.ccbluex.liquidbounce.utils.math.geometry.LineSegment
-import net.ccbluex.liquidbounce.utils.math.geometry.NormalizedPlane
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.plus
 import net.ccbluex.liquidbounce.utils.math.unaryMinus
@@ -41,7 +35,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import kotlin.math.abs
 
 private object PositionFactoryDebug : DebuggedOwner
 
@@ -196,20 +189,28 @@ class StabilizedRotationTargetPositionFactory(
     }
 }
 
-object RandomTargetPositionFactory : FaceTargetPositionFactory {
-    override fun producePositionOnFace(
-        face: AlignedFace,
-        targetPos: BlockPos,
-        playerLocation: PlayerLocationOnPlacement
-    ): Vec3 = trimFace(face).randomPointOnFace()
-}
-
 object CenterTargetPositionFactory : FaceTargetPositionFactory {
     override fun producePositionOnFace(
         face: AlignedFace,
         targetPos: BlockPos,
         playerLocation: PlayerLocationOnPlacement
     ): Vec3 = face.center
+}
+
+object MidHeightTargetPositionFactory : FaceTargetPositionFactory {
+    override fun producePositionOnFace(
+        face: AlignedFace,
+        targetPos: BlockPos,
+        playerLocation: PlayerLocationOnPlacement
+    ): Vec3 {
+        val trimmed = trimFace(face, 0.3)
+        val nearest = NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(
+            targetPos,
+            trimmed,
+            playerLocation,
+        )
+        return Vec3(nearest.x, (trimmed.from.y + trimmed.to.y) / 2, nearest.z)
+    }
 }
 
 /**
@@ -269,192 +270,6 @@ object ClickableCenterTargetPositionFactory : FaceTargetPositionFactory {
         }
 
         return null
-    }
-
-}
-
-abstract class BaseYawTargetPositionFactory : FaceTargetPositionFactory {
-
-    private val yawTolerance = 5f
-
-    override fun producePositionOnFace(
-        face: AlignedFace,
-        targetPos: BlockPos,
-        playerLocation: PlayerLocationOnPlacement
-    ): Vec3 {
-        PositionFactoryDebug.debugParameter("TargetPos") { targetPos }
-        val trimmedFace = trimFace(face)
-
-        // If the player is not moving, we can just aim at the nearest point
-        return if (!playerLocation.movingHorizontally) {
-            NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(targetPos, trimmedFace, playerLocation)
-        } else {
-            aimAtNearestPointToYaw(targetPos, trimmedFace, playerLocation)
-                ?: NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(
-                    targetPos, trimmedFace, playerLocation)
-        }
-    }
-
-    protected fun aimAtNearestPointToYaw(
-        targetPos: BlockPos,
-        face: AlignedFace,
-        playerLocation: PlayerLocationOnPlacement
-    ): Vec3? {
-        if (Mth.equal(face.area, 0.0)) {
-            PositionFactoryDebug.debugParameter("FaceArea") { face.area }
-            PositionFactoryDebug.debugParameter("ReturnedPoint") { face.from }
-            return face.from
-        }
-
-        // The face and its intersection segments are block-local. The eye has to be in that same space, or the yaw
-        // of (local point - world eye) points at the origin instead of at the face.
-        val localEye = playerLocation.eyePos - targetPos
-        val yaw = Mth.wrapDegrees(playerLocation.rotation.yaw)
-        val angle = getAngle()
-        val highTargetYaw = Mth.wrapDegrees(yaw + angle)
-        val lowTargetYaw = Mth.wrapDegrees(yaw - angle)
-
-        PositionFactoryDebug.debugParameter("PlayerYaw") { yaw }
-        PositionFactoryDebug.debugParameter("Angle") { angle }
-        PositionFactoryDebug.debugParameter("HighTargetYaw") { highTargetYaw }
-        PositionFactoryDebug.debugParameter("LowTargetYaw") { lowTargetYaw }
-
-        val highPlane = NormalizedPlane.fromParams(
-            localEye,
-            Vec3.Z_AXIS.yRot(highTargetYaw.toRadians()),
-            Vec3.Y_AXIS
-        )
-
-        val lowPlane = NormalizedPlane.fromParams(
-            localEye,
-            Vec3.Z_AXIS.yRot(lowTargetYaw.toRadians()),
-            Vec3.Y_AXIS
-        )
-
-        val highIntersectLine = face.toPlane().intersection(highPlane)
-        val lowIntersectLine = face.toPlane().intersection(lowPlane)
-
-        val highLineSegment = runCatching { highIntersectLine?.let { line -> face.coerceInFace(line) } }.getOrNull()
-        val lowLineSegment = runCatching { lowIntersectLine?.let { line -> face.coerceInFace(line) } }.getOrNull()
-
-        PositionFactoryDebug.debugParameter("HighLineSegment") { highLineSegment }
-        PositionFactoryDebug.debugParameter("LowLineSegment") { lowLineSegment }
-
-        if (highLineSegment == null && lowLineSegment == null) {
-            return null
-        }
-
-        val highClosestPoint = highLineSegment?.let { segment ->
-            findClosestPointToYaw(segment, highTargetYaw, localEye)
-        }
-        val lowClosestPoint = lowLineSegment?.let { segment ->
-            findClosestPointToYaw(segment, lowTargetYaw, localEye)
-        }
-
-        PositionFactoryDebug.debugParameter("HighClosestPoint") { highClosestPoint }
-        PositionFactoryDebug.debugParameter("LowClosestPoint") { lowClosestPoint }
-
-        val highTolerance = highClosestPoint?.let { point -> calculateYawDifference(point, highTargetYaw, localEye) }
-            ?: Float.MAX_VALUE
-        val lowTolerance = lowClosestPoint?.let { point -> calculateYawDifference(point, lowTargetYaw, localEye) }
-            ?: Float.MAX_VALUE
-
-        PositionFactoryDebug.debugParameter("HighTolerance") { highTolerance }
-        PositionFactoryDebug.debugParameter("LowTolerance") { lowTolerance }
-
-        val result = when {
-            highTolerance <= yawTolerance && lowTolerance <= yawTolerance -> {
-                if (highTolerance < lowTolerance) highClosestPoint else lowClosestPoint
-            }
-            highTolerance <= yawTolerance -> highClosestPoint
-            lowTolerance <= yawTolerance -> lowClosestPoint
-            else -> null
-        }
-
-        PositionFactoryDebug.debugParameter("ReturnedPoint") { result }
-        return result
-    }
-
-    private fun findClosestPointToYaw(lineSegment: LineSegment, targetYaw: Float, eyePos: Vec3): Vec3 {
-        val start = lineSegment.start
-        val end = lineSegment.end
-        val segmentDelta = end.subtract(start)
-
-        val startYaw = calculateYaw(start, eyePos)
-        val endYaw = calculateYaw(end, eyePos)
-        val yawDiff = Mth.wrapDegrees(endYaw - startYaw)
-        val targetYawDiff = Mth.wrapDegrees(targetYaw - startYaw)
-        val t = if (yawDiff != 0f) targetYawDiff / yawDiff else 0f
-        return start.fma(t.coerceIn(0F, 1F).toDouble(), segmentDelta)
-    }
-
-    private fun calculateYaw(point: Vec3, eyePos: Vec3): Float {
-        return point.subtract(eyePos).yaw
-    }
-
-    private fun calculateYawDifference(point: Vec3, targetYaw: Float, eyePos: Vec3): Float {
-        val pointYaw = calculateYaw(point, eyePos)
-        return abs(Mth.wrapDegrees(pointYaw - targetYaw))
-    }
-
-    protected abstract fun getAngle(): Float
-}
-
-object ReverseYawTargetPositionFactory : BaseYawTargetPositionFactory() {
-    override fun getAngle() = 180f // 180 degrees
-}
-
-object DiagonalYawTargetPositionFactory : BaseYawTargetPositionFactory() {
-    override fun getAngle() = 75f // 75 degrees
-}
-
-object AngleYawTargetPositionFactory : BaseYawTargetPositionFactory() {
-    override fun getAngle() = 45f // 45 degrees
-}
-
-object EdgePointTargetPositionFactory : FaceTargetPositionFactory {
-
-    override fun producePositionOnFace(
-        face: AlignedFace,
-        targetPos: BlockPos,
-        playerLocation: PlayerLocationOnPlacement
-    ): Vec3 {
-        val trimmedFace = trimFace(face)
-
-        // If the player is not moving, we can just aim at the nearest point
-        return if (!playerLocation.movingHorizontally) {
-            NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(targetPos, trimmedFace, playerLocation)
-        } else {
-            aimAtFurthestPointToPlayerPosition(targetPos, trimmedFace, playerLocation.position)
-                ?: NearestRotationTargetPositionFactory.aimAtNearestPointToRotationLine(
-                    targetPos, trimmedFace, playerLocation)
-        }
-    }
-
-    private fun aimAtFurthestPointToPlayerPosition(
-        targetPos: BlockPos,
-        face: AlignedFace,
-        playerPosition: Vec3
-    ): Vec3? {
-        val box = face.asBox()
-        val playerPositionRelativeToTarget = playerPosition - targetPos
-        val edge = box.vertices.maxByOrNull { edge ->
-            edge.distanceToSqr(playerPositionRelativeToTarget)
-        } ?: return null
-
-        PositionFactoryDebug.debugGeometry("Face") {
-            DebuggedBox(box.move(targetPos), Color4b.RED)
-        }
-
-        PositionFactoryDebug.debugGeometry("Edge") {
-            DebuggedPoint(
-                edge + targetPos,
-                Color4b.BLUE,
-                size = 0.05
-            )
-        }
-
-        return edge
     }
 
 }

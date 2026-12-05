@@ -39,6 +39,7 @@ import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.utils.collection.Filter
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.commands.arguments.EntityAnchorArgument
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
@@ -168,6 +169,8 @@ private fun GameTestScope.cleansSelectedStacks() {
 }
 
 private fun GameTestScope.openChest(pos: BlockPos) {
+    client { mc -> checkNotNull(mc.player).lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(pos)) }
+    ticks(2)
     client { mc ->
         val hit = BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)
         checkNotNull(mc.gameMode).useItemOn(checkNotNull(mc.player), InteractionHand.MAIN_HAND, hit)
