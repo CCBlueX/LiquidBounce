@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.BlockCountChangeEvent
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.PlayerTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
@@ -111,6 +112,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.block.Block
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -267,6 +269,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         private set
 
     private var isAimed = false
+    private var going: Rotation? = null
 
     internal var aim: Rotation? = null
         private set
@@ -369,6 +372,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         currentTarget = null
         promised = null
         isAimed = false
+        going = null
         aim = null
         hasStarted = false
         placements = 0
@@ -388,6 +392,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         NoFallBlink.waitUntilGround = true
+        going = null
 
         val blockInHotbar = findBestValidHotbarSlotForTarget()
 
@@ -449,11 +454,34 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             ),
             Priority.IMPORTANT_FOR_PLAYER_LIFE,
             this,
-        ) { going ->
-            val aimed = currentTarget?.takeIf { clicker.isClickTick } ?: return@setRotationTarget
-            hitFor(aimed, going)?.let { hit -> place(aimed, hit, going.normalize()) }
+        ) { going -> this.going = going }
+    }
+
+    @Suppress("unused")
+    private val playerTickHandler = handler<PlayerTickEvent> {
+        val target = currentTarget
+        val rotation = going ?: (RotationManager.currentRotation ?: player.rotation).takeUnless { isAimed }
+        going = null
+        if (target != null && rotation != null && clicker.isClickTick) {
+            hitFor(target, rotation)
+                ?.takeIf { hit -> isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
+                ?.let { hit -> place(target, hit, rotation.normalize()) }
+        }
+
+        debugParameter("Placement") {
+            when {
+                clicker.ticksSinceLastClick == 0 -> "Placed"
+                blockCount <= 0 -> "NoBlocks"
+                target == null -> "NoTarget"
+                !clicker.isClickTick -> "ClickNotDue"
+                else -> "NotAimed"
+            }
         }
     }
+
+    private fun isSeenByServer(pos: BlockPos) =
+        Surface(AABB(pos), throughWalls = true, reach = player.blockInteractionRange())
+            .isHitBy(player.eyePosition, RotationManager.serverRotation)
 
     private val isResetting
         get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.RESET && !ScaffoldBridgingTelly.isTellying
@@ -710,10 +738,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             )
         }
 
-        if (target != null && !isAimed && clicker.isClickTick) {
-            hitFor(target, currentRotation)?.let { hit -> place(target, hit, currentRotation) }
-        }
-
         if (SimulatePlacementAttempts.enabled) {
             simulatePlacementAttempt(
                 crosshairTarget(target, currentRotation) ?: traceFromPlayer(currentRotation),
@@ -721,15 +745,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             )
         }
 
-        debugParameter("Placement") {
-            when {
-                clicker.ticksSinceLastClick == 0 -> "Placed"
-                blockCount <= 0 -> "NoBlocks"
-                target == null -> "NoTarget"
-                !clicker.isClickTick -> "ClickNotDue"
-                else -> "NotAimed"
-            }
-        }
         debugParameter("Edge") {
             currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
                 ?.let { "%.2f".format(it.distanceTo(player.position())) } ?: "None"
