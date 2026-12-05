@@ -186,11 +186,11 @@
                     host={currentEditProxy.host}
                     port={currentEditProxy.port}
                     proxyType={currentEditProxy.type}
-                    forwardAuthentication={currentEditProxy.forwardAuthentication}
+                    proxyLogin={currentEditProxy.proxyLogin}
                     proxyResourcePacks={currentEditProxy.proxyResourcePacks}
                     proxyDns={currentEditProxy.proxyDns}
                     username={currentEditProxy.credentials?.username ?? ""}
-                    password={currentEditProxy.credentials?.password ?? ""}
+                    hasPassword={currentEditProxy.hasPassword}
                     requiresAuthentication={currentEditProxy.credentials !== undefined}/>
 {/if}
 

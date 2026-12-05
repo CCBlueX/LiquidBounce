@@ -2,20 +2,20 @@
     import {createEventDispatcher, onMount} from "svelte";
     import {fly} from "svelte/transition";
     import {
-        changeLiquidProxySessionIp,
+        changeLiquidProxyConnectionIp,
         connectToLiquidProxy,
         deleteScreen,
         disconnectFromLiquidProxy,
-        endLiquidProxySession,
+        endLiquidProxyConnection,
         getLiquidProxyLocations,
-        getLiquidProxySessions,
+        getLiquidProxyConnections,
         getLiquidProxyState,
         loginClientUser,
         logoutClientUser,
         openLink,
         setLiquidProxySettings,
     } from "../../../../integration/rest";
-    import type {LiquidProxyLocation, LiquidProxySession, LiquidProxyState} from "../../../../integration/types";
+    import type {LiquidProxyLocation, LiquidProxyConnection, LiquidProxyState} from "../../../../integration/types";
     import type {NotificationEvent} from "../../../../integration/events";
     import {listen} from "../../../../integration/ws";
     import BottomButtonWrapper from "../../common/buttons/BottomButtonWrapper.svelte";
@@ -32,7 +32,7 @@
 
     let state: LiquidProxyState | null = null;
     let locations: LiquidProxyLocation[] = [];
-    let sessions: LiquidProxySession[] = [];
+    let connections: LiquidProxyConnection[] = [];
     let now = Date.now();
     let loggingIn = false;
 
@@ -40,7 +40,7 @@
     $: if (active) {
         loadSessions();
     } else {
-        sessions = [];
+        connections = [];
     }
 
     onMount(() => {
@@ -79,9 +79,9 @@
     }
 
     async function loadSessions() {
-        const loaded = await getLiquidProxySessions();
+        const loaded = await getLiquidProxyConnections();
         if (loaded) {
-            sessions = loaded;
+            connections = loaded;
         } else {
             loadState(true);
         }
@@ -91,8 +91,8 @@
         state = await change ?? state;
     }
 
-    async function changeSessions(change: Promise<LiquidProxySession[] | undefined>) {
-        sessions = await change ?? sessions;
+    async function changeConnections(change: Promise<LiquidProxyConnection[] | undefined>) {
+        connections = await change ?? connections;
     }
 
     function chooseNetwork(name: string) {
@@ -139,9 +139,9 @@
                 <p>{state.notice.text}</p>
             </div>
         {:else}
-            <SessionHistory {sessions} {now}
-                            on:end={e => changeSessions(endLiquidProxySession(e.detail))}
-                            on:changeIp={e => changeSessions(changeLiquidProxySessionIp(e.detail))}/>
+            <SessionHistory {connections} {now}
+                            on:end={e => changeConnections(endLiquidProxyConnection(e.detail))}
+                            on:changeIp={e => changeConnections(changeLiquidProxyConnectionIp(e.detail))}/>
         {/if}
     </div>
 </div>

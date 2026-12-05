@@ -42,8 +42,8 @@ internal object LiquidProxy : EventListener {
     @Synchronized
     fun signIn(): Mod {
         val account = account ?: throw LiquidProxyException("liquidbounce.liquidproxy.error.notLoggedIn")
-        if ((Mod.enrollment.account.value as? LinkedAccount)?.client !== account) {
-            Mod.enrollment.signIn(LinkedAccount(account))
+        if ((Mod.login.account.value as? LinkedAccount)?.client !== account) {
+            Mod.login.signIn(LinkedAccount(account))
         }
         return Mod
     }
@@ -64,7 +64,7 @@ internal object LiquidProxy : EventListener {
     @Suppress("unused")
     private val logoutHandler = handler<UserLoggedOutEvent> {
         disconnect()
-        Mod.enrollment.signOut()
+        Mod.login.signOut()
     }
 
     private class LinkedAccount(val client: ClientAccount) : Account {

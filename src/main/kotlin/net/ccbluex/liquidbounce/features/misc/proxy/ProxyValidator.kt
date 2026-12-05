@@ -27,10 +27,10 @@ import io.netty.handler.timeout.ReadTimeoutHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
+import net.ccbluex.liquidbounce.event.eventListenerScope
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidproxy.transport.Purpose
+import net.ccbluex.liquidproxy.transport.Use
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.network.Connection
 import net.minecraft.network.DisconnectionDetails
@@ -76,77 +76,79 @@ private const val PING_TIMEOUT = 5
  * Checks if a proxy is valid and can be used for Minecraft. This will use network resources to check the proxy,
  * as well as update the ip information of the proxy.
  */
-fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = runCatching {
-    logger.info("Request ping server via proxy... [$host:$port]")
+fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = ProxyManager.eventListenerScope.launch {
+    runCatching {
+        logger.info("Request ping server via proxy... [$host:$port]")
 
-    val serverAddress = ServerAddress.parseString(PING_SERVER)
-    val clientConnection = Connection(PacketFlow.CLIENTBOUND)
-    val channel = connect(
-        InetSocketAddress.createUnresolved(serverAddress.host, serverAddress.port),
-        clientConnection
-    )
+        val serverAddress = ServerAddress.parseString(PING_SERVER)
+        val clientConnection = Connection(PacketFlow.CLIENTBOUND)
+        val channel = connect(
+            InetSocketAddress.createUnresolved(serverAddress.host, serverAddress.port),
+            clientConnection
+        )
 
-    // Channel is ready after connection future
-    val scope = CoroutineScope(channel.eventLoop().asCoroutineDispatcher())
+        // Channel is ready after connection future
+        val scope = CoroutineScope(channel.eventLoop().asCoroutineDispatcher())
 
-    // Add to tick list
-    ProxyManager.addClientConnection(clientConnection)
+        // Add to tick list
+        ProxyManager.addClientConnection(clientConnection)
 
-    val clientQueryPacketListener = object : ClientStatusPacketListener {
+        val clientQueryPacketListener = object : ClientStatusPacketListener {
 
-        private var serverMetadata: ServerStatus? = null
-        private var startTime = 0L
+            private var serverMetadata: ServerStatus? = null
+            private var startTime = 0L
 
-        override fun handleStatusResponse(packet: ClientboundStatusResponsePacket) {
-            if (serverMetadata != null) {
-                failure(IllegalStateException("Received multiple responses from server"))
-                return
-            }
-
-            val metadata = packet.status()
-            serverMetadata = metadata
-            startTime = Util.getMillis()
-            clientConnection.send(ServerboundPingRequestPacket(startTime))
-            logger.info("Proxy Metadata [$host:$port]: ${metadata.description.string}")
-        }
-
-        override fun handlePongResponse(packet: ClientboundPongResponsePacket) {
-            scope.launch {
-                val serverMetadata = serverMetadata ?: error("Received ping result without metadata")
-                val ping = Util.getMillis() - startTime
-                logger.info("Proxy Ping [$host:$port]: $ping ms")
-
-                runCatching {
-                    val ipInfo = IpInfoApi.someoneElse(serverMetadata.description.string)
-                    this@check.ipInfo = ipInfo
-                    logger.info("Proxy Info [$host:$port]: ${ipInfo.ip} [${ipInfo.country}, ${ipInfo.org}]")
-                }.onFailure { throwable ->
-                    logger.error("Failed to update IP info for proxy [$host:$port]", throwable)
+            override fun handleStatusResponse(packet: ClientboundStatusResponsePacket) {
+                if (serverMetadata != null) {
+                    failure(IllegalStateException("Received multiple responses from server"))
+                    return
                 }
 
-                success(this@check)
+                val metadata = packet.status()
+                serverMetadata = metadata
+                startTime = Util.getMillis()
+                clientConnection.send(ServerboundPingRequestPacket(startTime))
+                logger.info("Proxy Metadata [$host:$port]: ${metadata.description.string}")
             }
+
+            override fun handlePongResponse(packet: ClientboundPongResponsePacket) {
+                scope.launch {
+                    val serverMetadata = serverMetadata ?: error("Received ping result without metadata")
+                    val ping = Util.getMillis() - startTime
+                    logger.info("Proxy Ping [$host:$port]: $ping ms")
+
+                    runCatching {
+                        val ipInfo = IpInfoApi.someoneElse(serverMetadata.description.string)
+                        this@check.ipInfo = ipInfo
+                        logger.info("Proxy Info [$host:$port]: ${ipInfo.ip} [${ipInfo.country}, ${ipInfo.org}]")
+                    }.onFailure { throwable ->
+                        logger.error("Failed to update IP info for proxy [$host:$port]", throwable)
+                    }
+
+                    success(this@check)
+                }
+            }
+
+            override fun onDisconnect(info: DisconnectionDetails) {
+                if (this.serverMetadata == null) {
+                    failure(IllegalStateException("Disconnected before receiving metadata"))
+                }
+            }
+
+            override fun isAcceptingMessages() = clientConnection.isConnected
         }
 
-        override fun onDisconnect(info: DisconnectionDetails) {
-            if (this.serverMetadata == null) {
-                failure(IllegalStateException("Disconnected before receiving metadata"))
-            }
-        }
+        clientConnection.initiateServerboundStatusConnection(
+            serverAddress.host,
+            serverAddress.port,
+            clientQueryPacketListener
+        )
+        clientConnection.send(ServerboundStatusRequestPacket.INSTANCE)
+        logger.info("Sent query request via proxy [$host:$port]")
+    }.onFailure { throwable -> failure(throwable) }
+}
 
-        override fun isAcceptingMessages() = clientConnection.isConnected
-    }
-
-    clientConnection.initiateServerboundStatusConnection(
-        serverAddress.host,
-        serverAddress.port,
-        clientQueryPacketListener
-    )
-    clientConnection.send(ServerboundStatusRequestPacket.INSTANCE)
-    logger.info("Sent query request via proxy [$host:$port]")
-}.onFailure { throwable -> failure(throwable) }
-
-private fun Proxy.connect(address: InetSocketAddress, connection: Connection) = runBlocking {
+private suspend fun Proxy.connect(address: InetSocketAddress, connection: Connection) =
     server().open(address, object : ChannelInitializer<Channel>() {
         override fun initChannel(channel: Channel) {
             try {
@@ -157,5 +159,4 @@ private fun Proxy.connect(address: InetSocketAddress, connection: Connection) = 
             Connection.configureSerialization(channelPipeline, PacketFlow.CLIENTBOUND, false, null)
             connection.configurePacketHandler(channelPipeline)
         }
-    }, Purpose.PING)
-}
+    }, Use.PING)

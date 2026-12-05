@@ -18,9 +18,12 @@
  */
 package net.ccbluex.liquidbounce.features.misc.proxy
 
+import com.google.gson.JsonObject
+import com.google.gson.annotations.SerializedName
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
+import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidproxy.transport.ProxyServer
-import net.ccbluex.liquidproxy.transport.Purpose
+import net.ccbluex.liquidproxy.transport.Use
 
 /**
  * Contains serializable proxy data
@@ -30,9 +33,10 @@ data class Proxy(
     val port: Int,
     val credentials: Credentials?,
     val type: Type?,
-    var forwardAuthentication: Boolean = false,
-    var proxyResourcePacks: Boolean = false,
-    var proxyDns: Boolean = false,
+    @SerializedName("proxyLogin", alternate = ["forwardAuthentication"])
+    var proxyLogin: Boolean = false,
+    var proxyResourcePacks: Boolean = true,
+    var proxyDns: Boolean = true,
     var ipInfo: IpInfoApi.IpData? = null,
     var favorite: Boolean = false
 ) {
@@ -55,17 +59,19 @@ data class Proxy(
         credentials?.username,
         credentials?.password,
         setOfNotNull(
-            Purpose.PLAY,
-            Purpose.PING,
-            Purpose.LOOKUP.takeIf { proxyDns },
-            Purpose.AUTHENTICATION.takeIf { forwardAuthentication },
-            Purpose.DOWNLOAD.takeIf { proxyResourcePacks },
+            Use.PLAY,
+            Use.PING,
+            Use.DNS.takeIf { proxyDns },
+            Use.LOGIN.takeIf { proxyLogin },
+            Use.RESOURCE_PACKS.takeIf { proxyResourcePacks },
         ),
     )
 
     class Credentials(val username: String, val password: String)
 
     companion object {
+
+        val PORTS = 1..65535
 
         @JvmField
         val NONE = Proxy("", 0, null, Type.SOCKS5)
@@ -80,7 +86,9 @@ data class Proxy(
         }
 
         @JvmStatic
-        fun credentials(username: String, password: String): Credentials? {
+        @JvmOverloads
+        fun credentials(username: String, password: String, stored: Credentials? = null): Credentials? {
+            val password = password.ifEmpty { stored?.password.orEmpty() }
             return if (username.isBlank() || password.isBlank()) {
                 null
             } else {
@@ -89,4 +97,13 @@ data class Proxy(
         }
     }
 
+}
+
+fun List<Proxy>.indexOfSame(proxy: Proxy) = indexOfFirst { entry -> entry.isSameAs(proxy) }
+
+fun Proxy.toJson(id: Int) = interopGson.toJsonTree(this).asJsonObject.apply {
+    addProperty("id", id)
+    addProperty("type", (type ?: Proxy.Type.SOCKS5).toString())
+    (get("credentials") as? JsonObject)?.remove("password")
+    addProperty("hasPassword", credentials != null)
 }

@@ -45,7 +45,7 @@ import net.ccbluex.liquidbounce.utils.client.notification
 import net.ccbluex.liquidproxy.api.ApiException
 import net.ccbluex.liquidproxy.api.Location
 import net.ccbluex.liquidproxy.api.Network
-import net.ccbluex.liquidproxy.api.Session
+import net.ccbluex.liquidproxy.api.Connection
 import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Mod
 import net.ccbluex.liquidproxy.minecraft.LiquidProxyException as Refusal
 import net.ccbluex.liquidproxy.minecraft.account.Plan
@@ -78,7 +78,7 @@ private val Throwable.reason: String
             this is LiquidProxyException -> message.orEmpty()
             this is Refusal -> text(
                 when (this) {
-                    is Refusal.NotEnrolled -> "liquidbounce.liquidproxy.error.enrolling"
+                    is Refusal.NotSignedIn -> "liquidbounce.liquidproxy.error.enrolling"
                     is Refusal.InactivePlan -> "liquidbounce.liquidproxy.error.inactive"
                     is Refusal.UnknownLocation -> "liquidbounce.liquidproxy.error.unknownLocation"
                     is Refusal.NoSavedIp -> "liquidbounce.liquidproxy.error.noSavedIp"
@@ -141,7 +141,7 @@ private suspend fun ApplicationCall.respondState() {
     }
 
     val core = LiquidProxy.signIn()
-    val entitlement = attempt { core.plan.refresh() }.getOrElse {
+    val subscription = attempt { core.plan.refresh() }.getOrElse {
         val notice = Notice(text("liquidbounce.liquidproxy.unreachable"), it.reason)
         return respond(State("UNREACHABLE", notice))
     }
@@ -151,7 +151,7 @@ private suspend fun ApplicationCall.respondState() {
         Plan.State.NoSubscription -> notice("liquidbounce.liquidproxy.subscription.none")
         Plan.State.Expired -> notice(
             "liquidbounce.liquidproxy.subscription.ended",
-            entitlement?.let { LONG_DATE.format(it.accessUntil) },
+            subscription?.let { LONG_DATE.format(it.accessUntil) },
         )
         Plan.State.Unavailable -> notice("liquidbounce.liquidproxy.subscription.unavailable")
         else -> null
@@ -160,8 +160,8 @@ private suspend fun ApplicationCall.respondState() {
     respond(State(
         state.status,
         notice,
-        networks = entitlement?.let { core.catalog.networks.value.map(::NetworkInfo) }.orEmpty(),
-        network = entitlement?.let { core.catalog.chosenNetwork.value.code },
+        networks = subscription?.let { core.catalog.networks.value.map(::NetworkInfo) }.orEmpty(),
+        network = subscription?.let { core.catalog.chosenNetwork.value.code },
     ))
 }
 
@@ -220,49 +220,49 @@ private fun Route.getLocations() = get("/locations") {
     }
 }
 
-private class SessionInfo(session: Session, val icon: String?, val canChangeIp: Boolean) {
-    val id = session.id.toString()
-    val player = session.player.orEmpty()
-    val server = session.rootHost
-    val country = session.exitCountry
-    val ipType = session.ipType
-    val connected = session.connected
-    val startedAt = session.startedAt.toEpochMilli()
-    val endedAt = (session.endedAt ?: session.lastSeenAt).takeUnless { session.connected }?.toEpochMilli()
+private class ConnectionInfo(connection: Connection, val icon: String?, val canChangeIp: Boolean) {
+    val id = connection.id.toString()
+    val player = connection.player.orEmpty()
+    val server = connection.rootHost
+    val country = connection.exitCountry
+    val ipType = connection.ipType
+    val connected = connection.connected
+    val startedAt = connection.startedAt.toEpochMilli()
+    val endedAt = (connection.endedAt ?: connection.lastSeenAt).takeUnless { connection.connected }?.toEpochMilli()
 }
 
-private suspend fun ApplicationCall.respondSessions() = respondOrUnavailable {
-    val sessions = LiquidProxy.signIn().sessions
-    sessions.list().map { session ->
-        SessionInfo(session, ServerIcons.of(session.host), sessions.canChangeIp(session))
+private suspend fun ApplicationCall.respondConnections() = respondOrUnavailable {
+    val connections = LiquidProxy.signIn().connections
+    connections.list().map { connection ->
+        ConnectionInfo(connection, ServerIcons.of(connection.host), connections.canChangeIp(connection))
     }
 }
 
-private fun Route.getSessions() = get("/sessions") {
-    call.respondSessions()
+private fun Route.getConnections() = get("/connections") {
+    call.respondConnections()
 }
 
-private suspend fun ApplicationCall.sessionId() =
-    parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: badRequest("Missing session")
+private suspend fun ApplicationCall.connectionId() =
+    parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: badRequest("Missing connection")
 
-private fun Route.postEndSession() = post("/sessions/{id}/end") {
-    val id = call.sessionId()
+private fun Route.postEndConnection() = post("/connections/{id}/end") {
+    val id = call.connectionId()
     announce {
-        LiquidProxy.signIn().sessions.end(id)
+        LiquidProxy.signIn().connections.end(id)
         text("liquidbounce.liquidproxy.sessionEnded")
     }
-    call.respondSessions()
+    call.respondConnections()
 }
 
-private fun Route.postNewIp() = post("/sessions/{id}/new-ip") {
-    val id = call.sessionId()
+private fun Route.postNewIp() = post("/connections/{id}/new-ip") {
+    val id = call.connectionId()
     announce {
         val core = LiquidProxy.signIn()
-        val session = core.api.session(id)
-        core.sessions.changeIp(id)
-        text("liquidbounce.liquidproxy.newIp", session.player.orEmpty(), session.rootHost)
+        val connection = core.api.connection(id)
+        core.connections.changeIp(id)
+        text("liquidbounce.liquidproxy.newIp", connection.player.orEmpty(), connection.rootHost)
     }
-    call.respondSessions()
+    call.respondConnections()
 }
 
 internal fun Route.liquidProxyRoutes() = route("/liquidproxy") {
@@ -271,7 +271,7 @@ internal fun Route.liquidProxyRoutes() = route("/liquidproxy") {
     postConnect()
     postDisconnect()
     getLocations()
-    getSessions()
-    postEndSession()
+    getConnections()
+    postEndConnection()
     postNewIp()
 }

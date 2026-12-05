@@ -402,7 +402,7 @@ export interface LiquidProxyLocation {
     latency?: number;
 }
 
-export interface LiquidProxySession {
+export interface LiquidProxyConnection {
     id: string;
     player: string;
     server: string;
@@ -420,14 +420,14 @@ export interface Proxy {
     host: string;
     port: number;
     type: 'HTTP' | 'SOCKS5';
-    forwardAuthentication: boolean;
+    proxyLogin: boolean;
     proxyResourcePacks: boolean;
     proxyDns: boolean;
     favorite: boolean;
     credentials: {
         username: string;
-        password: string;
     } | undefined;
+    hasPassword: boolean;
     ipInfo: {
         city?: string;
         country?: string;

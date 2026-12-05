@@ -5,6 +5,7 @@
     import ButtonSetting from "../common/setting/ButtonSetting.svelte";
     import {addProxy as addProxyRest, openLink} from "../../../integration/rest";
     import {listen} from "../../../integration/ws";
+    import type {ProxyCheckResultEvent} from "../../../integration/events";
     import SingleSelect from "../common/setting/select/SingleSelect.svelte";
 
     export let visible: boolean;
@@ -22,9 +23,10 @@
     let hostPort = "";
     let username = "";
     let password = "";
-    let forwardAuthentication = false;
-    let proxyResourcePacks = false;
-    let proxyDns = false;
+    let proxyLogin = false;
+    let proxyResourcePacks = true;
+    let proxyDns = true;
+    let submitted: [string, number] | null = null;
     let loading = false;
 
     function validateInput(requiresAuthentication: boolean, host: string, username: string, password: string): boolean {
@@ -41,16 +43,28 @@
         if (disabled) {
             return;
         }
-        const [host, port] = hostPort.split(":");
+        const [host, port] = splitHostPort(hostPort);
 
+        submitted = [host, port];
         loading = true;
-        await addProxyRest(host, parseInt(port), username, password, proxyType, forwardAuthentication, proxyResourcePacks, proxyDns);
+        await addProxyRest(host, port, username, password, proxyType, proxyLogin, proxyResourcePacks, proxyDns);
     }
 
-    listen("proxyCheckResult", () => {
+    function splitHostPort(hostPort: string): [string, number] {
+        const colon = hostPort.lastIndexOf(":");
+        return [hostPort.slice(0, colon).replace(/^\[(.*)]$/, "$1"), parseInt(hostPort.slice(colon + 1))];
+    }
+
+    listen("proxyCheckResult", (e: ProxyCheckResultEvent) => {
+        if (!submitted || (e.proxy && (e.proxy.host !== submitted[0] || e.proxy.port !== submitted[1]))) {
+            return;
+        }
+        submitted = null;
         loading = false;
-        visible = false;
-        cleanup();
+        if (!e.error) {
+            visible = false;
+            cleanup();
+        }
     });
 
     function cleanup() {
@@ -59,9 +73,9 @@
         hostPort = "";
         username = "";
         password = "";
-        forwardAuthentication = false;
-        proxyResourcePacks = false;
-        proxyDns = false;
+        proxyLogin = false;
+        proxyResourcePacks = true;
+        proxyDns = true;
     }
 </script>
 
@@ -73,7 +87,7 @@
         <IconTextInput title="Username" icon="user" bind:value={username}/>
         <IconTextInput title="Password" icon="lock" type="password" bind:value={password}/>
     {/if}
-    <SwitchSetting title="Forward Microsoft Authentication" bind:value={forwardAuthentication}/>
+    <SwitchSetting title="Proxy Microsoft Login" bind:value={proxyLogin}/>
     <SwitchSetting title="Proxy Resource Packs" bind:value={proxyResourcePacks}/>
     <SwitchSetting title="Proxy DNS" bind:value={proxyDns}/>
     <ButtonSetting title="Add Proxy" {disabled} on:click={addProxy} listenForEnter={true} {loading}/>

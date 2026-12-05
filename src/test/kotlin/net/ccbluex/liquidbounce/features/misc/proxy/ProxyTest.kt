@@ -1,0 +1,61 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.features.misc.proxy
+
+import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ProxyTest {
+
+    @Test
+    fun `port 0 and ports above 65535 are rejected`() {
+        assertFalse(0 in Proxy.PORTS)
+        assertFalse(65536 in Proxy.PORTS)
+        assertTrue(1 in Proxy.PORTS)
+        assertTrue(65535 in Proxy.PORTS)
+    }
+
+    @Test
+    fun `the selected proxy is found after its check and favorite changed the list entry`() {
+        val selected = Proxy("1.2.3.4", 1080, Proxy.credentials("user", "pass"), Proxy.Type.SOCKS5)
+        val checked = selected.copy(
+            credentials = Proxy.credentials("user", "pass"),
+            ipInfo = IpInfoApi.IpData("1.2.3.4", null, null, null, "DE", null, null, null, null),
+            favorite = true,
+        )
+        val proxies = listOf(Proxy("5.6.7.8", 1080, null, Proxy.Type.SOCKS5), checked)
+
+        assertEquals(-1, proxies.indexOf(selected))
+        assertEquals(1, proxies.indexOfSame(selected))
+    }
+
+    @Test
+    fun `an empty password on edit keeps the stored one`() {
+        val stored = Proxy.credentials("user", "secret")
+
+        assertEquals("secret", Proxy.credentials("user", "", stored)?.password)
+        assertEquals("new", Proxy.credentials("user", "new", stored)?.password)
+        assertNull(Proxy.credentials("", "", stored))
+    }
+
+}

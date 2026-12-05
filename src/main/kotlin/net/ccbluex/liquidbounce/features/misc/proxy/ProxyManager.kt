@@ -71,41 +71,45 @@ object ProxyManager : Config("proxy"), EventListener {
      * Validate if [proxy] is working by sending a query-request to our Minecraft Ping Server.
      * This eliminates proxy that only work for HTTP(S) connections.
      *
-     * This function also automatically adds the proxy to our list, if [index] is not provided; a proxy that is
-     * already in the list is updated instead.
-     * If [index] is provided, it will swap out the proxy at that index with the new one.
+     * On success the proxy replaces the list entry that [isSameAs] [original] (or [proxy] itself),
+     * or is added when there is none. An edited [original] that was removed in the meantime stays removed.
      * If [checkOnly] is true, we will skip adding the proxy to our list.
      */
-    fun validateProxy(proxy: Proxy, index: Int? = null, checkOnly: Boolean = false) = proxy.check(
+    fun validateProxy(proxy: Proxy, original: Proxy? = null, checkOnly: Boolean = false) = proxy.check(
         success = { proxy ->
             logger.info("Successfully checked proxy [${proxy.host}:${proxy.port}]")
-            EventManager.callEvent(ProxyCheckResultEvent(proxy = proxy))
-
-            if (checkOnly) {
-                return@check
-            }
-
-            val saved = index ?: proxies.indexOfFirst { entry -> entry.isSameAs(proxy) }.takeIf { it >= 0 }
-            val isConnected = saved != null && this@ProxyManager.proxy == proxies[saved]
-            if (saved != null) {
-                if (index == null) {
-                    proxy.favorite = proxies[saved].favorite
+            mc.execute {
+                if (!checkOnly) {
+                    save(proxy, original)
                 }
-                proxies[saved] = proxy
-            } else {
-                proxies.add(proxy)
-            }
-            ConfigSystem.store(this)
-
-            if (isConnected) {
-                this@ProxyManager.proxy = proxy
+                EventManager.callEvent(ProxyCheckResultEvent(proxy.toJson(proxies.indexOfSame(proxy))))
             }
         },
         failure = {
             logger.error("Failed to check proxy", it)
-            EventManager.callEvent(ProxyCheckResultEvent(proxy, error = it.message ?: "Unknown error"))
+            EventManager.callEvent(ProxyCheckResultEvent(proxy.toJson(-1), error = it.message ?: "Unknown error"))
         }
     )
+
+    private fun save(proxy: Proxy, original: Proxy?) {
+        val saved = proxies.indexOfSame(original ?: proxy).takeIf { it >= 0 }
+        if (saved == null && original != null) {
+            return
+        }
+
+        val isConnected = saved != null && this.proxy.isSameAs(proxies[saved])
+        if (saved != null) {
+            proxy.favorite = proxies[saved].favorite
+            proxies[saved] = proxy
+        } else {
+            proxies.add(proxy)
+        }
+        ConfigSystem.store(this)
+
+        if (isConnected) {
+            this.proxy = proxy
+        }
+    }
 
     /**
      * Handles proxy validation connections.
@@ -113,11 +117,16 @@ object ProxyManager : Config("proxy"), EventListener {
     @Suppress("unused")
     private val connectionTicker = handler<GameTickEvent> {
         clientConnections.removeIf {
-            if (it.isConnected) {
-                it.tick()
-                true
-            } else {
-                false
+            when {
+                it.isConnecting -> false
+                it.isConnected -> {
+                    it.tick()
+                    false
+                }
+                else -> {
+                    it.handleDisconnection()
+                    true
+                }
             }
         }
     }

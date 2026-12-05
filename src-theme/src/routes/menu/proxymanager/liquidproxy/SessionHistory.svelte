@@ -1,12 +1,12 @@
 <script lang="ts">
     import {createEventDispatcher} from "svelte";
-    import type {LiquidProxySession} from "../../../../integration/types";
+    import type {LiquidProxyConnection} from "../../../../integration/types";
     import {REST_BASE} from "../../../../integration/host";
     import MenuListItem from "../../common/menulist/MenuListItem.svelte";
     import MenuListItemButton from "../../common/menulist/MenuListItemButton.svelte";
     import MenuListItemTag from "../../common/menulist/MenuListItemTag.svelte";
 
-    export let sessions: LiquidProxySession[] = [];
+    export let connections: LiquidProxyConnection[] = [];
     export let now = Date.now();
 
     const UNKNOWN_SERVER_ICON = `${REST_BASE}/api/v1/client/resource?id=minecraft:textures/misc/unknown_server.png`;
@@ -34,31 +34,31 @@
     <div class="title">Session History</div>
 
     <div class="sessions">
-        {#each sessions as session (session.id)}
-            {@const icon = session.icon ?? UNKNOWN_SERVER_ICON}
-            <MenuListItem title={session.player}
-                          image={session.country ? `img/flags/${session.country.toLowerCase()}.svg` : icon}>
+        {#each connections as connection (connection.id)}
+            {@const icon = connection.icon ?? UNKNOWN_SERVER_ICON}
+            <MenuListItem title={connection.player}
+                          image={connection.country ? `img/flags/${connection.country.toLowerCase()}.svg` : icon}>
                 <svelte:fragment slot="tag">
-                    {#if session.ipType}
-                        <MenuListItemTag text={IP_TYPES[session.ipType]}/>
+                    {#if connection.ipType}
+                        <MenuListItemTag text={IP_TYPES[connection.ipType]}/>
                     {/if}
                 </svelte:fragment>
 
                 <div class="played" slot="subtitle">
-                    {session.connected ? "playing" : "played"}
-                    {formatDuration((session.endedAt ?? now) - session.startedAt)} on
+                    {connection.connected ? "playing" : "played"}
+                    {formatDuration((connection.endedAt ?? now) - connection.startedAt)} on
                     <img class="server-icon" src={icon} alt="">
-                    <span class="server">{session.server}</span>
+                    <span class="server">{connection.server}</span>
                 </div>
 
                 <svelte:fragment slot="always-visible">
-                    {#if session.connected}
+                    {#if connection.connected}
                         <MenuListItemButton title="End session" icon="disconnect"
-                                            on:click={() => dispatch("end", session.id)}/>
+                                            on:click={() => dispatch("end", connection.id)}/>
                     {/if}
-                    {#if session.canChangeIp}
+                    {#if connection.canChangeIp}
                         <MenuListItemButton title="New IP on next join" icon="refresh"
-                                            on:click={() => dispatch("changeIp", session.id)}/>
+                                            on:click={() => dispatch("changeIp", connection.id)}/>
                     {/if}
                 </svelte:fragment>
             </MenuListItem>
