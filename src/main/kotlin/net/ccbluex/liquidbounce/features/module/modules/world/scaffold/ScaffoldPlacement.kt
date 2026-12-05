@@ -114,9 +114,10 @@ internal object ScaffoldPlacement {
         heldLook = bridging.look()
         val start = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
         var needed = BlockPos.ZERO
+        val line = optimalLine.takeUnless { ScaffoldBridgingAndromeda.isBuildingCeiling }
         val best = ScaffoldBridgingForward.positions(start, optimalLine).firstNotNullOfOrNull { position ->
             needed = getTargetedPosition(position.toBlockPos())
-            search(position, needed, predictedPose, optimalLine)
+            search(position, needed, predictedPose, line)
         }
         if (best == null) {
             keptLook = heldLook
