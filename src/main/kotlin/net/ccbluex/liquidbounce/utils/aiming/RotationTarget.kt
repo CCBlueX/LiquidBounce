@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.client.player
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -43,6 +44,7 @@ class RotationTarget @JvmOverloads constructor(
     val tolerance: Float = 0f,
     val isRehearsed: Boolean = false,
     val isDue: ((ticks: Int) -> Boolean)? = null,
+    val eyes: (() -> Vec3)? = null,
 ) {
 
     init {
@@ -60,6 +62,7 @@ class RotationTarget @JvmOverloads constructor(
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
         isDue: ((ticks: Int) -> Boolean)? = null,
+        eyes: (() -> Vec3)? = null,
     ) : this(
         rotation.yaw,
         rotation.pitch,
@@ -71,7 +74,11 @@ class RotationTarget @JvmOverloads constructor(
         tolerance,
         isRehearsed,
         isDue,
+        eyes,
     )
+
+    val eyePosition: Vec3
+        get() = eyes?.invoke() ?: player.eyePosition
 
     val hitSurface: Surface?
         get() = surface ?: entity?.let(Surface::of)
@@ -82,7 +89,7 @@ class RotationTarget @JvmOverloads constructor(
 
 internal fun RotationTarget.isMetBy(rotation: Rotation): Boolean {
     hitSurface?.let { surface ->
-        return surface.isHitBy(player.eyePosition, rotation)
+        return surface.isHitBy(eyePosition, rotation)
     }
 
     val margin = max(tolerance, RotationUtil.gcd.toFloat() / 2)

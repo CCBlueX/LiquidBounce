@@ -374,7 +374,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             return
         }
 
-        val eyes = player.eyePosition
+        val eyes = lead?.eyePosition ?: player.eyePosition
         val goal = lead?.let { aimGoal(view, it) }
             ?: aimGoal(view, player.rotation, null, null, RotationUtil.gcd.toFloat())
         val asker = asked.reference2ObjectEntrySet().firstOrNull { it.value.target === target }
@@ -483,7 +483,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             else -> AimGoal.Kind.BLOCK
         }
         if (surface != null) {
-            val eyes = player.eyePosition
+            val eyes = owner.eyePosition
             return surfaceGoal(goal, eyes, surface, surface.isHitBy(eyes, view), kind, entity)
         }
 

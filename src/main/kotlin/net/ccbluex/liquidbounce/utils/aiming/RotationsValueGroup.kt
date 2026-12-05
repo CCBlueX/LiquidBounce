@@ -86,8 +86,9 @@ open class RotationsValueGroup(
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
         isDue: ((ticks: Int) -> Boolean)? = null,
+        eyes: (() -> Vec3)? = null,
     ) = toRotationTarget(
-        rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed, isDue,
+        rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed, isDue, eyes,
     )
 
     @AddonApi
@@ -101,6 +102,7 @@ open class RotationsValueGroup(
         tolerance: Float = 0f,
         isRehearsed: Boolean = false,
         isDue: ((ticks: Int) -> Boolean)? = null,
+        eyes: (() -> Vec3)? = null,
     ) = RotationTarget(
         yaw,
         pitch,
@@ -112,6 +114,7 @@ open class RotationsValueGroup(
         tolerance,
         isRehearsed,
         isDue,
+        eyes,
     )
 
     fun calculateTicks(
