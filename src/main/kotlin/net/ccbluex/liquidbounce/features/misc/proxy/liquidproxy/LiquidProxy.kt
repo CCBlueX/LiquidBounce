@@ -18,9 +18,6 @@
  */
 package net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy
 
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.future.future
-import net.ccbluex.liquidbounce.api.core.ioScope
 import net.ccbluex.liquidbounce.api.models.auth.ClientAccount
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.UserLoggedInEvent
@@ -32,51 +29,32 @@ import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidproxy.api.Location
 import net.ccbluex.liquidproxy.api.auth.Account
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Core
+import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Mod
 
 internal object LiquidProxy : EventListener {
-
-    @Volatile
-    private var signedIn: ClientAccount? = null
 
     val account
         get() = ClientAccountManager.clientAccount.takeIf { it != ClientAccount.EMPTY_ACCOUNT }
 
     val connected: String?
-        get() = Core.get().settings().exit().takeIf { Core.get().routing().isRouting() }
+        get() = Mod.settings.exit.takeIf { Mod.routing.isRouting }
 
     @Synchronized
-    fun signIn(): Core {
+    fun signIn(): Mod {
         val account = account ?: throw LiquidProxyException("liquidbounce.liquidproxy.error.notLoggedIn")
-        val core = Core.get()
-        if (signedIn !== account) {
-            signedIn = account
-            core.enrollment().signIn(Account { ioScope.future { account.takeSession().accessToken.value } })
+        if ((Mod.enrollment.account.value as? LinkedAccount)?.client !== account) {
+            Mod.enrollment.signIn(LinkedAccount(account))
         }
-        return core
+        return Mod
     }
 
     suspend fun connect(code: String): Location {
-        val core = signIn()
-        val location = try {
-            core.routing().connect(code).await()
-        } catch (e: IllegalArgumentException) {
-            throw LiquidProxyException("liquidbounce.liquidproxy.error.unknownLocation", e)
-        } catch (e: IllegalStateException) {
-            throw LiquidProxyException(
-                if (core.enrollment().isEnrolled()) {
-                    "liquidbounce.liquidproxy.error.inactive"
-                } else {
-                    "liquidbounce.liquidproxy.error.enrolling"
-                },
-                e
-            )
-        }
+        val location = signIn().routing.connect(code)
         ProxyManager.proxy = Proxy.NONE
         return location
     }
 
-    fun disconnect() = Core.get().routing().disconnect()
+    fun disconnect() = Mod.routing.disconnect()
 
     @Suppress("unused")
     private val loginHandler = handler<UserLoggedInEvent> {
@@ -86,11 +64,13 @@ internal object LiquidProxy : EventListener {
     @Suppress("unused")
     private val logoutHandler = handler<UserLoggedOutEvent> {
         disconnect()
-        signedIn = null
-        Core.get().enrollment().signOut()
+        Mod.enrollment.signOut()
+    }
+
+    private class LinkedAccount(val client: ClientAccount) : Account {
+        override suspend fun accessToken() = client.takeSession().accessToken.value
     }
 
 }
 
-internal class LiquidProxyException(translationKey: String, cause: Throwable? = null) :
-    Exception(translation(translationKey).string, cause)
+internal class LiquidProxyException(translationKey: String) : Exception(translation(translationKey).string)

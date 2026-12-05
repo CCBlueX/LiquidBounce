@@ -254,9 +254,9 @@ dependencies {
     include(libs.liquidbounce.cef)
     localRuntime(libs.liquidbounce.cef) { isTransitive = false }
 
-    compileOnly(libs.liquidproxy)
-    include(libs.liquidproxy)
-    localRuntime(libs.liquidproxy)
+    compileOnly(libs.liquidproxy.minecraft)
+    include(libs.liquidproxy.fabric)
+    localRuntime(libs.liquidproxy.fabric)
 
     // Minecraft Agent: player simulation and navigation. Its types are part of the client's API, so add-ons get it
     // through the POM.

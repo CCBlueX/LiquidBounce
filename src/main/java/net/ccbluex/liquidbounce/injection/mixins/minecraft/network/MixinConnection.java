@@ -31,7 +31,7 @@ import net.ccbluex.liquidbounce.event.events.PipelineEvent;
 import net.ccbluex.liquidbounce.event.events.TransferOrigin;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleNoSwing;
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager;
-import net.ccbluex.liquidproxy.minecraft.network.Routing;
+import net.ccbluex.liquidproxy.minecraft.LiquidProxy;
 import net.minecraft.network.BandwidthDebugMonitor;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
@@ -128,7 +128,8 @@ public abstract class MixinConnection {
     private static ChannelFuture hookUnresolvedConnect(Bootstrap bootstrap, InetAddress host, int port,
                                                        Operation<ChannelFuture> original,
                                                        @Local(argsOnly = true) InetSocketAddress address) {
-        if (address.isUnresolved() && Routing.asked(address) == null && ProxyManager.INSTANCE.getDnsProxy() != null) {
+        if (address.isUnresolved() && !LiquidProxy.INSTANCE.isTunneled(address)
+                && ProxyManager.INSTANCE.getDnsProxy() != null) {
             return bootstrap.resolver(NoopAddressResolverGroup.INSTANCE).connect(address);
         }
 

@@ -63,7 +63,7 @@ data class ConnectionDetails(
         fun of(connection: Connection, serverAddress: ServerAddress) = ConnectionDetails(
             remoteAddress = connection.remoteAddress.describe(serverAddress.host),
             serverAddress = "${serverAddress.host.hideSensitiveAddress()}:${serverAddress.port}",
-            proxy = LiquidProxy.get().connector().route(connection) != null || ProxyManager.currentProxy != null,
+            proxy = LiquidProxy.route(connection) != null || ProxyManager.currentProxy != null,
         )
     }
 }
