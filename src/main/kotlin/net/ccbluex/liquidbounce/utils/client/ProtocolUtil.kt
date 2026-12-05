@@ -139,6 +139,13 @@ val isOlderThanOrEqual1_12_2: Boolean
         logger.error("Failed to check if the server is using 1.12.2", it)
     }.getOrDefault(false)
 
+val isOlderThan1_20_5: Boolean
+    get() = runCatching {
+        usesViaFabricPlus && VfpCompatibility.INSTANCE.isOlderThan1_20_5
+    }.onFailure {
+        logger.error("Failed to check if the server is using a pre-1.20.5 protocol", it)
+    }.getOrDefault(false)
+
 /**
  * 1.21 added rotation fields to [net.minecraft.network.protocol.game.ServerboundUseItemPacket].
  * Older protocols need the movement rotation packet to be sent before a use-item interaction.
