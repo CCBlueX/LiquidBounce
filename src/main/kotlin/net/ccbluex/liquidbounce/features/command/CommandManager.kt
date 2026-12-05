@@ -60,6 +60,7 @@ import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCoordina
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPeek
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandRemoteView
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandSay
@@ -162,6 +163,7 @@ object CommandManager : EventListener {
         register(CommandBinds)
         register(CommandAutoDisable)
         register(CommandInvsee)
+        register(CommandPeek)
         register(CommandXRay)
         register(CommandValue)
         register(CommandBind)
