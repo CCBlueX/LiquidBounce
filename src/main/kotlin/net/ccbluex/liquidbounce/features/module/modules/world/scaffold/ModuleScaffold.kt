@@ -604,7 +604,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         get() = !player.onGround() && !canPlaceInAir && player.y >= placementY + 1
 
     internal fun canJumpAtEdge(input: DirectionalInput): Boolean = when {
-        !hasStarted || blockCount < 3 || isLiningUp() -> false
+        !hasStarted || blockCount < 3 || isLiningUp() || ScaffoldBridgingAndromeda.running -> false
         ScaffoldBridgingTelly.isTellying -> ScaffoldBridgingTelly.canJump(input)
         canPlaceInAir -> true
         else -> sameYMode == SameYMode.OFF && bridging.activeMode.shouldHoldLook && currentTarget?.let {
