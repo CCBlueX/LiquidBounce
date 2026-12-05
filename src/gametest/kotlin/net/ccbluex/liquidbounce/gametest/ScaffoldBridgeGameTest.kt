@@ -272,7 +272,8 @@ private object ScaffoldBridge {
         world.server.runCommand("clear @p")
         world.server.runCommand("give @p minecraft:diamond_sword")
         world.server.runCommand("give @p minecraft:stone $STACK")
-        world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y + 30} 40 air")
+        world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y + 13} 40 air")
+        world.server.runCommand("fill -2 ${BRIDGE_Y + 14} -2 40 ${BRIDGE_Y + 30} 40 air")
         if (run.hasFloor) {
             world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y - 2} 40 minecraft:grass_block")
         }
