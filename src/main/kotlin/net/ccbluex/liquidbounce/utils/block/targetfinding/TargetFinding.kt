@@ -334,7 +334,7 @@ fun placementTargetClickedBy(
     positions: Collection<BlockPos>,
     range: Double = player.blockInteractionRange(),
 ): BlockPlacementTarget? {
-    val hit = traceFromPoint(range = range, start = eyes, direction = rotation.directionVector)
+    val hit = traceFromPoint(range = range, start = eyes, direction = rotation.viewVector)
     if (hit.type != HitResult.Type.BLOCK) {
         return null
     }
