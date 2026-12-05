@@ -347,7 +347,6 @@ private object ScaffoldBridge {
                 run.modules.forEach { checkNotNull(ModuleManager[it]).enabled = false }
             }
             world.server.runCommand("effect clear @p")
-            context.waitTicks(SETTLE_TICKS)
         }
     }
 
