@@ -7,7 +7,6 @@
     import MenuListItemTag from "../../common/menulist/MenuListItemTag.svelte";
 
     export let sessions: LiquidProxySession[] = [];
-    // Ticks so that running sessions count up
     export let now = Date.now();
 
     const UNKNOWN_SERVER_ICON = `${REST_BASE}/api/v1/client/resource?id=minecraft:textures/misc/unknown_server.png`;
@@ -37,7 +36,6 @@
     <div class="sessions">
         {#each sessions as session (session.id)}
             {@const icon = session.icon ?? UNKNOWN_SERVER_ICON}
-            <!-- Leads with the country the IP of the session is from -->
             <MenuListItem title={session.player}
                           image={session.country ? `img/flags/${session.country.toLowerCase()}.svg` : icon}>
                 <svelte:fragment slot="tag">

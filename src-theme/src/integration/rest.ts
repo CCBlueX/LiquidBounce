@@ -674,10 +674,6 @@ export async function connectToProxy(id: number) {
     });
 }
 
-/**
- * A failed request has no answer. The client words the reason itself: in the state, or as a notification
- * when the request was to change something.
- */
 async function liquidProxy<T>(path: string, method = "GET", body?: object): Promise<T | undefined> {
     const response = await fetch(`${API_BASE}/client/liquidproxy${path}`, {
         method,
@@ -691,7 +687,7 @@ export function getLiquidProxyState(refresh = false) {
     return liquidProxy<LiquidProxyState>(refresh ? "?refresh=true" : "");
 }
 
-export function setLiquidProxySettings(settings: { network?: string, forwardAuthentication?: boolean }) {
+export function setLiquidProxySettings(settings: { network: string }) {
     return liquidProxy<LiquidProxyState>("/settings", "PUT", settings);
 }
 

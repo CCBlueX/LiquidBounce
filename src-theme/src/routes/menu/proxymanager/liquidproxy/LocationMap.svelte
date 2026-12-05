@@ -9,7 +9,6 @@
 
     export let locations: LiquidProxyLocation[] = [];
     export let connected: string | undefined = undefined;
-    // Where the map opens when nothing is connected, e.g. the location chosen last
     export let focus: string | undefined = undefined;
     export let interactive = true;
 
@@ -19,7 +18,6 @@
     const MAX_ZOOM = 24;
     const START_ZOOM = 4.5;
     const ZOOM_STEP = 1.5;
-    // Central Europe, where most locations are
     const DEFAULT_CENTER: [number, number] = [12, 50];
 
     let width = 0;
@@ -29,7 +27,6 @@
     let zoom = START_ZOOM;
     let x = 0;
     let y = 0;
-    // Until the user pans or zooms, the map follows its size and the location it should show
     let moved = false;
 
     let drag: { pointerX: number, pointerY: number, x: number, y: number } | null = null;
@@ -50,7 +47,6 @@
         countries = (feature(topology, topology.objects.countries) as unknown as FeatureCollection).features;
     });
 
-    // Screen position of each location with coordinates
     $: positions = new Map(locations.flatMap(location => {
         if (location.longitude === undefined || location.latitude === undefined) {
             return [];
@@ -91,7 +87,6 @@
         }
     }
 
-    // Reactive, so that it follows the connection
     $: tooltip = (location: LiquidProxyLocation) => {
         if (location.status === "MAINTENANCE") {
             return `${location.name} · Under maintenance`;
@@ -100,7 +95,7 @@
             return `${location.name} · Not reachable`;
         }
 
-        const ping = `${location.name} · ${location.latency} ms`;
+        const ping = location.latency == null ? location.name : `${location.name} · ${location.latency} ms`;
         if (!interactive) {
             return ping;
         }
@@ -151,7 +146,6 @@
         {/if}
     {/each}
 
-    <!-- A connection stays visible, and can be ended, even when nothing else here can be used -->
     {#if interactive || connectedLocation}
         <div class="status">
             {#if connectedLocation}

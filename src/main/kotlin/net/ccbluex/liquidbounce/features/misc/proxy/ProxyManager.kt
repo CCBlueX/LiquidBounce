@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PipelineEvent
 import net.ccbluex.liquidbounce.event.events.ProxyCheckResultEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxy
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.network.Connection
@@ -50,7 +51,10 @@ object ProxyManager : Config("proxy"), EventListener {
 
     private val logger = clientLogger("ProxyManager")
 
-    var proxy by value("selectedProxy", Proxy.NONE, valueType = ValueType.PROXY).onChanged {
+    var proxy by value("selectedProxy", Proxy.NONE, valueType = ValueType.PROXY).onChanged { selected ->
+        if (selected.host.isNotBlank()) {
+            LiquidProxy.disconnect()
+        }
         ConfigSystem.store(this)
     }
     internal val proxies by list(name, mutableListOf<Proxy>(), valueType = ValueType.PROXY)

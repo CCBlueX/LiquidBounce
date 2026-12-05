@@ -21,7 +21,6 @@
     import BottomButtonWrapper from "../../common/buttons/BottomButtonWrapper.svelte";
     import ButtonContainer from "../../common/buttons/ButtonContainer.svelte";
     import IconTextButton from "../../common/buttons/IconTextButton.svelte";
-    import SwitchSetting from "../../common/setting/SwitchSetting.svelte";
     import SingleSelect from "../../common/setting/select/SingleSelect.svelte";
     import CircleLoader from "../../common/CircleLoader.svelte";
     import {notification} from "../../common/header/notification_store";
@@ -38,7 +37,6 @@
     let loggingIn = false;
 
     $: active = state?.status === "ACTIVE";
-    // Also when the subscription shows up or ends while the screen is open
     $: if (active) {
         loadSessions();
     } else {
@@ -49,7 +47,7 @@
         reload();
 
         const timers = [
-            setInterval(loadLocations, 30_000),
+            setInterval(loadLocations, 3_000),
             setInterval(() => {
                 now = Date.now();
                 if (active) {
@@ -62,7 +60,6 @@
 
     listen("userLoggedIn", () => loadState(true));
     listen("userLoggedOut", () => loadState());
-    // The client says how a change went
     listen("notification", (e: NotificationEvent) => {
         notification.set({title: e.title, message: e.message, error: e.severity === "ERROR"});
     });
@@ -72,7 +69,6 @@
         loadLocations();
     }
 
-    // A request that fails keeps what is shown
 
     async function loadState(refresh = false) {
         state = await getLiquidProxyState(refresh) ?? state;
@@ -87,7 +83,6 @@
         if (loaded) {
             sessions = loaded;
         } else {
-            // The state says what is wrong
             loadState(true);
         }
     }
@@ -107,7 +102,6 @@
         }
     }
 
-    // While a login is pending, the client opens it again and answers both requests once it is done
     async function login() {
         loggingIn = true;
         try {
@@ -125,10 +119,6 @@
                 <SingleSelect title="Type" options={state.networks.map(network => network.name)}
                               value={state.networks.find(network => network.code === state?.network)?.name ?? ""}
                               on:change={e => chooseNetwork(e.detail.value)}/>
-                <SwitchSetting title="Forward Microsoft Authentication" value={state.forwardAuthentication}
-                               on:change={() => changeState(setLiquidProxySettings({
-                                   forwardAuthentication: !state?.forwardAuthentication
-                               }))}/>
             </div>
         {/if}
 
@@ -159,7 +149,6 @@
 <BottomButtonWrapper>
     <ButtonContainer>
         {#if state === null}
-            <!-- Loading -->
         {:else if state.status === "LOGGED_OUT"}
             <IconTextButton icon="icon-user.svg" title={loggingIn ? "Open Login Again" : "Login"} on:click={login}/>
             <IconTextButton icon="icon-liquidbounce.net.svg" title="View Plans"
@@ -192,7 +181,6 @@
 
 <style lang="scss">
   .liquidproxy {
-    // A definite basis, so that a long session list scrolls instead of growing the panel
     flex: 1 1 0px;
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -222,7 +210,6 @@
     color: var(--menu-text-color);
     font-size: 20px;
     font-weight: 500;
-    // The plan dropdown opens over the map
     position: relative;
     z-index: 10;
   }

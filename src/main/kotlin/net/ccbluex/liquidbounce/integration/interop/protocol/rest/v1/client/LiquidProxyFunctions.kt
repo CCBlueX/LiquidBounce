@@ -30,16 +30,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.future.await
 import net.ccbluex.liquidbounce.api.core.httpException
-import net.ccbluex.liquidbounce.api.models.liquidproxy.ProxyLocation
-import net.ccbluex.liquidbounce.api.models.liquidproxy.ProxyNetwork
-import net.ccbluex.liquidbounce.api.models.liquidproxy.ProxySession
 import net.ccbluex.liquidbounce.api.services.auth.isInvalidGrant
 import net.ccbluex.liquidbounce.event.events.NotificationEvent.Severity
 import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxy
 import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxyException
-import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LocationPings
-import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.ProxySessions
+import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.isActive
+import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.isExpired
+import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.matches
 import net.ccbluex.liquidbounce.integration.interop.badRequest
 import net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.game.ServerIcons
 import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
@@ -47,10 +46,16 @@ import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.notification
+import net.ccbluex.liquidproxy.api.ApiException
+import net.ccbluex.liquidproxy.api.Location
+import net.ccbluex.liquidproxy.api.Network
+import net.ccbluex.liquidproxy.api.Session
 import java.io.IOException
+import java.time.Duration
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.UUID
 
 /*
  * LiquidProxy endpoints. The theme words nothing itself: the state brings a notice when LiquidProxy can't be
@@ -59,9 +64,6 @@ import java.time.format.FormatStyle
 
 private fun text(key: String, vararg args: Any?) = translation(key, *args).string
 
-/**
- * Like [runCatching], except that a cancelled request stays cancelled.
- */
 private inline fun <T> attempt(block: () -> T): Result<T> = runCatching(block).onFailure { e ->
     if (e is CancellationException) {
         throw e
@@ -69,25 +71,20 @@ private inline fun <T> attempt(block: () -> T): Result<T> = runCatching(block).o
     logger.warn("LiquidProxy: $e")
 }
 
-/**
- * Why a request to LiquidProxy failed, in words for the player.
- */
 private val Throwable.reason: String
     get() {
         val http = httpException
         return when {
             this is LiquidProxyException -> message.orEmpty()
-            http?.code == HttpStatusCode.Unauthorized.value || http?.isInvalidGrant == true ->
-                text("liquidbounce.liquidproxy.error.loginExpired")
+            this is ApiException && status() == HttpStatusCode.Unauthorized.value ||
+                http?.isInvalidGrant == true -> text("liquidbounce.liquidproxy.error.loginExpired")
+            this is ApiException -> text("liquidbounce.liquidproxy.error.status", status())
             http != null -> text("liquidbounce.liquidproxy.error.status", http.code)
             this is IOException -> text("liquidbounce.liquidproxy.error.offline")
             else -> toString()
         }
     }
 
-/**
- * Tells the player how [change] went: with the message it returns, if any, or with why it failed.
- */
 private suspend fun announce(change: suspend () -> String?) {
     val (message, severity) = attempt { change() }
         .fold({ it to Severity.SUCCESS }, { it.reason to Severity.ERROR })
@@ -97,94 +94,83 @@ private suspend fun announce(change: suspend () -> String?) {
     }
 }
 
-/**
- * Responds with what [read] returns, or with why it could not be read.
- */
 private suspend inline fun <reified T : Any> ApplicationCall.respondOrUnavailable(read: () -> T) =
     respond(attempt(read).getOrElse { serviceUnavailable(it.reason) })
 
 private enum class Status { LOGGED_OUT, UNREACHABLE, NO_SUBSCRIPTION, EXPIRED, UNAVAILABLE, ACTIVE }
 
-/**
- * What the main panel says in place of the sessions.
- */
 private class Notice(val title: String, val text: String)
 
-/**
- * The translation of [key] as the title, over that of `key.text`.
- */
 private fun notice(key: String, vararg args: Any?) = Notice(text(key), text("$key.text", *args))
+
+private class NetworkInfo(network: Network) {
+    val code: String = network.code()
+    val name: String = network.name()
+}
 
 private class State(
     val status: Status,
     val notice: Notice?,
-    val networks: List<ProxyNetwork> = emptyList(),
+    val networks: List<NetworkInfo> = emptyList(),
     val network: String? = null,
-    /** The location the current proxy goes through */
-    val connected: String? = null,
-    val forwardAuthentication: Boolean = LiquidProxy.forwardAuthentication,
-    /** The location chosen last */
-    val location: String? = LiquidProxy.location.ifEmpty { null },
+    val connected: String? = LiquidProxy.connected,
+    val location: String? = LiquidProxy.location,
 )
 
 private val LONG_DATE = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withZone(ZoneId.systemDefault())
 
-private suspend fun ApplicationCall.respondState(refresh: Boolean = false) {
-    val connected = attempt { LiquidProxy.connectedLocation() }.getOrNull()?.code
-    val subscription = attempt { LiquidProxy.subscription(refresh) }.getOrElse {
-        val notice = Notice(text("liquidbounce.liquidproxy.unreachable"), it.reason)
-        return respond(State(Status.UNREACHABLE, notice, connected = connected))
+private suspend fun ApplicationCall.respondState() {
+    if (LiquidProxy.account == null) {
+        return respond(State(Status.LOGGED_OUT, notice("liquidbounce.liquidproxy.loggedOut")))
     }
 
-    val entitlement = subscription?.entitlement
+    val entitlement = attempt { LiquidProxy.entitlement() }.getOrElse {
+        val notice = Notice(text("liquidbounce.liquidproxy.unreachable"), it.reason)
+        return respond(State(Status.UNREACHABLE, notice))
+    }
+
     val (status, notice) = when {
-        LiquidProxy.account == null -> Status.LOGGED_OUT to notice("liquidbounce.liquidproxy.loggedOut")
         entitlement == null -> Status.NO_SUBSCRIPTION to notice("liquidbounce.liquidproxy.subscription.none")
         entitlement.isActive -> Status.ACTIVE to null
         entitlement.isExpired -> Status.EXPIRED to
-            notice("liquidbounce.liquidproxy.subscription.ended", LONG_DATE.format(entitlement.accessUntil))
+            notice("liquidbounce.liquidproxy.subscription.ended", LONG_DATE.format(entitlement.accessUntil()))
         else -> Status.UNAVAILABLE to notice("liquidbounce.liquidproxy.subscription.unavailable")
     }
 
     respond(State(
         status,
         notice,
-        networks = subscription?.networks.orEmpty(),
-        network = subscription?.network?.code,
-        connected = connected,
+        networks = entitlement?.let { LiquidProxy.networks(it).map(::NetworkInfo) }.orEmpty(),
+        network = LiquidProxy.network.takeIf { entitlement != null },
     ))
 }
 
-// GET /api/v1/client/liquidproxy
 private fun Route.getState() = get {
-    call.respondState(refresh = call.request.queryParameters["refresh"] == "true")
+    call.respondState()
 }
 
-// PUT /api/v1/client/liquidproxy/settings
 private fun Route.putSettings() = put("/settings") {
-    data class Settings(val network: String?, val forwardAuthentication: Boolean?)
+    data class Settings(val network: String)
 
     val settings = call.receive<Settings>()
     announce {
-        LiquidProxy.configure(settings.network, settings.forwardAuthentication)
+        LiquidProxy.configure(settings.network)
         null
     }
     call.respondState()
 }
 
-// POST /api/v1/client/liquidproxy/connect
 private fun Route.postConnect() = post("/connect") {
     data class ConnectRequest(val location: String)
 
     val body = call.receive<ConnectRequest>()
     announce {
         val location = LiquidProxy.connect(body.location)
-        text("liquidbounce.liquidproxy.connected", location.name)
+        text("liquidbounce.liquidproxy.connected", location.name())
     }
     call.respondState()
 }
 
-// POST /api/v1/client/liquidproxy/disconnect
 private fun Route.postDisconnect() = post("/disconnect") {
     announce {
         if (LiquidProxy.disconnect()) text("liquidbounce.liquidproxy.disconnected") else null
@@ -194,68 +180,67 @@ private fun Route.postDisconnect() = post("/disconnect") {
 
 private enum class LocationStatus { ONLINE, MAINTENANCE, UNREACHABLE }
 
-private class LocationInfo(location: ProxyLocation, val latency: Int?) {
-    val code = location.code
-    val name = location.name
-    val latitude = location.latitude
-    val longitude = location.longitude
+private class LocationInfo(location: Location, pings: Map<String, Duration>?) {
+    val code: String = location.code()
+    val name: String = location.name()
+    val latitude = location.latitude()
+    val longitude = location.longitude()
+    val latency = pings?.get(code)?.toMillis()
     val status = when {
-        location.maintenance -> LocationStatus.MAINTENANCE
-        latency == null -> LocationStatus.UNREACHABLE
+        location.maintenance() -> LocationStatus.MAINTENANCE
+        pings != null && latency == null -> LocationStatus.UNREACHABLE
         else -> LocationStatus.ONLINE
     }
 }
 
-// GET /api/v1/client/liquidproxy/locations
 private fun Route.getLocations() = get("/locations") {
     call.respondOrUnavailable {
-        val locations = LiquidProxy.locations(refresh = true)
-        val pings = LocationPings.measure(locations)
-        locations.map { location -> LocationInfo(location, pings[location.code]) }
+        val locations = LiquidProxy.locations().ifEmpty { throw IOException("No LiquidProxy locations") }
+        val pings = LiquidProxy.pings
+        locations.map { location -> LocationInfo(location, pings) }
     }
 }
 
-private class SessionInfo(session: ProxySession, val icon: String?, val canChangeIp: Boolean) {
-    val id = session.id
-    val player = session.player
-    val server = session.rootHost
-    val country = session.exitCountry
-    val ipType = session.ipType
-    val connected = session.connected
-    val startedAt = session.startedAt.toEpochMilli()
-    val endedAt = (session.endedAt ?: session.lastSeenAt).takeUnless { session.connected }?.toEpochMilli()
+private class SessionInfo(session: Session, val icon: String?, val canChangeIp: Boolean) {
+    val id = session.id().toString()
+    val player = session.player().orEmpty()
+    val server: String = session.rootHost()
+    val country = session.exitCountry()
+    val ipType = session.ipType()
+    val connected = session.connected()
+    val startedAt = session.startedAt().toEpochMilli()
+    val endedAt = (session.endedAt() ?: session.lastSeenAt()).takeUnless { session.connected() }?.toEpochMilli()
 }
 
 private suspend fun ApplicationCall.respondSessions() = respondOrUnavailable {
-    // A saved IP can be changed once, on the newest session that got it
-    val savedIps = ProxySessions.savedIps().toMutableSet()
+    val stickyExits = LiquidProxy.api.stickyExits().await().toMutableList()
 
-    ProxySessions.latest().map { session ->
-        SessionInfo(session, ServerIcons.of(session.host), canChangeIp = savedIps.remove(session.savedIp))
+    LiquidProxy.api.sessions(20).await().map { session ->
+        SessionInfo(session, ServerIcons.of(session.host()), canChangeIp = stickyExits.removeIf { it.matches(session) })
     }
 }
 
-// GET /api/v1/client/liquidproxy/sessions
 private fun Route.getSessions() = get("/sessions") {
     call.respondSessions()
 }
 
-// POST /api/v1/client/liquidproxy/sessions/{id}/end
+private suspend fun ApplicationCall.sessionId() =
+    parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: badRequest("Missing session")
+
 private fun Route.postEndSession() = post("/sessions/{id}/end") {
-    val id = call.parameters["id"] ?: call.badRequest("Missing session")
+    val id = call.sessionId()
     announce {
-        ProxySessions.end(id)
+        LiquidProxy.end(id)
         text("liquidbounce.liquidproxy.sessionEnded")
     }
     call.respondSessions()
 }
 
-// POST /api/v1/client/liquidproxy/sessions/{id}/new-ip
 private fun Route.postNewIp() = post("/sessions/{id}/new-ip") {
-    val id = call.parameters["id"] ?: call.badRequest("Missing session")
+    val id = call.sessionId()
     announce {
-        val session = ProxySessions.changeIp(id)
-        text("liquidbounce.liquidproxy.newIp", session.player, session.rootHost)
+        val session = LiquidProxy.changeIp(id)
+        text("liquidbounce.liquidproxy.newIp", session.player().orEmpty(), session.rootHost())
     }
     call.respondSessions()
 }
