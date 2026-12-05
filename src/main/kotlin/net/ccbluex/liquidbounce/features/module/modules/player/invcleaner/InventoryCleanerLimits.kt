@@ -29,14 +29,12 @@ class InventoryCleanerLimits(
     private val desiredItemsPerCategory: Object2IntMap<ItemCategory>,
     private val desiredValuePerFunction: Reference2IntMap<ItemFunction>,
 ) {
-    private val presetGroups = HashMap<ItemCategory, MutableList<ItemNumberConstraintGroup>>()
-
-    init {
+    private val presetGroups = buildMap {
         presetLimits.forEachIndexed { index, limit ->
             val group = PresetLimitGroup(limit.count..Int.MAX_VALUE, index)
 
             for (item in limit.items) {
-                presetGroups.getOrPut(item.category, ::ArrayList).add(group)
+                this.getOrPut(item.category, ::ArrayList).add(group)
             }
         }
     }

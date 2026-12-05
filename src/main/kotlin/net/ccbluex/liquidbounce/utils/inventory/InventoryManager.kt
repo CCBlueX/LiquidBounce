@@ -55,6 +55,7 @@ import net.ccbluex.liquidbounce.utils.network.send1_11_1OpenInventory
 import net.ccbluex.liquidbounce.utils.network.sendCloseInventory
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
+import net.ccbluex.liquidbounce.utils.kotlin.nearestFirstChain
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.registries.BuiltInRegistries
@@ -120,7 +121,7 @@ object InventoryManager : EventListener {
      */
     private suspend fun pause(millis: Int) {
         if (millis > 0) {
-            withContext(Dispatchers.Minecraft) { delay(millis.toLong()) }
+            withContext(Dispatchers.Main) { delay(millis.toLong()) }
         }
     }
 
@@ -143,13 +144,8 @@ object InventoryManager : EventListener {
         fun position(item: T) = menu.slots.getOrNull(slot(item).getIdForServer(null) ?: -1)
             ?.let { Vector2f(it.x.toFloat(), it.y.toFloat()) }
 
-        val left = items.toMutableList()
-        var from = cursor ?: menu.center()
-        return List(items.size) {
-            val next = left.minBy { position(it)?.distanceSquared(from) ?: Float.MAX_VALUE }
-            left -= next
-            position(next)?.let { from = it }
-            next
+        return items.nearestFirstChain(cursor ?: menu.center(), ::position) { a, b ->
+            a.distanceSquared(b).toDouble()
         }
     }
 

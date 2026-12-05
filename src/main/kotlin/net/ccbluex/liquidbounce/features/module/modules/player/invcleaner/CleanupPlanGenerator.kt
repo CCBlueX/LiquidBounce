@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.
 import net.ccbluex.liquidbounce.utils.inventory.ItemSlot
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
+import java.util.Comparator.comparingInt
 
 class CleanupPlanGenerator(
     private val template: CleanupPlanPlacementTemplate,
@@ -181,7 +182,7 @@ class CleanupPlanPlacementTemplate(
     class SlotRequest(val slot: ItemSlot, val rank: Int, val category: ItemCategory)
 
     companion {
-        private val requestOrder = compareBy<SlotRequest> { it.rank }
+        private val requestOrder = comparingInt<SlotRequest> { it.rank }
             .thenByDescending { it.category.subtype is ItemSubtype.SpecificItem }
             .thenByDescending { it.category.type.allocationPriority }
     }

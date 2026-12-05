@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
-import net.ccbluex.fastutil.objectIntArrayMapOf
+import net.ccbluex.fastutil.objectIntHashMapOf
 import net.ccbluex.fastutil.referenceIntArrayMapOf
 import net.ccbluex.liquidbounce.config.types.InventoryLayout
 import net.ccbluex.liquidbounce.config.types.InventoryLayout.Slot
@@ -158,7 +158,7 @@ object ModuleInventoryCleaner : ClientModule(
 
             val constraintProvider = InventoryCleanerLimits(
                 presetLimits = layout.limits,
-                desiredItemsPerCategory = objectIntArrayMapOf(
+                desiredItemsPerCategory = objectIntHashMapOf(
                     ItemType.BLOCK.defaultCategory, maxBlocks,
                     ItemType.THROWABLE.defaultCategory, maxThrowables,
                     ItemType.ARROW.defaultCategory, maxArrows,
@@ -263,8 +263,8 @@ object ModuleInventoryCleaner : ClientModule(
 
 val GroupOrElement<ItemGroup, Item>.category: ItemCategory
     get() = when (this) {
-        is GroupOrElement.Group -> group.category
-        is GroupOrElement.Element -> when (element) {
+        is Group -> group.category
+        is Element -> when (element) {
             Items.BOW -> ItemType.BOW.defaultCategory
             Items.CROSSBOW -> ItemType.CROSSBOW.defaultCategory
             else -> ItemCategory(ItemType.NONE, ItemSubtype.SpecificItem(element))
