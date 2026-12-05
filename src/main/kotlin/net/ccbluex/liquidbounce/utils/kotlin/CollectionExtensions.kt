@@ -17,19 +17,21 @@
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("NOTHING_TO_INLINE", "TooManyFunctions")
+@file:Suppress("NOTHING_TO_INLINE", "TooManyFunctions", "PLATFORM_CLASS_MAPPED_TO_KOTLIN")
 
 package net.ccbluex.liquidbounce.utils.kotlin
 
 import it.unimi.dsi.fastutil.objects.ObjectArraySet
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
+import net.ccbluex.fastutil.swap
 import net.minecraft.world.level.block.ColorCollection
 import net.minecraft.world.level.block.WeatheringCopperCollection
 import java.util.Collections
 import java.util.SequencedCollection
 import java.util.function.Predicate
 import java.util.stream.Stream
+import java.util.Collection as JavaCollection
 
 inline fun <T> Stream<T>?.orEmpty(): Stream<T> = this ?: Stream.empty()
 
@@ -73,6 +75,46 @@ inline fun <T : Any> Array<T?>.getOrSet(index: Int, defaultValue: () -> T): T {
     val y = defaultValue()
     set(index, y)
     return y
+}
+
+/**
+ * Returns a new list ordered by a greedy nearest-neighbor chain.
+ *
+ * Starting from [start], repeatedly selects the remaining element whose
+ * [position] is closest according to [distanceSqr] (null positions are
+ * treated as infinitely far).
+ *
+ * Each [position] of elements will only be computed once.
+ */
+@Suppress("UNCHECKED_CAST")
+inline fun <T, K> Collection<T>.nearestFirstChain(
+    start: K,
+    position: (T) -> K?,
+    distanceSqr: (K, K) -> Double,
+): List<T> {
+    if (isEmpty()) return []
+    val chain = (this as JavaCollection<*>).toArray()
+    val pos = Array<Any?>(chain.size) { position(chain[it] as T) }
+
+    var cursor = start
+    for (i in chain.indices) {
+        var best = i
+        var bestDist = Double.MAX_VALUE
+        for (j in i until chain.size) {
+            val d = pos[j]?.let { distanceSqr(cursor, it as K) } ?: Double.MAX_VALUE
+            if (d < bestDist) {
+                bestDist = d
+                best = j
+            }
+        }
+        if (best != i) {
+            chain.swap(i, best)
+            pos.swap(i, best)
+        }
+        pos[i]?.let { cursor = it as K }
+    }
+
+    return ObjectImmutableList(chain) as List<T>
 }
 
 operator fun <T : Any> ColorCollection<T>.contains(e: T) =

@@ -188,15 +188,10 @@ class ItemCategorization(
      * knock back harder than it.
      */
     private val mainWeaponKnockback: Int =
-        availableItems.asSequence()
-            .filter { slot ->
-                val stack = slot.itemStack
-                stack.isSword || stack.isSpear || stack.item is MaceItem || stack.isAxe
-            }
-            .map(::WeaponItemFacet)
-            .maxOrNull()
-            ?.itemStack?.getEnchantment(Enchantments.KNOCKBACK)
-            ?: 0
+        availableItems.filter { slot ->
+            val stack = slot.itemStack
+            stack.isSword || stack.isSpear || stack.item is MaceItem || stack.isAxe
+        }.maxOfOrNull(::WeaponItemFacet)?.itemStack?.getEnchantment(Enchantments.KNOCKBACK) ?: 0
 
     init {
         val armorSlots = availableItems.filter(ModuleAutoArmor::isAllowedByCurseFilter)
