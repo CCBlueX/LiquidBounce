@@ -75,7 +75,6 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.targetBlockPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
-import net.ccbluex.liquidbounce.utils.block.targetfinding.placementTargetClickedBy
 import net.ccbluex.liquidbounce.utils.clicking.ClickTechnique
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -100,6 +99,7 @@ import net.ccbluex.liquidbounce.utils.math.toBlockPos
 import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
+import net.ccbluex.liquidbounce.utils.raytracing.traceFromPoint
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
@@ -410,7 +410,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val optimalLine = this.currentOptimalLine
 
-        val prediction = ScaffoldBridgingTelly.placementPos { pos, margin -> aimFrom(pos, margin, bestStack) }
+        val held = ScaffoldBridgingTelly.heldAim()
+        val prediction = ScaffoldBridgingTelly.placementPos { pos, margin -> aimFrom(pos, margin) }
             ?: ScaffoldBridgingAndromeda.placementPos
             ?: ScaffoldMovementPrediction.getPredictedPlacementPos(optimalLine)
         val predictedPos = prediction ?: player.position()
@@ -423,13 +424,14 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val view = RotationManager.currentRotation ?: player.rotation
         aimedTarget = currentTarget?.takeIf { isAimed }
-        val target = findPlacementTarget(predictedPos, predictedPose, optimalLine, bestStack)
+        val target = (held?.first ?: findPlacementTarget(predictedPos, predictedPose, optimalLine, bestStack))
             .let { found -> promised?.takeIf { hitFor(it, view) != null } ?: found }
             .also { this.currentTarget = it }
         promised = null
 
         isAimed = false
-        val rotation = aimAt(target) ?: aim.takeIf { isPreAiming }
+        val rotation = held?.second ?: aimAt(target) ?: aim.takeIf { isPreAiming }
+        ScaffoldBridgingTelly.held = target?.let { picked -> rotation?.let { picked to it } }
         debugTarget(target, rotation) { rotation?.let { hitFor(target, it) }?.location ?: target?.interactionPoint }
         rotation ?: return@handler
         debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.calculateTicks(rotation)} ticks" }
@@ -532,15 +534,17 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     private fun hitFor(target: BlockPlacementTarget?, rotation: Rotation) =
         crosshairTarget(target, rotation)?.takeIf(::isValidCrosshairTarget)
 
-    private fun aimFrom(pos: Vec3, margin: Float, stack: ItemStack): Rotation? {
+    private fun aimFrom(pos: Vec3, margin: Float): Rotation? {
         val needed = getTargetedPosition(pos.toBlockPos())
         val target = ScaffoldPlacement.search(pos, needed, Pose.STANDING, currentOptimalLine) ?: return null
         val eyes = pos.add(0.0, player.getEyeHeight(Pose.STANDING).toDouble(), 0.0)
         val aim = target.rotation
         return aim.takeIf {
             margin == 0f || floatArrayOf(-margin, margin).all { offset ->
-                val off = Rotation(aim.yaw, aim.pitch + offset)
-                placementTargetClickedBy(off, eyes, stack, listOf(target.placedBlock)) != null
+                listOf(Rotation(aim.yaw, aim.pitch + offset), Rotation(aim.yaw + offset, aim.pitch)).all { off ->
+                    val hit = traceFromPoint(start = eyes, direction = off.viewVector)
+                    target.doesCrosshairTargetMatchRequirements(hit)
+                }
             }
         }
     }
