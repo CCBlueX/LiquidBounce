@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.warning
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
+import net.ccbluex.liquidbounce.utils.entity.moving
 import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
@@ -47,7 +48,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         get() = running && hasStartedCeiling && !hasCeiling && !player.blockPosition().below().stateOrEmpty.isAir
 
     val placementPos: Vec3?
-        get() = if (isBuildingCeiling) player.position() else null
+        get() = player.position().takeIf { isBuildingCeiling || running && !player.moving }
 
     override val isFacingForward: Boolean
         get() = running && ModuleScaffold.currentTarget == null
