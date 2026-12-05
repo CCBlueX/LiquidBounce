@@ -803,9 +803,6 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             blockPos.offset(0, 3, 0)
         player.input.keyPresses.jump && (!DirectionalInput(mc.options).isMoving || player.horizontalCollision) ->
             blockPos.offset(0, -1, 0)
-        ScaffoldBridgingTelly.running ->
-            (if (sameYMode == SameYMode.OFF) SameYMode.ON else sameYMode).getTargetedBlockPos(blockPos)
-                ?: blockPos.offset(0, -1, 0)
         else -> sameYMode.getTargetedBlockPos(blockPos)
             ?: blockPos.offset(0, -1, 0)
     }

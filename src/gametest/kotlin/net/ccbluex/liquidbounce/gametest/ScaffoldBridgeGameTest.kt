@@ -125,6 +125,7 @@ private object ScaffoldBridge {
         for (aim in listOf("Constant", "Human")) {
             add(Run("Telly", aim, Course.STRAIGHT, hasFloor = true))
             add(Run("Telly", aim, Course.DIAGONAL, hasFloor = true))
+            add(Run("Telly", aim, Course.STRAIGHT, mapOf("SameY" to "Off"), hasFloor = true))
         }
         add(Run("Telly", "Constant", Course.STRAIGHT, REPORTED, REPORTED_MODULES, hasFloor = true))
 
@@ -271,7 +272,7 @@ private object ScaffoldBridge {
         world.server.runCommand("clear @p")
         world.server.runCommand("give @p minecraft:diamond_sword")
         world.server.runCommand("give @p minecraft:stone $STACK")
-        world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y + 15} 40 air")
+        world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y + 30} 40 air")
         if (run.hasFloor) {
             world.server.runCommand("fill -2 ${BRIDGE_Y - 2} -2 40 ${BRIDGE_Y - 2} 40 minecraft:grass_block")
         }
@@ -291,7 +292,8 @@ private object ScaffoldBridge {
             client.gui.hud.chat.clearMessages(false)
             ModuleScaffold.set("Bridging", run.bridging)
             ModuleScaffold.set("Rotations/Aim", run.aim)
-            (DEFAULTS + run.settings).forEach { (path, value) -> ModuleScaffold.set(path, value) }
+            val sameY = mapOf("SameY" to if (run.bridging == "Telly") "On" else "Off")
+            (DEFAULTS + sameY + run.settings).forEach { (path, value) -> ModuleScaffold.set(path, value) }
             run.modules.forEach { checkNotNull(ModuleManager[it]).enabled = true }
             ModuleScaffold.enabled = true
             client.options.keyUp.isDown = course.walks
