@@ -25,6 +25,7 @@ import type {
     Protocol,
     Proxy,
     RegistryItem,
+    RegistryRelation,
     Server,
     Session,
     Theme,
@@ -221,6 +222,12 @@ export async function getRegistryItems(name: string): Promise<Record<string, Reg
     const data: Record<string, RegistryItem> = await response.json();
 
     return data;
+}
+
+export async function getRegistryGroups(name: string): Promise<Record<string, RegistryRelation>> {
+    const response = await fetch(`${API_BASE}/client/registry/${name}/groups`);
+
+    return response.ok ? await response.json() : {};
 }
 
 export async function getSession(): Promise<Session> {
@@ -460,6 +467,23 @@ export async function addMicrosoftAccountCredentials(email: string, password: st
             "Content-Type": "application/json"
         },
         body: JSON.stringify({email, password})
+    });
+}
+
+export async function addMicrosoftAccountCookieFile(filePath: string) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({filePath})
+    });
+}
+
+export async function addMicrosoftAccountCookieContent(fileName: string, content: Blob) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie?fileName=${encodeURIComponent(fileName)}`, {
+        method: "POST",
+        body: content
     });
 }
 

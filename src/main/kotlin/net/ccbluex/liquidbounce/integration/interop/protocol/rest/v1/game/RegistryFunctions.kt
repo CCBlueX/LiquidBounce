@@ -28,6 +28,8 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.interop.forbidden
@@ -35,6 +37,7 @@ import net.ccbluex.liquidbounce.integration.interop.serviceUnavailable
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.toName
+import net.ccbluex.liquidbounce.utils.combat.targetCategories
 import net.ccbluex.liquidbounce.utils.item.getOrNull
 import net.ccbluex.liquidbounce.utils.network.packetRegistry
 import net.minecraft.core.BlockPos
@@ -46,6 +49,7 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.resources.Identifier
 import net.minecraft.tags.TagKey
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
@@ -185,11 +189,12 @@ private fun <T : Any> constructMap(
 
 private inline fun <T : Any> Registry<T>.buildOutput(
     name: (Identifier, T) -> String,
+    includes: (T) -> Boolean = { true },
     iconUrl: (Identifier) -> String? = { null },
 ): Map<String, RegistryItemOutput> {
     val obj = Object2ObjectOpenHashMap<String, RegistryItemOutput>(this.size())
     for (item in this) {
-        val id = this.getKey(item) ?: continue
+        val id = this.getKey(item)?.takeIf { includes(item) } ?: continue
         obj[id.toString()] = RegistryItemOutput(name(id, item), iconUrl(id))
     }
     return obj
@@ -204,6 +209,8 @@ private fun Route.getRegistry() = get {
         "${ClientInteropServer.url}/api/v1/client/resource/itemTexture?id=$id"
     fun effectTextureUrl(id: Identifier) =
         "${ClientInteropServer.url}/api/v1/client/resource/effectTexture?id=$id"
+    fun entityTextureUrl(id: Identifier) =
+        "${ClientInteropServer.url}/api/v1/client/resource/entityTexture?id=$id"
 
     val registryName = call.parameters["name"]
         ?: call.forbidden("Missing registry name parameter")
@@ -258,7 +265,18 @@ private fun Route.getRegistry() = get {
         }
 
         "entity_type" -> {
-            BuiltInRegistries.ENTITY_TYPE.buildOutput(name = { _, id -> id.description.string })
+            BuiltInRegistries.ENTITY_TYPE.buildOutput(
+                name = { _, id -> id.description.string },
+                iconUrl = ::entityTextureUrl,
+            )
+        }
+
+        "living_entity_type" -> {
+            BuiltInRegistries.ENTITY_TYPE.buildOutput(
+                name = { _, id -> id.description.string },
+                iconUrl = ::entityTextureUrl,
+                includes = DefaultAttributes::hasSupplier,
+            )
         }
 
         "screen_handler", "menu" -> {
@@ -286,7 +304,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
         val registryName = call.parameters["name"]
             ?: call.forbidden("Missing registry name parameter")
         when (registryName.lowercase(Locale.ENGLISH)) {
-            "items" -> {
+            "items", "item" -> {
                 for ((k, v) in constructMap(BuiltInRegistries.ITEM, ACCEPTED_ITEM_TAGS)) {
                     add(
                         k.toString(),
@@ -298,7 +316,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
                 }
             }
 
-            "blocks" -> {
+            "blocks", "block" -> {
                 val parentMap = hashMapOf<Identifier, Identifier>()
                 val world = mc.level ?: call.forbidden("No world")
 
@@ -341,6 +359,19 @@ private fun Route.getRegistryGroups() = get("/groups") {
                     }
 
                     add(id.toString(), obj)
+                }
+            }
+
+            "living_entity_type" -> {
+                val world = mc.level ?: call.forbidden("No world")
+                for ((type, category) in withContext(Dispatchers.Main) { world.targetCategories() }) {
+                    add(
+                        BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(),
+                        JsonObject().apply {
+                            addProperty("relation", "group")
+                            addProperty("relative", category.key.removePrefix("#"))
+                        }
+                    )
                 }
             }
 

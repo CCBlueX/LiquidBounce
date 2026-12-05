@@ -232,6 +232,8 @@ dependencies {
     compileOnly(libs.exploitPreventer.api)
     localRuntime(libs.exploitPreventer)
 
+    compileOnly(libs.modloader.api)
+
     // Minecraft account authentication (Microsoft/Xbox Live/XSTS token chain)
     jij(libs.minecraftauth)
 

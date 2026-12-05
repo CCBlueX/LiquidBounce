@@ -21,7 +21,7 @@
     import ItemListSetting from "../list/ItemListSetting.svelte";
     import RegistryListSetting from "../list/RegistryListSetting.svelte";
     import CurveSetting from "../CurveSetting.svelte";
-    import RegistryMutableListSetting from "../list/RegistryMutableListSetting.svelte";
+    import InventoryLayoutSetting from "../inventoryLayout/InventoryLayoutSetting.svelte";
 
     export let setting: ModuleSetting;
     export let path: string;
@@ -59,10 +59,8 @@
         <MutableListSetting bind:setting={setting} on:change/>
     {:else if setting.valueType === "ITEM_LIST" }
         <ItemListSetting {path} bind:setting={setting} on:change/>
-    {:else if setting.valueType === "REGISTRY_LIST" }
+    {:else if setting.valueType === "REGISTRY_LIST" || setting.valueType === "REGISTRY_MUTABLE_LIST" }
         <RegistryListSetting {path} bind:setting={setting} on:change/>
-    {:else if setting.valueType === "REGISTRY_MUTABLE_LIST" }
-        <RegistryMutableListSetting {path} bind:setting={setting} on:change/>
     {:else if setting.valueType === "BIND"}
         <BindSetting bind:setting={setting} on:change/>
     {:else if setting.valueType === "VECTOR3_I" }
@@ -75,6 +73,8 @@
         <KeySetting bind:setting={setting} on:change/>
     {:else if setting.valueType === "CURVE"}
         <CurveSetting {path} bind:setting={setting} on:change/>
+    {:else if setting.valueType === "INVENTORY_LAYOUT"}
+        <InventoryLayoutSetting {path} bind:setting={setting} on:change/>
     {:else}
         <div style="color: var(--clickgui-text-color)">Unsupported setting {setting.valueType}</div>
     {/if}

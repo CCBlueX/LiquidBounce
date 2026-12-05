@@ -43,6 +43,7 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
         val basePos = targetPosFunction.getPositionInTicks(0.0)
 
         val actualImplementation = when {
+            projectileInfo.gravity == 0.0 && projectileInfo.drag == 1.0 -> LinearProjectileAngleCalculator
             // Our flagship implementation is unstable at low distances...
             basePos.closerThan(sourcePos, 5.0) -> PolynomialProjectileAngleCalculator
             else -> CydhranianProjectileAngleCalculator

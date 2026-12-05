@@ -55,6 +55,7 @@ private fun Route.getAccounts() = get {
             add("bans", interopGson.toJsonTree(account.bans))
             addProperty("type", account.service.tag)
             addProperty("favorite", account.favorite)
+            addProperty("invalid", account.isInvalid)
         })
     }
     call.respond(accounts)
@@ -94,6 +95,15 @@ private fun Route.postCredentialsMicrosoftAccount() = post("/credentials") {
     val accountForm = call.receive<AccountForm>()
 
     AccountManager.newMicrosoftAccountViaCredentials(accountForm.email, accountForm.password)
+    call.respond(HttpStatusCode.NoContent)
+}
+
+// POST /api/v1/client/accounts/new/microsoft/cookie
+private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
+    AccountManager.newMicrosoftAccountViaCookies(
+        call.parameters["fileName"] ?: "cookies.txt",
+        call.receive<ByteArray>(),
+    )
     call.respond(HttpStatusCode.NoContent)
 }
 
@@ -247,6 +257,7 @@ internal fun Route.accountRoutes() {
                 postClipboardMicrosoftAccount()
                 postWebViewMicrosoftAccount()
                 postCredentialsMicrosoftAccount()
+                postCookieMicrosoftAccount()
             }
             postNewCrackedAccount()
             postNewSessionAccount()

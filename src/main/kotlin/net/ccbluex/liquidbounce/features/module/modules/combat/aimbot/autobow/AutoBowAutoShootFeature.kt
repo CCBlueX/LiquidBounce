@@ -29,7 +29,6 @@ import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.useItem
@@ -125,7 +124,9 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         if (requiresHypotheticalHit) {
             val hypotheticalHit = getHypotheticalHit()
 
-            if (hypotheticalHit == null || !hypotheticalHit.shouldBeAttacked()) {
+            if (hypotheticalHit == null ||
+                !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit)
+            ) {
                 return@handler
             }
         } else if (AutoBowAimbotFeature.enabled) {
@@ -216,7 +217,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
     private fun findAndBuildSimulatedEntities(): List<Pair<Entity, Forecast?>> {
         return world.entitiesForRendering().filter { entity ->
-            entity.shouldBeAttacked() &&
+            AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
                 Line(player.eyePosition, player.rotation.directionVector)
                     .distanceToSqr(entity.position()) < 10.0 * 10.0
         }.map { entity ->

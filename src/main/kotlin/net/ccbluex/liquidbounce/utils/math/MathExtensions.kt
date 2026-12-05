@@ -80,3 +80,10 @@ fun longFrom32(high: Int, low: Int): Long = (high.toLong() shl 32) or (low.toLon
  */
 fun Float.approach(target: Float, millis: Float, rate: Float) =
     this + (target - this) * (1f - exp(-millis / 1000f * rate))
+
+fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    if (x >= edge1) return 1f
+    if (x <= edge0) return 0f
+    val t = (x - edge0) / (edge1 - edge0)
+    return t * t * (3f - 2f * t)
+}

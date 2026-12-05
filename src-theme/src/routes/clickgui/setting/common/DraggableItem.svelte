@@ -13,8 +13,12 @@
     display: grid;
     grid-template-columns: max-content 1fr;
     column-gap: 10px;
-    align-items: center;
+    align-items: start;
     cursor: pointer;
+
+    > img {
+      margin-top: 7px;
+    }
 
     :global(img) {
       -webkit-user-drag: none;

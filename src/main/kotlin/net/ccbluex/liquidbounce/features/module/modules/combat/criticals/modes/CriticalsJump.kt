@@ -33,7 +33,6 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKi
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.utils.client.ServerObserver
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
-import net.ccbluex.liquidbounce.utils.combat.findEnemies
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -81,7 +80,7 @@ object CriticalsJump : Mode("Jump") {
             return@handler
         }
 
-        val enemies = world.findEnemies(0f, range)
+        val enemies = ModuleCriticals.customTargets.findEnemies(0f, range)
             .filter { (entity, _) -> !canBeSeen || player.hasLineOfSight(entity) }
 
         // Change the jump motion only if the jump is a normal jump (small jumps, i.e. honey blocks

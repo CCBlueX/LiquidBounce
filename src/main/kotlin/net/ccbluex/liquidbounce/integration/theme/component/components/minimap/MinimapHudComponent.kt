@@ -202,7 +202,7 @@ object MinimapHudComponent : NativeHudComponent("Minimap", false, Alignment(
         val mapRotation = if (!fixedDirection) -(playerRotation.yaw + 180.0F).toRadians() else 0F
 
         with(event.context) {
-            val bounds = getBounds(boundingBox).ifEmpty { return@with }
+            val bounds = getBounds(boundingBox)?.ifEmpty { return@with } ?: return@with
             scissorStack.withPush(bounds) {
                 pose().withPush {
                     translate(boundingBox.xMin + minimapSize * 0.5F, boundingBox.yMin + minimapSize * 0.5F)

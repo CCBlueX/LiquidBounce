@@ -60,7 +60,6 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
@@ -203,7 +202,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             raycast != TRACE_NONE -> {
                 findEntityInCrosshair(range.interactionRange.toDouble(), rotation, predicate = {
                     when (raycast) {
-                        TRACE_ONLYENEMY -> it.shouldBeAttacked()
+                        TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
                         TRACE_ALL -> true
                         else -> false
                     }
@@ -212,7 +211,9 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             else -> target
         }
 
-        if (crosshairTarget is LivingEntity && crosshairTarget.shouldBeAttacked() && crosshairTarget != target) {
+        if (crosshairTarget is LivingEntity && targetTracker.customTargets.shouldAttack(crosshairTarget) &&
+            crosshairTarget != target
+        ) {
             targetTracker.target = crosshairTarget
         }
 
