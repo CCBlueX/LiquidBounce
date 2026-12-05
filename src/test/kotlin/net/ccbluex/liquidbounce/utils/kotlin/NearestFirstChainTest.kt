@@ -22,7 +22,6 @@ package net.ccbluex.liquidbounce.utils.kotlin
 import org.joml.Vector2d
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class NearestFirstChainTest {
 
@@ -76,10 +75,62 @@ class NearestFirstChainTest {
     }
 
     @Test
+    fun `entries without a position keep their original order when a near one overtakes them`() {
+        val entries = listOf(
+            Entry("missing1", null),
+            Entry("missing2", null),
+            Entry("near", Spot(1.0, 0.0)),
+        )
+
+        val ordered = entries.nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
+
+        assertEquals(listOf("near", "missing1", "missing2"), ordered.map { it.id })
+    }
+
+    @Test
+    fun `equally distant entries keep their original order when a nearer one overtakes them`() {
+        val entries = listOf(
+            Entry("tied1", Spot(2.0, 0.0)),
+            Entry("tied2", Spot(2.0, 0.0)),
+            Entry("near", Spot(0.0, 1.0)),
+        )
+
+        val ordered = entries.nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
+
+        assertEquals(listOf("near", "tied1", "tied2"), ordered.map { it.id })
+    }
+
+    @Test
+    fun `entries without any position keep the given order`() {
+        val entries = listOf(Entry("first", null), Entry("second", null), Entry("third", null))
+
+        val ordered = entries.nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
+
+        assertEquals(listOf("first", "second", "third"), ordered.map { it.id })
+    }
+
+    @Test
+    fun `a single entry stays alone`() {
+        val ordered = listOf(Entry("only", Spot(3.0, 4.0)))
+            .nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
+
+        assertEquals(listOf("only"), ordered.map { it.id })
+    }
+
+    @Test
+    fun `the given collection is not reordered`() {
+        val entries = listOf(Entry("far", Spot(2.0, 0.0)), Entry("near", Spot(1.0, 0.0)))
+
+        entries.nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
+
+        assertEquals(listOf("far", "near"), entries.map { it.id })
+    }
+
+    @Test
     fun `empty list stays empty`() {
         val ordered = emptyList<Entry>().nearestFirstChain(Spot(0.0, 0.0), { it.at }) { a, b -> distanceSqr(a, b) }
 
-        assertTrue(ordered.isEmpty())
+        assertEquals(emptyList(), ordered)
     }
 
 }

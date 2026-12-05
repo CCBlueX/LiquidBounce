@@ -24,7 +24,6 @@ package net.ccbluex.liquidbounce.utils.kotlin
 import it.unimi.dsi.fastutil.objects.ObjectArraySet
 import it.unimi.dsi.fastutil.objects.ObjectImmutableList
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
-import net.ccbluex.fastutil.swap
 import net.minecraft.world.level.block.ColorCollection
 import net.minecraft.world.level.block.WeatheringCopperCollection
 import java.util.Collections
@@ -77,22 +76,13 @@ inline fun <T : Any> Array<T?>.getOrSet(index: Int, defaultValue: () -> T): T {
     return y
 }
 
-/**
- * Returns a new list ordered by a greedy nearest-neighbor chain.
- *
- * Starting from [start], repeatedly selects the remaining element whose
- * [position] is closest according to [distanceSqr] (null positions are
- * treated as infinitely far).
- *
- * Each [position] of elements will only be computed once.
- */
 @Suppress("UNCHECKED_CAST")
-inline fun <T, K> Collection<T>.nearestFirstChain(
+inline fun <T, K> List<T>.nearestFirstChain(
     start: K,
     position: (T) -> K?,
     distanceSqr: (K, K) -> Double,
 ): List<T> {
-    if (isEmpty()) return []
+    if (this.size <= 1) return this
     val chain = (this as JavaCollection<*>).toArray()
     val pos = Array<Any?>(chain.size) { position(chain[it] as T) }
 
@@ -108,8 +98,12 @@ inline fun <T, K> Collection<T>.nearestFirstChain(
             }
         }
         if (best != i) {
-            chain.swap(i, best)
-            pos.swap(i, best)
+            val winner = chain[best]
+            val winnerPos = pos[best]
+            chain.copyInto(chain, i + 1, i, best)
+            pos.copyInto(pos, i + 1, i, best)
+            chain[i] = winner
+            pos[i] = winnerPos
         }
         pos[i]?.let { cursor = it as K }
     }
