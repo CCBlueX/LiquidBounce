@@ -24,6 +24,7 @@ import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.TestWorld
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.give
+import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.gametest.set
@@ -56,7 +57,9 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
             }
             CONSTANT_COURSES.forEach { course -> add(Row("GodBridge", "Constant", course, action = "Sneak")) }
             add(Row("Backward", "Constant", JUMPING))
+            add(Row("Andromeda", "Constant", CEILING_COURSES.first()))
         }
+        CEILING_COURSES.forEach { course -> add(Row("Andromeda", "Human", course)) }
     }
 
     val failed = mutableListOf<String>()
@@ -92,6 +95,7 @@ private class Course(
     val turnAt: Int = -1,
     val turnTo: Float = 0f,
     val stopAt: Int = -1,
+    val hasCeiling: Boolean = false,
 )
 
 private val COURSES = listOf(
@@ -108,6 +112,11 @@ private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(
 private val CONSTANT_COURSES = listOf(
     Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
+)
+
+private val CEILING_COURSES = listOf(
+    Course("Straight", BlockPos(0, 80, 0), -90f, 16, { listOf(it.keyUp, it.keySprint) }, hasCeiling = true),
+    Course("Diagonal", BlockPos(0, 80, 4), -45f, 16, { listOf(it.keyUp, it.keySprint) }, hasCeiling = true),
 )
 
 private class Row(val bridging: String, val aim: String, val course: Course, val action: String = "Jump")
@@ -156,6 +165,10 @@ private class Run(private val row: Row, private val stack: Int) {
 
 private fun GameTestScope.toStart(course: Course) {
     fill(course.start.offset(-1, 0, -1), course.start.offset(1, 2, 1), "minecraft:air")
+    if (course.hasCeiling) {
+        setBlock(course.start.below(), "minecraft:oak_planks")
+        setBlock(course.start.above(2), "minecraft:oak_planks")
+    }
     travel(course.start, yaw = course.yaw)
 }
 

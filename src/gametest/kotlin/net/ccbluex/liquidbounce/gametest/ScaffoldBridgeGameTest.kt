@@ -159,6 +159,8 @@ private object ScaffoldBridge {
             add(Run("Andromeda", aim, Course.DIAGONAL, hasCeiling = true))
         }
         add(Run("Andromeda", "Constant", Course.STRAIGHT))
+        EFFECTS.mapTo(this) { Run("Andromeda", "Constant", Course.STRAIGHT, hasCeiling = true, effects = it) }
+        add(Run("Andromeda", "Human", Course.STRAIGHT, hasCeiling = true, effects = EFFECTS.last()))
     }
 
     private class Run(
@@ -200,7 +202,7 @@ private object ScaffoldBridge {
         val isBuilt
             get() = when {
                 bridging != "Andromeda" -> true
-                hasCeiling -> !wasWarned && minOf(floor, ceiling) >= placed / 3
+                hasCeiling -> !wasWarned && minOf(floor, ceiling) >= placed / 3 && (aim != "Constant" || jumps > 0)
                 else -> wasWarned && ceiling == 0
             }
 
@@ -384,7 +386,9 @@ private object ScaffoldBridge {
         if (run.firstTick >= 0 && player.isShiftKeyDown) {
             run.sneaks++
         }
-        if (run.firstTick >= 0 && run.wasOnGround && !player.onGround() && player.deltaMovement.y > 0.2) {
+        if (run.firstTick >= 0 && run.wasOnGround && !player.onGround() &&
+            (player.deltaMovement.y > 0.2 || player.verticalCollision)
+        ) {
             run.jumps++
         }
         run.wasOnGround = player.onGround()
