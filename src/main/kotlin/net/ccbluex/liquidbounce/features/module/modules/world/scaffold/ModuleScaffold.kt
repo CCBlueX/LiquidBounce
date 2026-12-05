@@ -463,11 +463,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val rotation = going ?: (RotationManager.currentRotation ?: player.rotation).takeUnless { isAimed }
         going = null
         if (target != null && rotation != null && clicker.isClickTick) {
-            hitFor(target, rotation)
-                ?.takeIf { hit ->
-                    bridging.activeMode.canClickWhileTurning || isNeeded(target, 0) || isSeenByServer(hit.blockPos)
-                }
-                ?.let { hit -> place(target, hit, rotation.normalize()) }
+            click(target, rotation)
         }
 
         debugParameter("Placement") {
@@ -479,6 +475,18 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 else -> "NotAimed"
             }
         }
+    }
+
+    private fun click(target: BlockPlacementTarget, rotation: Rotation) {
+        val mode = bridging.activeMode
+        if (!mode.canClickUnseen) {
+            val seen = RotationManager.serverRotation
+            hitFor(target, seen)?.let { hit -> place(target, hit, seen.normalize()) }
+            return
+        }
+        hitFor(target, rotation)
+            ?.takeIf { hit -> mode.canClickWhileTurning || isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
+            ?.let { hit -> place(target, hit, rotation.normalize()) }
     }
 
     private fun isSeenByServer(pos: BlockPos) =
@@ -687,7 +695,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             return true
         }
         val isResting = aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
-        if (isResting && hitFor(target, view) != null) {
+        if (isResting && bridging.activeMode.canClickUnseen && hitFor(target, view) != null) {
             return false
         }
         if (ModuleClutch.fall != null || ScaffoldBridgingForward.isExpanding) {
