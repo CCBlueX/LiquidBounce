@@ -18,8 +18,8 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup
@@ -28,7 +28,7 @@ import net.ccbluex.liquidbounce.utils.block.collisionShape
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.warning
-import net.ccbluex.liquidbounce.utils.entity.moving
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.world.phys.Vec3
 
@@ -47,34 +47,35 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(0f, 80f), from = Rotation(0f, -80f)) <= 2
 
     private val jumpDelay by intRange("JumpDelay", 0..0, 0..20, "ticks")
-    private var jumpCooldown = 0
+    private var nextJumpAt = 0
 
     override fun enable() {
-        jumpCooldown = 0
+        nextJumpAt = 0
         if (!hasCeiling) {
             chat(warning(ModuleScaffold.message("andromeda.noCeiling")), ModuleScaffold)
         }
     }
 
     @Suppress("unused")
-    private val tickHandler = handler<GameTickEvent> {
-        if (jumpCooldown > 0) {
-            jumpCooldown--
+    private val movementInputHandler = handler<MovementInputEvent>(
+        priority = EventPriorityConvention.MODEL_STATE
+    ) { event ->
+        if (!player.onGround()) {
             return@handler
         }
 
-        if (hasCeiling && player.onGround() && player.moving && canSwing) {
-            jumpCooldown = jumpDelay.random()
-            player.jumpFromGround()
+        if (hasCeiling) {
+            if (event.directionalInput.isMoving && canSwing && player.tickCount >= nextJumpAt) {
+                event.jump = true
+            }
+        } else if (ModuleScaffold.currentTarget?.let { it.placedBlock.y > player.blockY } == true) {
+            event.directionalInput = DirectionalInput.NONE
         }
     }
 
     @Suppress("unused")
-    private val movementInputHandler = handler<MovementInputEvent> { event ->
-        val target = ModuleScaffold.currentTarget ?: return@handler
-        if (player.onGround() && !hasCeiling && target.placedBlock.y > player.blockY) {
-            event.directionalInput = DirectionalInput.NONE
-        }
+    private val afterJumpHandler = handler<PlayerAfterJumpEvent> {
+        nextJumpAt = player.tickCount + jumpDelay.random()
     }
 
 }
