@@ -35,14 +35,11 @@ import io.ktor.server.routing.route
 import net.ccbluex.liquidbounce.api.core.ApiConfig
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidbounce.event.EventManager
-import net.ccbluex.liquidbounce.event.events.AccountManagerAdditionResultEvent
 import net.ccbluex.liquidbounce.event.events.AccountManagerMessageEvent
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.utils.client.browseUrl
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.randomUsername
-import java.nio.file.Path
-import java.util.Base64
 
 // GET /api/v1/client/accounts
 private fun Route.getAccounts() = get {
@@ -101,38 +98,12 @@ private fun Route.postCredentialsMicrosoftAccount() = post("/credentials") {
     call.respond(HttpStatusCode.NoContent)
 }
 
+// POST /api/v1/client/accounts/new/microsoft/cookie
 private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
-    data class CookieForm(
-        val fileName: String? = null,
-        val contentBase64: String? = null,
-        val filePath: String? = null,
+    AccountManager.newMicrosoftAccountViaCookies(
+        call.parameters["fileName"] ?: "cookies.txt",
+        call.receive<ByteArray>(),
     )
-
-    val form = call.receive<CookieForm>()
-    val filePath = form.filePath
-    val contentBase64 = form.contentBase64
-
-    when {
-        !filePath.isNullOrBlank() -> {
-            val path = runCatching { Path.of(filePath) }.getOrNull()
-            if (path == null) {
-                EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Invalid cookie file path!"))
-            } else {
-                AccountManager.newMicrosoftAccountViaCookieFile(path)
-            }
-        }
-        !contentBase64.isNullOrBlank() -> {
-            val bytes = runCatching { Base64.getDecoder().decode(contentBase64) }.getOrNull()
-            if (bytes == null) {
-                EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Invalid cookie file content!"))
-            } else {
-                AccountManager.newMicrosoftAccountViaCookies(form.fileName ?: "cookies.txt", bytes)
-            }
-        }
-        else -> {
-            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "No cookie file provided!"))
-        }
-    }
     call.respond(HttpStatusCode.NoContent)
 }
 
