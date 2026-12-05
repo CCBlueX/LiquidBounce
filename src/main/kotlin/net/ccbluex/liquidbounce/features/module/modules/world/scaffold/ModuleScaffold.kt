@@ -654,7 +654,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             return aimAt(target)?.let { hitFor(target, it) } == null
         }
         val view = RotationManager.currentRotation ?: player.rotation
-        if (isLiningUp() || isResetting || !isAimed) {
+        if (isLiningUp() || !isAimed) {
             return true
         }
         val isResting = bridging.activeMode.shouldHoldLook ||
