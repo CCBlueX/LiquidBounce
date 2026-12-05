@@ -219,8 +219,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val watched = hits.watchId
         if (watched == 0 || hits.hurts.size >= 8) return@handler
 
-        val packet = event.packet
-        val hurtId = when (packet) {
+        val hurtId = when (val packet = event.packet) {
             is ClientboundDamageEventPacket -> if (TpAuraHits.isHitFromUs(packet)) packet.entityId else null
             is ClientboundEntityEventPacket -> if (packet.eventId.toInt() == 2) packet.getEntity(world)?.id else null
             is ClientboundHurtAnimationPacket -> packet.id()

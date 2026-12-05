@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.entity.ping
+import net.ccbluex.liquidbounce.utils.kotlin.nearestFirstChain
 import net.minecraft.SharedConstants
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.AABB
@@ -51,7 +52,8 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
     val maxLead by int("MaxLead", 5, 1..10, "ticks")
     val spray = tree(Spray(this))
 
-    private val samples = ArrayDeque<Pair<Int, AgentVec3>>()
+    private data class Sample(val tick: Int, val pos: AgentVec3)
+    private val samples = ArrayDeque<Sample>()
     private var trackedId = -1
 
     fun sample(entity: LivingEntity, tick: Int) {
@@ -59,8 +61,8 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             trackedId = entity.id
             samples.clear()
         }
-        if (samples.isEmpty() || samples.last().first != tick) {
-            samples.addLast(tick to entity.position().toAgent())
+        if (samples.isEmpty() || samples.last().tick != tick) {
+            samples.addLast(Sample(tick, entity.position().toAgent()))
             while (samples.size > 8) {
                 samples.removeFirst()
             }
@@ -120,12 +122,12 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             positions += feet
             if (positions.size >= count) break
         }
-        return orderHops(positions, from)
+        return positions.nearestFirstChain(from, { it }, AgentVec3::distanceToSqr)
     }
 
     private fun runStart(): Int {
         var start = samples.size - 1
-        while (start > 0 && samples[start].first - samples[start - 1].first == 1) {
+        while (start > 0 && samples[start].tick - samples[start - 1].tick == 1) {
             start--
         }
         return start
@@ -139,33 +141,33 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
 
         val lastIdx = samples.size - 1
         if (size >= 3 && isSharpCorner(lastIdx)) {
-            return samples[lastIdx].second.subtract(samples[lastIdx - 1].second)
+            return samples[lastIdx].pos.subtract(samples[lastIdx - 1].pos)
         }
 
         val last = samples[lastIdx]
         var origin = samples[start]
         for (i in start until lastIdx) {
-            if (last.first - samples[i].first >= 3) {
+            if (last.tick - samples[i].tick >= 3) {
                 origin = samples[i]
                 break
             }
         }
-        val elapsed = (last.first - origin.first).toDouble()
-        return if (elapsed < 1.0) null else last.second.subtract(origin.second).scale(1.0 / elapsed)
+        val elapsed = (last.tick - origin.tick).toDouble()
+        return if (elapsed < 1.0) null else last.pos.subtract(origin.pos).scale(1.0 / elapsed)
     }
 
     private fun turnRate(): Double {
         if (samples.size < 3 || samples.size - runStart() < 3) return 0.0
         val lastIdx = samples.size - 1
-        val newer = samples[lastIdx].second.subtract(samples[lastIdx - 1].second)
-        val older = samples[lastIdx - 1].second.subtract(samples[lastIdx - 2].second)
+        val newer = samples[lastIdx].pos.subtract(samples[lastIdx - 1].pos)
+        val older = samples[lastIdx - 1].pos.subtract(samples[lastIdx - 2].pos)
         if (newer.lengthSqr() < MIN_VELOCITY_SQ || older.lengthSqr() < MIN_VELOCITY_SQ) return 0.0
         return atan2(older.x * newer.z - older.z * newer.x, older.x * newer.x + older.z * newer.z)
     }
 
     private fun isSharpCorner(lastIdx: Int): Boolean {
-        val last = samples[lastIdx].second.subtract(samples[lastIdx - 1].second)
-        val before = samples[lastIdx - 1].second.subtract(samples[lastIdx - 2].second)
+        val last = samples[lastIdx].pos.subtract(samples[lastIdx - 1].pos)
+        val before = samples[lastIdx - 1].pos.subtract(samples[lastIdx - 2].pos)
         if (last.lengthSqr() < MIN_VELOCITY_SQ || before.lengthSqr() < MIN_VELOCITY_SQ) return false
         val angle = atan2(before.x * last.z - before.z * last.x, before.x * last.x + before.z * last.z)
         return abs(angle) > SHARP_TURN
@@ -233,17 +235,4 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             private val PROBE_SPOT_OUTLINE = Color4b(93, 202, 165, 200)
         }
     }
-}
-
-private fun orderHops(positions: List<AgentVec3>, start: AgentVec3): List<AgentVec3> {
-    var cursor = start
-    val remaining = positions.toMutableList()
-    val ordered = ArrayList<AgentVec3>(positions.size)
-    while (remaining.isNotEmpty()) {
-        val next = remaining.minByOrNull { it.distanceToSqr(cursor) } ?: break
-        ordered += next
-        remaining.remove(next)
-        cursor = next
-    }
-    return ordered
 }

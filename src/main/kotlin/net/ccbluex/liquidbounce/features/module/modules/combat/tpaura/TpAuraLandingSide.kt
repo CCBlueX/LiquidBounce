@@ -28,6 +28,8 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
 import net.minecraft.world.entity.LivingEntity
+import java.util.Comparator.comparingDouble
+import java.util.Comparator.comparingInt
 import kotlin.math.ceil
 
 internal enum class TpAuraLandingSide(override val tag: String) : Tagged {
@@ -55,10 +57,8 @@ internal fun Terrain.findAttackPositions(
     val eyeHeight = player.eyeHeight.toDouble()
     val blind = if (throughWallRange != null) {
         scanPositions(box, throughWallRange, eyeHeight, requireSupport) { _, _ -> true }.sortedWith(
-            compareBy(
-                { feetOrCenter(it).let { feet -> box.distanceToSqr(feet.add(0.0, eyeHeight, 0.0)) } },
-                { feetOrCenter(it).distanceToSqr(from) },
-            ),
+            comparingDouble<BlockPos> { feetOrCenter(it).let { feet -> box.distanceToSqr(feet.add(0.0, eyeHeight, 0.0)) } }
+                .thenComparingDouble { feetOrCenter(it).distanceToSqr(from) }
         )
     } else {
         emptyList()
@@ -75,15 +75,17 @@ internal fun Terrain.findAttackPositions(
         }
     }
 
-    val all = (preferred + visible + blind).distinct().take(16)
+    val all = buildSet {
+        addAll(preferred)
+        addAll(visible)
+        addAll(blind)
+    }.take(16)
     if (landingSide == TpAuraLandingSide.ANY) return all
 
     val center = box.center
     return all.sortedWith(
-        compareBy(
-            { sideTier(feetOrCenter(it), center, facing, landingSide) },
-            { feetOrCenter(it).distanceToSqr(center) },
-        ),
+        comparingInt<BlockPos> { sideTier(feetOrCenter(it), center, facing, landingSide) }
+            .thenComparingDouble { feetOrCenter(it).distanceToSqr(center) }
     )
 }
 
@@ -131,6 +133,5 @@ private fun sideTier(feet: AgentVec3, center: AgentVec3, facing: AgentVec3, side
             dot > 0.5 -> 2
             else -> 0
         }
-        TpAuraLandingSide.ANY -> 0
     }
 }
