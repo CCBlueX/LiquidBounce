@@ -166,8 +166,9 @@ private class Run(private val row: Row, private val stack: Int) {
 private fun GameTestScope.toStart(course: Course) {
     fill(course.start.offset(-1, 0, -1), course.start.offset(1, 2, 1), "minecraft:air")
     if (course.hasCeiling) {
-        setBlock(course.start.below(), "minecraft:oak_planks")
-        setBlock(course.start.above(2), "minecraft:oak_planks")
+        val blocks = listOf(course.start.below(), course.start.above(2))
+        blocks.forEach { setBlock(it, "minecraft:oak_planks") }
+        awaitClient("the start blocks") { client -> blocks.none { checkNotNull(client.level).getBlockState(it).isAir } }
     }
     travel(course.start, yaw = course.yaw)
 }
