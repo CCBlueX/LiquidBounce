@@ -31,6 +31,9 @@ import net.minecraft.util.ARGB
 import net.minecraft.world.item.DyeColor
 import org.joml.Vector3f
 import org.joml.Vector4f
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 @ValueClassCandidate
 @JvmRecord
@@ -139,6 +142,24 @@ data class Color4b(val argb: Int) {
                 g = (rgb shr 8) and 0xFF,
                 b = rgb and 0xFF,
                 a = (alpha * 255).toInt(),
+            )
+        }
+
+        @JvmStatic
+        fun ofKelvin(temperature: Int): Color4b {
+            require(temperature > 0) { "Temperature must be positive: $temperature" }
+            val t = temperature / 100f
+            val red = if (t <= 66f) 255f else 329.69873f * (t - 60f).pow(-0.13320476f)
+            val green = if (t <= 66f) 99.4708f * ln(t) - 161.11957f else 288.12216f * (t - 60f).pow(-0.07551485f)
+            val blue = when {
+                t >= 66f -> 255f
+                t <= 19f -> 0f
+                else -> 138.51773f * ln(t - 10f) - 305.0448f
+            }
+            return Color4b(
+                red.roundToInt().coerceIn(0, 255),
+                green.roundToInt().coerceIn(0, 255),
+                blue.roundToInt().coerceIn(0, 255),
             )
         }
 

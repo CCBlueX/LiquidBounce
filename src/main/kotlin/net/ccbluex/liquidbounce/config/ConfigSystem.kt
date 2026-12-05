@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.utils.client.clientLogger
+import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.io.atomicWrite
 import net.ccbluex.liquidbounce.utils.io.createZipArchive
@@ -53,14 +54,13 @@ object ConfigSystem {
         private set
 
     // Config directory folder
-    val rootFolder = File(
-        mc.gameDirectory, LiquidBounce.CLIENT_NAME
+    val rootFolder = (
+        env("LB_FOLDER", "liquidbounce.folder")?.let(::File) ?: File(mc.gameDirectory, LiquidBounce.CLIENT_NAME)
     ).apply {
         // Check if there is already a config folder and if not create new folder
-        // (mkdirs not needed - .minecraft should always exist)
         if (!exists()) {
             isFirstLaunch = true
-            mkdir()
+            mkdirs()
         }
     }
 

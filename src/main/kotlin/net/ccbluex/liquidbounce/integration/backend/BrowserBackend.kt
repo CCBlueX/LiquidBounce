@@ -55,6 +55,8 @@ interface BrowserBackend {
      */
     fun stop()
 
+    fun release() = stop()
+
     /**
      * Usually does a global render update of the browser.
      */

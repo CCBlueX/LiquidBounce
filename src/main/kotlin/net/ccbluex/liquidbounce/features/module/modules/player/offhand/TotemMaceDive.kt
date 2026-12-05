@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.player.offhand
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.math.horizontalDistanceTo
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.Items
@@ -38,7 +37,7 @@ internal object TotemMaceDive : ToggleableValueGroup(Totem, "MaceDive", false) {
             entity.y > player.y + 1.0 &&
             entity.yo - entity.y >= minFallSpeed &&
             entity.position().horizontalDistanceTo(player.position()) <= horizontalRange &&
-            entity.shouldBeAttacked()
+            ModuleOffhand.customTargets.shouldAttack(entity)
     }
 
 }

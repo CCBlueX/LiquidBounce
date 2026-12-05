@@ -47,6 +47,7 @@ enum class ValueType(
     MOB_EFFECT(registryItemDeserializer(BuiltInRegistries.MOB_EFFECT)),
     MENU(registryItemDeserializer(BuiltInRegistries.MENU)),
     ENTITY_TYPE(registryItemDeserializer(BuiltInRegistries.ENTITY_TYPE)),
+    LIVING_ENTITY_TYPE(registryItemDeserializer(BuiltInRegistries.ENTITY_TYPE)),
     C2S_PACKET,
     S2C_PACKET,
     CLIENT_MODULE(HumanInputDeserializer.clientModuleDeserializer),
@@ -83,6 +84,7 @@ enum class ValueType(
     PROXY,
     ACCOUNT,
     SUBSCRIBED_ITEM,
+    INVENTORY_LAYOUT,
 
     // Invalid type
     INVALID

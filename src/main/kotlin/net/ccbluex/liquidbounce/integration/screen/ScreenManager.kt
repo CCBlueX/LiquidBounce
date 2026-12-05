@@ -42,6 +42,7 @@ import net.ccbluex.liquidbounce.integration.backend.BrowserSelectionScreen
 import net.ccbluex.liquidbounce.integration.backend.browser.Browser
 import net.ccbluex.liquidbounce.integration.backend.browser.BrowserState
 import net.ccbluex.liquidbounce.integration.backend.browser.IntegrationBrowserSettings
+import net.ccbluex.liquidbounce.integration.backend.isBrowserDisabled
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomSharedMinecraftScreen
 import net.ccbluex.liquidbounce.integration.screen.impl.CustomStandaloneMinecraftScreen
@@ -67,6 +68,8 @@ import kotlin.time.Duration.Companion.seconds
 object ScreenManager : EventListener {
 
     private val logger = clientLogger("ScreenManager")
+
+    private const val ERR_ABORTED = -3
 
     /**
      * The main browser will constantly be updated to display the current screen.
@@ -111,7 +114,7 @@ object ScreenManager : EventListener {
         // We currently proceed to go to the Minecraft Title Screen
         //   until this times out. [ErrorHandler.fatal] will kill the game anyway.
         if (waitMatchesWithTimeout<GameTickEvent>(timeout = 30.seconds) {
-                browser.isInitialized && browser.state.isCompleted
+                browser.isInitialized && browser.state.isCompleted && !browser.state.isAborted
             } == null) {
             val stage = when {
                 !browser.isInitialized -> "the browser was never created"
@@ -138,6 +141,8 @@ object ScreenManager : EventListener {
                 if (theme != null && theme != ThemeManager.theme) {
                     update()
                 }
+
+                ModuleHud.reopen()
             }
             // Try ONCE MORE.
             is BrowserState.Failure if (allowTryOnceMore) -> {
@@ -160,6 +165,9 @@ object ScreenManager : EventListener {
             )
         }
     }
+
+    private val BrowserState.isAborted
+        get() = this is BrowserState.Failure && errorCode == ERR_ABORTED
 
     @Suppress("unused")
     fun openScreen(name: String) {
@@ -322,6 +330,8 @@ object ScreenManager : EventListener {
         }
     }
 
+    private val hasClientScreens get() = !ClientInteropServer.isSkipping && !isBrowserDisabled
+
     private fun handleCurrentScreen(screen: Screen?): Boolean {
         // We check against mc.gui.screen(), not screen, because somehow this works.
         if (mc.gui.screen() is TaskProgressScreen) {
@@ -332,7 +342,7 @@ object ScreenManager : EventListener {
             return false
         }
 
-        if (ClientInteropServer.isSkipping) {
+        if (!hasClientScreens) {
             return if (screen is CustomSharedMinecraftScreen) {
                 val original = screen.originalScreen
                 if (original is CustomSharedMinecraftScreen) {

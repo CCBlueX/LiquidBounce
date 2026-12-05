@@ -22,13 +22,14 @@ package net.ccbluex.liquidbounce.features.module.modules.render.totemeffect
 import net.ccbluex.liquidbounce.annotations.ValueClassCandidate
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.collection.ExpiringList.Companion.ExpiringList
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
 import net.ccbluex.liquidbounce.features.module.modules.render.totemeffect.modes.TotemEffectShockwave
 import net.ccbluex.liquidbounce.features.module.modules.render.totemeffect.modes.TotemEffectSoul
-import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.network.isDeathProtection
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
@@ -44,6 +45,8 @@ object ModuleTotemEffect : ClientModule("TotemEffect", ModuleCategories.RENDER) 
         )
     }.apply { tagBy(this); onChanged { entities.clear() } }
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
+
     override fun onDisabled() { entities.clear() }
 
     @Suppress("unused")
@@ -52,7 +55,7 @@ object ModuleTotemEffect : ClientModule("TotemEffect", ModuleCategories.RENDER) 
         if (!packet.isDeathProtection) return@handler
 
         mc.execute {
-            val entity = event.packet.getEntity(world).takeIf { it.shouldBeShown() } ?: return@execute
+            val entity = event.packet.getEntity(world)?.takeIf(customTargets::shouldShow) ?: return@execute
 
             val lifetime = modes.activeMode.lifetime
             entities.add(TotemPopSnapshot(entity), lifetime)
