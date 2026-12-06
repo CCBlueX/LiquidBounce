@@ -59,7 +59,7 @@
     let isConnectedToProxy = false;
     // Countries seen so far, so that a country the user deselected is not selected again
     // when its last proxy is removed and a proxy from it shows up later.
-    const knownCountries = new Set<string>();
+    const knownCountries = new Set<string>(allCountries);
 
     let currentEditProxy: Proxy | null = null;
 
