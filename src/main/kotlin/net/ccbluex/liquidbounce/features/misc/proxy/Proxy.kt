@@ -22,8 +22,9 @@ import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.config.gson.interopGson
-import net.ccbluex.liquidproxy.transport.ProxyServer
-import net.ccbluex.liquidproxy.transport.Use
+import net.ccbluex.proxymanager.ProxyServer
+import net.ccbluex.proxymanager.Use
+import net.ccbluex.proxymanager.Proxy.Companion.parse as parseLink
 
 /**
  * Contains serializable proxy data
@@ -76,7 +77,7 @@ data class Proxy(
         @JvmField
         val NONE = Proxy("", 0, null, Type.SOCKS5)
 
-        fun parse(text: String) = ProxyServer.parse(text).let { server ->
+        fun parse(text: String) = (parseLink(text) as ProxyServer).let { server ->
             Proxy(
                 server.host,
                 server.port,

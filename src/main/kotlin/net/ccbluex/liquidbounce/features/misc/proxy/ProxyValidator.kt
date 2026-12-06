@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.event.eventListenerScope
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidproxy.transport.Use
+import net.ccbluex.proxymanager.Use
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.network.Connection
 import net.minecraft.network.DisconnectionDetails

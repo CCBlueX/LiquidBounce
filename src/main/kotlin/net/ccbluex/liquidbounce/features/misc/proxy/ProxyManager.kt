@@ -29,8 +29,8 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxy
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.ccbluex.liquidproxy.minecraft.network.ProxySelector
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy as LiquidProxyMod
+import net.ccbluex.proxymanager.minecraft.network.ProxySelector
+import net.ccbluex.proxymanager.minecraft.ProxyManager as ProxyManagerMod
 import net.minecraft.network.Connection
 
 /**
@@ -64,7 +64,9 @@ object ProxyManager : Config("proxy"), EventListener {
 
     init {
         ConfigSystem.root(this)
-        ProxySelector.current = ProxySelector { host -> currentProxy?.server() ?: LiquidProxyMod.routing.select(host) }
+        ProxyManagerMod.selector = ProxySelector { host ->
+            currentProxy?.server() ?: ProxyManagerMod.routing.select(host)
+        }
     }
 
     /**

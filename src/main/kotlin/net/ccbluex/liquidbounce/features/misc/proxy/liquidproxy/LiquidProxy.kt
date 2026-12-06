@@ -27,17 +27,22 @@ import net.ccbluex.liquidbounce.features.cosmetic.ClientAccountManager
 import net.ccbluex.liquidbounce.features.misc.proxy.Proxy
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
 import net.ccbluex.liquidbounce.lang.translation
-import net.ccbluex.liquidproxy.api.Location
-import net.ccbluex.liquidproxy.api.auth.Account
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Mod
+import net.ccbluex.proxymanager.liquidproxy.Location
+import net.ccbluex.proxymanager.liquidproxy.auth.Account
+import net.ccbluex.proxymanager.minecraft.ProxyManager as ProxyManagerMod
+import net.ccbluex.proxymanager.minecraft.config.Action
+import net.ccbluex.proxymanager.minecraft.liquidproxy.LiquidProxy as Mod
 
 internal object LiquidProxy : EventListener {
 
     val account
         get() = ClientAccountManager.clientAccount.takeIf { it != ClientAccount.EMPTY_ACCOUNT }
 
+    val location: String?
+        get() = (ProxyManagerMod.routing.exit as? Action.At)?.code
+
     val connected: String?
-        get() = Mod.settings.exit.takeIf { Mod.routing.isRouting }
+        get() = location.takeIf { Mod.isRouting }
 
     @Synchronized
     fun signIn(): Mod {
@@ -49,12 +54,12 @@ internal object LiquidProxy : EventListener {
     }
 
     suspend fun connect(code: String): Location {
-        val location = signIn().routing.connect(code)
+        val location = signIn().connect(code)
         ProxyManager.proxy = Proxy.NONE
         return location
     }
 
-    fun disconnect() = Mod.routing.disconnect()
+    fun disconnect() = Mod.disconnect()
 
     @Suppress("unused")
     private val loginHandler = handler<UserLoggedInEvent> {

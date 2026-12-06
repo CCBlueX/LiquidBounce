@@ -42,15 +42,15 @@ import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.notification
-import net.ccbluex.liquidproxy.api.ApiException
-import net.ccbluex.liquidproxy.api.Location
-import net.ccbluex.liquidproxy.api.Network
-import net.ccbluex.liquidproxy.api.Connection
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy as Mod
-import net.ccbluex.liquidproxy.minecraft.LiquidProxyException as Refusal
-import net.ccbluex.liquidproxy.minecraft.account.Plan
-import net.ccbluex.liquidproxy.minecraft.catalog.Catalog
-import net.ccbluex.liquidproxy.minecraft.catalog.LocationStatus
+import net.ccbluex.proxymanager.liquidproxy.ApiException
+import net.ccbluex.proxymanager.liquidproxy.Connection
+import net.ccbluex.proxymanager.liquidproxy.Location
+import net.ccbluex.proxymanager.liquidproxy.Network
+import net.ccbluex.proxymanager.minecraft.liquidproxy.LiquidProxy as Mod
+import net.ccbluex.proxymanager.minecraft.liquidproxy.LiquidProxyException as Refusal
+import net.ccbluex.proxymanager.minecraft.liquidproxy.account.Plan
+import net.ccbluex.proxymanager.minecraft.liquidproxy.catalog.Catalog
+import net.ccbluex.proxymanager.minecraft.liquidproxy.catalog.LocationStatus
 import java.io.IOException
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -120,7 +120,7 @@ private class State(
     val networks: List<NetworkInfo> = emptyList(),
     val network: String? = null,
     val connected: String? = LiquidProxy.connected,
-    val location: String? = Mod.settings.exit,
+    val location: String? = LiquidProxy.location,
 )
 
 private val Plan.State.status

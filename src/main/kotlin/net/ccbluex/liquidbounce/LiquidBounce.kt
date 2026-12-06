@@ -116,7 +116,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
-import net.ccbluex.liquidproxy.minecraft.LiquidProxy as LiquidProxyMod
+import net.ccbluex.proxymanager.minecraft.ProxyManager as ProxyManagerMod
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
@@ -712,6 +712,6 @@ fun initInRunningGame() {
     if (mc.isGameLoadFinished) {
         LiquidBounce.init()
     } else {
-        LiquidProxyMod.embed(ConfigSystem.rootFolder.toPath().resolve("liquidproxy"))
+        ProxyManagerMod.embed(ConfigSystem.rootFolder.toPath().resolve("proxymanager"))
     }
 }
