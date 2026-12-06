@@ -124,7 +124,7 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
             }
 
             val input = event.directionalInput
-            if (!player.onGround() || event.jump || !input.isMoving || !leavesBlock(input)) {
+            if (!player.onGround() || event.jump || !leavesBlock(input)) {
                 if (isAtEdge) {
                     isAtEdge = false
                     isEarly = early.activeMode.isDue(edge.placements)
@@ -140,6 +140,7 @@ object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
             val wanted = actions.random()
             val action = when {
+                !input.isMoving -> Action.SNEAK
                 wanted != Action.JUMP || edge.canJump(input) -> wanted
                 !isMissed || !leavesBlock(input, margin = 0.02) -> null
                 leavesBlock(DirectionalInput.NONE) -> Action.SNEAK
