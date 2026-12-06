@@ -22,9 +22,10 @@ import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.config.gson.interopGson
-import net.ccbluex.proxymanager.ProxyServer
-import net.ccbluex.proxymanager.Use
 import net.ccbluex.proxymanager.Proxy.Companion.parse as parseLink
+import net.ccbluex.proxymanager.ProxyServer
+import net.ccbluex.proxymanager.Tls
+import net.ccbluex.proxymanager.Use
 
 /**
  * Contains serializable proxy data
@@ -33,7 +34,7 @@ data class Proxy(
     val host: String,
     val port: Int,
     val credentials: Credentials?,
-    val type: Type?,
+    val type: ProxyServer.Type?,
     @SerializedName("proxyLogin", alternate = ["forwardAuthentication"])
     var proxyLogin: Boolean = false,
     var proxyResourcePacks: Boolean = true,
@@ -42,31 +43,32 @@ data class Proxy(
     var favorite: Boolean = false
 ) {
 
-    enum class Type {
-        HTTP,
-        SOCKS5,
-    }
-
     /**
      * True when [other] connects to the same proxy as the same user; passwords and settings may differ.
      */
     fun isSameAs(other: Proxy) = host.equals(other.host, ignoreCase = true) && port == other.port &&
-        (type ?: Type.SOCKS5) == (other.type ?: Type.SOCKS5) && credentials?.username == other.credentials?.username
+        (type ?: ProxyServer.Type.SOCKS5) == (other.type ?: ProxyServer.Type.SOCKS5) &&
+        credentials?.username == other.credentials?.username
 
-    fun server() = ProxyServer(
-        if (type == Type.HTTP) ProxyServer.Type.HTTP else ProxyServer.Type.SOCKS5,
-        host,
-        port,
-        credentials?.username,
-        credentials?.password,
-        setOfNotNull(
-            Use.PLAY,
-            Use.PING,
-            Use.DNS.takeIf { proxyDns },
-            Use.LOGIN.takeIf { proxyLogin },
-            Use.RESOURCE_PACKS.takeIf { proxyResourcePacks },
-        ),
-    )
+    fun server(): ProxyServer {
+        val type = type ?: ProxyServer.Type.SOCKS5
+        val isHysteria2 = type == ProxyServer.Type.HYSTERIA2
+        val auth = credentials?.run { if (username.isEmpty()) password else "$username:$password" }
+        return ProxyServer(
+            type,
+            host,
+            port,
+            username = credentials?.username.takeUnless { isHysteria2 },
+            password = if (isHysteria2) auth else credentials?.password,
+            uses = setOfNotNull(
+                Use.PLAY,
+                Use.PING,
+                Use.DNS.takeIf { proxyDns },
+                Use.LOGIN.takeIf { proxyLogin },
+                Use.RESOURCE_PACKS.takeIf { proxyResourcePacks },
+            ),
+        )
+    }
 
     class Credentials(val username: String, val password: String)
 
@@ -75,22 +77,29 @@ data class Proxy(
         val PORTS = 1..65535
 
         @JvmField
-        val NONE = Proxy("", 0, null, Type.SOCKS5)
+        val NONE = Proxy("", 0, null, ProxyServer.Type.SOCKS5)
 
-        fun parse(text: String) = (parseLink(text) as ProxyServer).let { server ->
-            Proxy(
+        fun parse(text: String): Proxy {
+            val server = parseLink(text) as ProxyServer
+            require(server.tls == Tls()) { "Hysteria2 links with sni, insecure or pinSHA256 are not supported" }
+            return Proxy(
                 server.host,
                 server.port,
-                credentials(server.username.orEmpty(), server.password.orEmpty()),
-                if (server.type == ProxyServer.Type.HTTP) Type.HTTP else Type.SOCKS5,
+                credentials(server.type, server.username.orEmpty(), server.password.orEmpty()),
+                server.type,
             )
         }
 
         @JvmStatic
         @JvmOverloads
-        fun credentials(username: String, password: String, stored: Credentials? = null): Credentials? {
+        fun credentials(
+            type: ProxyServer.Type,
+            username: String,
+            password: String,
+            stored: Credentials? = null,
+        ): Credentials? {
             val password = password.ifEmpty { stored?.password.orEmpty() }
-            return if (username.isBlank() || password.isBlank()) {
+            return if (password.isBlank() || username.isBlank() && type != ProxyServer.Type.HYSTERIA2) {
                 null
             } else {
                 Credentials(username, password)
@@ -104,7 +113,7 @@ fun List<Proxy>.indexOfSame(proxy: Proxy) = indexOfFirst { entry -> entry.isSame
 
 fun Proxy.toJson(id: Int) = interopGson.toJsonTree(this).asJsonObject.apply {
     addProperty("id", id)
-    addProperty("type", (type ?: Proxy.Type.SOCKS5).toString())
+    addProperty("type", (type ?: ProxyServer.Type.SOCKS5).name)
     (get("credentials") as? JsonObject)?.remove("password")
     addProperty("hasPassword", credentials != null)
 }

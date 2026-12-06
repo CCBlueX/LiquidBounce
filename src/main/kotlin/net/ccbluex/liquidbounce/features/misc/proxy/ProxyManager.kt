@@ -35,8 +35,6 @@ import net.minecraft.network.Connection
 
 /**
  * Proxy Manager
- *
- * Only supports SOCKS5 proxies.
  */
 object ProxyManager : Config("proxy"), EventListener {
 

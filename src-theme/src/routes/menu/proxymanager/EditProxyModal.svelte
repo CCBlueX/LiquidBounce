@@ -25,7 +25,7 @@
     let submitted: [string, number] | null = null;
     let loading = false;
 
-    $: disabled = validateInput(requiresAuthentication, hostPort, username, password);
+    $: disabled = validateInput(requiresAuthentication, hostPort, proxyType, username, password);
     $: {
         if (!requiresAuthentication) {
             username = "";
@@ -33,11 +33,11 @@
         }
     }
 
-    function validateInput(requiresAuthentication: boolean, hostPort: string, username: string, password: string): boolean {
+    function validateInput(requiresAuthentication: boolean, hostPort: string, proxyType: string, username: string, password: string): boolean {
         let valid = /.+:[0-9]+/.test(hostPort);
 
         if (requiresAuthentication) {
-            valid &&= username.length > 0 && (password.length > 0 || hasPassword);
+            valid &&= (username.length > 0 || proxyType === "HYSTERIA2") && (password.length > 0 || hasPassword);
         }
 
         return !valid;
@@ -74,7 +74,7 @@
 
 <Modal title="Edit Proxy" bind:visible={visible}>
     <IconTextInput title="Host:Port" icon="server" pattern=".+:[0-9]+" bind:value={hostPort}/>
-    <SingleSelect title="Proxy Type" options={["HTTP", "SOCKS5"]} bind:value={proxyType}/>
+    <SingleSelect title="Proxy Type" options={["SOCKS5", "HTTP", "HTTPS", "MASQUE", "HYSTERIA2"]} bind:value={proxyType}/>
     <SwitchSetting title="Requires Authentication" bind:value={requiresAuthentication}/>
     {#if requiresAuthentication}
         <IconTextInput title="Username" icon="user" bind:value={username}/>

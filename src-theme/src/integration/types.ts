@@ -419,7 +419,7 @@ export interface Proxy {
     id: number;
     host: string;
     port: number;
-    type: 'HTTP' | 'SOCKS5';
+    type: 'SOCKS5' | 'HTTP' | 'HTTPS' | 'MASQUE' | 'HYSTERIA2';
     proxyLogin: boolean;
     proxyResourcePacks: boolean;
     proxyDns: boolean;

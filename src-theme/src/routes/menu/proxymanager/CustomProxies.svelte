@@ -52,7 +52,7 @@
     let searchQuery = "";
     let favoritesOnly = false;
     let countries: string[] = [];
-    let proxyTypes = ["SOCKS5", "HTTP"];
+    let proxyTypes = ["SOCKS5", "HTTP", "HTTPS", "MASQUE", "HYSTERIA2"];
 
     let proxies: Proxy[] = [];
     let renderedProxies = proxies;
@@ -198,7 +198,7 @@
     <Search on:search={handleSearch}/>
     <SwitchSetting title="Favorites Only" bind:value={favoritesOnly}/>
     <MultiSelect title="Country" options={allCountries} bind:values={countries}/>
-    <MultiSelect title="Type" options={["SOCKS5", "HTTP"]} bind:values={proxyTypes}/>
+    <MultiSelect title="Type" options={["SOCKS5", "HTTP", "HTTPS", "MASQUE", "HYSTERIA2"]} bind:values={proxyTypes}/>
 </OptionBar>
 
 <MenuList sortable={false} on:sort={handleProxySort}>

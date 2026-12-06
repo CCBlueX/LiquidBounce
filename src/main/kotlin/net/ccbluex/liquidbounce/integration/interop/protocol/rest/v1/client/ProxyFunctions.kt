@@ -42,6 +42,7 @@ import net.ccbluex.liquidbounce.features.misc.proxy.toJson
 import net.ccbluex.liquidbounce.integration.interop.forbidden
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.proxymanager.ProxyServer
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -89,7 +90,7 @@ private fun Route.postAddProxy() = post {
         val port: Int,
         val username: String,
         val password: String,
-        val type: Proxy.Type,
+        val type: ProxyServer.Type,
         val proxyLogin: Boolean,
         val proxyResourcePacks: Boolean,
         val proxyDns: Boolean
@@ -106,7 +107,7 @@ private fun Route.postAddProxy() = post {
     }
 
     ProxyManager.validateProxy(Proxy(
-        host, port, Proxy.credentials(username, password), type, proxyLogin,
+        host, port, Proxy.credentials(type, username, password), type, proxyLogin,
         proxyResourcePacks, proxyDns
     ))
     call.respond(HttpStatusCode.NoContent)
@@ -129,12 +130,7 @@ private fun Route.postClipboardProxy() = post("/clipboard") {
             val proxy = try {
                 Proxy.parse(clipboardText.trim())
             } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException(
-                    "Invalid proxy format. Use host:port, host:port:username:password, " +
-                        "username:password:host:port, or username:password@host:port. " +
-                        "IPv6 hosts require [brackets] and ports must be in 1..65535.",
-                    e
-                )
+                throw IllegalArgumentException("Invalid proxy: ${e.message}", e)
             }
 
             ProxyManager.validateProxy(proxy)
@@ -154,7 +150,7 @@ private fun Route.postEditProxy() = post("/edit") {
         val id: Int,
         val host: String,
         val port: Int,
-        val type: Proxy.Type,
+        val type: ProxyServer.Type,
         val username: String,
         val password: String,
         val proxyLogin: Boolean,
@@ -174,7 +170,7 @@ private fun Route.postEditProxy() = post("/edit") {
 
     val original = onClient<Proxy?> { ProxyManager.proxies.getOrNull(id) } ?: call.forbidden("Invalid id")
     val proxy = Proxy(
-        host, port, Proxy.credentials(username, password, original.credentials), type, proxyLogin,
+        host, port, Proxy.credentials(type, username, password, original.credentials), type, proxyLogin,
         proxyResourcePacks, proxyDns
     )
     ProxyManager.validateProxy(proxy, original = original)
