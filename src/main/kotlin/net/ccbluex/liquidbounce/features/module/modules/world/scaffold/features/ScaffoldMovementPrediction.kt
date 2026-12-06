@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldMovementPlanner
 import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
+import net.ccbluex.liquidbounce.utils.entity.moving
 import net.ccbluex.liquidbounce.utils.math.average
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
@@ -88,7 +89,7 @@ object ScaffoldMovementPrediction : ToggleableValueGroup(ModuleScaffold, "Predic
      * @return the predicted pos or `null` if the prediction failed
      */
     fun getPredictedPlacementPos(optimalLine: Line?): Vec3? {
-        if (optimalLine == null || !this.enabled) {
+        if (optimalLine == null || !this.enabled || player.onGround() && !player.moving) {
             return null
         }
 
