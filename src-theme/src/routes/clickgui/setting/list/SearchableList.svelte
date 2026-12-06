@@ -120,12 +120,13 @@
                 {#each sortableItems as item (item.value)}
                     <DraggableItem>
                         {#if item.members}
-                            <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
+                            <ListGroup group={item} {selected} {sortable} grayscale={false}
+                                       expanded={expanded.includes(item.value)}
                                        on:expand={() => toggleExpanded(item)}
                                        on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
                                        on:sort={e => handleGroupSort(item, e.detail)}/>
                         {:else}
-                            <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
+                            <ListItem value={item.value} name={item.name} icon={item.icon}
                                       enabled={true} on:toggle={() => setTicked([item.value], false)}/>
                         {/if}
                     </DraggableItem>
@@ -138,12 +139,13 @@
         <div class="results selected-results">
             <VirtualList items={selectedItems} let:item>
                 {#if item.members}
-                    <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
+                    <ListGroup group={item} {selected} {sortable} grayscale={false}
+                               expanded={expanded.includes(item.value)}
                                on:expand={() => toggleExpanded(item)}
                                on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
                                on:sort={e => handleGroupSort(item, e.detail)}/>
                 {:else}
-                    <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
+                    <ListItem value={item.value} name={item.name} icon={item.icon}
                               enabled={true} on:toggle={e => toggle(item, false)}/>
                 {/if}
             </VirtualList>
