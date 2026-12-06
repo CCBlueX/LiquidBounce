@@ -105,7 +105,7 @@ private fun Route.postCredentialsMicrosoftAccount() = post("/credentials") {
 
 // POST /api/v1/client/accounts/new/microsoft/cookie
 private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
-    if (call.request.contentType() == ContentType.Application.Json) {
+    if (call.request.contentType().match(ContentType.Application.Json)) {
         data class FilePathRequest(val filePath: String)
         val filePath = call.receive<FilePathRequest>().filePath
         val path = try {
@@ -116,6 +116,7 @@ private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
             return@post
         }
         AccountManager.newMicrosoftAccountViaCookieFile(path)
+        call.respond(HttpStatusCode.NoContent)
     } else {
         AccountManager.newMicrosoftAccountViaCookies(
             call.parameters["fileName"] ?: "cookies.txt",
