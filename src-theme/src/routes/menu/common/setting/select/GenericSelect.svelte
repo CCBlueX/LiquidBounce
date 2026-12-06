@@ -84,7 +84,7 @@
     z-index: 1000;
     width: 100%;
     border-radius: 0 0 5px 5px;
-    max-height: 250px;
+    max-height: 300px;
     overflow: auto;
     background-color: var(--menu-select-options-background-color);
   }
