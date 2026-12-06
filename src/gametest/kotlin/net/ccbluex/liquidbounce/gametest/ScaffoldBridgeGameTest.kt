@@ -66,6 +66,7 @@ private object ScaffoldBridge {
         "SafeWalk/Legit/Actions" to "Jump",
         "SafeWalk/Legit/Early" to "Off",
         "Rotations/AfterPlace" to "PreAim",
+        "Rotations/WaitForServer" to "false",
         "AutoBlock/Always" to "false",
         "Clicker/Technique" to "Constant",
         "Bridging/Telly/Straight" to "0",
@@ -74,6 +75,7 @@ private object ScaffoldBridge {
     private val BLATANT = mapOf("SafeWalk" to "Blatant")
     private val SNEAK = mapOf("SafeWalk/Legit/Actions" to "Sneak")
     private val RESET = mapOf("Rotations/AfterPlace" to "Reset")
+    private val WAITING = mapOf("Rotations/WaitForServer" to "true")
     private val RANDOM = mapOf("SafeWalk/Legit/Early" to "Random")
     private val COUNT = mapOf("SafeWalk/Legit/Early" to "Count", "SafeWalk/Legit/Early/Count/Blocks" to "2")
 
@@ -164,6 +166,14 @@ private object ScaffoldBridge {
         add(Run("Andromeda", "Constant", Course.STRAIGHT))
         EFFECTS.mapTo(this) { Run("Andromeda", "Constant", Course.STRAIGHT, hasCeiling = true, effects = it) }
         add(Run("Andromeda", "Human", Course.STRAIGHT, hasCeiling = true, effects = EFFECTS.last()))
+
+        for (aim in listOf("Constant", "Human")) {
+            add(Run("Telly", aim, Course.STRAIGHT, WAITING))
+            add(Run("Telly", aim, Course.DIAGONAL, WAITING))
+            add(Run("Andromeda", aim, Course.DIAGONAL, WAITING, hasCeiling = true))
+        }
+        add(Run("Backward", "Human", Course.DIAGONAL, WAITING))
+        add(Run("GodBridge", "Human", Course.STRAIGHT, WAITING))
     }
 
     private class Run(

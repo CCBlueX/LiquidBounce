@@ -64,6 +64,9 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     override val canClickUnseen: Boolean
         get() = !isTellying
 
+    private val clickDelay: Int
+        get() = if (ModuleScaffold.canClickUnseen) 0 else 1
+
     override val tolerance: Float
         get() = if (player.onGround()) 0f else super.tolerance
 
@@ -136,7 +139,8 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             ahead.withIndex().firstOrNull { (index, pos) ->
                 val ticks = index + 1
                 pos.y > jumpY && ModuleScaffold.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
-                    ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f) < ticks
+                    val turn = ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f)
+                    turn + clickDelay <= ticks
                 } == true
             }
         }
@@ -226,7 +230,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             SimulatedInput(input.toInput(jump = jump, sprint = player.isSprinting).toAgent())
         )
         val isInstant = ModuleScaffold.hasInstantAim
-        val late = if (isInstant) 0 else 1
+        val late = if (isInstant) 0 else clickDelay
         if (!jump) {
             val ticks = heldClickTicks(input, RotationManager.currentRotation)
                 .filter(ModuleScaffold::willClickAt).toList()
@@ -241,7 +245,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             from = Rotation.ZERO,
             size = 3f,
         )
-        val firstClick = maxOf(letGoAt, straightTicks + maxOf(turn, 1)) + 1 + late
+        val firstClick = maxOf(letGoAt, straightTicks + maxOf(turn, clickDelay)) + 1 + late
         return landsOnBlocks(simulation, player.y, letGoAt, firstClick)
     }
 
@@ -253,7 +257,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         first: BlockPos? = null,
     ): Boolean {
         val rowY = floor(groundY) - 1
-        val gap = if (ModuleScaffold.hasInstantAim) 2 else 3
+        val gap = (if (ModuleScaffold.hasInstantAim) 1 else 2) + clickDelay
         val slack = if (letGoAt == 0) 1 else 0
         val reached = ArrayDeque<BlockPos>()
         val placed = ArrayList<BlockPos>()

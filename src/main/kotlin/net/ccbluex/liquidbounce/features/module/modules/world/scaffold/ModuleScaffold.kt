@@ -178,6 +178,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         val considerInventory by boolean("ConsiderInventory", false)
         val afterPlace by enumChoice("AfterPlace", AfterPlace.PRE_AIM)
+        val waitForServer by boolean("WaitForServer", false)
 
     }
 
@@ -457,7 +458,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else bridging.activeMode.tolerance,
                 isRehearsed = ScaffoldBridgingTelly.isTellying,
                 isDue = ::isPlacementDue,
-                eyes = clickEyes.takeUnless { bridging.activeMode.canClickUnseen },
+                eyes = clickEyes.takeUnless { canClickUnseen },
             ),
             Priority.IMPORTANT_FOR_PLAYER_LIFE,
             this,
@@ -484,8 +485,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
     }
 
+    internal val canClickUnseen: Boolean
+        get() = !ScaffoldRotationValueGroup.waitForServer || bridging.activeMode.canClickUnseen
+
     private fun click(target: BlockPlacementTarget?, rotation: Rotation?) {
-        if (!bridging.activeMode.canClickUnseen) {
+        if (!canClickUnseen) {
             val seen = RotationManager.serverRotation
             listOfNotNull(aimedTarget, target).firstNotNullOfOrNull { candidate ->
                 hitFor(candidate, seen)?.takeIf { world.getBlockState(candidate.placedBlock).canBeReplaced() }
@@ -496,7 +500,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         target ?: return
         rotation ?: return
         hitFor(target, rotation)
-            ?.takeIf { hit -> isNeeded(target, 0) || isSeenByServer(hit.blockPos) }
+            ?.takeIf { hit ->
+                !ScaffoldRotationValueGroup.waitForServer || isNeeded(target, 0) || isSeenByServer(hit.blockPos)
+            }
             ?.let { hit -> place(target, hit, rotation.normalize()) }
     }
 
@@ -716,7 +722,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             return true
         }
         val isResting = aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
-        if (isResting && bridging.activeMode.canClickUnseen && hitFor(target, view) != null) {
+        if (isResting && canClickUnseen && hitFor(target, view) != null) {
             return false
         }
         if (ModuleClutch.fall != null || ScaffoldBridgingForward.isExpanding) {

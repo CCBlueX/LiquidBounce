@@ -183,6 +183,7 @@ private fun GameTestScope.bridge(row: Row, walk: Int): Run {
         ModuleScaffold.set("Bridging", row.bridging)
         ModuleScaffold.set("Rotations/Aim", row.aim)
         ModuleScaffold.set("SafeWalk/Legit/Actions", row.action)
+        ModuleScaffold.set("Rotations/WaitForServer", (Anticheat.GRIM in anticheats).toString())
         ModuleScaffold.enabled = true
         course.keys(it.options).forEach { key -> key.isDown = true }
         Run(row, checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS))
