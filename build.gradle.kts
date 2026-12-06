@@ -298,6 +298,7 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.fabric.loader.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.proxymanager.minecraft)
 }
 
 addResolvedDependencies(jij, "compileOnly", "include", "api")

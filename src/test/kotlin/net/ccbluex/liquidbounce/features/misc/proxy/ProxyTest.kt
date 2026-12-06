@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.features.misc.proxy
 
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
+import net.ccbluex.proxymanager.ProxyServer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,13 +38,13 @@ class ProxyTest {
 
     @Test
     fun `the selected proxy is found after its check and favorite changed the list entry`() {
-        val selected = Proxy("1.2.3.4", 1080, Proxy.credentials("user", "pass"), Proxy.Type.SOCKS5)
+        val selected = Proxy("1.2.3.4", 1080, Proxy.credentials(SOCKS5, "user", "pass"), SOCKS5)
         val checked = selected.copy(
-            credentials = Proxy.credentials("user", "pass"),
+            credentials = Proxy.credentials(SOCKS5, "user", "pass"),
             ipInfo = IpInfoApi.IpData("1.2.3.4", null, null, null, "DE", null, null, null, null),
             favorite = true,
         )
-        val proxies = listOf(Proxy("5.6.7.8", 1080, null, Proxy.Type.SOCKS5), checked)
+        val proxies = listOf(Proxy("5.6.7.8", 1080, null, SOCKS5), checked)
 
         assertEquals(-1, proxies.indexOf(selected))
         assertEquals(1, proxies.indexOfSame(selected))
@@ -51,11 +52,24 @@ class ProxyTest {
 
     @Test
     fun `an empty password on edit keeps the stored one`() {
-        val stored = Proxy.credentials("user", "secret")
+        val stored = Proxy.credentials(SOCKS5, "user", "secret")
 
-        assertEquals("secret", Proxy.credentials("user", "", stored)?.password)
-        assertEquals("new", Proxy.credentials("user", "new", stored)?.password)
-        assertNull(Proxy.credentials("", "", stored))
+        assertEquals("secret", Proxy.credentials(SOCKS5, "user", "", stored)?.password)
+        assertEquals("new", Proxy.credentials(SOCKS5, "user", "new", stored)?.password)
+        assertNull(Proxy.credentials(SOCKS5, "", "", stored))
+    }
+
+    @Test
+    fun `a Hysteria2 proxy signs in with the password alone`() {
+        val credentials = Proxy.credentials(ProxyServer.Type.HYSTERIA2, "", "letmein")
+        val server = Proxy("hy.example.net", 443, credentials, ProxyServer.Type.HYSTERIA2).server()
+
+        assertNull(server.username)
+        assertEquals("letmein", server.password)
+    }
+
+    private companion object {
+        val SOCKS5 = ProxyServer.Type.SOCKS5
     }
 
 }
