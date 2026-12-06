@@ -23,7 +23,9 @@ package net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.client
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -35,11 +37,14 @@ import io.ktor.server.routing.route
 import net.ccbluex.liquidbounce.api.core.ApiConfig
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.AccountManagerAdditionResultEvent
 import net.ccbluex.liquidbounce.event.events.AccountManagerMessageEvent
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.utils.client.browseUrl
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.randomUsername
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 
 // GET /api/v1/client/accounts
 private fun Route.getAccounts() = get {
@@ -100,11 +105,24 @@ private fun Route.postCredentialsMicrosoftAccount() = post("/credentials") {
 
 // POST /api/v1/client/accounts/new/microsoft/cookie
 private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
-    AccountManager.newMicrosoftAccountViaCookies(
-        call.parameters["fileName"] ?: "cookies.txt",
-        call.receive<ByteArray>(),
-    )
-    call.respond(HttpStatusCode.NoContent)
+    if (call.request.contentType() == ContentType.Application.Json) {
+        data class FilePathRequest(val filePath: String)
+        val filePath = call.receive<FilePathRequest>().filePath
+        val path = try {
+            Path.of(filePath)
+        } catch (_: InvalidPathException) {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Invalid cookie file path!"))
+            call.respond(HttpStatusCode.NoContent)
+            return@post
+        }
+        AccountManager.newMicrosoftAccountViaCookieFile(path)
+    } else {
+        AccountManager.newMicrosoftAccountViaCookies(
+            call.parameters["fileName"] ?: "cookies.txt",
+            call.receive<ByteArray>(),
+        )
+        call.respond(HttpStatusCode.NoContent)
+    }
 }
 
 // POST /api/v1/client/accounts/new/cracked
