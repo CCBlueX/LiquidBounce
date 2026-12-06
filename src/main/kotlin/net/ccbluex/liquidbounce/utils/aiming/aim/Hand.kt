@@ -60,6 +60,7 @@ class Hand(private val random: RandomGenerator) {
     private val seenYaw = FloatArray(HISTORY)
     private val seenPitch = FloatArray(HISTORY)
     private var seen = 0
+    private var seenSize = 0f
     private var reactIn = 0
     private var lookIn = 0
     private var pauseIn = 0
@@ -73,6 +74,7 @@ class Hand(private val random: RandomGenerator) {
         yaw.reset()
         pitch.reset()
         seen = 0
+        seenSize = 0f
         reactIn = nextReaction()
         lookIn = 0
         pauseIn = 0
@@ -224,7 +226,7 @@ class Hand(private val random: RandomGenerator) {
 
     private fun remember(yaw: Float, pitch: Float, size: Float, isLetGo: Boolean) {
         val moved = hypot((yaw - seenYaw[0]) * cos(pitch * Mth.DEG_TO_RAD), pitch - seenPitch[0])
-        if (seen > 0 && moved > max(JUMP, size)) {
+        if (seen > 0 && moved > max(JUMP, min(size, seenSize))) {
             seen = 0
             if (!isLetGo) {
                 reactIn = max(reactIn, nextReaction())
@@ -235,6 +237,7 @@ class Hand(private val random: RandomGenerator) {
         seenYaw[0] = yaw
         seenPitch[0] = pitch
         seen = min(seen + 1, HISTORY)
+        seenSize = size
     }
 
     private fun anisotropy() =
