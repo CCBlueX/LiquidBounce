@@ -63,7 +63,7 @@ object ProxyManager : Config("proxy"), EventListener {
     init {
         ConfigSystem.root(this)
         ProxyManagerMod.selector = ProxySelector { host ->
-            currentProxy?.server() ?: ProxyManagerMod.routing.select(host)
+            currentProxy?.route() ?: ProxyManagerMod.routing.select(host)
         }
     }
 

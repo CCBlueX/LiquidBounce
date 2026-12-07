@@ -25,7 +25,8 @@ import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.proxymanager.Proxy.Companion.parse as parseLink
 import net.ccbluex.proxymanager.ProxyServer
 import net.ccbluex.proxymanager.Tls
-import net.ccbluex.proxymanager.Use
+import net.ccbluex.proxymanager.minecraft.network.Use
+import net.ccbluex.proxymanager.minecraft.network.onlyFor
 
 /**
  * Contains serializable proxy data
@@ -60,15 +61,18 @@ data class Proxy(
             port,
             username = credentials?.username.takeUnless { isHysteria2 },
             password = if (isHysteria2) auth else credentials?.password,
-            uses = setOfNotNull(
-                Use.PLAY,
-                Use.PING,
-                Use.DNS.takeIf { proxyDns },
-                Use.LOGIN.takeIf { proxyLogin },
-                Use.RESOURCE_PACKS.takeIf { proxyResourcePacks },
-            ),
         )
     }
+
+    fun route() = server().onlyFor(
+        setOfNotNull(
+            Use.PLAY,
+            Use.PING,
+            Use.DNS.takeIf { proxyDns },
+            Use.LOGIN.takeIf { proxyLogin },
+            Use.RESOURCE_PACKS.takeIf { proxyResourcePacks },
+        ),
+    )
 
     class Credentials(val username: String, val password: String)
 
