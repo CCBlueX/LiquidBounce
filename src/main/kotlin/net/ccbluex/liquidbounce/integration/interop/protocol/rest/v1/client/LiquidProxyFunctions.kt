@@ -224,8 +224,8 @@ private class ConnectionInfo(connection: Connection, val icon: String?, val canC
     val id = connection.id.toString()
     val player = connection.player.orEmpty()
     val server = connection.rootHost
-    val country = connection.exitCountry
-    val ipType = connection.ipType
+    val country = connection.exit?.country
+    val ipType = connection.exit?.ipType
     val connected = connection.connected
     val startedAt = connection.startedAt.toEpochMilli()
     val endedAt = (connection.endedAt ?: connection.lastSeenAt).takeUnless { connection.connected }?.toEpochMilli()
