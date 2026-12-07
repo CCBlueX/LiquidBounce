@@ -103,13 +103,15 @@ object AccountManager : Config("Accounts"), EventListener {
         // TheAltening tokens cannot be used with Mojang's profile-key API.
         val profileKeys = if (account.service == AccountService.THEALTENING) {
             ProfileKeyPairManager.EMPTY_KEY_MANAGER
-        } else withContext(Dispatchers.IO) {
-            runCatching {
-                val userAuthenticationService = service.createUserApiService(session.accessToken)
-                ProfileKeyPairManager.create(userAuthenticationService, session, mc.gameDirectory.toPath())
-            }.onFailure {
-                logger.error("Failed to create profile keys for ${session.name} due to ${it.message}")
-            }.getOrDefault(ProfileKeyPairManager.EMPTY_KEY_MANAGER)
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val userAuthenticationService = service.createUserApiService(session.accessToken)
+                    ProfileKeyPairManager.create(userAuthenticationService, session, mc.gameDirectory.toPath())
+                }.onFailure {
+                    logger.error("Failed to create profile keys for ${session.name} due to ${it.message}")
+                }.getOrDefault(ProfileKeyPairManager.EMPTY_KEY_MANAGER)
+            }
         }
 
         withContext(Dispatchers.Main) {
