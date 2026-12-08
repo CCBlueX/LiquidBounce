@@ -51,8 +51,8 @@ public abstract class MixinCommonNetworkHandler {
      * during the configuration phase, where mc.getConnection() is still null.
      */
     @Inject(method = "handleResourcePackPush", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
-        shift = At.Shift.AFTER), cancellable = true)
+        target = "Lnet/minecraft/network/protocol/common/ClientboundResourcePackPushPacket;hash()Ljava/lang/String;"),
+        cancellable = true)
     private void hookResourcePackPush(ClientboundResourcePackPushPacket packet, CallbackInfo ci) {
         if (SpooferResourcePack.INSTANCE.getRunning()) {
             SpooferResourcePack.INSTANCE.spoof(connection, packet);
