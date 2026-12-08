@@ -23,6 +23,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelPipeline;
 import io.netty.resolver.NoopAddressResolverGroup;
 import net.ccbluex.liquidbounce.event.EventManager;
@@ -30,6 +31,7 @@ import net.ccbluex.liquidbounce.event.events.PacketEvent;
 import net.ccbluex.liquidbounce.event.events.PipelineEvent;
 import net.ccbluex.liquidbounce.event.events.TransferOrigin;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleNoSwing;
+import net.ccbluex.liquidbounce.features.spoofer.SpooferClient;
 import net.minecraft.network.BandwidthDebugMonitor;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
@@ -38,6 +40,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.server.RunningOnDifferentThreadException;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -52,6 +55,31 @@ public abstract class MixinConnection {
 
     @Shadow
     private static <T extends PacketListener> void genericsFtw(Packet<T> packet, PacketListener listener) {
+    }
+
+    @Shadow
+    public abstract boolean isMemoryConnection();
+
+    @Shadow
+    public abstract PacketFlow getSending();
+
+    @Inject(
+        method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V",
+        at = @At("HEAD"),
+        cancellable = true
+    )
+    private void filterSpoofedOutgoingPacket(
+        Packet<?> packet,
+        @Nullable ChannelFutureListener listener,
+        boolean flush,
+        CallbackInfo ci
+    ) {
+        if (this.getSending() != PacketFlow.SERVERBOUND || this.isMemoryConnection()) {
+            return;
+        }
+        if (SpooferClient.INSTANCE.shouldDropOutgoingPacket(packet)) {
+            ci.cancel();
+        }
     }
 
     /**
