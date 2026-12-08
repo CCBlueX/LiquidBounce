@@ -19,6 +19,15 @@
 package net.ccbluex.liquidbounce.features.spoofer
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import net.ccbluex.liquidbounce.utils.client.ServerObserver
+import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.resolver.ServerAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import java.util.Locale
+import java.util.UUID
 
 /**
  * "Spoofs" the fingerprint of the client
@@ -26,6 +35,63 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
  *
  * More details about this can be read here: https://alaggydev.github.io/posts/cytooxien/
  *
- * To combat this, we simply use a new cache directory for each UUID that we use.
+ * To combat this, we use a separate cache directory per account and server.
  */
-object SpooferFingerprint : ToggleableValueGroup(name = "FingerprintSpoofer", enabled = true)
+object SpooferFingerprint : ToggleableValueGroup(name = "FingerprintSpoofer", enabled = true) {
+
+    private const val HASH_PREFIX_BYTES = 8
+    private val sessionFallbackKey = UUID.randomUUID().toString()
+
+    @JvmOverloads
+    fun packCachePath(
+        cacheDir: Path,
+        original: Path,
+        accountId: UUID,
+        packId: UUID,
+        serverAddress: String? = currentServerAddress()
+    ): Path {
+        val isDirectChild = original.parent == cacheDir
+        val isAccountChild = original.parent?.parent == cacheDir &&
+            original.parent?.fileName?.toString() == accountId.toString()
+        if (!running || (!isDirectChild && !isAccountChild)) {
+            return original
+        }
+
+        val serverHash = sha256Prefix(normalizedServerKey(serverAddress))
+        return cacheDir
+            .resolve(accountId.toString())
+            .resolve(serverHash)
+            .resolve(packId.toString())
+    }
+
+    private fun currentServerAddress(): String? {
+        val currentIp = Minecraft.getInstance().currentServer?.ip
+        if (!currentIp.isNullOrBlank()) {
+            return currentIp
+        }
+        return ServerObserver.serverAddress?.let { "${it.host}:${it.port}" }
+            ?: ServerObserver.serverInfo?.ip
+    }
+
+    private fun normalizedServerKey(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) {
+            return sessionFallbackKey
+        }
+        if (ServerAddress.isValidAddress(trimmed)) {
+            val parsed = ServerAddress.parseString(trimmed)
+            val host = parsed.host.trim().trimEnd('.').lowercase(Locale.ROOT)
+            if (host.isNotEmpty()) {
+                return "$host:${parsed.port}"
+            }
+        }
+        return trimmed.trimEnd('.').lowercase(Locale.ROOT)
+    }
+
+    private fun sha256Prefix(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(StandardCharsets.UTF_8))
+        return HexFormat.of().formatHex(digest, 0, HASH_PREFIX_BYTES)
+    }
+
+}
