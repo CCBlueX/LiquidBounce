@@ -123,6 +123,9 @@ object ProxyManager : Config("proxy"), EventListener {
         }
     )
 
+    internal val activeResourcePackProxy: Proxy?
+        get() = resourcePackProxy
+
     /**
      * Opens a resource pack download through [resourcePackProxy], or returns null to leave it to vanilla
      */

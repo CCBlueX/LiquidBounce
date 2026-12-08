@@ -20,7 +20,7 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.util;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager;
+import net.ccbluex.liquidbounce.utils.io.ResourcePackGuard;
 import net.minecraft.util.HttpUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,7 +37,7 @@ public abstract class MixinHttpUtil {
 
     @WrapOperation(method = "downloadFile", at = @At(value = "INVOKE", target = "Ljava/net/URL;openConnection(Ljava/net/Proxy;)Ljava/net/URLConnection;", remap = false))
     private static URLConnection hookResourcePackProxy(URL url, Proxy proxy, Operation<URLConnection> original) {
-        var connection = ProxyManager.openResourcePackConnection(url);
+        var connection = ResourcePackGuard.openConnection(url, proxy);
         return connection != null ? connection : original.call(url, proxy);
     }
 

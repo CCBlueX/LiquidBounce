@@ -34,7 +34,11 @@ import java.net.URL
  * Over SOCKS, the JDK resolves the target host locally, and it refuses Basic auth for HTTPS tunnels. OkHttp does
  * neither.
  */
-internal class OkHttpUrlConnection(url: URL, private val client: OkHttpClient) : HttpURLConnection(url) {
+internal class OkHttpUrlConnection(
+    url: URL,
+    private val client: OkHttpClient,
+    private val proxied: Boolean = true
+) : HttpURLConnection(url) {
 
     private var response: Response? = null
 
@@ -80,6 +84,6 @@ internal class OkHttpUrlConnection(url: URL, private val client: OkHttpClient) :
         response?.close()
     }
 
-    override fun usingProxy() = true
+    override fun usingProxy() = proxied
 
 }
