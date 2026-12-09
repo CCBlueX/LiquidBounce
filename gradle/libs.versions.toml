@@ -75,7 +75,7 @@ netty = "4.2.16.Final"
 lwjgl = "3.4.3"
 
 # Other plugins
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 gradleGitProperties = "4.0.1"
 dokka = "2.3.0"
 nodeGradle = "7.1.0"
