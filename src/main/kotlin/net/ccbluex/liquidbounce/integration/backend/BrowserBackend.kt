@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.integration.backend.browser.BrowserViewport
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.screen.ScreenManager
 import net.ccbluex.liquidbounce.integration.task.TaskManager
+import java.util.concurrent.CompletionStage
 
 /**
  * The browser interface which is used to create tabs and manage the browser backend.
@@ -43,7 +44,7 @@ interface BrowserBackend {
      */
     val supportsIncognito: Boolean
 
-    fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: Runnable)
+    fun makeDependenciesAvailable(taskManager: TaskManager): CompletionStage<*>
 
     /**
      * Starts the browser backend and initializes it.

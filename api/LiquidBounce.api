@@ -959,7 +959,7 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/Bro
 	public abstract fun getBrowsers ()Ljava/util/List;
 	public abstract fun getSupportsIncognito ()Z
 	public abstract fun isInitialized ()Z
-	public abstract fun makeDependenciesAvailable (Lnet/ccbluex/liquidbounce/integration/task/TaskManager;Ljava/lang/Runnable;)V
+	public abstract fun makeDependenciesAvailable (Lnet/ccbluex/liquidbounce/integration/task/TaskManager;)Ljava/util/concurrent/CompletionStage;
 	public fun release ()V
 	public abstract fun start ()V
 	public abstract fun stop ()V

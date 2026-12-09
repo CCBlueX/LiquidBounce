@@ -8,7 +8,6 @@
   "client": [
     "authlib.MixinMinecraftClient",
     "authlib.MixinMinecraftServicesSessionService",
-    "blaze3d.MixinInputConstants",
     "blaze3d.MixinWindow",
     "djl.MixinUtils",
     "lithium.MixinChunkAwareBlockCollisionSweeperBlockPos",
@@ -42,7 +41,6 @@
     "minecraft.client.MixinOptions",
     "minecraft.client.MixinSDLEventHandler",
     "minecraft.client.MixinScreenshot",
-    "minecraft.client.MixinSDLEventHandler",
     "minecraft.client.MixinStringSplitter",
     "minecraft.client.network.MixinCommonNetworkHandler",
     "minecraft.client.network.message.MixinChatListener",
@@ -88,7 +86,6 @@
     "minecraft.gui.MixinGuiRenderStateLayer",
     "minecraft.gui.MixinHud",
     "minecraft.gui.MixinHudAccessor",
-    "minecraft.gui.MixinKeyBindsScreen",
     "minecraft.gui.MixinLoadingOverlay",
     "minecraft.gui.MixinLoadingOverlayAccessor",
     "minecraft.gui.MixinLocatorBar",

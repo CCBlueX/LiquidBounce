@@ -22,7 +22,6 @@ import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
@@ -137,7 +136,7 @@ object BrowserBackendManager : EventListener {
             GlobalBrowserSettings.backendChoice.set(picked)
             ConfigSystem.store(GlobalManager)
             // Within the task, so the loading screen stays until the backend's tasks exist
-            mc.submit { use(picked, taskManager) }.await()
+            withContext(Dispatchers.Main) { use(picked, taskManager) }
         }
     }
 
@@ -168,7 +167,8 @@ object BrowserBackendManager : EventListener {
         logger.info("Using the '${provider.id}' browser backend.")
         val browserBackend = provider.create.get()
         this.backend = browserBackend
-        browserBackend.makeDependenciesAvailable(taskManager, ::start)
+        browserBackend.makeDependenciesAvailable(taskManager)
+            .thenAcceptAsync({ start() }, mc)
     }
 
     /**
