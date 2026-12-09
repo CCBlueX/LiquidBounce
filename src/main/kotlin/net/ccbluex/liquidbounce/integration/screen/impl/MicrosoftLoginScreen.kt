@@ -72,7 +72,7 @@ class MicrosoftLoginScreen(
         }
     }
 
-    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractRenderState(context: GuiGraphicsExtractor) {
         val currentUrl = browser?.url ?: return
 
         if (currentUrl == recentUrl || currentUrl.isEmpty()) {

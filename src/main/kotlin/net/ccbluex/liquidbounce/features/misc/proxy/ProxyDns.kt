@@ -27,6 +27,7 @@ import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.client.multiplayer.resolver.ServerAddressResolver
 import net.minecraft.client.multiplayer.resolver.ServerRedirectHandler
+import net.minecraft.network.QueryProperties
 import okhttp3.Request
 import java.net.InetSocketAddress
 import java.util.Optional
@@ -82,7 +83,7 @@ object ProxyDns {
 
         // priority weight port target, as JNDI hands it to vanilla
         val (_, _, port, target) = record["data"].asString.split(' ', limit = 4)
-        return ServerAddress(target, ServerAddress.parsePort(port))
+        return ServerAddress(target, ServerAddress.parsePort(port), QueryProperties.EMPTY)
     }
 
     private class UnresolvedServerAddress(private val address: InetSocketAddress) : ResolvedServerAddress {

@@ -21,7 +21,9 @@ package net.ccbluex.liquidbounce.integration.backend
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.systems.RenderSystem
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
@@ -74,8 +76,9 @@ object BrowserBackendManager : EventListener {
             "external",
             "System browser",
             "Opens pages in the browser of the system.",
-            selectable = false
-        ) { ExternalSystemBrowserBackend() })
+            selectable = false,
+            ::ExternalSystemBrowserBackend,
+        ))
     }
 
     @AddonApi
@@ -148,7 +151,7 @@ object BrowserBackendManager : EventListener {
 
         val selectable = selectableBackends
         if (selectable.size == 1) {
-            return selectable.single()
+            return selectable[0]
         }
 
         val shiftHeld = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) ||
@@ -163,7 +166,7 @@ object BrowserBackendManager : EventListener {
 
     private fun use(provider: BrowserBackendProvider, taskManager: TaskManager) {
         logger.info("Using the '${provider.id}' browser backend.")
-        val browserBackend = provider.create()
+        val browserBackend = provider.create.get()
         this.backend = browserBackend
         browserBackend.makeDependenciesAvailable(taskManager, ::start)
     }

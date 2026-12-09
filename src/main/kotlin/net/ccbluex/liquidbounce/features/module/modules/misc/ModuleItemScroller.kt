@@ -20,21 +20,21 @@
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.ccbluex.liquidbounce.additions.isLeftButtonPressed
+import net.ccbluex.liquidbounce.additions.isLeftPressed
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.client.Chronometer
+import net.minecraft.client.gui.components.inventory.SlotWidget
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.ContainerInput
-import net.minecraft.world.inventory.Slot
 
 fun interface MouseClick {
-    operator fun invoke(callbackSlot: Slot?, slotId: Int, mouseButton: Int, actionType: ContainerInput)
+    operator fun invoke(callbackSlot: SlotWidget?, slotId: Int, mouseButton: Int, actionType: ContainerInput)
 }
 
 fun interface ClickAction {
-    operator fun invoke(handler: AbstractContainerMenu, slot: Slot, callback: MouseClick)
+    operator fun invoke(handler: AbstractContainerMenu, slotWidget: SlotWidget, callback: MouseClick)
 }
 
 /**
@@ -58,7 +58,7 @@ object ModuleItemScroller : ClientModule("ItemScroller", ModuleCategories.MISC) 
         return (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
                         || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))
                 && this.running
-                && mc.mouseHandler.isLeftButtonPressed()
+                && mc.mouseHandler.isLeftPressed
                 && chronometer.hasAtLeastElapsed(delay.random() * 50L)
     }
 }
@@ -68,7 +68,7 @@ enum class ClickMode(
     override val tag: String,
     val action: ClickAction
 ) : Tagged {
-    QUICK_MOVE("QuickMove", { _, slot, callback ->
-        callback(slot, slot.index, InputConstants.MOUSE_BUTTON_LEFT, ContainerInput.QUICK_MOVE)
+    QUICK_MOVE("QuickMove", { _, slotWidget, callback ->
+        callback(slotWidget, slotWidget.slot().index, InputConstants.MOUSE_BUTTON_LEFT, ContainerInput.QUICK_MOVE)
     })
 }

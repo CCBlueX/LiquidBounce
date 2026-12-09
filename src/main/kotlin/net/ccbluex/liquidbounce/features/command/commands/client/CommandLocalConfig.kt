@@ -64,10 +64,10 @@ import net.ccbluex.liquidbounce.utils.text.asPlainText
 import net.ccbluex.liquidbounce.utils.text.plus
 import net.ccbluex.liquidbounce.utils.text.textOf
 import net.minecraft.ChatFormatting
-import net.minecraft.SharedConstants
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
+import net.minecraft.util.FileUtil
 import net.minecraft.util.Util
 import java.io.File
 import java.nio.file.Files
@@ -187,7 +187,7 @@ object CommandLocalConfig : CommandRegistrar {
         )
 
     private fun CmdI18n.saveConfig(name: String, overwrite: Boolean, include: List<String>): Int {
-        if (name.isBlank() || name.indexOfAny(SharedConstants.ILLEGAL_FILE_CHARACTERS) != -1) {
+        if (name.isBlank() || name.indexOfAny(FileUtil.ILLEGAL_FILE_CHARACTERS) != -1) {
             throw CommandException(t("save.invalidFileName", variable(name)))
         }
 

@@ -20,8 +20,8 @@
 package net.ccbluex.liquidbounce.render.gui.element;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2f;
@@ -40,6 +40,8 @@ public record ArrowGuiElementRenderState(
     @Nullable ScreenRectangle scissorArea,
     @Nullable ScreenRectangle bounds
 ) implements PoseReusableGuiElementRenderState {
+
+    private static final GuiPipeline PIPELINE = GuiPipeline.of(() -> ClientRenderPipelines.GUI.Arrow);
 
     /** UV1 is packed into shorts, so the arrow's size travels as fixed point. */
     private static final float FIXED_POINT = 32.0F;
@@ -77,8 +79,8 @@ public record ArrowGuiElementRenderState(
     }
 
     @Override
-    public RenderPipeline pipeline() {
-        return ClientRenderPipelines.GUI.Arrow;
+    public GuiPipeline pipeline() {
+        return PIPELINE;
     }
 
     @Override

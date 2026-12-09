@@ -30,7 +30,7 @@ abstract class NativeHudComponent(
     name: String,
     enabled: Boolean,
     alignment: Alignment,
-    tweaks: Array<HudComponentTweak> = emptyArray(),
+    tweaks: Set<HudComponentTweak> = [],
     description: String = "",
 ) : HudComponent(name, enabled, alignment, tweaks, description) {
 

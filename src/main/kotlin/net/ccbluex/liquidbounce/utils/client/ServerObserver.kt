@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.client
 
+import com.google.gson.JsonObject
 import com.mojang.brigadier.suggestion.Suggestions
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -49,7 +50,7 @@ import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket
 import net.minecraft.network.protocol.game.ClientboundLoginPacket
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket
-import net.minecraft.network.protocol.login.ClientboundHelloPacket
+import net.minecraft.network.protocol.login.ClientboundKeyPacket
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket
 import net.minecraft.resources.Identifier
@@ -187,7 +188,9 @@ object ServerObserver : EventListener {
     private fun serverCommands(): List<String> {
         val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children
             ?.mapTo(HashSet()) { it.name }.orEmpty()
-        return network.commands.root.children.map { it.name }.filter { it !in clientCommands }
+        val root = network.commandSuggestions()?.dumpReport() as? JsonObject ?: return emptyList()
+        val children = root.getAsJsonObject("children")?.keySet() ?: return emptyList()
+        return children.filter { it !in clientCommands }
     }
 
     private fun commandPrefixes(commands: List<String>) =
@@ -287,7 +290,7 @@ object ServerObserver : EventListener {
              * Server sents a hello packet with the server id and public key,
              * as well as if the server is cracked or not.
              */
-            is ClientboundHelloPacket -> {
+            is ClientboundKeyPacket -> {
                 // The Server ID is not often present and likely reserved for official servers.
                 if (packet.serverId.isNotEmpty()) {
                     this.serverId = packet.serverId

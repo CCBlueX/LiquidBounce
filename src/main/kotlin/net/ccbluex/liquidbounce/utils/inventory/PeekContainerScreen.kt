@@ -21,11 +21,11 @@ package net.ccbluex.liquidbounce.utils.inventory
 import com.mojang.blaze3d.platform.InputConstants
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.render.GuiRenderer
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
@@ -49,12 +49,12 @@ class PeekContainerScreen(
         topPos = (height - backgroundHeight) / 2
     }
 
-    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
-        super.extractRenderState(context, mouseX, mouseY, delta)
+    override fun extractRenderState(context: GuiGraphicsExtractor) {
+        super.extractRenderState(context)
 
         context.text(font, title, leftPos + 8, topPos + 6, CommonColors.DARK_GRAY, false)
 
-        val hoveredIndex = slotAt(mouseX.toDouble(), mouseY.toDouble())
+        val hoveredIndex = slotAt(context.mouseX().toDouble(), context.mouseY().toDouble())
         val totalSlots = rows * COLUMNS
 
         for (index in 0 until totalSlots) {
@@ -88,17 +88,17 @@ class PeekContainerScreen(
                 font,
                 getTooltipFromItem(mc, hoveredStack),
                 hoveredStack.tooltipImage,
-                mouseX,
-                mouseY,
+                context.mouseX(),
+                context.mouseX(),
             )
         }
     }
 
-    override fun extractBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractBackground(context: GuiGraphicsExtractor) {
         extractTransparentBackground(context)
         val topSectionHeight = HEADER_HEIGHT + rows * SLOT_SIZE
         context.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             CONTAINER_BACKGROUND,
             leftPos,
             topPos,
@@ -110,7 +110,7 @@ class PeekContainerScreen(
             TEXTURE_SIZE,
         )
         context.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             CONTAINER_BACKGROUND,
             leftPos,
             topPos + topSectionHeight,

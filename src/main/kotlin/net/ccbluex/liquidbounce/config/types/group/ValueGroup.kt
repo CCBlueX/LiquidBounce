@@ -534,7 +534,7 @@ open class ValueGroup @JvmOverloads constructor(
         name: String,
         default: File? = null,
         dialogMode: FileDialogMode = FileDialogMode.OPEN_FILE,
-        supportedExtensions: Set<String>? = null,
+        supportedExtensions: Collection<String>? = null,
     ) = value(FileValue(name, default, dialogMode, supportedExtensions))
 
     inline fun <reified T> multiEnumChoice(

@@ -28,9 +28,9 @@ import com.viaversion.viaversion.protocols.v1_9_1to1_9_3.packet.ServerboundPacke
  */
 object OpenInventorySilentlyPacket : LegacyPacket {
 
-    override val protocol = Protocol1_12To1_11_1::class.java
+    override val protocol get() = Protocol1_12To1_11_1::class.java
 
-    override val packetType = ServerboundPackets1_9_3.CLIENT_COMMAND
+    override val packetType get() = ServerboundPackets1_9_3.CLIENT_COMMAND
 
     override fun write(packetWrapper: PacketWrapper) {
         packetWrapper.write(Types.VAR_INT, 2) // Open Inventory Achievement

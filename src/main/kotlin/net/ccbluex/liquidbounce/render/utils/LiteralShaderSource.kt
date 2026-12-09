@@ -19,9 +19,10 @@
 
 package net.ccbluex.liquidbounce.render.utils
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource
+import com.mojang.blaze3d.pipeline.ShaderSource
 import com.mojang.renderpearl.api.pipeline.ShaderType
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.minecraft.resources.FileToIdConverter
 import net.minecraft.resources.Identifier
 import kotlin.jvm.optionals.getOrNull
 
@@ -45,7 +46,7 @@ class LiteralShaderSource @JvmOverloads constructor(
         // mirroring the ShaderSource used by GameRenderer.preloadUiShader.
         if (!useFallback) return null
 
-        val location = type.idConverter().idToFile(id)
+        val location = FileToIdConverter("shaders", type.extension).idToFile(id)
         return try {
             mc.resourceManager.getResource(location).getOrNull()?.readAllAsString()
         } catch (_: Exception) {

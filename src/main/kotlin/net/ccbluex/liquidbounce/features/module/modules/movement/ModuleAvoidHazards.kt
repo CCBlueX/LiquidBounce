@@ -253,7 +253,7 @@ object ModuleAvoidHazards : ClientModule("AvoidHazards", ModuleCategories.MOVEME
             pos.below().getBlock() is MagmaBlock
         }),
         LAVA("Lava", test = { _, fluidState, _ ->
-            fluidState.type.isSame(Fluids.LAVA)
+            fluidState.`is`(Fluids.LAVA)
         }),
         WITHER_ROSE("WitherRose", test = { block, _, _ ->
             block is WitherRoseBlock

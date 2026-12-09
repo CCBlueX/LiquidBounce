@@ -34,8 +34,8 @@ import net.ccbluex.liquidbounce.utils.item.getCooldown
 import net.ccbluex.liquidbounce.utils.math.toFixed
 import net.ccbluex.liquidbounce.utils.text.withFormat
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.render.GuiRenderer
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
@@ -73,7 +73,7 @@ object ModuleBetterInventory : ClientModule("BetterInventory", ModuleCategories.
                  */
                 override fun drawHighlightSlot(context: GuiGraphicsExtractor, slot: Slot) {
                     context.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
+                        GuiPipeline.TEXTURED,
                         MixinHudAccessor.getHotbarSelectionTexture(),
                         slot.x - 3,
                         slot.y - 3,

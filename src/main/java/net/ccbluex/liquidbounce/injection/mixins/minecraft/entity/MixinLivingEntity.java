@@ -398,7 +398,7 @@ public abstract class MixinLivingEntity extends MixinEntity {
         }
     }
 
-    @ModifyExpressionValue(method = "handleDamageEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getHurtSound(Lnet/minecraft/world/damagesource/DamageSource;)Lnet/minecraft/sounds/SoundEvent;"))
+    @ModifyExpressionValue(method = "handleDamageEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getHurtSoundForDamage(Lnet/minecraft/world/damagesource/DamageSource;)Lnet/minecraft/sounds/SoundEvent;"))
     private SoundEvent hookHitFxSound(SoundEvent original) {
         if (liquid_bounce$isClientPlayer() && ModuleHitFX.INSTANCE.getRunning()) {
             var hitFxSound = ModuleHitFX.INSTANCE.getSelfSound();

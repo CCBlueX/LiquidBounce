@@ -39,7 +39,7 @@ class SplashExitOverlay : Overlay() {
         Splash.hurry()
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         if (start == -1L && menu.isOver()) {
             start = Util.getMillis()
             Splash.request(SplashTimeline.Phase.OUTRO)
@@ -47,9 +47,9 @@ class SplashExitOverlay : Overlay() {
         val fade = if (start == -1L) 0f else ((Util.getMillis() - start) / FADE_OUT_TIME).coerceIn(0f, 1f)
 
         mc.gui.screen()?.let { screen ->
-            screen.extractRenderStateWithTooltipAndSubtitles(graphics, mouseX, mouseY, a)
+            screen.extractRenderStateWithTooltipAndSubtitles(graphics)
             // Theme screens draw through this event
-            EventManager.callEvent(ScreenRenderEvent(graphics, a))
+            EventManager.callEvent(ScreenRenderEvent(graphics))
         }
 
         graphics.nextStratum()

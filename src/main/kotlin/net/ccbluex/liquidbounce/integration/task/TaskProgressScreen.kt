@@ -48,7 +48,7 @@ class TaskProgressScreen(
 
     private var completedAt = -1L
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         val now = Util.getMillis()
         val progress = if (completedAt == -1L) taskManager.progress else 1f
         extractSplash(graphics, SplashProgress.afterLoading(progress))

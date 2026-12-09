@@ -35,9 +35,8 @@ class ClientCommandSourceTest {
     }
 
     @Test
-    fun `registryAccess is a real RegistryAccess without a world`() {
-        val access = ClientCommandSource.registryAccess()
-        assertTrue(access.lookup(Registries.BLOCK).isPresent)
+    fun `registry lookup resolves without a world`() {
+        assertTrue(ClientCommandSource.holderLookups().lookup(Registries.BLOCK).isPresent)
     }
 
     @Test

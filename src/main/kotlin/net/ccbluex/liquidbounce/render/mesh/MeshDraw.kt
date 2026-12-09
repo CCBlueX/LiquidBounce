@@ -23,11 +23,12 @@ import com.mojang.renderpearl.api.pipeline.IndexType
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.commands.RenderPass
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.vertex.CompactVectorArray
 import com.mojang.blaze3d.vertex.MeshData
-import com.mojang.renderpearl.api.vertex.VertexFormat
+import com.mojang.blaze3d.vertex.VertexFormat
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.render.ClientTesselator
 import net.ccbluex.liquidbounce.render.buffers.DynamicGpuBufferWriter
@@ -171,21 +172,26 @@ data class MeshDraw(
                 "Pipeline ${pipeline.location} has no vertex format binding"
             }
 
-            if (pipeline.primitiveTopology === PrimitiveTopology.QUADS) {
-                this.sortQuads(
+            val drawState = this.drawState()
+            val sortedIndices = if (pipeline.primitiveTopology === PrimitiveTopology.QUADS) {
+                val centroids = CompactVectorArray(drawState.vertexCount() / 4)
+                MeshData.decodeQuadCentroids(this.vertexBuffer(), drawState.vertexCount(), vertexFormat, centroids, 0)
+                MeshData.SortState(centroids, drawState.indexType()).buildSortedIndexBuffer(
                     ClientTesselator.Shared,
                     RenderSystem.getProjectionType().vertexSorting(),
                 )
+            } else {
+                null
             }
 
             val vertexSlice = vertexUploader.upload(vertexFormat, this.vertexBuffer())
 
-            val rawIndices = this.indexBuffer()
-            val indexCount = this.drawState().indexCount
+            val rawIndices = sortedIndices?.byteBuffer() ?: this.indexBuffer()
+            val indexCount = drawState.indexCount
             val indexBinding = if (rawIndices == null) {
                 MeshIndexBinding.Sequential(pipeline.primitiveTopology)
             } else {
-                val indexType = this.drawState().indexType
+                val indexType = drawState.indexType
                 val indexSlice = indexUploader.upload(indexType, rawIndices)
                 MeshIndexBinding.Uploaded(indexSlice, indexType)
             }

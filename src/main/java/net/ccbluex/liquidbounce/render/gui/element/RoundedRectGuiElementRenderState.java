@@ -20,8 +20,8 @@
 package net.ccbluex.liquidbounce.render.gui.element;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2f;
@@ -109,7 +109,7 @@ public record RoundedRectGuiElementRenderState(
     }
 
     @Override
-    public RenderPipeline pipeline() {
+    public GuiPipeline pipeline() {
         return ClientRenderPipelines.GUI.roundedRect();
     }
 

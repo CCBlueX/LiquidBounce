@@ -30,7 +30,7 @@ import net.ccbluex.liquidbounce.render.AnchorPoint
 import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.drawSquareTextureGradient
 import net.ccbluex.liquidbounce.render.withPush
-import net.ccbluex.liquidbounce.utils.render.asTexture
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
 
 internal object JumpEffectImage : JumpEffectMode("Image") {
@@ -75,6 +75,6 @@ internal object JumpEffectImage : JumpEffectMode("Image") {
         LIQUIDBOUNCE_LOGO(CLIENT_NAME + "WithLogo", "jump_effect/liquidbounce_with_logo.png");
 
         override val texture = LiquidBounce.resource(this.path)
-            .readNativeImage().asTexture { "JumpEffect Image $tag" }
+            .readNativeImage().uploadAndClose { "JumpEffect Image $tag" }
     }
 }

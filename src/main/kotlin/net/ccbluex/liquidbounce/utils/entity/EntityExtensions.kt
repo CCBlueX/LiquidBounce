@@ -172,7 +172,7 @@ private fun LivingEntity.getBlockedDamage(source: DamageSource, damageAmount: Fl
         acos(sourceDirection.dot(viewVector))
     } ?: Math.PI
 
-    return blocksAttacks.resolveBlockedDamage(source, damageAmount, horizontalAngle)
+    return blocksAttacks.resolveBlockedDamage(source, damageAmount, horizontalAngle).orElse(0.0F)
 }
 
 val Entity.netherPosition: Vec3

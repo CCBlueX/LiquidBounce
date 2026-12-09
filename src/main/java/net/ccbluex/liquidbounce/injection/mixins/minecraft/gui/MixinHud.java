@@ -38,7 +38,6 @@ import net.ccbluex.liquidbounce.integration.theme.component.HudComponent;
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponentManager;
 import net.ccbluex.liquidbounce.integration.theme.component.HudComponentTweak;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -79,20 +78,21 @@ public abstract class MixinHud {
     private Minecraft minecraft;
 
     @Shadow
-    protected abstract void extractSlot(GuiGraphicsExtractor context, int x, int y, DeltaTracker tickCounter, Player player, ItemStack stack, int seed);
+    protected abstract void extractSlot(GuiGraphicsExtractor context, int x, int y, Player player, ItemStack stack, int seed);
 
     /**
      * Hook render hud event at the top layer
      */
     @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
-    private void hookRenderEventStart(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
-        EventManager.INSTANCE.callEvent(new OverlayRenderEvent(context, tickCounter.getGameTimeDeltaPartialTick(false)));
+    private void hookRenderEventStart(GuiGraphicsExtractor context, CallbackInfo ci) {
+        EventManager.INSTANCE.callEvent(new OverlayRenderEvent(context,
+            context.deltaTracker().getGameTimeDeltaPartialTick(false)));
 
         // Draw after overlay event
         var component = HudComponentManager.getComponentWithTweak(HudComponentTweak.TWEAK_HOTBAR);
         if (component != null && component.getRunning() &&
                 minecraft.gameMode.getPlayerMode() != GameType.SPECTATOR) {
-            extractHotbarForHud(context, tickCounter, component);
+            extractHotbarForHud(context, component);
         }
     }
 
@@ -120,7 +120,7 @@ public abstract class MixinHud {
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-    private void hookFreeCamRenderCrosshairInThirdPerson(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void hookFreeCamRenderCrosshairInThirdPerson(GuiGraphicsExtractor context, CallbackInfo ci) {
         if ((ModuleFreeCam.INSTANCE.getRunning() && ModuleFreeCam.INSTANCE.shouldDisableCameraInteract())
                 || HudComponentManager.isTweakEnabled(HudComponentTweak.DISABLE_CROSSHAIR) || ModuleCrosshair.INSTANCE.getEnabled()) {
             ci.cancel();
@@ -200,7 +200,7 @@ public abstract class MixinHud {
     }
 
     @Unique
-    private void extractHotbarForHud(GuiGraphicsExtractor context, DeltaTracker tickCounter, HudComponent hudComponent) {
+    private void extractHotbarForHud(GuiGraphicsExtractor context, HudComponent hudComponent) {
         var playerEntity = this.getCameraPlayer();
         if (playerEntity == null) {
             return;
@@ -221,12 +221,12 @@ public abstract class MixinHud {
         List<ItemStack> items = playerEntity.getInventory().getNonEquipmentItems();
         for (int m = 0; m < Inventory.SELECTION_SIZE; ++m) {
             float x = xCenter - offset + m * slotWidth;
-            this.extractSlot(context, (int) x, (int) y, tickCounter, playerEntity, items.get(m), seed++);
+            this.extractSlot(context, (int) x, (int) y, playerEntity, items.get(m), seed++);
         }
 
         ItemStack offHandStack = playerEntity.getOffhandItem();
         if (!hookOffhandItem(offHandStack.isEmpty())) {
-            this.extractSlot(context, xCenter - offset - 32, (int) y, tickCounter, playerEntity, offHandStack, seed);
+            this.extractSlot(context, xCenter - offset - 32, (int) y, playerEntity, offHandStack, seed);
         }
     }
 

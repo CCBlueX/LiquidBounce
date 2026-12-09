@@ -180,7 +180,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asPlainText()) {
         return super.mouseReleased(click)
     }
 
-    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractRenderState(context: GuiGraphicsExtractor) {
         ModuleDroneControl.currentTarget = null
 
         this.focusedEntity?.let {
@@ -191,7 +191,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asPlainText()) {
             val plane = NormalizedPlane(Vec3(0.0, it.baseY, 0.0), Vec3.Y_AXIS)
             val intersect = plane.intersection(
                 WorldToScreen.calculateMouseRay(
-                    Vec2(mouseX.toFloat(), mouseY.toFloat()),
+                    Vec2(context.mouseX().toFloat(), context.mouseY().toFloat()),
                     cameraPos = this.cameraPos
                 )
             )!!
@@ -206,7 +206,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asPlainText()) {
         }
     }
 
-    override fun extractBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) = Unit
+    override fun extractBackground(context: GuiGraphicsExtractor) = Unit
 
     override fun onClose() {
         ModuleDroneControl.enabled = false

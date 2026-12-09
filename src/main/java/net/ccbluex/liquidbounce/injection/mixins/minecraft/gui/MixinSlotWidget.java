@@ -21,19 +21,21 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.gui;
 
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleBetterInventory;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(AbstractContainerScreen.class)
+@Mixin(SlotWidget.class)
 public abstract class MixinSlotWidget {
 
-    @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void drawSlotOutline(GuiGraphicsExtractor context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
-        ModuleBetterInventory.INSTANCE.drawHighlightSlot(context, slot);
+    /**
+     * Draws the highlight before the vanilla slot contents, for every slot the module may pick.
+     */
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
+    private void drawSlotOutline(GuiGraphicsExtractor context, CallbackInfo ci) {
+        ModuleBetterInventory.INSTANCE.drawHighlightSlot(context, ((SlotWidget) (Object) this).slot());
     }
 
 }

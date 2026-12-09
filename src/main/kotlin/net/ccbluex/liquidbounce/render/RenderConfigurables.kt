@@ -27,7 +27,7 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.utils.rainbow
 import net.ccbluex.liquidbounce.utils.entity.cameraDistance
 import net.ccbluex.liquidbounce.utils.entity.getActualHealth
-import net.ccbluex.liquidbounce.utils.render.asTexture
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
 import net.minecraft.core.BlockPos
 import net.minecraft.util.ToFloatFunction
@@ -158,6 +158,6 @@ enum class BuiltinParticle(
     SPARK("Spark", "spark");
 
     val texture by lazy {
-        LiquidBounce.resource("particles/$fileName.png").readNativeImage().asTexture { "Builtin Particle $tag" }
+        LiquidBounce.resource("particles/$fileName.png").readNativeImage().uploadAndClose { "Builtin Particle $tag" }
     }
 }

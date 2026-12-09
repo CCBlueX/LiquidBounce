@@ -24,11 +24,11 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.config.types.toTextureProperty
 import net.ccbluex.liquidbounce.utils.io.PNG_AND_JPG
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 
 sealed class TextureMode(name: String) : Mode(name) {
 
-    abstract val texture: AbstractTexture?
+    abstract val texture: TextureHandle?
 
     class Custom(override val parent: ModeValueGroup<*>) : TextureMode("Custom") {
         override val texture by file("File", supportedExtensions = PNG_AND_JPG).toTextureProperty(this)
@@ -45,7 +45,7 @@ sealed class TextureMode(name: String) : Mode(name) {
         override val texture get() = mode.get().texture
 
         interface Preset : Tagged {
-            val texture: AbstractTexture?
+            val texture: TextureHandle?
         }
     }
 

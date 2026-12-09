@@ -28,7 +28,6 @@ import com.mojang.math.Axis;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.GameRenderEvent;
-import net.ccbluex.liquidbounce.event.events.PerspectiveEvent;
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent;
 import net.ccbluex.liquidbounce.features.module.modules.fun.ModuleDankBobbing;
 import net.ccbluex.liquidbounce.features.module.modules.render.*;
@@ -39,7 +38,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
 import net.ccbluex.liquidbounce.utils.collection.Pools;
 import net.ccbluex.liquidbounce.utils.render.WorldToScreen;
 import net.minecraft.client.Camera;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -163,14 +161,15 @@ public abstract class MixinGameRenderer {
         method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V",
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V",
             shift = At.Shift.AFTER
         )
     )
     private void hookWorldRender(
-        CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState,
-        @Local(name = "worldPartialTicks") float worldPartialTicks
+        CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState
     ) {
+        float worldPartialTicks = this.minecraft.gameRenderer.gameRenderState().levelRenderState.worldPartialTicks;
+
         var newMatStack = Pools.MatStack.borrow();
         try {
             newMatStack.mulPose(cameraState.viewRotationMatrix);
@@ -293,16 +292,6 @@ public abstract class MixinGameRenderer {
         }
 
         return original;
-    }
-
-    @ModifyExpressionValue(method = "extractOptions",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/Options;getCameraType()Lnet/minecraft/client/CameraType;"
-            )
-    )
-    private CameraType hookPerspectiveEventOnCamera(CameraType original) {
-        return PerspectiveEvent.INSTANCE.getPerspective();
     }
 
 }

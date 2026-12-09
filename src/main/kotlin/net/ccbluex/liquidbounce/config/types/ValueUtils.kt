@@ -30,11 +30,12 @@ import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidbounce.utils.render.asTexture
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.text.asPlainText
 import net.minecraft.ChatFormatting
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureResources
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.properties.ReadOnlyProperty
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -54,13 +55,13 @@ fun <T : Any, R> Value<T>.mapReadOnly(transform: (T) -> R): ReadOnlyProperty<Any
 }
 
 /**
- * Convert the [FileValue] to a [ReadOnlyProperty] of [AbstractTexture].
+ * Convert the [FileValue] to a [ReadOnlyProperty] of [TextureResources].
  */
 fun <V> FileValue.toTextureProperty(
     owner: V,
     printErrorToChat: Boolean = true,
-): ReadOnlyProperty<Any?, AbstractTexture?> where V : EventListener, V : Value<*> {
-    val texture = MutableProperty<AbstractTexture?>(null)
+): ReadOnlyProperty<Any?, TextureResources?> where V : EventListener, V : Value<*> {
+    val texture = MutableProperty<TextureResources?>(null)
     ioScope.launch {
         asStateFlow().filter { it.isFile }.collectLatest { file ->
             while (!inGame || !owner.running) {
@@ -71,9 +72,11 @@ fun <V> FileValue.toTextureProperty(
                 val nativeImage = file.readNativeImage()
                 withContext(Dispatchers.Main) {
                     val previous = texture.value
-                    texture.value = nativeImage.asTexture("(${owner.name}) File texture: ${file.name}")
+                    texture.value = nativeImage.uploadAndClose("(${owner.name}) File texture: ${file.name}")
                     previous?.close()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val message = "Failed to load texture from '${file.name}' for ${owner.name}"
                 if (owner.running && printErrorToChat) {

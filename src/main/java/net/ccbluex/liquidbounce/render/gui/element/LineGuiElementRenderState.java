@@ -19,8 +19,8 @@
 
 package net.ccbluex.liquidbounce.render.gui.element;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.world.phys.Vec2;
@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 public record LineGuiElementRenderState(
     float[] points,
     int argb,
-    RenderPipeline pipeline,
+    GuiPipeline pipeline,
     Matrix3x2f pose,
     @Nullable ScreenRectangle scissorArea,
     @Nullable ScreenRectangle bounds
@@ -46,7 +46,7 @@ public record LineGuiElementRenderState(
         Vec2[] points,
         int argb,
         Matrix3x2f pose,
-        RenderPipeline pipeline,
+        GuiPipeline pipeline,
         @Nullable ScreenRectangle scissorArea,
         @Nullable ScreenRectangle bounds
     ) {

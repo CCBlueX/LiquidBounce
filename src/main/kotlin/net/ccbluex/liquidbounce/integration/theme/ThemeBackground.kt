@@ -20,9 +20,9 @@ package net.ccbluex.liquidbounce.integration.theme
 
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.ShaderSource
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline
-import com.mojang.renderpearl.api.pipeline.ShaderSource
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
@@ -41,13 +41,14 @@ import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.SimpleReloadListener
 import net.ccbluex.liquidbounce.utils.kotlin.optional
-import net.ccbluex.liquidbounce.utils.render.asTexture
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.render.asTextureSetup
 import net.ccbluex.liquidbounce.utils.render.asView
 import net.ccbluex.liquidbounce.utils.render.textureSetup
 import net.ccbluex.liquidbounce.utils.render.writeStd140
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.RenderPassLayouts
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -78,7 +79,7 @@ sealed interface ThemeBackground : AutoCloseable, SimpleReloadListener {
         image: NativeImage,
     ) : ThemeBackground {
 
-        private val texture = image.asTexture { "ThemeBackground/Image - ${metadata.name}" }
+        private val texture = image.uploadAndClose { "ThemeBackground/Image - ${metadata.name}" }
         private val textureSetup = texture.textureSetup
 
         override fun draw(
@@ -179,7 +180,8 @@ sealed interface ThemeBackground : AutoCloseable, SimpleReloadListener {
             val generation = ++compileGeneration
             compiledPipeline?.close()
             compiledPipeline = null
-            return gpuDevice.compilePipeline(pipeline, shaderSource, taskExecutor)
+            return RenderSystem.getPipelineBuilder()
+                .compilePipeline(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0), shaderSource, taskExecutor)
                 .thenAcceptAsync({ pending ->
                     val compiled = pending.finishCompile() ?: return@thenAcceptAsync
                     if (generation != compileGeneration) {

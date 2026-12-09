@@ -21,36 +21,36 @@ package net.ccbluex.liquidbounce.features.command.brigadier
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.suggestions.SuggestionContext
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.function.Supplier
 
 /** Suggests the names of the players currently online (tab list), vanilla-filtered. */
-fun <S> onlinePlayers() = suggestions<S> { ClientCommandSource.onlinePlayerNames }
+fun <S> onlinePlayers() = suggestions<S> { ClientCommandSource.onlinePlayerNames() }
 
 /**
  * Appends all elements from [strings] as suggestion, filtered by the vanilla
- * [SharedSuggestionProvider] matching (case-insensitive prefix / substring).
+ * [SuggestionContext] matching (case-insensitive prefix / substring).
  */
 fun <S> suggestions(vararg strings: String) = SuggestionProvider<S> { _, builder ->
-    SharedSuggestionProvider.suggest(strings, builder)
+    SuggestionContext.suggest(strings, builder)
 }
 
 /**
  * Appends all elements from [strings] as suggestion, filtered by the vanilla
- * [SharedSuggestionProvider] matching (case-insensitive prefix / substring).
+ * [SuggestionContext] matching (case-insensitive prefix / substring).
  */
 fun <S> suggestions(strings: Iterable<String>) = SuggestionProvider<S> { _, builder ->
-    SharedSuggestionProvider.suggest(strings, builder)
+    SuggestionContext.suggest(strings, builder)
 }
 
 /**
  * Appends all elements from [strings] as suggestion, filtered by the vanilla
- * [SharedSuggestionProvider] matching (case-insensitive prefix / substring).
+ * [SuggestionContext] matching (case-insensitive prefix / substring).
  */
 fun <S> suggestions(strings: () -> Iterable<String>?) = SuggestionProvider<S> { _, builder ->
-    strings()?.let { SharedSuggestionProvider.suggest(it, builder) } ?: builder.buildFuture()
+    strings()?.let { SuggestionContext.suggest(it, builder) } ?: builder.buildFuture()
 }
 
 /**
@@ -72,7 +72,7 @@ fun <S> suggestions(
             }
         }
         .thenApplyAsync({ candidates ->
-            candidates?.let { SharedSuggestionProvider.suggest(it, builder) }
+            candidates?.let { SuggestionContext.suggest(it, builder) }
             builder.build()
         }, mc)
 }

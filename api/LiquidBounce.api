@@ -169,8 +169,8 @@ public class net/ccbluex/liquidbounce/config/types/group/ValueGroup : net/ccblue
 	public final fun enumChoice (Ljava/lang/String;Lnet/ccbluex/liquidbounce/config/types/list/Tagged;Ljava/util/Set;)Lnet/ccbluex/liquidbounce/config/types/list/ChoiceListValue;
 	public final fun enumChoice (Ljava/lang/String;Lnet/ccbluex/liquidbounce/config/types/list/Tagged;Ljava/util/Set;Ljava/util/List;)Lnet/ccbluex/liquidbounce/config/types/list/ChoiceListValue;
 	public static synthetic fun enumChoice$default (Lnet/ccbluex/liquidbounce/config/types/group/ValueGroup;Ljava/lang/String;Lnet/ccbluex/liquidbounce/config/types/list/Tagged;Ljava/util/Set;Ljava/util/List;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/config/types/list/ChoiceListValue;
-	public final fun file (Ljava/lang/String;Ljava/io/File;Lnet/ccbluex/liquidbounce/config/types/FileDialogMode;Ljava/util/Set;)Lnet/ccbluex/liquidbounce/config/types/FileValue;
-	public static synthetic fun file$default (Lnet/ccbluex/liquidbounce/config/types/group/ValueGroup;Ljava/lang/String;Ljava/io/File;Lnet/ccbluex/liquidbounce/config/types/FileDialogMode;Ljava/util/Set;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/config/types/FileValue;
+	public final fun file (Ljava/lang/String;Ljava/io/File;Lnet/ccbluex/liquidbounce/config/types/FileDialogMode;Ljava/util/Collection;)Lnet/ccbluex/liquidbounce/config/types/FileValue;
+	public static synthetic fun file$default (Lnet/ccbluex/liquidbounce/config/types/group/ValueGroup;Ljava/lang/String;Ljava/io/File;Lnet/ccbluex/liquidbounce/config/types/FileDialogMode;Ljava/util/Collection;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/config/types/FileValue;
 	public final fun floatRange (Ljava/lang/String;Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/ranges/ClosedFloatingPointRange;)Lnet/ccbluex/liquidbounce/config/types/RangedValue;
 	public final fun floatRange (Ljava/lang/String;Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/ranges/ClosedFloatingPointRange;Ljava/lang/String;)Lnet/ccbluex/liquidbounce/config/types/RangedValue;
 	public final fun floatRange (Ljava/lang/String;Lkotlin/ranges/ClosedFloatingPointRange;Lkotlin/ranges/ClosedFloatingPointRange;Ljava/lang/String;Ljava/util/List;)Lnet/ccbluex/liquidbounce/config/types/RangedValue;
@@ -282,19 +282,6 @@ public abstract interface class net/ccbluex/liquidbounce/event/EventListener : n
 	public fun onTick (Ljava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun parent ()Lnet/ccbluex/liquidbounce/event/EventListener;
 	public fun unregister ()V
-}
-
-public final class net/ccbluex/liquidbounce/event/EventListener$DefaultImpls {
-	public static fun after (Lnet/ccbluex/liquidbounce/event/EventListener;ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
-	public static fun children (Lnet/ccbluex/liquidbounce/event/EventListener;)Ljava/util/List;
-	public static fun every (Lnet/ccbluex/liquidbounce/event/EventListener;ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
-	public static fun getDebugName (Lnet/ccbluex/liquidbounce/event/EventListener;)Ljava/lang/String;
-	public static fun getRunning (Lnet/ccbluex/liquidbounce/event/EventListener;)Z
-	public static fun on (Lnet/ccbluex/liquidbounce/event/EventListener;Ljava/lang/Class;Ljava/util/function/Consumer;)Ljava/lang/AutoCloseable;
-	public static fun on (Lnet/ccbluex/liquidbounce/event/EventListener;Ljava/lang/Class;SLjava/util/function/Consumer;)Ljava/lang/AutoCloseable;
-	public static fun onTick (Lnet/ccbluex/liquidbounce/event/EventListener;Ljava/lang/Runnable;)Ljava/lang/AutoCloseable;
-	public static fun parent (Lnet/ccbluex/liquidbounce/event/EventListener;)Lnet/ccbluex/liquidbounce/event/EventListener;
-	public static fun unregister (Lnet/ccbluex/liquidbounce/event/EventListener;)V
 }
 
 public final class net/ccbluex/liquidbounce/event/EventManager {
@@ -698,21 +685,26 @@ public abstract interface class net/ccbluex/liquidbounce/features/command/Comman
 	public abstract fun register (Lcom/mojang/brigadier/CommandDispatcher;)V
 }
 
-public final class net/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource : net/minecraft/commands/SharedSuggestionProvider {
+public final class net/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource : net/minecraft/commands/suggestions/SuggestionContext {
 	public static final field INSTANCE Lnet/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource;
+	public fun allTeams ()Ljava/util/Collection;
+	public fun availablePostEffects ()Ljava/util/stream/Stream;
+	public fun availableSounds ()Ljava/util/stream/Stream;
 	public fun customSuggestion (Lcom/mojang/brigadier/context/CommandContext;)Ljava/util/concurrent/CompletableFuture;
 	public fun enabledFeatures ()Lnet/minecraft/world/flag/FeatureFlagSet;
-	public fun getAllTeams ()Ljava/util/Collection;
-	public fun getAvailablePostEffects ()Ljava/util/stream/Stream;
-	public fun getAvailableSounds ()Ljava/util/stream/Stream;
+	public fun entity ()Lnet/minecraft/world/entity/Entity;
 	public final fun getLevelOrNull ()Lnet/minecraft/client/multiplayer/ClientLevel;
-	public fun getOnlinePlayerNames ()Ljava/util/Collection;
 	public final fun getPlayerOrNull ()Lnet/minecraft/client/player/LocalPlayer;
+	public fun holderLookups ()Lnet/minecraft/core/HolderLookup$Provider;
 	public final fun isIngame ()Z
+	public fun level ()Lnet/minecraft/world/level/Level;
 	public fun levels ()Ljava/util/Set;
+	public fun onlinePlayerNames ()Ljava/util/Collection;
 	public fun permissions ()Lnet/minecraft/server/permissions/PermissionSet;
-	public fun registryAccess ()Lnet/minecraft/core/RegistryAccess;
-	public fun suggestRegistryElements (Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/commands/SharedSuggestionProvider$ElementSuggestionType;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;Lcom/mojang/brigadier/context/CommandContext;Ljava/util/function/Predicate;)Ljava/util/concurrent/CompletableFuture;
+	public fun position ()Lnet/minecraft/world/phys/Vec3;
+	public fun server ()Lnet/minecraft/server/MinecraftServer;
+	public fun suggestObjectiveNames (Lcom/mojang/brigadier/context/CommandContext;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;
+	public fun suggestRegistryElements (Lcom/mojang/brigadier/context/CommandContext;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/commands/suggestions/SuggestionContext$ElementSuggestionType;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;Ljava/util/function/Predicate;)Ljava/util/concurrent/CompletableFuture;
 }
 
 public final class net/ccbluex/liquidbounce/features/command/commands/ingame/CommandCenter : net/ccbluex/liquidbounce/event/EventListener, net/ccbluex/liquidbounce/features/command/CommandRegistrar {
@@ -881,16 +873,6 @@ public abstract interface class net/ccbluex/liquidbounce/features/module/Minecra
 	public fun getWorld ()Lnet/minecraft/client/multiplayer/ClientLevel;
 }
 
-public final class net/ccbluex/liquidbounce/features/module/MinecraftShortcuts$DefaultImpls {
-	public static fun getGpuDevice (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lcom/mojang/renderpearl/api/device/GpuDevice;
-	public static fun getInGame (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Z
-	public static fun getInteraction (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;
-	public static fun getMc (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lnet/minecraft/client/Minecraft;
-	public static fun getNetwork (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lnet/minecraft/client/multiplayer/ClientPacketListener;
-	public static fun getPlayer (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lnet/minecraft/client/player/LocalPlayer;
-	public static fun getWorld (Lnet/ccbluex/liquidbounce/features/module/MinecraftShortcuts;)Lnet/minecraft/client/multiplayer/ClientLevel;
-}
-
 public final class net/ccbluex/liquidbounce/features/module/ModuleCategories {
 	public static final field COMBAT Lnet/ccbluex/liquidbounce/features/module/ModuleCategory;
 	public static final field EXPLOIT Lnet/ccbluex/liquidbounce/features/module/ModuleCategory;
@@ -977,16 +959,11 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/Bro
 	public abstract fun getBrowsers ()Ljava/util/List;
 	public abstract fun getSupportsIncognito ()Z
 	public abstract fun isInitialized ()Z
-	public abstract fun makeDependenciesAvailable (Lnet/ccbluex/liquidbounce/integration/task/TaskManager;Lkotlin/jvm/functions/Function0;)V
+	public abstract fun makeDependenciesAvailable (Lnet/ccbluex/liquidbounce/integration/task/TaskManager;Ljava/lang/Runnable;)V
 	public fun release ()V
 	public abstract fun start ()V
 	public abstract fun stop ()V
 	public abstract fun update ()V
-}
-
-public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackend$DefaultImpls {
-	public static synthetic fun createBrowser$default (Lnet/ccbluex/liquidbounce/integration/backend/BrowserBackend;Ljava/lang/String;Lnet/ccbluex/liquidbounce/integration/backend/browser/BrowserViewport;Lnet/ccbluex/liquidbounce/integration/backend/browser/BrowserSettings;SZLnet/ccbluex/liquidbounce/integration/backend/input/InputAcceptor;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;
-	public static fun release (Lnet/ccbluex/liquidbounce/integration/backend/BrowserBackend;)V
 }
 
 public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackendManager : net/ccbluex/liquidbounce/event/EventListener {
@@ -1003,10 +980,10 @@ public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackendMa
 }
 
 public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackendProvider : net/ccbluex/liquidbounce/config/types/list/Tagged {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getCreate ()Lkotlin/jvm/functions/Function0;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Supplier;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/function/Supplier;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/function/Supplier;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCreate ()Ljava/util/function/Supplier;
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
@@ -1073,11 +1050,6 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/bro
 	public static synthetic fun update$default (Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;IIILjava/lang/Object;)V
 }
 
-public final class net/ccbluex/liquidbounce/integration/backend/browser/Browser$DefaultImpls {
-	public static fun getInputListener (Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;)Lnet/ccbluex/liquidbounce/integration/backend/input/InputListener;
-	public static synthetic fun update$default (Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;IIILjava/lang/Object;)V
-}
-
 public final class net/ccbluex/liquidbounce/integration/backend/browser/BrowserRenderer : java/lang/AutoCloseable, net/ccbluex/liquidbounce/event/EventListener {
 	public fun after (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun every (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
@@ -1137,10 +1109,6 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/inp
 	public abstract fun mouseScrolled (DDD)V
 }
 
-public final class net/ccbluex/liquidbounce/integration/backend/input/InputHandler$DefaultImpls {
-	public static fun filesDropped (Lnet/ccbluex/liquidbounce/integration/backend/input/InputHandler;Ljava/util/List;DD)V
-}
-
 public final class net/ccbluex/liquidbounce/integration/backend/input/InputListener : java/lang/AutoCloseable, net/ccbluex/liquidbounce/event/EventListener {
 	public final fun acceptsInputAt (DD)Z
 	public fun after (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
@@ -1196,12 +1164,12 @@ public class net/ccbluex/liquidbounce/integration/task/type/Task {
 }
 
 public abstract class net/ccbluex/liquidbounce/integration/theme/component/HudComponent : net/ccbluex/liquidbounce/config/types/group/ToggleableValueGroup {
-	public fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;[Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponentTweak;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;[Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponentTweak;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;Ljava/util/Set;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAlignment ()Lnet/ccbluex/liquidbounce/utils/render/Alignment;
 	public final fun getComponentDescription ()Ljava/lang/String;
 	public final fun getId ()Ljava/util/UUID;
-	public final fun getTweaks ()[Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponentTweak;
+	public final fun getTweaks ()Ljava/util/Set;
 	public final fun getZIndex ()I
 	protected final fun registerComponentListen (Lnet/ccbluex/liquidbounce/config/types/group/ValueGroup;)V
 	public final fun resetAlignment ()V
@@ -1209,11 +1177,11 @@ public abstract class net/ccbluex/liquidbounce/integration/theme/component/HudCo
 }
 
 public final class net/ccbluex/liquidbounce/integration/theme/component/HudComponentFactory$NativeHudComponentFactory : net/ccbluex/liquidbounce/integration/theme/component/HudComponentFactory {
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public fun <init> (Ljava/lang/String;ZLkotlin/jvm/functions/Function0;)V
-	public fun <init> (Ljava/lang/String;ZZLjava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/lang/String;ZZLjava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Ljava/lang/String;ZZLkotlin/jvm/functions/Function0;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/function/Supplier;)V
+	public fun <init> (Ljava/lang/String;ZLjava/util/function/Supplier;)V
+	public fun <init> (Ljava/lang/String;ZZLjava/lang/String;Ljava/util/function/Supplier;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/lang/String;Ljava/util/function/Supplier;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZZLjava/util/function/Supplier;)V
 	public synthetic fun createComponent ()Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponent;
 	public fun createComponent ()Lnet/ccbluex/liquidbounce/integration/theme/component/components/NativeHudComponent;
 	public final fun getDescription ()Ljava/lang/String;
@@ -1261,8 +1229,8 @@ public final class net/ccbluex/liquidbounce/integration/theme/component/HudCompo
 }
 
 public abstract class net/ccbluex/liquidbounce/integration/theme/component/components/NativeHudComponent : net/ccbluex/liquidbounce/integration/theme/component/HudComponent {
-	public fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;[Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponentTweak;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;[Lnet/ccbluex/liquidbounce/integration/theme/component/HudComponentTweak;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;Ljava/util/Set;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLnet/ccbluex/liquidbounce/utils/render/Alignment;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	protected final fun getGuiScaledBounds (FF)Lnet/ccbluex/liquidbounce/render/engine/type/BoundingBox2f;
 	public static synthetic fun getGuiScaledBounds$default (Lnet/ccbluex/liquidbounce/integration/theme/component/components/NativeHudComponent;FFILjava/lang/Object;)Lnet/ccbluex/liquidbounce/render/engine/type/BoundingBox2f;
 	public abstract fun getGuiScaledHeight ()F
@@ -1348,8 +1316,8 @@ public final class net/ccbluex/liquidbounce/render/WorldRenderEnvironment {
 	public final fun getPoseStack ()Lcom/mojang/blaze3d/vertex/PoseStack;
 	public final fun getRenderTarget ()Lcom/mojang/blaze3d/pipeline/RenderTarget;
 	public final fun shapeColor (Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;)Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;
-	public final fun start (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
-	public static synthetic fun start$default (Lnet/ccbluex/liquidbounce/render/WorldRenderEnvironment;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
+	public final fun start (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
+	public static synthetic fun start$default (Lnet/ccbluex/liquidbounce/render/WorldRenderEnvironment;Lcom/mojang/blaze3d/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
 }
 
 public final class net/ccbluex/liquidbounce/render/atlas/ItemImageAtlas : net/ccbluex/liquidbounce/event/EventListener {
@@ -2147,10 +2115,6 @@ public abstract interface class net/ccbluex/liquidbounce/utils/inventory/ItemSlo
 	public abstract fun getItemStack ()Lnet/minecraft/world/item/ItemStack;
 	public abstract fun getSlotType ()Lnet/ccbluex/liquidbounce/utils/inventory/ItemSlot$Type;
 	public abstract fun hashCode ()I
-}
-
-public final class net/ccbluex/liquidbounce/utils/inventory/ItemSlot$DefaultImpls {
-	public static fun getIdForServerWithCurrentScreen (Lnet/ccbluex/liquidbounce/utils/inventory/ItemSlot;)Ljava/lang/Integer;
 }
 
 public final class net/ccbluex/liquidbounce/utils/inventory/Slots : java/util/List, kotlin/jvm/internal/markers/KMappedMarker {

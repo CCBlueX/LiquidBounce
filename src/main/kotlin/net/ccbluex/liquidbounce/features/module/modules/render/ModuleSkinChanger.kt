@@ -53,7 +53,7 @@ import net.ccbluex.liquidbounce.utils.client.OkHttpUtils.asRequestBody
 import net.ccbluex.liquidbounce.utils.client.OkHttpUtils.toRequestBody
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
-import net.ccbluex.liquidbounce.utils.render.registerTexture
+import net.ccbluex.liquidbounce.utils.render.registerAndClose
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.core.ClientAsset
@@ -214,7 +214,7 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
                     }
 
                     withContext(Dispatchers.Main) {
-                        nativeImage.registerTexture(identifier)
+                        nativeImage.registerAndClose(identifier)
                     }
 
                     triggerUpload()

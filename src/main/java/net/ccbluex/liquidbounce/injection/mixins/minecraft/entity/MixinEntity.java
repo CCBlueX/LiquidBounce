@@ -106,7 +106,7 @@ public abstract class MixinEntity {
     /**
      * Hook no pitch limit exploit
      */
-    @WrapOperation(method = {"turn", "absSnapRotationTo"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F"))
+    @WrapOperation(method = {"turn", "absSnapRotationTo"}, at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", remap = false))
     public float hookNoPitchLimit1(float value, float min, float max, Operation<Float> original) {
         boolean noLimit = ModuleNoPitchLimit.INSTANCE.getRunning();
         return noLimit ? value : original.call(value, min, max);

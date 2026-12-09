@@ -6,7 +6,7 @@ jdk = "25"
 # Fabric Properties
 # Check these on https://fabricmc.net/versions.html
 # https://mods.upcraft.dev/dev/versions
-minecraft = "26.3"
+minecraft = "26.4.1"
 fabric-loom = "1.19-SNAPSHOT"
 fabric-loader = "0.19.5"
 fabric-loaderMin = "0.18.4"
@@ -60,16 +60,16 @@ malilib = "0.30.2"
 
 # Kotlin
 # https://kotlinlang.org/releases.html
-kotlin = "2.4.20"
+kotlin = "2.5.0"
 # Kotlin test
 # https://central.sonatype.com/artifact/org.jetbrains.kotlinx/kotlinx-coroutines-test/overview
 kotlinx-coroutines = "1.11.0"
 # https://maven.fabricmc.net/net/fabricmc/fabric-language-kotlin/
-fabric-kotlin = "1.14.1+kotlin.2.4.20"
+fabric-kotlin = "1.14.4+kotlin.2.5.0"
 
 # Netty, should be sync with game version
 # https://mvnrepository.com/artifact/io.netty/netty-all
-netty = "4.2.16.Final"
+netty = "4.2.19.Final"
 
 # LWJGL
 lwjgl = "3.4.3"

@@ -20,6 +20,7 @@
 package net.ccbluex.liquidbounce.render.engine.type
 
 import net.minecraft.util.ARGB
+import net.minecraft.util.CommonColors
 import net.minecraft.world.item.DyeColor
 import kotlin.test.assertEquals
 import kotlin.test.Test
@@ -72,30 +73,30 @@ class Color4bTest {
 
     @Test
     fun `toClosestDyeColor should return exact texture diffuse color match`() {
-        val color = Color4b(DyeColor.BLUE.textureDiffuseColor)
+        val color = Color4b(CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.BLUE))
 
-        val closest = color.toClosestDyeColor(DyeColor::getTextureDiffuseColor)
+        val closest = color.toClosestDyeColor(CommonColors.TEXTURE_TINT_COLORS::pick)
 
         assertEquals(DyeColor.BLUE, closest)
     }
 
     @Test
     fun `toClosestDyeColor should pick nearest texture diffuse color`() {
-        val blue = DyeColor.BLUE.textureDiffuseColor
+        val blue = CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.BLUE)
         val color = Color4b(
             ARGB.red(blue) + 1,
             ARGB.green(blue) + 1,
             ARGB.blue(blue) + 1
         )
 
-        val closest = color.toClosestDyeColor(DyeColor::getTextureDiffuseColor)
+        val closest = color.toClosestDyeColor(CommonColors.TEXTURE_TINT_COLORS::pick)
 
         assertEquals(DyeColor.BLUE, closest)
     }
 
     @Test
     fun `toClosestDyeColor should ignore alpha channel of source color`() {
-        val textureDiffuse = DyeColor.LIME.textureDiffuseColor
+        val textureDiffuse = CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.LIME)
         val color = Color4b(
             ARGB.red(textureDiffuse),
             ARGB.green(textureDiffuse),
@@ -103,7 +104,7 @@ class Color4bTest {
             0
         )
 
-        val closest = color.toClosestDyeColor(DyeColor::getTextureDiffuseColor)
+        val closest = color.toClosestDyeColor(CommonColors.TEXTURE_TINT_COLORS::pick)
 
         assertEquals(DyeColor.LIME, closest)
     }

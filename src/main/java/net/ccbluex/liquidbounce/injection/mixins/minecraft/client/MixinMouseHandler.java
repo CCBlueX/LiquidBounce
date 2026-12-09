@@ -40,6 +40,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.BitSet;
+
 @Mixin(MouseHandler.class)
 public abstract class MixinMouseHandler implements MouseHandlerAddition {
 
@@ -54,9 +56,6 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     private double ypos;
 
     @Unique
-    private boolean liquidbounce$leftButtonPressed;
-
-    @Unique
     @Override
     public void liquidbounce$setPosition(double x, double y) {
         this.xpos = x;
@@ -66,8 +65,40 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
 
     @Unique
     @Override
-    public boolean liquidbounce$isLeftButtonPressed() {
-        return this.liquidbounce$leftButtonPressed;
+    public double liquidbounce$xpos() {
+        return this.xpos;
+    }
+
+    @Unique
+    @Override
+    public double liquidbounce$ypos() {
+        return this.ypos;
+    }
+
+    @Unique
+    private final BitSet liquidbounce$pressedButtons = new BitSet();
+
+    @Unique
+    @Override
+    public boolean liquidbounce$isMouseButtonPressed(int button) {
+        return this.liquidbounce$pressedButtons.get(button);
+    }
+
+    /**
+     * Vanilla only tracks the buttons that are currently held while no screen is open, which is not
+     * enough for screens that react to a held button. The state is kept in sync for every button event.
+     */
+    @Inject(method = "onButton", at = @At("HEAD"))
+    private void hookMouseButtonState(long handle, MouseButtonInfo input, int action, CallbackInfo ci) {
+        if (handle == 0L || handle != this.minecraft.getWindow().handle()) {
+            return;
+        }
+
+        if (action == InputConstants.PRESS) {
+            this.liquidbounce$pressedButtons.set(input.button());
+        } else {
+            this.liquidbounce$pressedButtons.clear(input.button());
+        }
     }
 
     /**
@@ -76,9 +107,6 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;", shift = At.Shift.BEFORE, ordinal = 0))
     private void hookMouseButton(long window, MouseButtonInfo input, int action, CallbackInfo ci) {
         final var button = input.button();
-        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-            this.liquidbounce$leftButtonPressed = action == InputConstants.PRESS;
-        }
         EventManager.INSTANCE.callEvent(new MouseButtonEvent(
                 InputConstants.Type.MOUSE.getOrCreate(button),
                 button,

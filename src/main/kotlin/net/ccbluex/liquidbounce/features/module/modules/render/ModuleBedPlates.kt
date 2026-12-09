@@ -49,6 +49,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.material.MapColor
 import org.joml.Vector2f
 
 object ModuleBedPlates : ClientModule("BedPlates", ModuleCategories.RENDER), BedBlockTracker.Subscriber {
@@ -258,7 +259,7 @@ object ModuleBedPlates : ClientModule("BedPlates", ModuleCategories.RENDER), Bed
             val screenPos = WorldToScreen.calculateScreenPos(bedState.pos.add(renderOffset)) ?: continue
 
             val outlineColor = if (outline) {
-                Color4b.fullAlpha(bedState.block.color.mapColor.col)
+                Color4b.fullAlpha(MapColor.DYE_TO_DEFAULT_COLOR.pick(bedState.block.color).col)
             } else {
                 null
             }

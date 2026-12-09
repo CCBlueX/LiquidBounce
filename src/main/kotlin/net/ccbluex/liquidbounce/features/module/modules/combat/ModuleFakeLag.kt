@@ -39,7 +39,7 @@ import net.ccbluex.liquidbounce.utils.item.isConsumable
 import net.ccbluex.liquidbounce.utils.kotlin.matchesAny
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket
-import net.minecraft.network.protocol.game.ClientboundExplodePacket
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket
@@ -176,12 +176,10 @@ object ModuleFakeLag : ClientModule("FakeLag", ModuleCategories.COMBAT) {
             }
 
             // Flush on explosion
-            is ClientboundExplodePacket -> {
-                packet.playerKnockback.getOrNull()?.let { knockback ->
-                    if (knockback != Vec3.ZERO) {
-                        chronometer.reset()
-                        return@handler
-                    }
+            is ClientboundAddEntityMotionPacket -> {
+                if (packet.id == player.id && packet.impulse != Vec3.ZERO) {
+                    chronometer.reset()
+                    return@handler
                 }
             }
 

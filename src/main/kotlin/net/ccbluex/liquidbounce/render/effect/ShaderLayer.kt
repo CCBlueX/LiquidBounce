@@ -96,7 +96,7 @@ class ShaderLayer(parent: ModeValueGroup<*>, solid: Boolean) : Rendering("Shader
                 }
 
                 group.first().chain.get()?.process(target, mc.gameRenderer.resourcePool)
-                target.blitAndBlendToTexture(scene.colorTextureView!!, scene.depthTextureView!!)
+                target.blitAndBlendToTexture(scene.colorTextureView!!)
             }
         }
     }

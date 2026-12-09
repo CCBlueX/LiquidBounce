@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.integration.backend
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import java.util.function.Supplier
 
 /**
  * A browser engine to render the client's pages with.
@@ -33,7 +34,7 @@ class BrowserBackendProvider @JvmOverloads constructor(
     val name: String,
     val description: String,
     val selectable: Boolean = true,
-    val create: () -> BrowserBackend,
+    val create: Supplier<out BrowserBackend>,
 ) : Tagged {
     override val tag get() = name
 

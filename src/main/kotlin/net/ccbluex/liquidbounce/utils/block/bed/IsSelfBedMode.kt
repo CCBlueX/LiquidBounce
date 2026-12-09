@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.utils.math.component3
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+import net.minecraft.util.CommonColors
 import net.minecraft.world.item.DyeColor
 import net.minecraft.world.level.block.BedBlock
 import org.joml.Vector3d
@@ -80,9 +81,10 @@ sealed class IsSelfBedMode(name: String, final override val parent: ModeValueGro
             return slots.any {
                 val armorColor = it.getArmorColor(player) ?: return@any false
                 if (loose) {
-                    Color4b(armorColor).toClosestDyeColor(DyeColor::getTextureDiffuseColor) == blockColor
+                    Color4b(armorColor)
+                        .toClosestDyeColor(CommonColors.TEXTURE_TINT_COLORS::pick) == blockColor
                 } else {
-                    armorColor == blockColor.textureDiffuseColor
+                    armorColor == CommonColors.TEXTURE_TINT_COLORS.pick(blockColor)
                 }
             }
         }

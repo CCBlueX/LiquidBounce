@@ -161,8 +161,8 @@ public abstract class MixinCamera {
      * </pre>
      */
     @ModifyExpressionValue(method = {
-        "createProjectionMatrixForCulling",
-        "getFluidInCamera",
+        "createCullFrustum",
+        "calculateFogType",
         "calculateFov",
     }, at = @At(value = "INVOKE", target = "Ljava/lang/Integer;intValue()I", remap = false))
     private int hookGetFov(int original) {
@@ -220,7 +220,7 @@ public abstract class MixinCamera {
         }
     }
 
-    @ModifyArgs(method = "createProjectionMatrixForCulling", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;", remap = false))
+    @ModifyArgs(method = "createCullFrustum", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFFZ)Lorg/joml/Matrix4f;", remap = false))
     private void hookBasicProjectionMatrix(Args args) {
         if (ModuleAspect.INSTANCE.getRunning()) {
             args.set(1, (float) args.get(1) / ModuleAspect.getRatioMultiplier());

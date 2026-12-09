@@ -40,11 +40,11 @@ import net.ccbluex.liquidbounce.utils.kotlin.sortedInsert
 class ExternalSystemBrowserBackend : BrowserBackend, EventListener {
 
     override val isInitialized = true
-    override var browsers = mutableListOf<ExternalSystemBrowser>()
+    override val browsers = mutableListOf<ExternalSystemBrowser>()
 
     @Suppress("ThrowingExceptionsWithoutMessageOrCause")
-    override fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: () -> Unit) {
-        whenAvailable()
+    override fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: Runnable) {
+        whenAvailable.run()
     }
 
     override fun start() = Unit

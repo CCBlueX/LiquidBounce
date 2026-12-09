@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.integration.theme.component.components.NativeHud
 import net.ccbluex.liquidbounce.integration.theme.component.components.WebHudComponent
 import net.ccbluex.liquidbounce.utils.render.Alignment
 import java.util.UUID
+import java.util.function.Supplier
 
 abstract class HudComponentFactory {
 
@@ -49,7 +50,7 @@ abstract class HudComponentFactory {
         override val enabled: Boolean,
         override val singleton: Boolean,
         private val alignment: JsonObject,
-        private val tweaks: Array<HudComponentTweak>?,
+        private val tweaks: Set<HudComponentTweak>?,
         private val values: Array<JsonObject>?
     ) : HudComponentFactory() {
 
@@ -57,7 +58,7 @@ abstract class HudComponentFactory {
             name,
             enabled,
             accessibleInteropGson.fromJson(alignment, Alignment::class.java),
-            tweaks ?: emptyArray(),
+            tweaks.orEmpty(),
             values ?: emptyArray(),
             description ?: "",
         )
@@ -77,11 +78,11 @@ abstract class HudComponentFactory {
         override val enabled: Boolean = false,
         override val singleton: Boolean = false,
         val description: String = "",
-        private val function: () -> NativeHudComponent
+        private val function: Supplier<out NativeHudComponent>
     ) : HudComponentFactory() {
         val id: UUID = UUID.randomUUID()
 
-        override fun createComponent() = function()
+        override fun createComponent() = function.get()
     }
 
     /**

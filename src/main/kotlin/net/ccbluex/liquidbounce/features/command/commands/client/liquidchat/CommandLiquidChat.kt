@@ -40,7 +40,7 @@ import net.ccbluex.liquidbounce.lang.translation
 object CommandLiquidChat : CommandRegistrar {
 
     private val chatUsers = suggestions<ClientCommandSource> {
-        ChatSession.knownNames() + ClientCommandSource.onlinePlayerNames
+        ChatSession.knownNames() + ClientCommandSource.onlinePlayerNames()
     }
 
     private val chatAccounts = suggestions<ClientCommandSource> {

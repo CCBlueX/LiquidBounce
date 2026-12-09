@@ -82,7 +82,7 @@ public abstract class MixinPlayerTabOverlay {
         return original.call(hidden, comparator);
     }
 
-    @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;header:Lnet/minecraft/network/chat/Component;", ordinal = 0, opcode = Opcodes.GETFIELD))
+    @ModifyExpressionValue(method = "extractContents", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;header:Lnet/minecraft/network/chat/Component;", ordinal = 0, opcode = Opcodes.GETFIELD))
     private Component hookHeader(Component original) {
         if (!ModuleBetterTab.INSTANCE.getRunning()) {
             return original;
@@ -91,7 +91,7 @@ public abstract class MixinPlayerTabOverlay {
         return ModuleBetterTab.isVisible(Visibility.HEADER) ? original : null;
     }
 
-    @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;footer:Lnet/minecraft/network/chat/Component;", ordinal = 0, opcode = Opcodes.GETFIELD))
+    @ModifyExpressionValue(method = "extractContents", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;footer:Lnet/minecraft/network/chat/Component;", ordinal = 0, opcode = Opcodes.GETFIELD))
     private Component hookFooter(Component original) {
         if (!ModuleBetterTab.INSTANCE.getRunning()) {
             return original;
@@ -100,7 +100,7 @@ public abstract class MixinPlayerTabOverlay {
         return ModuleBetterTab.isVisible(Visibility.FOOTER) ? original : null;
     }
 
-    @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay$ScoreDisplayEntry;name:Lnet/minecraft/network/chat/Component;", opcode = Opcodes.GETFIELD))
+    @ModifyExpressionValue(method = "extractContents", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay$ScoreDisplayEntry;name:Lnet/minecraft/network/chat/Component;", opcode = Opcodes.GETFIELD))
     private Component hookVisibilityName(Component original, @Local(name = "info") PlayerInfo entry) {
         if (!ModuleBetterTab.INSTANCE.getRunning()) {
             return original;
@@ -110,7 +110,7 @@ public abstract class MixinPlayerTabOverlay {
 
     }
 
-    @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;"))
+    @ModifyExpressionValue(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;"))
     private Component hookWidthVisibilityName(Component original, @Local(name = "info") PlayerInfo entry) {
         if (!ModuleBetterTab.INSTANCE.getRunning()) {
             return original;
@@ -119,7 +119,7 @@ public abstract class MixinPlayerTabOverlay {
         return ModuleBetterTab.isVisible(Visibility.NAME_ONLY) ? Component.nullToEmpty(entry.getProfile().name()) : original;
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I", shift = At.Shift.BEFORE))
+    @Inject(method = "extractContents", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I", shift = At.Shift.BEFORE))
     private void hookTabColumnHeight(CallbackInfo ci, @Local(name = "rows") LocalIntRef o, @Local(name = "cols") LocalIntRef p) {
         if (!ModuleBetterTab.INSTANCE.getRunning()) {
             return;
@@ -138,7 +138,7 @@ public abstract class MixinPlayerTabOverlay {
      * @contributor sqlerrorthing (<a href="https://github.com/CCBlueX/LiquidBounce/pull/5077">pull request</a>)
      * @author Paul1365972 (on Meteor Client)
      */
-    @ModifyArg(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"), index = 0)
+    @ModifyArg(method = "extractContents", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"), index = 0)
     private int hookWidth(int width) {
         return ModuleBetterTab.INSTANCE.getRunning() && ModuleBetterTab.AccurateLatency.INSTANCE.getRunning() ? width + 30 : width;
     }
@@ -163,7 +163,7 @@ public abstract class MixinPlayerTabOverlay {
     }
 
     // ModifyArg breaks lunar compatibility as of 17.1.2025 (minecraft 1.21.4); that's why WrapOperation is used
-    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 2))
+    @WrapOperation(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 2))
     private void hookRenderPlayerBackground(GuiGraphicsExtractor instance, int x0, int y0, int x1, int y1, int col, Operation<Void> original, @Local(name = "i") int i, @Local(name = "playerInfos") List<PlayerInfo> playerInfos) {
         var drawColor = col;
 

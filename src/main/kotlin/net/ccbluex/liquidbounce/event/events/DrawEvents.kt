@@ -37,7 +37,9 @@ import org.joml.Matrix4fc
 object GameRenderEvent : Event()
 
 @Tag("screenRender")
-class ScreenRenderEvent(val context: GuiGraphicsExtractor, val partialTicks: Float) : Event()
+class ScreenRenderEvent(val context: GuiGraphicsExtractor) : Event() {
+    val partialTicks: Float get() = context.partialTicks()
+}
 
 @AddonApi
 @Tag("worldRender")

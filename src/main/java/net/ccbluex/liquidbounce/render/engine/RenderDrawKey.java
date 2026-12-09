@@ -22,22 +22,22 @@ package net.ccbluex.liquidbounce.render.engine;
 import static java.util.Collections.emptyMap;
 
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 
 import java.util.Comparator;
 import java.util.Map;
 
 public record RenderDrawKey(
     RenderPipeline pipeline,
-    Map<String, AbstractTexture> textures,
+    Map<String, TextureHandle> textures,
     Map<String, GpuBufferSlice> uniforms
 ) implements Comparable<RenderDrawKey> {
     private static final Reference2ObjectOpenHashMap<RenderPipeline, RenderDrawKey> CACHE_ONLY_PIPELINE = new Reference2ObjectOpenHashMap<>();
 
     private static final Comparator<RenderDrawKey> COMPARATOR =
-        Comparator.<RenderDrawKey>comparingInt(k -> k.pipeline.getSortKey());
+        Comparator.comparing(k -> k.pipeline.getLocation());
 
     public static RenderDrawKey of(RenderPipeline pipeline) {
         return CACHE_ONLY_PIPELINE.computeIfAbsent(pipeline,
@@ -46,7 +46,7 @@ public record RenderDrawKey(
 
     public static RenderDrawKey of(
         RenderPipeline pipeline,
-        Map<String, AbstractTexture> textures,
+        Map<String, TextureHandle> textures,
         Map<String, GpuBufferSlice> uniforms
     ) {
         if (textures.isEmpty() && uniforms.isEmpty()) {

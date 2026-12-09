@@ -56,8 +56,6 @@ import net.ccbluex.liquidbounce.utils.text.plus
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
 import net.ccbluex.liquidbounce.utils.entity.box
-import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
-import net.ccbluex.liquidbounce.utils.entity.lastRenderPos
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.toDegrees
 import net.ccbluex.liquidbounce.utils.render.WorldToScreen.calculateScreenPos
@@ -147,7 +145,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
             override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
                 poseStack.pushPose()
 
-                val interpolated = entity.lastRenderPos().lerp(entity.position(), partialTicks.toDouble())
+                val interpolated = entity.getPosition(partialTicks)
                     .add(0.2, 1.25, 0.0)
 
                 poseStack.translate(interpolated - camera.position())
@@ -225,7 +223,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
                     size.toDouble(), height.toDouble(), size.toDouble()
                 )
 
-                val pos = entity.interpolateCurrentPosition(partialTicks)
+                val pos = entity.getPosition(partialTicks)
                     .add(0.0, entity.bbHeight.toDouble() + extraYOffset.toDouble(), 0.0)
 
                 withPositionRelativeToCamera(pos) {
@@ -259,7 +257,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
                 MARKER2("Marker2", "target_renderer/target2.png");
 
                 override val texture = LiquidBounce.resource(this.path)
-                    .readNativeImage().asTexture { "TargetRenderer Image $tag" }
+                    .readNativeImage().uploadAndClose { "TargetRenderer Image $tag" }
             }
 
             private val quaternion = Quaternionf()
@@ -268,7 +266,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
                 val texture = textureMode.activeMode.texture ?: return
 
                 val height = heightMode.activeMode.getHeight(entity, partialTicks)
-                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+                val pos = entity.getPosition(partialTicks).add(0.0, height, 0.0)
 
                 withPositionRelativeToCamera(pos) {
                     poseStack.rotate(camera.rotation())
@@ -297,7 +295,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
             override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
                 val height = heightMode.activeMode.getHeight(entity, partialTicks)
-                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+                val pos = entity.getPosition(partialTicks).add(0.0, height, 0.0)
 
                 withPositionRelativeToCamera(pos) {
                     drawGradientCircle(radius, innerRadius, outerColor, innerColor)
@@ -322,7 +320,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
             override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
                 val height = heightMode.activeMode.getHeight(entity, partialTicks)
-                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+                val pos = entity.getPosition(partialTicks).add(0.0, height, 0.0)
 
                 val currentHeightMode = heightMode.activeMode
 
@@ -419,7 +417,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
                 updateState(target, heartSlots.size)
 
                 val nowSeconds = System.currentTimeMillis() / 1000.0
-                val targetPos = target.interpolateCurrentPosition(partialTicks)
+                val targetPos = target.getPosition(partialTicks)
 
                 for (index in heartSlots.indices) {
                     val instance = heartLayout[index]
@@ -579,7 +577,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
             override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
                 val height = heightMode.activeMode.getHeight(entity, partialTicks)
-                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+                val pos = entity.getPosition(partialTicks).add(0.0, height, 0.0)
 
                 withPositionRelativeToCamera(pos) {
                     drawTorus(radius, thickness, color, reflectivity)
@@ -605,7 +603,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
             override fun GuiGraphicsExtractor.render(entity: Entity, partialTicks: Float) {
                 val height = heightMode.activeMode.getHeight(entity, partialTicks)
-                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+                val pos = entity.getPosition(partialTicks).add(0.0, height, 0.0)
                 val screenPos = calculateScreenPos(pos) ?: return
 
                 texts.forEachIndexed { i, text ->
@@ -628,7 +626,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
             private val size by float("Size", 1.5f, 0.5f..20f)
 
             override fun GuiGraphicsExtractor.render(entity: Entity, partialTicks: Float) {
-                val pos = entity.interpolateCurrentPosition(partialTicks)
+                val pos = entity.getPosition(partialTicks)
                     .add(0.0, entity.bbHeight.toDouble(), 0.0)
 
                 val screenPos = calculateScreenPos(pos) ?: return
@@ -652,7 +650,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 private val defaultColor = Color4b.LIQUID_BOUNCE.alpha(100)
 
 private val ghostModeTexture = LiquidBounce.resource("particles/glow.png")
-    .readNativeImage().asTexture { "TargetRenderer Ghost" }
+    .readNativeImage().uploadAndClose { "TargetRenderer Ghost" }
 
 private sealed class HeightMode(name: String) : Mode(name) {
     abstract fun getHeight(entity: Entity, partialTicks: Float): Double

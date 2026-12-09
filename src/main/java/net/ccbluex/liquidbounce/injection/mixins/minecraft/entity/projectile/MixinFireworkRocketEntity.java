@@ -58,7 +58,7 @@ public abstract class MixinFireworkRocketEntity implements FireworkRocketEntityA
         return rotation.directionVector();
     }
 
-    @ModifyArgs(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;add(DDD)Lnet/minecraft/world/phys/Vec3;", ordinal = 0))
+    @ModifyArgs(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addDeltaMovement(DDD)V", ordinal = 0))
     private void hookExtendedFirework(Args args, @Local(name = "lookAngle") Vec3 lookAngle, @Local(name = "movement") Vec3 movement) {
         if (attachedToEntity != Minecraft.getInstance().player
                 || !ModuleExtendedFirework.INSTANCE.getRunning()

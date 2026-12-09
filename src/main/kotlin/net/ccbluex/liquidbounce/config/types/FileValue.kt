@@ -51,7 +51,7 @@ class FileValue(
     name: String,
     default: File?,
     @Exclude val dialogMode: FileDialogMode,
-    @Exclude val supportedExtensions: Set<String>?,
+    @Exclude val supportedExtensions: Collection<String>?,
 ) : Value<File>(
     name,
     defaultValue = toAbsoluteFile(default ?: ConfigSystem.rootFolder),

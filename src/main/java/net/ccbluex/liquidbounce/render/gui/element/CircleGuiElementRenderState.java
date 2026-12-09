@@ -20,8 +20,8 @@
 package net.ccbluex.liquidbounce.render.gui.element;
 
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2f;
@@ -33,7 +33,7 @@ public record CircleGuiElementRenderState(
     float radius,
     float innerRatio,
     int lutRow,
-    RenderPipeline pipeline,
+    GuiPipeline pipeline,
     TextureSetup textureSetup,
     Matrix3x2f pose,
     @Nullable ScreenRectangle scissorArea,
@@ -43,7 +43,7 @@ public record CircleGuiElementRenderState(
     private static final int INNER_RATIO_SCALE = 32767;
 
     public CircleGuiElementRenderState {
-        assert pipeline.getPrimitiveTopology() == PrimitiveTopology.QUADS;
+        assert pipeline.pipeline().getPrimitiveTopology() == PrimitiveTopology.QUADS;
     }
 
     @Override

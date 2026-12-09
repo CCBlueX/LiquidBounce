@@ -22,14 +22,16 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.renderpearl.api.textures.FilterMode
+import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTexture
+import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.ccbluex.fastutil.objectObjectMapOf
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.utils.UnitCircle
 import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.render.copyFrom
 import net.ccbluex.liquidbounce.utils.render.copyFully
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 
 fun WorldRenderEnvironment.drawTorus(radius: Float, thickness: Float, color: Color4b, reflectivity: Float) {
     SceneCopy.update(this)
@@ -69,13 +71,17 @@ private fun VertexConsumer.torusVertex(
         .setNormal(pose, normalX, sinV, normalZ)
 }
 
-private object SceneCopy : AbstractTexture() {
+private object SceneCopy : TextureHandle {
 
     private var copiedFor: WorldRenderEnvironment? = null
+    private var copy: GpuTexture? = null
+    private lateinit var view: GpuTextureView
 
-    init {
-        sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-    }
+    private val sampler: GpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+
+    override fun textureView(): GpuTextureView = view
+
+    override fun sampler(): GpuSampler = sampler
 
     fun update(environment: WorldRenderEnvironment) {
         if (copiedFor === environment) {
@@ -84,15 +90,17 @@ private object SceneCopy : AbstractTexture() {
         copiedFor = environment
 
         val source = environment.renderTarget.colorTexture!!
-        val copy: GpuTexture? = texture
-        if (copy != null && copy.getWidth(0) == source.getWidth(0) && copy.getHeight(0) == source.getHeight(0)) {
-            copy.copyFrom(source)
+        val existing: GpuTexture? = copy
+        if (existing != null && existing.getWidth(0) == source.getWidth(0) &&
+            existing.getHeight(0) == source.getHeight(0)
+        ) {
+            existing.copyFrom(source)
             return
         }
 
-        releaseTextures()
+        existing?.close()
         val newCopy = source.copyFully({ "Torus scene" }, GpuTexture.USAGE_TEXTURE_BINDING)
-        texture = newCopy
-        textureView = gpuDevice.createTextureView(newCopy)
+        copy = newCopy
+        view = gpuDevice.createTextureView(newCopy)
     }
 }

@@ -231,8 +231,8 @@ object ModuleDebug : ClientModule("Debug", ModuleCategories.RENDER) {
         }
 
         val window = mc.window
-        val mouseX = mc.mouseHandler.xpos() * window.guiScaledWidth / window.screenWidth
-        val mouseY = mc.mouseHandler.ypos() * window.guiScaledHeight / window.screenHeight
+        val mouseX = mc.mouseHandler.getScaledXPos(window)
+        val mouseY = mc.mouseHandler.getScaledYPos(window)
         if (DebugOverview.scroll(event.vertical.toFloat(), mouseX.toFloat(), mouseY.toFloat())) {
             event.cancelEvent()
         }

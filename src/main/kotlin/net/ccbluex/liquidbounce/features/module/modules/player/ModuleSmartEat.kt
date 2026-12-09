@@ -38,8 +38,8 @@ import net.ccbluex.liquidbounce.utils.item.foodComponent
 import net.ccbluex.liquidbounce.utils.item.getPotionEffects
 import net.ccbluex.liquidbounce.utils.item.isMiningTool
 import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.render.GuiRenderer
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.effect.MobEffects
@@ -147,7 +147,7 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
                 dc.itemDecorations(mc.font, currentFood.itemStack, x, y)
                 dc.item(currentFood.itemStack, x, y)
                 dc.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     HOTBAR_OFFHAND_LEFT_TEXTURE, i - 91 - 29 - offset,
                     scaledHeight - 23, 29, 24
                 )

@@ -46,7 +46,7 @@ import net.ccbluex.liquidbounce.utils.client.regular
 import net.ccbluex.liquidbounce.utils.client.variable
 import net.ccbluex.liquidbounce.utils.client.warning
 import net.ccbluex.liquidbounce.utils.text.joinToText
-import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.network.chat.ComponentUtils.DEFAULT_SEPARATOR
 import java.time.OffsetDateTime
 
@@ -64,7 +64,7 @@ internal val tagSuggestions: SuggestionProvider<ClientCommandSource> = suggestio
 internal val tagListSuggestions = SuggestionProvider<ClientCommandSource> { _, builder ->
     val last = builder.remaining.lastIndexOf(',') + 1
     val offset = last + builder.remaining.substring(last).takeWhile(Char::isWhitespace).length
-    SharedSuggestionProvider.suggest(
+    SuggestionContext.suggest(
         MarketplaceConfigs.tags.map { it.name },
         builder.createOffset(builder.start + offset)
     )

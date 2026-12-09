@@ -82,7 +82,7 @@ class ErrorScreen private constructor(
         lines = introLines + "" + errorLines
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         // Client events stop while this screen is up, the one that loads new glyphs too
         if (FontManager.isLoaded) {
             FontManager.glyphManager.updateDynamicGlyphs()
@@ -103,7 +103,7 @@ class ErrorScreen private constructor(
         }
         y += MESSAGE_HEIGHT
         extractCenteredText(graphics, report.environment, y, alpha * 0.35f, MESSAGE_SCALE)
-        extractOptions(graphics, labels(), y + MESSAGE_HEIGHT + GAP, alpha, mouseX, mouseY)
+        extractOptions(graphics, labels(), y + MESSAGE_HEIGHT + GAP, alpha, graphics.mouseX(), graphics.mouseY())
     }
 
     /** The actions' labels, built again only when the report or the upload moves on. */

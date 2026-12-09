@@ -102,7 +102,7 @@ public abstract class MixinChatComponent {
     }
 
     /**
-     * Modifies {@link ChatComponent#addMessageToDisplayQueue(GuiMessage)} so, that the id is
+     * Modifies {@code ChatComponent#addMessageToDisplayQueue(GuiMessage)} so, that the id is
      * forwarded and if {@link ModuleBetterChat} is enabled, older lines won't be removed.
      */
     @Inject(method = "addMessageToDisplayQueue", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;isChatFocused()Z", shift = At.Shift.BEFORE), cancellable = true)
@@ -136,13 +136,11 @@ public abstract class MixinChatComponent {
         ci.cancel();
     }
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("TAIL"))
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("TAIL"))
     private void hookRenderCopyHighlight(
         GuiGraphicsExtractor graphics,
         Font font,
         int tickCount,
-        int globalMouseX,
-        int globalMouseY,
         ChatComponent.DisplayMode displayMode,
         boolean changeCursorOnInsertions,
         CallbackInfo ci
@@ -150,6 +148,9 @@ public abstract class MixinChatComponent {
         if (!displayMode.foreground) {
             return;
         }
+
+        int globalMouseX = graphics.mouseX();
+        int globalMouseY = graphics.mouseY();
 
         var betterChat = ModuleBetterChat.INSTANCE;
         if (!(betterChat.getRunning() && ModuleBetterChat.Copy.INSTANCE.getRunning() && ModuleBetterChat.Copy.INSTANCE.getHighlight())) {

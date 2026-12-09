@@ -22,7 +22,7 @@
 package net.ccbluex.liquidbounce.render
 
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.vertex.PoseStack
 import net.ccbluex.liquidbounce.features.addon.AddonApi
@@ -35,7 +35,7 @@ import net.minecraft.client.Camera
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.TextFeatureRenderer
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Vec3i
 import net.minecraft.util.FormattedCharSequence
@@ -105,7 +105,7 @@ class WorldRenderEnvironment internal constructor(
      */
     fun start(
         pipeline: RenderPipeline,
-        textures: Map<String, AbstractTexture> = emptyMap(),
+        textures: Map<String, TextureHandle> = emptyMap(),
         uniforms: Map<String, GpuBufferSlice> = emptyMap(),
     ): MeshBuildScope {
         val key = RenderDrawKey.of(

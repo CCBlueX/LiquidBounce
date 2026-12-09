@@ -53,7 +53,7 @@ internal class FileSounds {
         val sound = Sound(
             file, ConstantFloat.of(1F), ConstantFloat.of(1F), 1, Sound.Type.FILE, false, false, ATTENUATION_DISTANCE
         )
-        registry[id] = WeighedSoundEvents(id, null).apply { addSound(sound) }
+        registry[id] = WeighedSoundEvents(null).apply { addSound(sound) }
         cache[sound.path] = Resource(mc.vanillaPackResources.fullResources(), open)
         added[id] = sound.path
     }

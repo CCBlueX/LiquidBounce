@@ -74,7 +74,7 @@ import net.minecraft.world.item.ItemInstance
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.KnowledgeBookItem
-import net.minecraft.world.item.PlaceOnWaterBlockItem
+import net.minecraft.world.item.PlaceOnFluidBlockItem
 import net.minecraft.world.item.PotionItem
 import net.minecraft.world.item.SnowballItem
 import net.minecraft.world.item.SpawnEggItem
@@ -352,7 +352,7 @@ fun ItemStack.isInteractable(): Boolean {
         || item is BottleItem // TODO: water between an interactable block and the player
         || item is InstrumentItem // TODO: item delay?
         || item is KnowledgeBookItem
-        || item is PlaceOnWaterBlockItem // TODO: water between an interactable block and the player
+        || item is PlaceOnFluidBlockItem // TODO: water between an interactable block and the player
         || item is SnowballItem
         || item is SpawnEggItem
         || item is SpyglassItem

@@ -21,18 +21,35 @@
 
 package net.ccbluex.liquidbounce.additions
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.MouseHandler
 
 interface MouseHandlerAddition {
 
     fun `liquidbounce$setPosition`(x: Double, y: Double)
 
-    fun `liquidbounce$isLeftButtonPressed`(): Boolean
+    fun `liquidbounce$xpos`(): Double
+
+    fun `liquidbounce$ypos`(): Double
+
+    fun `liquidbounce$isMouseButtonPressed`(button: Int): Boolean
 
 }
 
+inline fun MouseHandler.xpos(): Double =
+    (this as MouseHandlerAddition).`liquidbounce$xpos`()
+
+inline fun MouseHandler.ypos(): Double =
+    (this as MouseHandlerAddition).`liquidbounce$ypos`()
+
+/**
+ * Whether the mouse button is held down, regardless of an open screen.
+ */
+inline fun MouseHandler.isMouseButtonPressed(button: Int): Boolean =
+    (this as MouseHandlerAddition).`liquidbounce$isMouseButtonPressed`(button)
+
+inline val MouseHandler.isLeftPressed: Boolean
+    get() = isMouseButtonPressed(InputConstants.MOUSE_BUTTON_LEFT)
+
 inline fun MouseHandler.setPosition(x: Double = this.xpos(), y: Double = this.ypos()) =
     (this as MouseHandlerAddition).`liquidbounce$setPosition`(x, y)
-
-inline fun MouseHandler.isLeftButtonPressed(): Boolean =
-    (this as MouseHandlerAddition).`liquidbounce$isLeftButtonPressed`()

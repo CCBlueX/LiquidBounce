@@ -43,7 +43,7 @@ interface BrowserBackend {
      */
     val supportsIncognito: Boolean
 
-    fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: () -> Unit)
+    fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: Runnable)
 
     /**
      * Starts the browser backend and initializes it.
