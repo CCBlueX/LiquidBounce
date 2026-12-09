@@ -69,6 +69,7 @@ import net.ccbluex.liquidbounce.features.marketplace.autoconfig.MarketplaceConfi
 import net.ccbluex.liquidbounce.features.misc.FriendManager
 import net.ccbluex.liquidbounce.features.misc.SelfDestruct
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
+import net.ccbluex.liquidbounce.features.misc.proxy.liquidproxy.LiquidProxy
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.spoofer.SpooferManager
 import net.ccbluex.liquidbounce.integration.backend.BrowserBackendManager
@@ -115,6 +116,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.liquidbounce.utils.navigation.teleport.TeleportManager
 import net.ccbluex.liquidbounce.utils.network.LocalPlayerFallDamageTracker
 import net.ccbluex.liquidbounce.utils.network.PositionPacketSeparator
+import net.ccbluex.proxymanager.minecraft.ProxyManager as ProxyManagerMod
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.resources.PreparableReloadListener
@@ -305,6 +307,7 @@ object LiquidBounce : EventListener {
         ModuleManager
         CommandManager
         ProxyManager
+        LiquidProxy
         AccountManager
 
         // Utility managers
@@ -708,5 +711,7 @@ object LiquidBounce : EventListener {
 fun initInRunningGame() {
     if (mc.isGameLoadFinished) {
         LiquidBounce.init()
+    } else {
+        ProxyManagerMod.embed(ConfigSystem.rootFolder.toPath().resolve("proxymanager"))
     }
 }

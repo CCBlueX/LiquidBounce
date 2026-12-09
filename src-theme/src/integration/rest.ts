@@ -16,6 +16,9 @@ import type {
     HitResult,
     HudComponent,
     HudComponentCatalogEntry,
+    LiquidProxyLocation,
+    LiquidProxyConnection,
+    LiquidProxyState,
     Metadata,
     MinecraftKeybind,
     Module,
@@ -645,23 +648,23 @@ export async function setProxyFavorite(id: number, favorite: boolean) {
     }
 }
 
-export async function addProxy(host: string, port: number, username: string, password: string, type: string, forwardAuthentication: boolean, proxyResourcePacks: boolean, proxyDns: boolean) {
+export async function addProxy(host: string, port: number, username: string, password: string, type: string, proxyLogin: boolean, proxyResourcePacks: boolean, proxyDns: boolean) {
     await fetch(`${API_BASE}/client/proxies/add`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({host, port, username, password, type, forwardAuthentication, proxyResourcePacks, proxyDns})
+        body: JSON.stringify({host, port, username, password, type, proxyLogin, proxyResourcePacks, proxyDns})
     });
 }
 
-export async function editProxy(id: number, host: string, port: number, username: string, password: string, type: string, forwardAuthentication: boolean, proxyResourcePacks: boolean, proxyDns: boolean) {
+export async function editProxy(id: number, host: string, port: number, username: string, password: string, type: string, proxyLogin: boolean, proxyResourcePacks: boolean, proxyDns: boolean) {
     await fetch(`${API_BASE}/client/proxies/edit`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({id, host, port, username, password, type, forwardAuthentication, proxyResourcePacks, proxyDns})
+        body: JSON.stringify({id, host, port, username, password, type, proxyLogin, proxyResourcePacks, proxyDns})
     })
 }
 
@@ -689,6 +692,47 @@ export async function connectToProxy(id: number) {
         },
         body: JSON.stringify({id})
     });
+}
+
+async function liquidProxy<T>(path: string, method = "GET", body?: object): Promise<T | undefined> {
+    const response = await fetch(`${API_BASE}/client/liquidproxy${path}`, {
+        method,
+        headers: body && {"Content-Type": "application/json"},
+        body: body && JSON.stringify(body)
+    });
+    return response.ok ? await response.json() : undefined;
+}
+
+export function getLiquidProxyState(refresh = false) {
+    return liquidProxy<LiquidProxyState>(refresh ? "?refresh=true" : "");
+}
+
+export function setLiquidProxySettings(settings: { network: string }) {
+    return liquidProxy<LiquidProxyState>("/settings", "PUT", settings);
+}
+
+export function connectToLiquidProxy(location: string) {
+    return liquidProxy<LiquidProxyState>("/connect", "POST", {location});
+}
+
+export function disconnectFromLiquidProxy() {
+    return liquidProxy<LiquidProxyState>("/disconnect", "POST");
+}
+
+export function getLiquidProxyLocations() {
+    return liquidProxy<LiquidProxyLocation[]>("/locations");
+}
+
+export function getLiquidProxyConnections() {
+    return liquidProxy<LiquidProxyConnection[]>("/connections");
+}
+
+export function endLiquidProxyConnection(id: string) {
+    return liquidProxy<LiquidProxyConnection[]>(`/connections/${id}/end`, "POST");
+}
+
+export function changeLiquidProxyConnectionIp(id: string) {
+    return liquidProxy<LiquidProxyConnection[]>(`/connections/${id}/new-ip`, "POST");
 }
 
 export async function getGameWindow(): Promise<GameWindow> {

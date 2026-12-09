@@ -30,15 +30,20 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.coroutines.future.await
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.ProxyCheckResultEvent
 import net.ccbluex.liquidbounce.features.misc.proxy.Proxy
 import net.ccbluex.liquidbounce.features.misc.proxy.ProxyManager
+import net.ccbluex.liquidbounce.features.misc.proxy.indexOfSame
+import net.ccbluex.liquidbounce.features.misc.proxy.toJson
 import net.ccbluex.liquidbounce.integration.interop.forbidden
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.proxymanager.ProxyServer
+import java.util.concurrent.CompletableFuture
 
 /**
  * Proxy endpoints
@@ -47,9 +52,8 @@ import net.ccbluex.liquidbounce.utils.client.mc
 // GET /api/v1/client/proxy
 private fun Route.getProxyInfo() = get {
     ProxyManager.currentProxy?.let { proxy ->
-        call.respond(interopGson.toJsonTree(proxy).asJsonObject.apply {
-            addProperty("id", ProxyManager.proxies.indexOf(proxy))
-        })
+        val id = onClient<Int> { ProxyManager.proxies.indexOfSame(proxy) }
+        call.respond(proxy.toJson(id))
     } ?: call.respond(HttpStatusCode.NoContent)
 }
 
@@ -59,30 +63,23 @@ private fun Route.postProxy() = post {
 
     val body = call.receive<ProxyRequest>()
 
-    if (body.id !in ProxyManager.proxies.indices) {
+    val proxy = onClient<Proxy?> { ProxyManager.proxies.getOrNull(body.id)?.also { ProxyManager.proxy = it } }
+    if (proxy == null) {
         call.forbidden("Invalid id")
     }
-
-    ProxyManager.proxy = ProxyManager.proxies[body.id]
     call.respond(HttpStatusCode.NoContent)
 }
 
 // DELETE /api/v1/client/proxy
 private fun Route.deleteProxy() = delete {
-    ProxyManager.proxy = Proxy.NONE
+    onClient { ProxyManager.proxy = Proxy.NONE }
     call.respond(HttpStatusCode.NoContent)
 }
 
 // GET /api/v1/client/proxies
 private fun Route.getProxies() = get {
-    call.respond(
-        ProxyManager.proxies.mapIndexed { index, proxy ->
-            interopGson.toJsonTree(proxy).asJsonObject.apply {
-                addProperty("id", index)
-                addProperty("type", (proxy.type ?: Proxy.Type.SOCKS5).toString())
-            }
-        }
-    )
+    val proxies = onClient { ProxyManager.proxies.toList() }
+    call.respond(proxies.mapIndexed { index, proxy -> proxy.toJson(index) })
 }
 
 // POST /api/v1/client/proxies/add
@@ -93,24 +90,24 @@ private fun Route.postAddProxy() = post {
         val port: Int,
         val username: String,
         val password: String,
-        val type: Proxy.Type,
-        val forwardAuthentication: Boolean,
+        val type: ProxyServer.Type,
+        val proxyLogin: Boolean,
         val proxyResourcePacks: Boolean,
         val proxyDns: Boolean
     )
-    val (host, port, username, password, type, forwardAuthentication, proxyResourcePacks, proxyDns) =
+    val (host, port, username, password, type, proxyLogin, proxyResourcePacks, proxyDns) =
         call.receive<ProxyRequest>()
 
     if (host.isBlank()) {
         call.forbidden("No host")
     }
 
-    if (port !in 0..65535) {
+    if (port !in Proxy.PORTS) {
         call.forbidden("Illegal port")
     }
 
     ProxyManager.validateProxy(Proxy(
-        host, port, Proxy.credentials(username, password), type, forwardAuthentication,
+        host, port, Proxy.credentials(type, username, password), type, proxyLogin,
         proxyResourcePacks, proxyDns
     ))
     call.respond(HttpStatusCode.NoContent)
@@ -133,12 +130,7 @@ private fun Route.postClipboardProxy() = post("/clipboard") {
             val proxy = try {
                 Proxy.parse(clipboardText.trim())
             } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException(
-                    "Invalid proxy format. Use host:port, host:port:username:password, " +
-                        "username:password:host:port, or username:password@host:port. " +
-                        "IPv6 hosts require [brackets] and ports must be in 1..65535.",
-                    e
-                )
+                throw IllegalArgumentException("Invalid proxy: ${e.message}", e)
             }
 
             ProxyManager.validateProxy(proxy)
@@ -158,29 +150,30 @@ private fun Route.postEditProxy() = post("/edit") {
         val id: Int,
         val host: String,
         val port: Int,
-        val type: Proxy.Type,
+        val type: ProxyServer.Type,
         val username: String,
         val password: String,
-        val forwardAuthentication: Boolean,
+        val proxyLogin: Boolean,
         val proxyResourcePacks: Boolean,
         val proxyDns: Boolean
     )
-    val (id, host, port, type, username, password, forwardAuthentication, proxyResourcePacks, proxyDns) =
+    val (id, host, port, type, username, password, proxyLogin, proxyResourcePacks, proxyDns) =
         call.receive<ProxyRequest>()
 
     if (host.isBlank()) {
         call.forbidden("No host")
     }
 
-    if (port !in 0..65535) {
+    if (port !in Proxy.PORTS) {
         call.forbidden("Illegal port")
     }
 
+    val original = onClient<Proxy?> { ProxyManager.proxies.getOrNull(id) } ?: call.forbidden("Invalid id")
     val proxy = Proxy(
-        host, port, Proxy.credentials(username, password), type, forwardAuthentication,
+        host, port, Proxy.credentials(type, username, password, original.credentials), type, proxyLogin,
         proxyResourcePacks, proxyDns
     )
-    ProxyManager.validateProxy(proxy, index = id)
+    ProxyManager.validateProxy(proxy, original = original)
     call.respond(HttpStatusCode.NoContent)
 }
 
@@ -190,11 +183,8 @@ private fun Route.postCheckProxy() = post("/check") {
 
     val body = call.receive<ProxyRequest>()
 
-    if (body.id < 0 || body.id >= ProxyManager.proxies.size) {
-        call.forbidden("Invalid id")
-    }
-
-    ProxyManager.validateProxy(ProxyManager.proxies[body.id], checkOnly = true)
+    val proxy = onClient<Proxy?> { ProxyManager.proxies.getOrNull(body.id) } ?: call.forbidden("Invalid id")
+    ProxyManager.validateProxy(proxy, checkOnly = true)
     call.respond(HttpStatusCode.NoContent)
 }
 
@@ -204,12 +194,16 @@ private fun Route.deleteRemoveProxy() = delete("/remove") {
 
     val body = call.receive<ProxyRequest>()
 
-    if (body.id < 0 || body.id >= ProxyManager.proxies.size) {
-        call.forbidden("Invalid id")
+    val removed = onClient<Proxy?> {
+        ProxyManager.proxies.takeIf { body.id in it.indices }?.removeAt(body.id)?.also { removed ->
+            if (removed.isSameAs(ProxyManager.proxy)) {
+                ProxyManager.proxy = Proxy.NONE
+            }
+            ConfigSystem.store(ProxyManager)
+        }
     }
-
-    if (ProxyManager.proxies.removeAt(body.id) == ProxyManager.proxy) {
-        ProxyManager.proxy = Proxy.NONE
+    if (removed == null) {
+        call.forbidden("Invalid id")
     }
     call.respond(HttpStatusCode.NoContent)
 }
@@ -220,12 +214,15 @@ private fun Route.putFavoriteProxy() = put {
 
     val body = call.receive<ProxyRequest>()
 
-    if (body.id < 0 || body.id >= ProxyManager.proxies.size) {
+    val proxy = onClient<Proxy?> {
+        ProxyManager.proxies.getOrNull(body.id)?.also {
+            it.favorite = true
+            ConfigSystem.store(ProxyManager)
+        }
+    }
+    if (proxy == null) {
         call.forbidden("Invalid id")
     }
-
-    ProxyManager.proxies[body.id].favorite = true
-    ConfigSystem.store(ProxyManager)
     call.respond(HttpStatusCode.NoContent)
 }
 
@@ -235,14 +232,19 @@ private fun Route.deleteFavoriteProxy() = delete {
 
     val body = call.receive<ProxyRequest>()
 
-    if (body.id < 0 || body.id >= ProxyManager.proxies.size) {
+    val proxy = onClient<Proxy?> {
+        ProxyManager.proxies.getOrNull(body.id)?.also {
+            it.favorite = false
+            ConfigSystem.store(ProxyManager)
+        }
+    }
+    if (proxy == null) {
         call.forbidden("Invalid id")
     }
-
-    ProxyManager.proxies[body.id].favorite = false
-    ConfigSystem.store(ProxyManager)
     call.respond(HttpStatusCode.NoContent)
 }
+
+private suspend fun <T> onClient(block: () -> T): T = CompletableFuture.supplyAsync(block, mc).await()
 
 internal fun Route.proxyRoutes() {
     route("/proxy") {

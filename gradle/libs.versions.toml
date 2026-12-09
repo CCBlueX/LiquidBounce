@@ -14,6 +14,7 @@ fabric-api = "0.165.0+26.3"
 
 # https://github.com/CCBlueX/LiquidBounce-Addon-CEF
 liquidbounce-cef = "1.2.2+26.3"
+proxymanager = "1.1.0+26.3"
 
 # https://github.com/CCBlueX/gametest
 gametest-harness = "2.0.0+26.3"
@@ -88,7 +89,6 @@ fabric-kotlin = { group = "net.fabricmc", name = "fabric-language-kotlin", versi
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 fabric-loader-junit = { group = "net.fabricmc", name = "fabric-loader-junit", version.ref = "fabric-loader" }
 
-netty-handler-proxy = { group = "io.netty", name = "netty-handler-proxy", version.ref = "netty" }
 lwjgl-egl = { group = "org.lwjgl", name = "lwjgl-egl", version.ref = "lwjgl" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-coroutines = { group = "com.squareup.okhttp3", name = "okhttp-coroutines", version.ref = "okhttp" }
@@ -99,6 +99,8 @@ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = 
 retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
 retrofit-converter-scalars = { group = "com.squareup.retrofit2", name = "converter-scalars", version.ref = "retrofit" }
 liquidbounce-cef = { group = "net.ccbluex", name = "liquidbounce-cef", version.ref = "liquidbounce-cef" }
+proxymanager-fabric = { group = "net.ccbluex", name = "proxymanager-fabric", version.ref = "proxymanager" }
+proxymanager-minecraft = { group = "net.ccbluex", name = "proxymanager-minecraft", version.ref = "proxymanager" }
 gametest-harness = { group = "net.ccbluex", name = "gametest-harness", version.ref = "gametest-harness" }
 minecraft-agent-common = { group = "net.ccbluex", name = "minecraft-agent-common", version.ref = "minecraft-agent" }
 minecraft-agent-adapter = { group = "net.ccbluex", name = "minecraft-agent-adapter", version.ref = "minecraft-agent-26-3" }
