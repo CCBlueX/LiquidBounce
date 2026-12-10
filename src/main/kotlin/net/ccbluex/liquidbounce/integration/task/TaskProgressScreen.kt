@@ -102,7 +102,7 @@ class TaskProgressScreen(
             if (taskManager.isCompleted && browserReady) {
                 completedAt = Util.getMillis()
             }
-        } else if (Util.getMillis() - completedAt >= TEXT_FADE_OUT + 100f) {
+        } else if (!isRevealed || Util.getMillis() - completedAt >= TEXT_FADE_OUT + 100f) {
             mc.gui.setScreen(TitleScreen())
             mc.gui.setOverlay(SplashExitOverlay())
         }
