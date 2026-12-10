@@ -848,6 +848,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         isTowering || wasTowering -> towerMode.activeMode.getTargetedPosition(blockPos)
         ScaffoldDownFeature.running && ScaffoldDownFeature.shouldGoDown ->
             blockPos.offset(0, -2, 0)
+        ScaffoldBridgingAndromeda.prepareTarget != null ->
+            ScaffoldBridgingAndromeda.prepareTarget!!
         ScaffoldBridgingAndromeda.isBuildingCeiling ->
             blockPos.offset(0, 3, 0)
         player.input.keyPresses.jump && (!DirectionalInput(mc.options).isMoving || player.horizontalCollision) ->

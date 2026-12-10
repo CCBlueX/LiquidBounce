@@ -21,40 +21,49 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerAfterJumpEvent
-import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup
-import net.ccbluex.liquidbounce.render.FULL_BOX
-import net.ccbluex.liquidbounce.render.drawBox
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
-import net.ccbluex.liquidbounce.render.renderEnvironment
-import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.collisionShape
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
-import net.ccbluex.liquidbounce.utils.client.chat
-import net.ccbluex.liquidbounce.utils.client.warning
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.cos
+import kotlin.math.sin
 
 object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
 
     private val jumpDelay by intRange("JumpDelay", 0..0, 0..20, "ticks")
     private var nextJumpAt = 0
     private var hasStartedCeiling = false
+    private var missingCeilingTicks = 0
+    private var pillarBase: BlockPos? = null
+    private var ceilingOrigin: BlockPos? = null
+
+    val prepareTarget: BlockPos?
+        get() = if (running) nextPrepareBlock() else null
+
+    val isPreparingCeiling: Boolean
+        get() = running && pillarBase != null
 
     val isBuildingCeiling: Boolean
-        get() = running && hasStartedCeiling && !hasCeiling && !player.blockPosition().below().stateOrEmpty.isAir
+        get() = running && !isPreparingCeiling && !hasCeiling &&
+            (hasStartedCeiling || hasNearbyCeiling(player.blockPosition())) &&
+            !player.blockPosition().below().stateOrEmpty.isAir
 
     val placementPos: Vec3?
-        get() = player.position().takeIf { isBuildingCeiling }
+        get() = player.position().takeIf { isBuildingCeiling || isPreparingCeiling }
 
     override val isFacingForward: Boolean
-        get() = running && ModuleScaffold.currentTarget == null
+        get() = running && !isPreparingCeiling && ModuleScaffold.currentTarget == null
 
     override val canClickUnseen: Boolean
         get() = !running
@@ -66,18 +75,33 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(0f, 80f), from = Rotation(0f, -80f)) <= 2
 
     override fun enable() {
+        resetState()
+    }
+
+    override fun disable() {
+        resetState()
+    }
+
+    private fun resetState() {
         nextJumpAt = 0
         hasStartedCeiling = false
-        if (!hasCeiling) {
-            chat(warning(ModuleScaffold.message("andromeda.noCeiling")), ModuleScaffold)
-        }
+        missingCeilingTicks = 0
+        pillarBase = null
+        ceilingOrigin = null
     }
 
     @Suppress("unused")
     private val movementInputHandler = handler<MovementInputEvent>(
         priority = EventPriorityConvention.MODEL_STATE
     ) { event ->
-        hasStartedCeiling = hasStartedCeiling || hasCeiling
+        val origin = player.blockPosition()
+        updateCeilingState(origin)
+
+        if (pillarBase != null) {
+            handlePillarInput(event)
+            return@handler
+        }
+
         if (!player.onGround()) {
             return@handler
         }
@@ -88,11 +112,109 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
             ) {
                 event.jump = true
             }
-        } else {
+            return@handler
+        }
+
+        if (isBuildingCeiling) {
             val target = ModuleScaffold.currentTarget
             if (target != null && target.placedBlock.y > player.blockY) {
                 event.directionalInput = DirectionalInput.NONE
             }
+            return@handler
+        }
+
+        if (ModuleScaffold.blockCount > 0 && !origin.below().collisionShape.isEmpty) {
+            tryStartPillar(origin, event)
+        }
+    }
+
+    private fun updateCeilingState(origin: BlockPos) {
+        val currentPillar = pillarBase
+        val currentOrigin = ceilingOrigin
+        if (currentPillar != null && currentOrigin != null &&
+            isPillarFinishedOrInvalid(currentPillar, currentOrigin)
+        ) {
+            pillarBase = null
+            ceilingOrigin = null
+        }
+
+        if (hasCeiling) {
+            hasStartedCeiling = true
+            missingCeilingTicks = 0
+        } else if (hasNearbyCeiling(origin)) {
+            missingCeilingTicks = 0
+        } else if (hasStartedCeiling && pillarBase == null) {
+            missingCeilingTicks++
+            if (missingCeilingTicks >= 4) {
+                hasStartedCeiling = false
+                missingCeilingTicks = 0
+            }
+        }
+    }
+
+    private fun isPillarFinishedOrInvalid(base: BlockPos, origin: BlockPos): Boolean {
+        if (!origin.above(2).collisionShape.isEmpty || hasCeiling) {
+            return true
+        }
+        return ModuleScaffold.blockCount <= 0 ||
+            base.below().collisionShape.isEmpty ||
+            player.y < origin.y - 0.5 ||
+            player.position().subtract(Vec3.atCenterOf(origin)).horizontalDistance() > 1.5
+    }
+
+    private fun handlePillarInput(event: MovementInputEvent) {
+        val base = pillarBase ?: return
+        event.directionalInput = DirectionalInput.NONE
+        if (player.onGround() && !base.above(1).collisionShape.isEmpty && base.above(2).collisionShape.isEmpty &&
+            player.deltaMovement.horizontalDistance() < 0.01
+        ) {
+            event.jump = true
+        }
+    }
+
+    private fun tryStartPillar(origin: BlockPos, event: MovementInputEvent) {
+        val chosen = choosePillar(origin) ?: return
+        event.directionalInput = DirectionalInput.NONE
+        if (player.deltaMovement.horizontalDistance() < 0.05) {
+            pillarBase = chosen
+            ceilingOrigin = origin
+        }
+    }
+
+    private fun nextPrepareBlock(): BlockPos? {
+        val base = pillarBase ?: return null
+        val origin = ceilingOrigin ?: return null
+        val step = listOf(base, base.above(1), base.above(2), origin.above(2))
+            .firstOrNull { it.collisionShape.isEmpty }
+            ?: return null
+        return step.takeUnless { player.boundingBox.intersects(AABB(it)) }
+    }
+
+    private fun choosePillar(origin: BlockPos): BlockPos? {
+        if (!origin.above(2).stateOrEmpty.canBeReplaced()) {
+            return null
+        }
+        val yaw = (movement() ?: player.yRot).toDouble().toRadians()
+        val forwardX = -sin(yaw)
+        val forwardZ = cos(yaw)
+        return Direction.Plane.HORIZONTAL
+            .map { dir -> dir to dir.stepX * forwardX + dir.stepZ * forwardZ }
+            .filter { (_, dot) -> dot <= 0.1 }
+            .sortedBy { (_, dot) -> dot }
+            .map { (dir, _) -> origin.relative(dir) }
+            .firstOrNull(::canPlacePillar)
+    }
+
+    private fun canPlacePillar(base: BlockPos): Boolean {
+        if (base.below().collisionShape.isEmpty) {
+            return false
+        }
+        if (player.boundingBox.intersects(AABB(base).expandTowards(0.0, 1.0, 0.0))) {
+            return false
+        }
+        return (0..2).all { offset ->
+            val pos = base.above(offset)
+            !pos.collisionShape.isEmpty || pos.stateOrEmpty.canBeReplaced()
         }
     }
 
@@ -112,17 +234,16 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         nextJumpAt = player.tickCount + jumpDelay.random()
     }
 
-    @Suppress("unused")
-    private val worldRenderHandler = handler<WorldRenderEvent> { event ->
-        if (hasCeiling || hasStartedCeiling) {
-            return@handler
-        }
+}
 
-        event.renderEnvironment {
-            withPositionRelativeToCamera(player.blockPosition().above(2)) {
-                drawBox(FULL_BOX, Color4b.LIQUID_BOUNCE.with(a = 50), Color4b.LIQUID_BOUNCE.with(a = 200))
+private fun hasNearbyCeiling(origin: BlockPos): Boolean {
+    val top = origin.above(2)
+    for (dx in -1..1) {
+        for (dz in -1..1) {
+            if (!top.offset(dx, 0, dz).collisionShape.isEmpty) {
+                return true
             }
         }
     }
-
+    return false
 }

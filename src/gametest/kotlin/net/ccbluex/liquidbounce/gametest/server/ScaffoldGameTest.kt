@@ -96,7 +96,7 @@ private class Course(
     val turnAt: Int = -1,
     val turnTo: Float = 0f,
     val stopAt: Int = -1,
-    val hasCeiling: Boolean = false,
+    val hasFloor: Boolean = false,
 )
 
 private val COURSES = listOf(
@@ -116,8 +116,8 @@ private val CONSTANT_COURSES = listOf(
 )
 
 private val CEILING_COURSES = listOf(
-    Course("Straight", BlockPos(0, 80, 0), -90f, 16, { listOf(it.keyUp, it.keySprint) }, hasCeiling = true),
-    Course("Diagonal", BlockPos(0, 80, 4), -45f, 16, { listOf(it.keyUp, it.keySprint) }, hasCeiling = true),
+    Course("Straight", BlockPos(0, 80, 0), -90f, 16, { listOf(it.keyUp, it.keySprint) }, hasFloor = true),
+    Course("Diagonal", BlockPos(0, 80, 4), -45f, 16, { listOf(it.keyUp, it.keySprint) }, hasFloor = true),
 )
 
 private class Row(val bridging: String, val aim: String, val course: Course, val action: String = "Jump")
@@ -166,10 +166,10 @@ private class Run(private val row: Row, private val stack: Int) {
 
 private fun GameTestScope.toStart(course: Course) {
     fill(course.start.offset(-1, 0, -1), course.start.offset(1, 2, 1), "minecraft:air")
-    if (course.hasCeiling) {
-        val blocks = listOf(course.start.below(), course.start.above(2))
-        blocks.forEach { setBlock(it, "minecraft:oak_planks") }
-        awaitClient("the start blocks") { client -> blocks.none { checkNotNull(client.level).getBlockState(it).isAir } }
+    if (course.hasFloor) {
+        val floor = course.start.below()
+        setBlock(floor, "minecraft:oak_planks")
+        awaitClient("the start block") { client -> !checkNotNull(client.level).getBlockState(floor).isAir }
     }
     travel(course.start, yaw = course.yaw)
 }

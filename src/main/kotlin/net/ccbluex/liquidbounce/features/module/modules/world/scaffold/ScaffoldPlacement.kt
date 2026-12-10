@@ -113,7 +113,9 @@ internal object ScaffoldPlacement {
         stack = bestStack
         heldLook = bridging.look()
         val start = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
-        val line = optimalLine.takeUnless { ScaffoldBridgingAndromeda.isBuildingCeiling }
+        val line = optimalLine.takeUnless {
+            ScaffoldBridgingAndromeda.isBuildingCeiling || ScaffoldBridgingAndromeda.isPreparingCeiling
+        }
         val (best, needed) = findBestTarget(start, predictedPose, optimalLine, line) ?: run {
             keptLook = heldLook
             return null
@@ -307,6 +309,9 @@ private fun findBestTarget(
     optimalLine: Line?,
     searchLine: Line?,
 ): Pair<BlockPlacementTarget, BlockPos>? {
+    if (ScaffoldBridgingAndromeda.isPreparingCeiling && ScaffoldBridgingAndromeda.prepareTarget == null) {
+        return null
+    }
     for (position in ScaffoldBridgingForward.positions(start, optimalLine)) {
         val needed = getTargetedPosition(position.toBlockPos())
         val found = ScaffoldPlacement.search(position, needed, pose, searchLine)
@@ -343,6 +348,7 @@ private fun heldLookPos(predictedPos: Vec3, line: Line?): Vec3 {
 
 private fun searchedOffsets() = when {
     ModuleFreeze.running -> BlockPosOffsets.FULL.offsets
+    ScaffoldBridgingAndromeda.isPreparingCeiling -> BlockPosOffsets.NO_OFFSET.offsets
     ScaffoldDownFeature.shouldGoDown || ScaffoldBridgingTelly.isPlacingInAir ||
         ScaffoldBridgingAndromeda.isBuildingCeiling -> BlockPosOffsets.DOWN.offsets
     else -> BlockPosOffsets.NORMAL.offsets
