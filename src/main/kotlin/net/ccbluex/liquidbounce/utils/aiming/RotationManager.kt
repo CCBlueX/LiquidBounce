@@ -496,7 +496,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     }
 
     private fun arrives(before: Float, after: Float, step: Float, moves: Boolean) =
-        abs(after) < step / 2 || moves && before * after < 0f
+        abs(after) < step / 2 || before * after < 0f && (moves || abs(after) <= step)
 
     private fun surfaceGoal(
         goal: Rotation,

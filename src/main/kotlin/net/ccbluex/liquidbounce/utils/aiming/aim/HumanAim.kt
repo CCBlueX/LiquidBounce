@@ -41,7 +41,7 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
 
     private val hand = Hand(Random())
     private val pursuit = Pursuit(Random())
-    private var isPursuing = false
+    private var lastKind: AimGoal.Kind? = null
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         hand.speed = speed
@@ -50,10 +50,12 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
         pursuit.reaction = reaction
         pursuit.precision = precision
         val pursues = goal.kind == AimGoal.Kind.ENTITY
-        if (isFresh || pursues != isPursuing) {
+        val switchesPhase = goal.kind == AimGoal.Kind.CAMERA || lastKind == AimGoal.Kind.CAMERA
+        val switchesController = pursues != (lastKind == AimGoal.Kind.ENTITY)
+        if (isFresh || lastKind != goal.kind && (switchesController || switchesPhase)) {
             if (pursues) pursuit.reset() else hand.reset(goal.kind)
         }
-        isPursuing = pursues
+        lastKind = goal.kind
 
         val step = RotationUtil.gcd.toFloat()
         return if (pursues) pursuit.step(view, goal, step) else hand.step(view, goal, step)

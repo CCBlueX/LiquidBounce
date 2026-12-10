@@ -92,6 +92,67 @@ class HandTest {
     }
 
     @Test
+    fun `silent camera hand-back returns smoothly and promptly`() {
+        repeat(20) { seed ->
+            val stationary = run(seed.toLong(), 30, 0f, kind = AimGoal.Kind.CAMERA) { 90f to -25f }
+            val arrived = stationary.indexOfFirst { (_, onTarget) -> onTarget }
+            val largest = stationary.maxOf { (delta, _) -> abs(delta.deltaYaw) }
+            assertTrue(arrived in 2..20, "seed $seed stationary return arrived at tick $arrived")
+            assertTrue(largest < 90f * 0.7f, "seed $seed jumped $largest degrees in one tick")
+        }
+    }
+
+    @Test
+    fun `silent camera hand-back catches a turning camera`() {
+        repeat(20) { seed ->
+            val caughtAt = ticksToCatchTurningCamera(seed.toLong())
+            assertTrue(caughtAt in 2..20, "seed $seed never caught the moving camera (caughtAt=$caughtAt)")
+        }
+    }
+
+    private fun ticksToCatchTurningCamera(seed: Long): Int {
+        val hand = Hand(Random(seed)).apply { reset(AimGoal.Kind.CAMERA) }
+        var yaw = 0f
+        var pitch = 0f
+        var yawCaught = false
+        var pitchCaught = false
+        for (tick in 0 until 40) {
+            val goalYaw = 70f + tick * 8f
+            val goalPitch = -15f + tick * 0.5f
+            if (yawCaught) yaw = goalYaw
+            if (pitchCaught) pitch = goalPitch
+            val delta = hand.step(
+                Rotation(yaw, pitch),
+                AimGoal(Rotation(goalYaw, goalPitch), 0f, 0f, false, AimGoal.Kind.CAMERA),
+                step,
+            )
+            yawCaught = yawCaught || crossed(goalYaw - yaw, goalYaw - (yaw + delta.deltaYaw))
+            pitchCaught = pitchCaught || crossed(goalPitch - pitch, goalPitch - (pitch + delta.deltaPitch))
+            yaw = if (yawCaught) goalYaw else yaw + delta.deltaYaw
+            pitch = if (pitchCaught) goalPitch else pitch + delta.deltaPitch
+            if (yawCaught && pitchCaught) {
+                return tick
+            }
+        }
+        return -1
+    }
+
+    private fun crossed(before: Float, after: Float) = abs(after) < step / 2 || before * after < 0f
+
+    @Test
+    fun `switching between blocks settles on the next block without dead stalls`() {
+        repeat(20) { seed ->
+            val stream = run(seed.toLong(), 30, 6f, kind = AimGoal.Kind.BLOCK) { tick ->
+                if (tick < 10) 45f to 75f else 65f to 78f
+            }
+            val firstLanded = stream.take(10).indexOfFirst { (_, onTarget) -> onTarget }
+            val secondLanded = stream.drop(10).indexOfFirst { (_, onTarget) -> onTarget }
+            assertTrue(firstLanded in 0..8, "seed $seed took $firstLanded ticks for first block")
+            assertTrue(secondLanded in 0..6, "seed $seed took $secondLanded ticks for second block")
+        }
+    }
+
+    @Test
     fun `every turn is whole mouse steps`() {
         for ((delta, _) in run(3, 300, 8f) { tick -> 40f + tick * 3.3f to 12f * sin(tick / 7f) }) {
             for (degrees in floatArrayOf(delta.deltaYaw, delta.deltaPitch)) {

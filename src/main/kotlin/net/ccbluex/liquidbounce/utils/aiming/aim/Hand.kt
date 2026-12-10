@@ -45,12 +45,9 @@ class Hand(private val random: RandomGenerator) {
 
     private var kind = AimGoal.Kind.ENTITY
 
-    private val holdShare
-        get() = if (kind == AimGoal.Kind.FLICK) 0f else HOLD_SHARE
-
     fun reactionFor(kind: AimGoal.Kind) = when (kind) {
-        AimGoal.Kind.ENTITY, AimGoal.Kind.CAMERA -> reaction
-        AimGoal.Kind.BLOCK -> 0..1
+        AimGoal.Kind.ENTITY -> reaction
+        AimGoal.Kind.BLOCK, AimGoal.Kind.CAMERA -> 0..min(1, reaction.last)
         AimGoal.Kind.FLICK -> 0..0
     }
 
@@ -91,7 +88,7 @@ class Hand(private val random: RandomGenerator) {
         this.kind = kind
         val nearYaw = view.yaw + Mth.wrapDegrees(goal.rotation.yaw - view.yaw)
         val size = if (kind == AimGoal.Kind.FLICK) 0f else max(goal.width, goal.height) * 2f
-        if (history.record(nearYaw, goal.rotation.pitch, size) && !isLetGo) {
+        if (history.record(nearYaw, goal.rotation.pitch, size, isCamera = isLetGo)) {
             reactIn = max(reactIn, nextReaction())
         }
         if (kind == AimGoal.Kind.FLICK && goal.isReached && goal.width > 0f) {
@@ -101,9 +98,16 @@ class Hand(private val random: RandomGenerator) {
         }
 
         if (pauseIn > 0) pauseIn--
+        val isIdle = yaw.busy() == 0 && pitch.busy() == 0
+        val waitsForLook = lookIn > 0 && when (kind) {
+            AimGoal.Kind.FLICK -> false
+            AimGoal.Kind.CAMERA -> !isIdle
+            AimGoal.Kind.BLOCK -> !isIdle || goal.isReached
+            AimGoal.Kind.ENTITY -> true
+        }
         when {
             reactIn > 0 -> reactIn--
-            lookIn > 0 && kind != AimGoal.Kind.FLICK -> lookIn--
+            waitsForLook -> lookIn--
             else -> look(view, goal, step)
         }
 
@@ -137,8 +141,9 @@ class Hand(private val random: RandomGenerator) {
     fun ticksFor(distance: Float, width: Float, kind: AimGoal.Kind = AimGoal.Kind.ENTITY): Int {
         val pace = when (kind) {
             AimGoal.Kind.CAMERA -> speed * RELEASE_SPEED
+            AimGoal.Kind.BLOCK -> speed * BLOCK_SPEED
             AimGoal.Kind.FLICK -> speed * REHEARSED_SPEED
-            else -> speed
+            AimGoal.Kind.ENTITY -> speed
         }
         val seconds = (FITTS_A + FITTS_B * log2(distance / max(width, MIN_WIDTH) + 1f)) / pace
         return max(1, (seconds / TICK).roundToInt())
@@ -147,8 +152,8 @@ class Hand(private val random: RandomGenerator) {
     private fun look(view: Rotation, goal: AimGoal, step: Float) {
         lookIn = random.nextInt(LOOK.first, LOOK.last + 1)
 
-        val raw = history.velocity(isFlick = kind == AimGoal.Kind.FLICK)
-        following = kind != AimGoal.Kind.FLICK && hypot(raw.yaw, raw.pitch) >= MOVING
+        val raw = history.velocity(kind)
+        following = !kind.isBlock && hypot(raw.yaw, raw.pitch) >= MOVING
         val velocity = if (following) {
             raw
         } else {
@@ -156,8 +161,9 @@ class Hand(private val random: RandomGenerator) {
             pitch.pursue(0f)
             TargetVelocity(raw.delay, 0f, 0f)
         }
-        val toleranceYaw = max(goal.width * holdShare, step / 2)
-        val tolerancePitch = max(goal.height * holdShare, step / 2)
+        val share = holdShare(kind)
+        val toleranceYaw = max(goal.width * share, step / 2)
+        val tolerancePitch = max(goal.height * share, step / 2)
         val busy = max(yaw.busy(), pitch.busy())
         val wait = max(busy, pauseIn)
         if (wait > 0 && isWithinUrgentWindow(velocity, wait, view, toleranceYaw, tolerancePitch)) {
@@ -167,11 +173,12 @@ class Hand(private val random: RandomGenerator) {
         val ticks = submovementTicks(view, goal, velocity, busy)
         val whole = ceil(ticks).toInt()
         val lead = if (following) whole + LEAD else whole
-        val gain = PURSUIT_GAIN * (1f + random.nextGaussian().toFloat() * PURSUIT_GAIN_SPREAD).coerceIn(0.5f, 1.5f)
+        val baseGain = if (kind == AimGoal.Kind.CAMERA) CAMERA_PURSUIT_GAIN else PURSUIT_GAIN
+        val gain = baseGain * (1f + random.nextGaussian().toFloat() * PURSUIT_GAIN_SPREAD).coerceIn(0.5f, 1.5f)
         val driftYaw = velocity.yaw * gain
         val driftPitch = velocity.pitch * gain
-        val errorYaw = history.predictedYaw(velocity, lead) - view.yaw - yaw.ahead(lead, driftYaw)
-        val errorPitch = history.predictedPitch(velocity, lead) - view.pitch - pitch.ahead(lead, driftPitch)
+        val errorYaw = history.predictedYaw(velocity, lead, kind) - view.yaw - yaw.ahead(lead, driftYaw)
+        val errorPitch = history.predictedPitch(velocity, lead, kind) - view.pitch - pitch.ahead(lead, driftPitch)
         if (abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch &&
             (goal.isReached || goal.width == 0f)
         ) {
@@ -182,7 +189,12 @@ class Hand(private val random: RandomGenerator) {
         applySubmovement(goal, errorYaw, errorPitch, toleranceYaw, tolerancePitch, ticks, step)
         yaw.pursue(driftYaw)
         pitch.pursue(driftPitch)
-        pauseIn = whole + if (following) random.nextInt(PAUSE.first, PAUSE.last + 1) else 0
+        val extraPause = if (following && kind != AimGoal.Kind.CAMERA) {
+            random.nextInt(PAUSE.first, PAUSE.last + 1)
+        } else {
+            0
+        }
+        pauseIn = whole + extraPause
         tilt = tilt * TILT_KEEP + random.nextGaussian().toFloat() * TILT * sqrt(1f - TILT_KEEP * TILT_KEEP)
     }
 
@@ -193,8 +205,8 @@ class Hand(private val random: RandomGenerator) {
         toleranceYaw: Float,
         tolerancePitch: Float,
     ): Boolean {
-        val missYaw = history.predictedYaw(velocity, wait) - view.yaw - yaw.ahead(wait)
-        val missPitch = history.predictedPitch(velocity, wait) - view.pitch - pitch.ahead(wait)
+        val missYaw = history.predictedYaw(velocity, wait, kind) - view.yaw - yaw.ahead(wait)
+        val missPitch = history.predictedPitch(velocity, wait, kind) - view.pitch - pitch.ahead(wait)
         return abs(missYaw) <= toleranceYaw * URGENT && abs(missPitch) <= tolerancePitch * URGENT
     }
 
@@ -205,7 +217,12 @@ class Hand(private val random: RandomGenerator) {
         val slow = if (distance > 0f) 1f + (slowYaw * nowYaw + slowPitch * nowPitch) / distance else 1f
         val size = if (abs(nowYaw) >= abs(nowPitch)) goal.width else goal.height
         val fitts = ticksFor(distance, size, kind) * PRIMARY_SHARE
-        val minTicks = if (kind == AimGoal.Kind.FLICK) 1f else MIN_SUBMOVEMENT.toFloat()
+        val minTicks = when (kind) {
+            AimGoal.Kind.FLICK -> 1f
+            AimGoal.Kind.CAMERA -> if (distance < 3f) 1f else 2f
+            AimGoal.Kind.BLOCK -> if (distance < 2f) 1f else 2f
+            AimGoal.Kind.ENTITY -> MIN_SUBMOVEMENT.toFloat()
+        }
         return max(minTicks, fitts * slow) * exp(random.nextGaussian() * DURATION_SPREAD).toFloat()
     }
 
@@ -218,20 +235,18 @@ class Hand(private val random: RandomGenerator) {
         ticks: Float,
         step: Float,
     ) {
-        val undershoot = if (kind == AimGoal.Kind.CAMERA) RELEASE_UNDERSHOOT else UNDERSHOOT
-        val along = 1f - (undershoot + random.nextGaussian().toFloat() * UNDERSHOOT_SPREAD).coerceIn(-0.03f, 0.15f) +
-            random.nextGaussian().toFloat() * SCATTER_ALONG
         val needYaw = abs(errorYaw) > toleranceYaw
         val needPitch = abs(errorPitch) > tolerancePitch
+        val isMissed = kind.isBlock && !(needYaw || needPitch)
+        val direct = isMissed || kind == AimGoal.Kind.CAMERA && hypot(errorYaw, errorPitch) < 3f
+        val along = alongScale(kind, direct, random)
         val floorYaw = if (needYaw && goal.width > 0f) LANDING_FLOOR else 0f
         val floorPitch = if (needPitch && goal.height > 0f) LANDING_FLOOR else 0f
         val landYaw = errorYaw * along + random.nextGaussian().toFloat() * floorYaw
         val landPitch = errorPitch * along + random.nextGaussian().toFloat() * floorPitch
-        val isMissed = kind.isBlock && !(needYaw || needPitch)
-        val corrects = isMissed && !isOnPoint
         isOnPoint = isMissed
-        yaw.submove(landYaw, needYaw || corrects, ticks, step)
-        pitch.submove(landPitch, needPitch || corrects, ticks, step)
+        yaw.submove(landYaw, needYaw || isMissed, ticks, step)
+        pitch.submove(landPitch, needPitch || isMissed, ticks, step)
     }
 
     private fun anisotropy() =
@@ -251,9 +266,9 @@ class Hand(private val random: RandomGenerator) {
             seenSize = 0f
         }
 
-        fun record(yaw: Float, pitch: Float, size: Float): Boolean {
+        fun record(yaw: Float, pitch: Float, size: Float, isCamera: Boolean): Boolean {
             val moved = hypot((yaw - seenYaw[0]) * cos(pitch.toRadians()), pitch - seenPitch[0])
-            val jumped = seen > 0 && moved > max(JUMP, min(size, seenSize))
+            val jumped = !isCamera && seen > 0 && moved > max(JUMP, min(size, seenSize))
             if (jumped) {
                 seen = 0
             }
@@ -266,13 +281,16 @@ class Hand(private val random: RandomGenerator) {
             return jumped
         }
 
-        fun velocity(isFlick: Boolean): TargetVelocity {
-            val delay = if (isFlick) 0 else min(PERCEPTION_DELAY, seen - 1)
+        fun velocity(kind: AimGoal.Kind): TargetVelocity {
+            val isInstant = kind.isBlock || kind == AimGoal.Kind.CAMERA
+            val delay = if (isInstant) 0 else min(PERCEPTION_DELAY, seen - 1)
             val span = min(VELOCITY_SPAN, seen - 1 - delay)
+            val limit = if (kind == AimGoal.Kind.CAMERA) MAX_CAMERA_PURSUIT else MAX_PURSUIT
+            val pitchGain = if (kind == AimGoal.Kind.CAMERA) 1f else PITCH_GAIN
             return TargetVelocity(
                 delay,
-                goalSpeed(seenYaw, delay, span),
-                goalSpeed(seenPitch, delay, span) * PITCH_GAIN,
+                goalSpeed(seenYaw, delay, span, limit),
+                goalSpeed(seenPitch, delay, span, limit) * pitchGain,
             )
         }
 
@@ -280,14 +298,18 @@ class Hand(private val random: RandomGenerator) {
 
         fun currentPitch(velocity: TargetVelocity) = seenPitch[velocity.delay] + velocity.pitch * velocity.delay
 
-        fun predictedYaw(velocity: TargetVelocity, ahead: Int) =
-            seenYaw[velocity.delay] + velocity.yaw * (velocity.delay + ahead - 1)
+        fun predictedYaw(velocity: TargetVelocity, ahead: Int, kind: AimGoal.Kind): Float {
+            val shift = if (kind == AimGoal.Kind.CAMERA) ahead else ahead - 1
+            return seenYaw[velocity.delay] + velocity.yaw * (velocity.delay + shift)
+        }
 
-        fun predictedPitch(velocity: TargetVelocity, ahead: Int) =
-            seenPitch[velocity.delay] + velocity.pitch * (velocity.delay + ahead - 1)
+        fun predictedPitch(velocity: TargetVelocity, ahead: Int, kind: AimGoal.Kind): Float {
+            val shift = if (kind == AimGoal.Kind.CAMERA) ahead else ahead - 1
+            return seenPitch[velocity.delay] + velocity.pitch * (velocity.delay + shift)
+        }
 
-        private fun goalSpeed(seen: FloatArray, delay: Int, span: Int) = if (span > 0) {
-            ((seen[delay] - seen[delay + span]) / span).coerceIn(-MAX_PURSUIT, MAX_PURSUIT)
+        private fun goalSpeed(seen: FloatArray, delay: Int, span: Int, limit: Float) = if (span > 0) {
+            ((seen[delay] - seen[delay + span]) / span).coerceIn(-limit, limit)
         } else {
             0f
         }
@@ -414,6 +436,7 @@ class Hand(private val random: RandomGenerator) {
         const val URGENT = 1.5f
 
         const val PURSUIT_GAIN = 0.5f
+        const val CAMERA_PURSUIT_GAIN = 0.9f
         const val PURSUIT_GAIN_SPREAD = 0.3f
         const val PITCH_GAIN = 0.5f
 
@@ -429,13 +452,9 @@ class Hand(private val random: RandomGenerator) {
         const val SKEW = 0.7f
         const val SUBMOVEMENTS = 3
 
-        const val UNDERSHOOT = 0.04f
-        const val UNDERSHOOT_SPREAD = 0.03f
-        const val SCATTER_ALONG = 0.05f
+        const val RELEASE_SPEED = 2.6f
 
-        const val RELEASE_SPEED = 2.2f
-        const val RELEASE_UNDERSHOOT = 0.12f
-
+        const val BLOCK_SPEED = 1.5f
         const val REHEARSED_SPEED = 4.4f
 
         const val LANDING_FLOOR = 0.25f
@@ -451,13 +470,12 @@ class Hand(private val random: RandomGenerator) {
 
         const val BASE_NOISE = 0.12f
 
-        const val HOLD_SHARE = 0.3f
-
         const val JUMP = 8f
 
         const val MOVING = 0.3f
 
         const val MAX_PURSUIT = 6f
+        const val MAX_CAMERA_PURSUIT = 25f
 
         fun minimumJerk(t: Float) = t * t * t * (10f + t * (6f * t - 15f))
 
@@ -468,3 +486,14 @@ class Hand(private val random: RandomGenerator) {
 
 private val AimGoal.Kind.isBlock
     get() = this == AimGoal.Kind.BLOCK || this == AimGoal.Kind.FLICK
+
+private fun holdShare(kind: AimGoal.Kind) = if (kind == AimGoal.Kind.FLICK) 0f else 0.3f
+
+private fun alongScale(kind: AimGoal.Kind, direct: Boolean, random: RandomGenerator): Float {
+    if (direct) {
+        return 1f
+    }
+    val undershoot = if (kind == AimGoal.Kind.CAMERA) 0.03f else 0.04f
+    return 1f - (undershoot + random.nextGaussian().toFloat() * 0.03f).coerceIn(-0.03f, 0.15f) +
+        random.nextGaussian().toFloat() * 0.05f
+}
