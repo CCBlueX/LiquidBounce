@@ -47,6 +47,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     private var missingCeilingTicks = 0
     private var pillarBase: BlockPos? = null
     private var ceilingOrigin: BlockPos? = null
+    private var pillarTicks = 0
 
     val prepareTarget: BlockPos?
         get() = if (running) nextPrepareBlock() else null
@@ -88,6 +89,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         missingCeilingTicks = 0
         pillarBase = null
         ceilingOrigin = null
+        pillarTicks = 0
     }
 
     @Suppress("unused")
@@ -131,11 +133,13 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
     private fun updateCeilingState(origin: BlockPos) {
         val currentPillar = pillarBase
         val currentOrigin = ceilingOrigin
-        if (currentPillar != null && currentOrigin != null &&
-            isPillarFinishedOrInvalid(currentPillar, currentOrigin)
-        ) {
-            pillarBase = null
-            ceilingOrigin = null
+        if (currentPillar != null && currentOrigin != null) {
+            pillarTicks++
+            if (isPillarFinishedOrInvalid(currentPillar, currentOrigin)) {
+                pillarBase = null
+                ceilingOrigin = null
+                pillarTicks = 0
+            }
         }
 
         if (hasCeiling) {
@@ -157,7 +161,9 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
             return true
         }
         return ModuleScaffold.blockCount <= 0 ||
+            pillarTicks > 80 ||
             base.below().collisionShape.isEmpty ||
+            player.boundingBox.intersects(AABB(base).expandTowards(0.0, 1.0, 0.0)) ||
             player.y < origin.y - 0.5 ||
             player.position().subtract(Vec3.atCenterOf(origin)).horizontalDistance() > 1.5
     }
@@ -178,6 +184,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         if (player.deltaMovement.horizontalDistance() < 0.05) {
             pillarBase = chosen
             ceilingOrigin = origin
+            pillarTicks = 0
         }
     }
 
@@ -209,7 +216,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         if (base.below().collisionShape.isEmpty) {
             return false
         }
-        if (player.boundingBox.intersects(AABB(base).expandTowards(0.0, 1.0, 0.0))) {
+        if (player.boundingBox.intersects(AABB(base).expandTowards(0.0, 1.0, 0.0).inflate(0.05, 0.0, 0.05))) {
             return false
         }
         return (0..2).all { offset ->
