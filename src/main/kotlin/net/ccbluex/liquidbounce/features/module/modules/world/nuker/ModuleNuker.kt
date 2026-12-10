@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.nuker
 
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
+import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.area.FloorNukerArea
@@ -79,6 +81,9 @@ object ModuleNuker : ClientModule("Nuker", ModuleCategories.WORLD, disableOnQuit
     fun isValid(blockState: BlockState): Boolean {
         return filter.invoke(blockState.block, blocks)
     }
+
+    @Suppress("unused")
+    private val worldChange = handler<WorldChangeEvent> { InstantNukerMode.reset() }
 
     override fun onDisabled() {
         wasTarget = null

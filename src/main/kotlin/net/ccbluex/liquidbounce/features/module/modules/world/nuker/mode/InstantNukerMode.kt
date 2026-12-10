@@ -67,10 +67,12 @@ object InstantNukerMode : Mode("Instant") {
 
     private class InFlight(val pos: BlockPos, val direction: Direction, val dueTick: Int)
 
+    private var ticks = 0
     private var inflight: InFlight? = null
     private val hopeless = HashMap<BlockPos, Int>()
 
     internal fun reset() {
+        ticks = 0
         inflight = null
         hopeless.clear()
     }
@@ -78,6 +80,7 @@ object InstantNukerMode : Mode("Instant") {
     @Suppress("unused")
     private val tickHandler = tickHandler {
         while (true) {
+            ticks++
             if (!ModuleBlink.running && (ignoreOpenInventory || mc.gui.screen() !is AbstractContainerScreen<*>)) {
                 val current = inflight
                 if (current == null) {
@@ -96,12 +99,12 @@ object InstantNukerMode : Mode("Instant") {
             return
         }
 
-        if (player.tickCount < current.dueTick) {
+        if (ticks < current.dueTick) {
             return
         }
 
         if (!withinRange(current.pos)) {
-            if (player.tickCount - current.dueTick >= OUT_OF_RANGE_GRACE_TICKS) {
+            if (ticks - current.dueTick >= OUT_OF_RANGE_GRACE_TICKS) {
                 inflight = null
             }
             return
@@ -139,7 +142,7 @@ object InstantNukerMode : Mode("Instant") {
         }
 
         if (hopeless.size > HOPELESS_MAX) {
-            hopeless.entries.removeIf { (_, until) -> player.tickCount >= until }
+            hopeless.entries.removeIf { (_, until) -> ticks >= until }
         }
 
         if (fast.isNotEmpty()) {
@@ -151,7 +154,7 @@ object InstantNukerMode : Mode("Instant") {
     }
 
     private fun weigh(pos: BlockPos, state: BlockState): Float? {
-        if (hopeless[pos]?.let { player.tickCount < it } == true) {
+        if (hopeless[pos]?.let { ticks < it } == true) {
             return null
         }
 
@@ -161,7 +164,7 @@ object InstantNukerMode : Mode("Instant") {
         }
 
         if (maxTicks > 0 && ceil(1.0 / delta).toInt() > maxTicks) {
-            hopeless[pos] = player.tickCount + HOPELESS_TTL_TICKS
+            hopeless[pos] = ticks + HOPELESS_TTL_TICKS
             return null
         }
 
@@ -174,7 +177,7 @@ object InstantNukerMode : Mode("Instant") {
         action(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, Direction.DOWN)
         swingMode.attackSwing()
         wasTarget = pos
-        inflight = InFlight(pos, Direction.DOWN, player.tickCount + max(1, ceil(breakDamage / delta).toInt()))
+        inflight = InFlight(pos, Direction.DOWN, ticks + max(1, ceil(breakDamage / delta).toInt()))
     }
 
     private fun breakInOneTick(blocks: List<Pair<BlockPos, BlockState>>) {
