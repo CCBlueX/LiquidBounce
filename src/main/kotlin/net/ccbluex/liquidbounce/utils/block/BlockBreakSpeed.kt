@@ -27,6 +27,7 @@ import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.state.BlockState
+import kotlin.math.pow
 
 /**
  * @see net.minecraft.world.level.block.state.BlockBehaviour.getDestroyProgress
@@ -57,12 +58,8 @@ private fun ItemStack.destroySpeed(state: BlockState): Float {
     }
 
     if (player.hasEffect(MobEffects.MINING_FATIGUE)) {
-        speed *= when (player.getEffect(MobEffects.MINING_FATIGUE)!!.amplifier) {
-            0 -> 0.3f
-            1 -> 0.09f
-            2 -> 0.0027f
-            else -> 8.1E-4f
-        }
+        val amplifier = player.getEffect(MobEffects.MINING_FATIGUE)!!.amplifier
+        speed *= 0.3F.pow(amplifier + 1)
     }
 
     speed *= player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED).toFloat()
