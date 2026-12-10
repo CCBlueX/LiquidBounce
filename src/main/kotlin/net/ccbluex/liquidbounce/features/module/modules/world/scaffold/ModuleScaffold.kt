@@ -720,7 +720,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }
         val isResting = aim?.let { view.rotationDeltaLengthTo(it) <= RotationUtil.gcd } == true
         if (isResting && canClickUnseen && hitFor(target, view) != null) {
-            return false
+            val stillHits = ModuleClutch.fall != null || ScaffoldBridgingForward.isExpanding ||
+                ScaffoldPlacement.canPlaceInTime(target, view, input, requireMargin = false)
+            if (stillHits) {
+                return false
+            }
         }
         if (ModuleClutch.fall != null || ScaffoldBridgingForward.isExpanding) {
             return true
