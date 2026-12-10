@@ -264,7 +264,7 @@ class Theme private constructor(
         val canAdd: Boolean,
     )
 
-    private suspend fun loadFonts() = withContext(Dispatchers.Default) {
+    private suspend fun loadFonts() = withContext(Dispatchers.IO) {
         for (font in metadata.fonts) {
             launch {
                 try {
