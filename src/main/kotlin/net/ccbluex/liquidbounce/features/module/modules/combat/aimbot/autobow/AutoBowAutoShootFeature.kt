@@ -93,52 +93,18 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         }
     }
 
-    @Suppress("CognitiveComplexMethod", "ReturnCount")
     private fun shoot(isHit: (ItemStack) -> Boolean) {
-        val usingItemHand = player.usingItemHand
-            ?: if (usePrechargedCrossbow) {
-                InteractionHand.entries.find { player.getItemInHand(it).isChargedCrossbow } ?: return
-            } else {
-                return
-            }
-
+        val usingItemHand = activeShootHand() ?: return
         val usingItemStack = player.usingItemOrNull ?: player.getItemInHand(usingItemHand)
-
-        when (usingItemStack.item) {
-            is CrossbowItem -> {
-                val pullTime = CrossbowItem.getChargeDuration(usingItemStack, player)
-                val isChargedNow = usingItemStack.isChargedCrossbow
-                if (!isChargedNow && player.ticksUsingItem < pullTime) {
-                    return
-                }
-            }
-
-            is BowItem -> {
-                if (player.ticksUsingItem < charged + getChargedRandom()) {
-                    return
-                }
-            }
-
-            is TridentItem -> {
-                if (player.ticksUsingItem <= TridentItem.THROW_THRESHOLD_TIME) {
-                    return
-                }
-            }
-
-            else -> return
-        }
-
-        if (!ModuleAutoBow.lastShotTimer.hasElapsed((delayBetweenShots * 1000.0F).toLong())) {
-            return
-        }
-
-        if (!isHit(usingItemStack)) {
+        if (!isCharged(usingItemStack) ||
+            !ModuleAutoBow.lastShotTimer.hasElapsed((delayBetweenShots * 1000.0F).toLong()) ||
+            !isHit(usingItemStack)
+        ) {
             return
         }
 
         if (usingItemStack.item is CrossbowItem) {
-            val isChargedNow = usingItemStack.isChargedCrossbow
-            if (isChargedNow) {
+            if (usingItemStack.isChargedCrossbow) {
                 useItem(usingItemHand)
                 ModuleAutoBow.lastShotTimer.reset()
             } else {
@@ -150,6 +116,20 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
                 updateChargeRandom()
             }
         }
+    }
+
+    private fun activeShootHand(): InteractionHand? = player.usingItemHand ?: if (usePrechargedCrossbow) {
+        InteractionHand.entries.find { player.getItemInHand(it).isChargedCrossbow }
+    } else {
+        null
+    }
+
+    private fun isCharged(stack: ItemStack): Boolean = when (stack.item) {
+        is CrossbowItem -> stack.isChargedCrossbow ||
+            player.ticksUsingItem >= CrossbowItem.getChargeDuration(stack, player)
+        is BowItem -> player.ticksUsingItem >= charged + getChargedRandom()
+        is TridentItem -> player.ticksUsingItem > TridentItem.THROW_THRESHOLD_TIME
+        else -> false
     }
 
     @Suppress("unused")

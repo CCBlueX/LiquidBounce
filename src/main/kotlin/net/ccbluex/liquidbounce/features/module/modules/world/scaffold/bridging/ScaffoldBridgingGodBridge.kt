@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.cos
@@ -45,7 +46,7 @@ object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", listOf("Ninja")
             return Rotation(movement + 180f, pitch)
         }
 
-        val radians = Math.toRadians(movement.toDouble())
+        val radians = movement.toDouble().toRadians()
         val right = -(player.x - floor(player.x) - 0.5) * cos(radians) -
             (player.z - floor(player.z) - 0.5) * sin(radians)
         if (player.onGround() && abs(right) > 0.15) {
@@ -56,7 +57,7 @@ object ScaffoldBridgingGodBridge : ScaffoldBridging("GodBridge", listOf("Ninja")
 
     override fun wantedLine(row: Line): Line {
         val movement = movement()?.takeIf { it % 90f == 0f } ?: return row
-        val radians = Math.toRadians(movement.toDouble())
+        val radians = movement.toDouble().toRadians()
         val offset = side * 0.25
         val start = row.position
         val beside = if (abs(cos(radians)) < 0.5) {

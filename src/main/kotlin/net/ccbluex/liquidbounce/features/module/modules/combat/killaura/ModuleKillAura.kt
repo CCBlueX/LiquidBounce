@@ -167,13 +167,11 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
     }
 
-    @Suppress("CognitiveComplexMethod")
     private fun fight(aimed: Boolean, aimedHit: EntityHitResult?) {
         if (player.isDeadOrDying || player.isSpectator) {
             return
         }
 
-        // Check if there is target to attack
         val target = targetTracker.target
 
         if (CombatManager.shouldPauseCombat) {
@@ -182,22 +180,10 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
 
         if (target == null) {
-            debugGeometry("Point") { null }
-            debugGeometry("Candidates") { null }
-            val hasUnblocked = KillAuraAutoBlock.stopBlocking()
-
-            // Deal with fake swing when there is no target
-            if (KillAuraFailSwing.enabled && requirementsMet) {
-                if (hasUnblocked && KillAuraAutoBlock.pauseOnUnblockTicks > 0) {
-                    waitTicks = KillAuraAutoBlock.pauseOnUnblockTicks
-                } else {
-                    dealWithFakeSwing(null)
-                }
-            }
+            handleNoTarget()
             return
         }
 
-        // Check if the module should (not) continue after the blocking state is updated
         if (!requirementsMet) {
             return
         }
@@ -211,6 +197,20 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
 
         attackTarget(attacked, hit, rotation)
+    }
+
+    private fun handleNoTarget() {
+        debugGeometry("Point") { null }
+        debugGeometry("Candidates") { null }
+        val hasUnblocked = KillAuraAutoBlock.stopBlocking()
+
+        if (KillAuraFailSwing.enabled && requirementsMet) {
+            if (hasUnblocked && KillAuraAutoBlock.pauseOnUnblockTicks > 0) {
+                waitTicks = KillAuraAutoBlock.pauseOnUnblockTicks
+            } else {
+                dealWithFakeSwing(null)
+            }
+        }
     }
 
     val shouldBlockSprinting

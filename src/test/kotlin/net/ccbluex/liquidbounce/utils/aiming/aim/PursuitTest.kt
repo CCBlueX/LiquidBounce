@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import java.util.Random
 import kotlin.math.abs
@@ -44,7 +45,8 @@ class PursuitTest {
         var pitch = 0f
         return List(ticks) { tick ->
             val goalYaw = goal(tick)
-            val delta = pursuit.step(yaw, pitch, goalYaw, 0f, width, 30f, isOn(goalYaw, yaw), 0.15f)
+            val goalState = AimGoal(Rotation(goalYaw, 0f), width, 30f, isOn(goalYaw, yaw), AimGoal.Kind.ENTITY)
+            val delta = pursuit.step(Rotation(yaw, pitch), goalState, 0.15f)
             yaw += delta.deltaYaw
             pitch += delta.deltaPitch
             delta to isOn(goalYaw, yaw)

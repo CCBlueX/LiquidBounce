@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext
 import net.minecraft.SharedConstants
@@ -378,7 +379,7 @@ private object ScaffoldBridge {
         val sent = RotationManager.serverRotation
         val last = run.sent ?: sent
         run.turned += hypot(
-            angleDifference(sent.yaw, last.yaw) * cos(Math.toRadians(sent.pitch.toDouble())),
+            angleDifference(sent.yaw, last.yaw) * cos(sent.pitch.toDouble().toRadians()),
             (sent.pitch - last.pitch).toDouble(),
         )
         run.sent = sent

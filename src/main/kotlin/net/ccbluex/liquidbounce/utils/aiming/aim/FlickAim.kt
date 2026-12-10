@@ -41,17 +41,7 @@ class FlickAim(parent: ModeValueGroup<*>) : Aim("Flick", parent) {
             hand.reset(AimGoal.Kind.FLICK)
         }
 
-        return hand.step(
-            view.yaw,
-            view.pitch,
-            goal.rotation.yaw,
-            goal.rotation.pitch,
-            goal.width,
-            goal.height,
-            goal.isReached,
-            AimGoal.Kind.FLICK,
-            RotationUtil.gcd.toFloat(),
-        )
+        return hand.step(view, goal, RotationUtil.gcd.toFloat(), AimGoal.Kind.FLICK)
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {

@@ -18,7 +18,9 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.util.Mth
 import java.util.random.RandomGenerator
 import kotlin.math.abs
@@ -79,60 +81,77 @@ class Pursuit(private val random: RandomGenerator) {
         return max(1, ticks)
     }
 
-    @Suppress("LongParameterList")
-    fun step(
-        viewYaw: Float,
-        viewPitch: Float,
-        goalYaw: Float,
-        goalPitch: Float,
-        width: Float,
-        height: Float,
-        isReached: Boolean,
-        step: Float,
-    ): RotationDelta {
-        remember(viewYaw + Mth.wrapDegrees(goalYaw - viewYaw), goalPitch, max(width, height) * 2f)
+    fun step(view: Rotation, goal: AimGoal, step: Float): RotationDelta {
+        remember(
+            view.yaw + Mth.wrapDegrees(goal.rotation.yaw - view.yaw),
+            goal.rotation.pitch,
+            max(goal.width, goal.height) * 2f,
+        )
         if (reactIn > 0) {
             reactIn--
             return RotationDelta(0f, 0f)
         }
         if (moodIn-- <= 0) {
-            gain = 0.3f + 0.4f * precision + random.nextGaussian().toFloat().coerceIn(-2f, 2f) * 0.1f
-            mood = exp(random.nextGaussian().toFloat() * 0.6f).coerceIn(0.4f, 2.5f)
-            moodIn = random.nextInt(30, 121)
-            lag = (nextReaction() * (1f - max(0f, 2f * precision - 1f))).roundToInt()
+            refreshMood()
         }
 
-        val delay = min(SIGHT_DELAY, seen - 1)
-        val late = min(max(lag, delay), seen - 1)
-        val span = min(2, seen - 1 - late)
-        val goalSpeedYaw = if (span > 0) (seenYaw[late] - seenYaw[late + span]) / span else 0f
-        val goalSpeedPitch = if (span > 0) (seenPitch[late] - seenPitch[late + span]) * PITCH_GAIN / span else 0f
-        val errorYaw = seenYaw[delay] + goalSpeedYaw * delay * LEAD - viewYaw
-        val errorPitch = seenPitch[delay] + goalSpeedPitch * delay * LEAD - viewPitch
-
-        val isMoving = hypot(goalSpeedYaw, goalSpeedPitch) >= MOVING
-        val toleranceYaw = max(width * hold(isMoving), step / 2)
-        val tolerancePitch = max(height * 0.1f, step / 2)
-        val isLoose = mayTrail(isReached, isMoving)
-        val isHeld = isLoose && abs(errorYaw) <= toleranceYaw && abs(errorPitch) <= tolerancePitch
+        val observed = observeTarget(view)
+        val isMoving = hypot(observed.speedYaw, observed.speedPitch) >= MOVING
+        val toleranceYaw = max(goal.width * holdShare(precision, isMoving), step / 2)
+        val tolerancePitch = max(goal.height * 0.1f, step / 2)
+        val isLoose = mayTrail(goal.isReached, isMoving)
+        val isHeld = isLoose && abs(observed.errorYaw) <= toleranceYaw && abs(observed.errorPitch) <= tolerancePitch
         if (isHeld && !isMoving) {
             rest()
             return RotationDelta(0f, 0f)
         }
 
+        accelerate(observed, toleranceYaw, tolerancePitch, isHeld, isLoose)
+        return quantizeStep(step)
+    }
+
+    private fun refreshMood() {
+        gain = 0.3f + 0.4f * precision + random.nextGaussian().toFloat().coerceIn(-2f, 2f) * 0.1f
+        mood = exp(random.nextGaussian().toFloat() * 0.6f).coerceIn(0.4f, 2.5f)
+        moodIn = random.nextInt(30, 121)
+        lag = (nextReaction() * (1f - max(0f, 2f * precision - 1f))).roundToInt()
+    }
+
+    private fun observeTarget(view: Rotation): Observation {
+        val delay = min(SIGHT_DELAY, seen - 1)
+        val late = min(max(lag, delay), seen - 1)
+        val span = min(2, seen - 1 - late)
+        val goalSpeedYaw = if (span > 0) (seenYaw[late] - seenYaw[late + span]) / span else 0f
+        val goalSpeedPitch = if (span > 0) (seenPitch[late] - seenPitch[late + span]) * PITCH_GAIN / span else 0f
+        val errorYaw = seenYaw[delay] + goalSpeedYaw * delay * LEAD - view.yaw
+        val errorPitch = seenPitch[delay] + goalSpeedPitch * delay * LEAD - view.pitch
+        return Observation(goalSpeedYaw, goalSpeedPitch, errorYaw, errorPitch)
+    }
+
+    private fun accelerate(
+        observed: Observation,
+        toleranceYaw: Float,
+        tolerancePitch: Float,
+        isHeld: Boolean,
+        isLoose: Boolean,
+    ) {
         val correction = if (isHeld) 0f else pull
         val slack = if (isLoose) 1f else 0f
         val landingYaw = toleranceYaw * (0.7f - 0.2f * precision) * slack
         val landingPitch = tolerancePitch / 2 * slack
-        val changeYaw = (goalSpeedYaw * gain + beyond(errorYaw, landingYaw) * correction - velocityYaw) * INERTIA
+        val changeYaw =
+            (observed.speedYaw * gain + beyond(observed.errorYaw, landingYaw) * correction - velocityYaw) * INERTIA
         val changePitch =
-            (goalSpeedPitch * gain + beyond(errorPitch, landingPitch) * correction - velocityPitch) * INERTIA
+            (observed.speedPitch * gain + beyond(observed.errorPitch, landingPitch) * correction - velocityPitch) *
+                INERTIA
         val change = hypot(changeYaw, changePitch)
         val speedsUp = hypot(velocityYaw + changeYaw, velocityPitch + changePitch) > hypot(velocityYaw, velocityPitch)
         val limit = if (speedsUp && change > THRUST * speed) THRUST * speed / change else 1f
         velocityYaw += changeYaw * limit
         velocityPitch += changePitch * limit
+    }
 
+    private fun quantizeStep(step: Float): RotationDelta {
         val fresh = sqrt(1f - NOISE_KEEP * NOISE_KEEP)
         along = 1f + (along - 1f) * NOISE_KEEP + random.nextGaussian().toFloat() * MOTOR_NOISE * fresh
         across = across * NOISE_KEEP + random.nextGaussian().toFloat() * CROSS_NOISE * mood * fresh
@@ -144,6 +163,13 @@ class Pursuit(private val random: RandomGenerator) {
         carryPitch = movePitch - countsPitch * step
         return RotationDelta(countsYaw * step, countsPitch * step)
     }
+
+    private class Observation(
+        val speedYaw: Float,
+        val speedPitch: Float,
+        val errorYaw: Float,
+        val errorPitch: Float,
+    )
 
     private fun rest() {
         velocityYaw = 0f
@@ -157,16 +183,8 @@ class Pursuit(private val random: RandomGenerator) {
         return isReached || isMoving && precision < 0.5f && besideFor <= BESIDE
     }
 
-    private fun hold(isMoving: Boolean): Float {
-        val still = 1f - (1f - STILL) * max(0f, 2f * precision - 1f)
-        return (0.7f - 0.4f * precision) * if (isMoving) 1f else still
-    }
-
-    private fun beyond(error: Float, tolerance: Float) =
-        if (abs(error) <= tolerance) 0f else error - sign(error) * tolerance
-
     private fun remember(yaw: Float, pitch: Float, size: Float) {
-        val moved = hypot((yaw - seenYaw[0]) * cos(Math.toRadians(pitch.toDouble())).toFloat(), pitch - seenPitch[0])
+        val moved = hypot((yaw - seenYaw[0]) * cos(pitch.toRadians()), pitch - seenPitch[0])
         if (seen > 0 && moved > max(JUMP, size)) {
             seen = 0
             reactIn = max(reactIn, nextReaction())
@@ -186,7 +204,6 @@ class Pursuit(private val random: RandomGenerator) {
         const val JUMP = 8f
         const val MOVING = 0.3f
         const val BESIDE = 8
-        const val STILL = 0.4f
         const val PULL = 0.6f
         const val INERTIA = 0.8f
         const val THRUST = 9f
@@ -198,3 +215,11 @@ class Pursuit(private val random: RandomGenerator) {
     }
 
 }
+
+private fun holdShare(precision: Float, isMoving: Boolean): Float {
+    val still = 1f - (1f - 0.4f) * max(0f, 2f * precision - 1f)
+    return (0.7f - 0.4f * precision) * if (isMoving) 1f else still
+}
+
+private fun beyond(error: Float, tolerance: Float) =
+    if (abs(error) <= tolerance) 0f else error - sign(error) * tolerance

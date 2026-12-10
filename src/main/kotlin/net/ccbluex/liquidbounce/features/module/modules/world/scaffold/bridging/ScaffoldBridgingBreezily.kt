@@ -86,9 +86,7 @@ object ScaffoldBridgingBreezily : ScaffoldBridging("Breezily") {
                 if (modZ > ma) currentSideways = 1f
                 if (modZ < currentEdgeDistanceRandom) currentSideways = -1f
             }
-            else -> {
-                // do nothing
-            }
+            else -> Unit
         }
 
         if (lastSideways == 0f && currentSideways == 0f) {

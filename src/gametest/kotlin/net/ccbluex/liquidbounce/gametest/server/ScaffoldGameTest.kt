@@ -31,6 +31,7 @@ import net.ccbluex.liquidbounce.gametest.set
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Options
@@ -150,7 +151,7 @@ private class Run(private val row: Row, private val stack: Int) {
         }
 
         val sent = RotationManager.serverRotation
-        val yaw = angleDifference(sent.yaw, last.yaw) * cos(Math.toRadians(sent.pitch.toDouble()))
+        val yaw = angleDifference(sent.yaw, last.yaw) * cos(sent.pitch.toDouble().toRadians())
         turned += hypot(yaw, (sent.pitch - last.pitch).toDouble())
         last = sent
 

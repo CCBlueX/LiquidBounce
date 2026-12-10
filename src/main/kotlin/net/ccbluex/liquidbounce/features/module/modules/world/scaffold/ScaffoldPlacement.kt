@@ -113,13 +113,8 @@ internal object ScaffoldPlacement {
         stack = bestStack
         heldLook = bridging.look()
         val start = if (bridging.shouldHoldLook) heldLookPos(predictedPos, optimalLine) else predictedPos
-        var needed = BlockPos.ZERO
         val line = optimalLine.takeUnless { ScaffoldBridgingAndromeda.isBuildingCeiling }
-        val best = ScaffoldBridgingForward.positions(start, optimalLine).firstNotNullOfOrNull { position ->
-            needed = getTargetedPosition(position.toBlockPos())
-            search(position, needed, predictedPose, line)
-        }
-        if (best == null) {
+        val (best, needed) = findBestTarget(start, predictedPose, optimalLine, line) ?: run {
             keptLook = heldLook
             return null
         }
@@ -256,7 +251,9 @@ internal object ScaffoldPlacement {
         }
 
         keptLook?.let { return it }
-        val target = target ?: return ScaffoldBridgingTelly.waitingLook()
+        if (target == null) {
+            return ScaffoldBridgingTelly.waitingLook()
+        }
         if (ScaffoldBridgingForward.isSelected) {
             return Rotation.lookingAt(Vec3.atCenterOf(target.placedBlock), player.eyePosition)
         }
@@ -283,6 +280,22 @@ internal object ScaffoldPlacement {
         }
     }
 
+}
+
+private fun findBestTarget(
+    start: Vec3,
+    pose: Pose,
+    optimalLine: Line?,
+    searchLine: Line?,
+): Pair<BlockPlacementTarget, BlockPos>? {
+    for (position in ScaffoldBridgingForward.positions(start, optimalLine)) {
+        val needed = getTargetedPosition(position.toBlockPos())
+        val found = ScaffoldPlacement.search(position, needed, pose, searchLine)
+        if (found != null) {
+            return found to needed
+        }
+    }
+    return null
 }
 
 private fun BlockPlacementTarget.isWellInsideFace(): Boolean {

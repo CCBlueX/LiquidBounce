@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import java.util.Random
 import kotlin.math.abs
@@ -45,7 +46,8 @@ class HandTest {
         return List(ticks) { tick ->
             val (goalYaw, goalPitch) = goal(tick)
             val reached = abs(goalYaw - yaw) < margin && abs(goalPitch - pitch) < margin
-            val delta = hand.step(yaw, pitch, goalYaw, goalPitch, width, width, reached, kind, step)
+            val goalState = AimGoal(Rotation(goalYaw, goalPitch), width, width, reached, kind)
+            val delta = hand.step(Rotation(yaw, pitch), goalState, step)
             yaw += delta.deltaYaw
             pitch += delta.deltaPitch
             delta to (abs(goalYaw - yaw) < margin && abs(goalPitch - pitch) < margin)
@@ -153,7 +155,8 @@ class HandTest {
             var pitch = if (seed % 2 == 0) 82.65f else 82.62f
             fun isMet() = pitch <= 82.58f && abs(yaw - 90f) < 10f
             repeat(20) {
-                val delta = hand.step(yaw, pitch, 90f, 82.57f, 20f, 12f, isMet(), AimGoal.Kind.BLOCK, step)
+                val goal = AimGoal(Rotation(90f, 82.57f), 20f, 12f, isMet(), AimGoal.Kind.BLOCK)
+                val delta = hand.step(Rotation(yaw, pitch), goal, step)
                 yaw += delta.deltaYaw
                 pitch += delta.deltaPitch
             }

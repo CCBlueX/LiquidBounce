@@ -56,24 +56,7 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
         isPursuing = pursues
 
         val step = RotationUtil.gcd.toFloat()
-        return if (pursues) {
-            pursuit.step(
-                view.yaw, view.pitch, goal.rotation.yaw, goal.rotation.pitch, goal.width, goal.height, goal.isReached,
-                step,
-            )
-        } else {
-            hand.step(
-                view.yaw,
-                view.pitch,
-                goal.rotation.yaw,
-                goal.rotation.pitch,
-                goal.width,
-                goal.height,
-                goal.isReached,
-                goal.kind,
-                step,
-            )
-        }
+        return if (pursues) pursuit.step(view, goal, step) else hand.step(view, goal, step)
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {

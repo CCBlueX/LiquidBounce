@@ -113,7 +113,6 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
             return@handler
         }
 
-        // Face down before landing, so the throw does not wait for the turn
         val turn = Rotation(yaw ?: RotationManager.serverRotation.yaw, pitch)
         if (!isOnGround && !isLandingWithin(rotations.calculateTicks(turn) + 1)) {
             return@handler

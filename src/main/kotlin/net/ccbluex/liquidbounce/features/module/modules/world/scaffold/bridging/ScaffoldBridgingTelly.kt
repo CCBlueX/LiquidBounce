@@ -40,6 +40,7 @@ import net.ccbluex.liquidbounce.utils.entity.airTicks
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
 import net.ccbluex.liquidbounce.utils.entity.moving
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPoint
 import net.minecraft.core.BlockPos
@@ -51,27 +52,56 @@ import kotlin.math.tan
 
 object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
 
+    internal data class HeldAim(val target: BlockPlacementTarget, val rotation: Rotation) {
+
+        fun clickTicks(input: DirectionalInput, view: Rotation? = null): Sequence<Int> {
+            if (!world.getBlockState(target.placedBlock).canBeReplaced()) {
+                return emptySequence()
+            }
+            val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false)
+            return generateSequence { simulation.tick() }.take(20).takeWhile { !simulation.onGround() }
+                .mapIndexedNotNull { index, _ ->
+                    val aim = view?.takeIf { index == 0 } ?: rotation
+                    val hit = traceFromPoint(start = simulation.eyePosition, direction = aim.viewVector)
+                    (index + 1).takeIf { target.doesCrosshairTargetMatchRequirements(hit) }
+                }
+        }
+
+    }
+
+    private val straightTicks by int("Straight", 0, 0..5, "ticks")
+    private val jumpTicksOpt by intRange("Jump", 0..0, 0..10, "ticks")
+    private val aimOnTower by boolean("AimOnTower", true)
+
+    private var jumpTicks = jumpTicksOpt.random()
+    private var ticksUntilJump = 0
+    private var isLanding = false
+    private var canLeap = true
+    private var input = DirectionalInput.NONE
+    private var jumpY = 0.0
+    private var held: HeldAim? = null
+
     val isTellying: Boolean
         get() = running && ModuleScaffold.canPlaceInAir
 
     override val isFacingForward: Boolean
         get() = isTellying &&
-                (player.airTicks <= straightTicks || isLanding) &&
-                ticksUntilJump >= jumpTicks &&
-                (canLeap || !player.onGround()) &&
-                !(ModuleScaffold.isTowering && aimOnTower)
+            (player.airTicks <= straightTicks || isLanding) &&
+            ticksUntilJump >= jumpTicks &&
+            (canLeap || !player.onGround()) &&
+            !(ModuleScaffold.isTowering && aimOnTower)
 
     override val canClickUnseen: Boolean
         get() = !isTellying
-
-    private val clickDelay: Int
-        get() = if (ModuleScaffold.canClickUnseen) 0 else 1
 
     override val tolerance: Float
         get() = if (player.onGround()) 0f else super.tolerance
 
     val isTellyBridging: Boolean
         get() = ticksUntilJump >= jumpTicks && player.moving && isTellying
+
+    val isPlacingInAir: Boolean
+        get() = isTellying && !player.onGround()
 
     val canTurnAround: Boolean
         get() = ScaffoldRotationValueGroup.calculateTicks(
@@ -81,15 +111,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             size = 40f,
         ) <= 3
 
-    fun waitingLook(): Rotation? = if (isTellying && !player.onGround() && !isFacingForward) {
-        Rotation((movement() ?: player.yRot) + 180f, 84f)
-    } else {
-        null
-    }
-
-    val isPlacingInAir: Boolean
-        get() = isTellying && !player.onGround()
-
     val heldYaw: Float?
         get() = if (isPlacingInAir && !ModuleScaffold.hasInstantAim) {
             Rotation.fromRotationVec(-player.deltaMovement.x, 0.0, -player.deltaMovement.z).yaw
@@ -97,70 +118,13 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             null
         }
 
-    internal var held: Pair<BlockPlacementTarget, Rotation>? = null
-        set(value) {
-            field = value?.takeIf { isPlacingInAir }
+    private val clickDelay: Int
+        get() = if (ModuleScaffold.canClickUnseen) 0 else 1
+
+    private val isForward: Boolean
+        get() = RotationManager.currentRotation.let { view ->
+            view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
         }
-
-    fun heldAim(): Pair<BlockPlacementTarget, Rotation>? {
-        if (!isPlacingInAir || heldClickTicks(input).none()) {
-            held = null
-        }
-        return held
-    }
-
-    private fun heldClickTicks(input: DirectionalInput, view: Rotation? = null): Sequence<Int> {
-        val (target, rotation) = held?.takeIf { (target) -> world.getBlockState(target.placedBlock).canBeReplaced() }
-            ?: return emptySequence()
-        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false)
-        return generateSequence { simulation.tick() }.take(20).takeWhile { !simulation.onGround() }
-            .mapIndexedNotNull { index, _ ->
-                val aim = view?.takeIf { index == 0 } ?: rotation
-                val hit = traceFromPoint(start = simulation.eyePosition, direction = aim.viewVector)
-                (index + 1).takeIf { target.doesCrosshairTargetMatchRequirements(hit) }
-            }
-    }
-
-    fun placementPos(aimAt: (pos: Vec3, margin: Float) -> Rotation?): Vec3? {
-        if (!isPlacingInAir || held != null) {
-            return null
-        }
-        if (ModuleScaffold.hasInstantAim) {
-            return player.position().add(player.deltaMovement)
-        }
-
-        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false)
-        val ahead = List(6) {
-            simulation.tick()
-            simulation.position()
-        }
-        val steady = ModuleScaffold.HELD_LOOK_TOLERANCE
-        val arrival = listOf(steady, steady / 2, 0f).firstNotNullOfOrNull { margin ->
-            ahead.withIndex().firstOrNull { (index, pos) ->
-                val ticks = index + 1
-                pos.y > jumpY && ModuleScaffold.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
-                    val turn = ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f)
-                    turn + clickDelay <= ticks
-                } == true
-            }
-        }
-        return arrival?.value ?: ahead.first()
-    }
-
-    private var ticksUntilJump = 0
-
-    private var isLanding = false
-
-    private var canLeap = true
-
-    private var input = DirectionalInput.NONE
-
-    private var jumpY = 0.0
-
-    private val straightTicks by int("Straight", 0, 0..5, "ticks")
-    private val jumpTicksOpt by intRange("Jump", 0..0, 0..10, "ticks")
-    private val aimOnTower by boolean("AimOnTower", true)
-    private var jumpTicks = jumpTicksOpt.random()
 
     override fun enable() {
         if (!canTurnAround) {
@@ -194,14 +158,78 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             if (!isLanding && !ModuleScaffold.hasInstantAim && view != null &&
                 abs(angleDifference(view.yaw, player.yRot)) > 90f
             ) {
-                val keys = listOf(DirectionalInput.NONE, event.directionalInput.invert(), event.directionalInput)
-                event.directionalInput = keys.firstOrNull { landsOnBlocks(it, jump = false) } ?: DirectionalInput.NONE
+                val candidates = listOf(DirectionalInput.NONE, event.directionalInput.invert(), event.directionalInput)
+                event.directionalInput = candidates.firstOrNull(::landsFromAir) ?: DirectionalInput.NONE
                 input = event.directionalInput
             }
             return@handler
         }
+        handleGroundJump(event)
+    }
+
+    @Suppress("unused")
+    private val afterJumpHandler = handler<PlayerAfterJumpEvent> {
+        ticksUntilJump = 0
+        jumpTicks = jumpTicksOpt.random()
+        jumpY = player.y
+    }
+
+    fun waitingLook(): Rotation? = if (isTellying && !player.onGround() && !isFacingForward) {
+        Rotation((movement() ?: player.yRot) + 180f, 84f)
+    } else {
+        null
+    }
+
+    fun hold(target: BlockPlacementTarget?, rotation: Rotation?) {
+        held = if (isPlacingInAir && target != null && rotation != null) HeldAim(target, rotation) else null
+    }
+
+    internal fun heldAim(): HeldAim? {
+        if (!isPlacingInAir || held?.clickTicks(input)?.none() != false) {
+            held = null
+        }
+        return held
+    }
+
+    fun placementPos(aimAt: (pos: Vec3, margin: Float) -> Rotation?): Vec3? {
+        if (!isPlacingInAir || held != null) {
+            return null
+        }
+        if (ModuleScaffold.hasInstantAim) {
+            return player.position().add(player.deltaMovement)
+        }
+
+        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false)
+        val ahead = List(6) {
+            simulation.tick()
+            simulation.position()
+        }
+        val steady = ModuleScaffold.HELD_LOOK_TOLERANCE
+        val arrival = listOf(steady, steady / 2, 0f).firstNotNullOfOrNull { margin ->
+            ahead.withIndex().firstOrNull { (index, pos) ->
+                val ticks = index + 1
+                pos.y > jumpY && ModuleScaffold.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
+                    val turn = ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f)
+                    turn + clickDelay <= ticks
+                } == true
+            }
+        }
+        return arrival?.value ?: ahead.first()
+    }
+
+    fun canJump(input: DirectionalInput) =
+        (ModuleScaffold.hasInstantAim || isForward) && landsAfterJump(input)
+
+    fun supportOf(target: BlockPos) =
+        if (isPlacingInAir && target.y >= floor(jumpY) && world.getBlockState(target.below()).isAir) {
+            target.below()
+        } else {
+            target
+        }
+
+    private fun handleGroundJump(event: MovementInputEvent) {
         isLanding = false
-        canLeap = landsOnBlocks(event.directionalInput, jump = true)
+        canLeap = landsAfterJump(event.directionalInput)
 
         if (event.jump && !ModuleScaffold.hasInstantAim && !ModuleScaffold.isTowering && !(isForward && canLeap)) {
             event.jump = false
@@ -217,27 +245,33 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         }
     }
 
-    private val isForward: Boolean
-        get() = RotationManager.currentRotation.let { view ->
-            view == null || abs(angleDifference(view.yaw, player.yRot)) <= FORWARD_TOLERANCE
-        }
-
-    fun canJump(input: DirectionalInput) =
-        (ModuleScaffold.hasInstantAim || isForward) && landsOnBlocks(input, jump = true)
-
-    private fun landsOnBlocks(input: DirectionalInput, jump: Boolean): Boolean {
+    private fun landsFromAir(input: DirectionalInput): Boolean {
         val simulation = SimulatedPlayer.fromClientPlayer(
-            SimulatedInput(input.toInput(jump = jump, sprint = player.isSprinting).toAgent())
+            SimulatedInput(input.toInput(jump = false, sprint = player.isSprinting).toAgent())
+        )
+        val late = if (ModuleScaffold.hasInstantAim) 0 else clickDelay
+        val ticks = held?.clickTicks(input, RotationManager.currentRotation)
+            ?.filter(ModuleScaffold::willClickAt)
+            ?.toList()
+            .orEmpty()
+        val heldTick = ticks.firstOrNull { it == 1 } ?: ticks.firstOrNull { it + late in ticks }?.plus(late)
+        val first = heldTick?.let { held?.target?.placedBlock }
+        return simulatesSafeLanding(
+            simulation,
+            jumpY,
+            letGoAt = 0,
+            firstClick = heldTick ?: (1 + late),
+            clickDelay = clickDelay,
+            first = first,
+        )
+    }
+
+    private fun landsAfterJump(input: DirectionalInput): Boolean {
+        val simulation = SimulatedPlayer.fromClientPlayer(
+            SimulatedInput(input.toInput(jump = true, sprint = player.isSprinting).toAgent())
         )
         val isInstant = ModuleScaffold.hasInstantAim
         val late = if (isInstant) 0 else clickDelay
-        if (!jump) {
-            val ticks = heldClickTicks(input, RotationManager.currentRotation)
-                .filter(ModuleScaffold::willClickAt).toList()
-            val heldTick = ticks.firstOrNull { it == 1 } ?: ticks.firstOrNull { it + late in ticks }?.plus(late)
-            val first = heldTick?.let { held?.first?.placedBlock }
-            return landsOnBlocks(simulation, jumpY, letGoAt = 0, heldTick ?: (1 + late), first)
-        }
         val letGoAt = if (isInstant) 0 else 2
         val turn = ScaffoldRotationValueGroup.calculateTicks(
             Rotation(180f, 80f),
@@ -246,82 +280,86 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             size = 3f,
         )
         val firstClick = maxOf(letGoAt, straightTicks + maxOf(turn, clickDelay)) + 1 + late
-        return landsOnBlocks(simulation, player.y, letGoAt, firstClick)
-    }
-
-    private fun landsOnBlocks(
-        simulation: SimulatedPlayer,
-        groundY: Double,
-        letGoAt: Int,
-        firstClick: Int,
-        first: BlockPos? = null,
-    ): Boolean {
-        val rowY = floor(groundY) - 1
-        val gap = (if (ModuleScaffold.hasInstantAim) 1 else 2) + clickDelay
-        val slack = if (letGoAt == 0) 1 else 0
-        val reached = ArrayDeque<BlockPos>()
-        val placed = ArrayList<BlockPos>()
-        var last = BlockPos.containing(simulation.position().x, rowY, simulation.position().z)
-        listOf(last).filterTo(reached) { world.getBlockState(it).isAir }
-        var due = firstClick
-        val reach = player.blockInteractionRange()
-        for (tick in 1..100) {
-            simulation.tick()
-            if (tick == letGoAt) {
-                simulation.input = SimulatedInput(DirectionalInput.NONE.toInput().toAgent())
-            }
-            val pos = simulation.position()
-            if (pos.y <= groundY) {
-                val late = (due - tick).coerceIn(0, slack)
-                return isStanding(pos, rowY, placed.dropLast(late))
-            }
-            val cell = placeableCell(simulation, rowY)
-            if (AABB(cell).distanceToSqr(simulation.eyePosition) > reach * reach) {
-                return false
-            }
-            steps(last, cell).filterTo(reached) { it !in placed && it !in reached && world.getBlockState(it).isAir }
-            last = cell
-            if (tick >= due && ModuleScaffold.willClickAt(tick)) {
-                (first?.takeIf { placed.isEmpty() } ?: nextPlacement(simulation, rowY, reached, placed))?.let { next ->
-                    reached.remove(next)
-                    placed += next
-                    due = tick + gap
-                }
-            }
-        }
-        return false
-    }
-
-    private fun nextPlacement(
-        simulation: SimulatedPlayer,
-        rowY: Double,
-        reached: Collection<BlockPos>,
-        placed: List<BlockPos>,
-    ): BlockPos? {
-        val step = placeableCell(simulation, rowY + 1)
-        val isClimbing = ModuleScaffold.sameYPosition(simulation.blockPosition()).y == step.y
-        val isSupported = step.below() in placed || !world.getBlockState(step.below()).isAir
-        val next = reached.firstOrNull()
-            ?: step.takeIf { isClimbing && isSupported && it !in placed && world.getBlockState(it).isAir }
-        val reach = player.blockInteractionRange()
-        return next?.takeIf { AABB(it).distanceToSqr(simulation.eyePosition) <= reach * reach }
-    }
-
-    fun supportOf(target: BlockPos) =
-        if (isPlacingInAir && target.y >= floor(jumpY) && world.getBlockState(target.below()).isAir) {
-            target.below()
-        } else {
-            target
-        }
-
-    @Suppress("unused")
-    private val afterJumpHandler = handler<PlayerAfterJumpEvent> {
-        ticksUntilJump = 0
-        jumpTicks = jumpTicksOpt.random()
-        jumpY = player.y
+        return simulatesSafeLanding(simulation, player.y, letGoAt, firstClick, clickDelay)
     }
 
 }
+
+private fun simulatesSafeLanding(
+    simulation: SimulatedPlayer,
+    groundY: Double,
+    letGoAt: Int,
+    firstClick: Int,
+    clickDelay: Int,
+    first: BlockPos? = null,
+): Boolean {
+    val rowY = floor(groundY) - 1
+    val gap = (if (ModuleScaffold.hasInstantAim) 1 else 2) + clickDelay
+    val slack = if (letGoAt == 0) 1 else 0
+    val reached = ArrayDeque<BlockPos>()
+    val placed = ArrayList<BlockPos>()
+    var last = BlockPos.containing(simulation.position().x, rowY, simulation.position().z)
+    if (world.getBlockState(last).isAir) {
+        reached.add(last)
+    }
+    var due = firstClick
+    val reach = player.blockInteractionRange()
+    val reachSqr = reach * reach
+    for (tick in 1..100) {
+        simulation.tick()
+        if (tick == letGoAt) {
+            simulation.input = SimulatedInput(DirectionalInput.NONE.toInput().toAgent())
+        }
+        val pos = simulation.position()
+        if (pos.y <= groundY) {
+            val late = (due - tick).coerceIn(0, slack)
+            return isStanding(pos, rowY, placed.dropLast(late))
+        }
+        val cell = placeableCell(simulation, rowY)
+        if (!isWithinReach(cell, simulation.eyePosition, reachSqr)) {
+            return false
+        }
+        steps(last, cell).filterTo(reached) { it !in placed && it !in reached && world.getBlockState(it).isAir }
+        last = cell
+        if (tick >= due && ModuleScaffold.willClickAt(tick) &&
+            placeNextSimulated(simulation, rowY, reached, placed, first)
+        ) {
+            due = tick + gap
+        }
+    }
+    return false
+}
+
+private fun placeNextSimulated(
+    simulation: SimulatedPlayer,
+    rowY: Double,
+    reached: ArrayDeque<BlockPos>,
+    placed: MutableList<BlockPos>,
+    first: BlockPos?,
+): Boolean {
+    val next = first?.takeIf { placed.isEmpty() } ?: nextPlacement(simulation, rowY, reached, placed) ?: return false
+    reached.remove(next)
+    placed += next
+    return true
+}
+
+private fun nextPlacement(
+    simulation: SimulatedPlayer,
+    rowY: Double,
+    reached: Collection<BlockPos>,
+    placed: List<BlockPos>,
+): BlockPos? {
+    val step = placeableCell(simulation, rowY + 1)
+    val isClimbing = ModuleScaffold.sameYPosition(simulation.blockPosition()).y == step.y
+    val isSupported = step.below() in placed || !world.getBlockState(step.below()).isAir
+    val next = reached.firstOrNull()
+        ?: step.takeIf { isClimbing && isSupported && it !in placed && world.getBlockState(it).isAir }
+    val reach = player.blockInteractionRange()
+    return next?.takeIf { isWithinReach(it, simulation.eyePosition, reach * reach) }
+}
+
+private fun isWithinReach(pos: BlockPos, eyes: Vec3, reachSqr: Double) =
+    AABB(pos).distanceToSqr(eyes) <= reachSqr
 
 private fun steps(last: BlockPos, cell: BlockPos) = when {
     cell == last -> emptyList()
@@ -331,8 +369,9 @@ private fun steps(last: BlockPos, cell: BlockPos) = when {
 
 private fun isStanding(pos: Vec3, rowY: Double, placed: List<BlockPos>): Boolean {
     val half = player.bbWidth / 2 - 0.01
-    return listOf(-half, half).any { x ->
-        listOf(-half, half).any { z ->
+    val offsets = doubleArrayOf(-half, half)
+    return offsets.any { x ->
+        offsets.any { z ->
             val below = BlockPos.containing(pos.x + x, rowY, pos.z + z)
             below in placed || !world.getBlockState(below).isAir
         }
@@ -345,7 +384,7 @@ private fun placeableCell(simulation: SimulatedPlayer, rowY: Double): BlockPos {
         return BlockPos.containing(pos.x, rowY, pos.z)
     }
 
-    val steadyAim = 2 * tan(Math.toRadians(ModuleScaffold.HELD_LOOK_TOLERANCE.toDouble()))
+    val steadyAim = 2 * tan(ModuleScaffold.HELD_LOOK_TOLERANCE.toDouble().toRadians())
     val height = simulation.eyePosition.y - rowY - 1
     val motion = simulation.deltaMovement
     val lag = steadyAim * (height + 0.5) * (height + 1)

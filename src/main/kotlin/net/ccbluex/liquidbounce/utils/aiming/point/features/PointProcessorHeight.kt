@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.world.phys.Vec3
 import kotlin.math.hypot
 import kotlin.math.tan
@@ -48,6 +49,6 @@ internal fun PointInsideBox.atViewHeight(
     val inset = (box.maxY - box.minY) * margin
     val distance = hypot(x() - eyes.x, z() - eyes.z)
     val kept = view.pitch.coerceIn(pitch.start, pitch.endInclusive)
-    val height = eyes.y - tan(Math.toRadians(kept.toDouble())) * distance
+    val height = eyes.y - tan(kept.toDouble().toRadians()) * distance
     return PointInsideBox(Vec3(x(), height.coerceIn(box.minY + inset, box.maxY - inset), z()), box)
 }

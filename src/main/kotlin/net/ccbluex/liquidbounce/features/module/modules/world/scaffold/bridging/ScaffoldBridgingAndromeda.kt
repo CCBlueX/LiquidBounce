@@ -43,6 +43,10 @@ import net.minecraft.world.phys.Vec3
 
 object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
 
+    private val jumpDelay by intRange("JumpDelay", 0..0, 0..20, "ticks")
+    private var nextJumpAt = 0
+    private var hasStartedCeiling = false
+
     val isBuildingCeiling: Boolean
         get() = running && hasStartedCeiling && !hasCeiling && !player.blockPosition().below().stateOrEmpty.isAir
 
@@ -60,10 +64,6 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
 
     private val canSwing: Boolean
         get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(0f, 80f), from = Rotation(0f, -80f)) <= 2
-
-    private val jumpDelay by intRange("JumpDelay", 0..0, 0..20, "ticks")
-    private var nextJumpAt = 0
-    private var hasStartedCeiling = false
 
     override fun enable() {
         nextJumpAt = 0
@@ -88,8 +88,11 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
             ) {
                 event.jump = true
             }
-        } else if (ModuleScaffold.currentTarget?.let { it.placedBlock.y > player.blockY } == true) {
-            event.directionalInput = DirectionalInput.NONE
+        } else {
+            val target = ModuleScaffold.currentTarget
+            if (target != null && target.placedBlock.y > player.blockY) {
+                event.directionalInput = DirectionalInput.NONE
+            }
         }
     }
 

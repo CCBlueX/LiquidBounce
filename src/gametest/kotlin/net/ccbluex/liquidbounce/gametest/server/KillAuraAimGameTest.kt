@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.SharedConstants
 import net.minecraft.world.entity.LivingEntity
 import java.util.Locale
@@ -64,7 +65,6 @@ class KillAuraAimGameTest : ServerGameTest({
     try {
         client {
             GlobalSettingsTarget.combat.criteria.entities.setByString("minecraft:villager")
-            // Anticheats allow no more than the reach of the game
             ModuleKillAura.range.containedValues.first { it.name == "RangeIncrease" }.setByString("0")
             val player = checkNotNull(it.player)
             player.yRot = 17.32f
@@ -190,7 +190,7 @@ private class Attacks : EventListener {
         val eyes = player.eyePosition
         val target = event.entity
         val view = RotationManager.currentRotation ?: player.rotation
-        val drop = tan(Math.toRadians(view.pitch.toDouble())) * hypot(target.x - eyes.x, target.z - eyes.z)
+        val drop = tan(view.pitch.toDouble().toRadians()) * hypot(target.x - eyes.x, target.z - eyes.z)
         heights += (eyes.y - drop - target.boundingBox.minY) / target.bbHeight
     }
 
