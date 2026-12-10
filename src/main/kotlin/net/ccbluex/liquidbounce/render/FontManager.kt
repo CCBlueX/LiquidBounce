@@ -18,11 +18,9 @@
  */
 package net.ccbluex.liquidbounce.render
 
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.AsyncLazy
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
@@ -39,6 +37,7 @@ import java.awt.Font
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 
 @AddonApi
 object FontManager {
@@ -80,11 +79,11 @@ object FontManager {
     /**
      * All font faces that are known to the font manager.
      */
-    internal val fontFaces = Object2ObjectOpenHashMap<String, FontFace>(8).apply {
+    internal val fontFaces = ConcurrentHashMap<String, FontFace>().apply {
         put(COMMON_FONT.name, COMMON_FONT)
     }
 
-    private suspend fun addFontFace(fontFace: FontFace) = withContext(Dispatchers.Main) {
+    private fun addFontFace(fontFace: FontFace) {
         if (fontFaces.put(fontFace.name, fontFace) != null) {
             logger.warn("FontFace ${fontFace.name} already exists, previous one has been replaced")
         }
