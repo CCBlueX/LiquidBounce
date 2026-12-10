@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import java.util.Random
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -110,6 +111,54 @@ class PursuitTest {
             assertTrue(steps.first() < steps.max(), "seed $seed starts at its top speed: $steps")
             assertTrue(steps.max() < 30f, "seed $seed turns ${steps.max()} degrees in a tick")
         }
+    }
+
+    @Test
+    fun `switching to an opposite target does not carry stale momentum`() {
+        repeat(20) { seed ->
+            val stream = run(seed.toLong(), 40, precision = 0.8f) { tick ->
+                if (tick < 15) 30f + tick * 4f else -45f
+            }
+            val afterSwitch = stream.drop(15).map { (delta, _) -> delta.deltaYaw }
+            val firstMove = afterSwitch.firstOrNull { it != 0f } ?: 0f
+            assertTrue(firstMove < 0f, "seed $seed moved in old direction after target switch: $afterSwitch")
+        }
+    }
+
+    @Test
+    fun `higher precision tracks a jumping and strafing target more tightly`() {
+        fun hitRate(precision: Float): Float {
+            var hits = 0
+            var total = 0
+            repeat(10) { seed ->
+                val pursuit = Pursuit(Random(seed.toLong())).apply {
+                    this.precision = precision
+                    reset()
+                }
+                var yaw = 0f
+                var pitch = 0f
+                for (tick in 0 until 200) {
+                    val goalYaw = strafing(tick)
+                    val goalPitch = -12f * sin(tick / 5f)
+                    val onTarget = abs(goalYaw - yaw) < width / 2 && abs(goalPitch - pitch) < 8f
+                    val goal = AimGoal(Rotation(goalYaw, goalPitch), width, 16f, onTarget, AimGoal.Kind.ENTITY)
+                    val delta = pursuit.step(Rotation(yaw, pitch), goal, 0.15f)
+                    yaw += delta.deltaYaw
+                    pitch += delta.deltaPitch
+                    if (tick >= 20) {
+                        total++
+                        if (abs(goalYaw - yaw) < width / 2 && abs(goalPitch - pitch) < 8f) {
+                            hits++
+                        }
+                    }
+                }
+            }
+            return hits.toFloat() / total
+        }
+
+        val casual = hitRate(0.4f)
+        val sharp = hitRate(0.95f)
+        assertTrue(sharp > casual + 0.08f, "sharp ($sharp) did not beat casual ($casual)")
     }
 
 }

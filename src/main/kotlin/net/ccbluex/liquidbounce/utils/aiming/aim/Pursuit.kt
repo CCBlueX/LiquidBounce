@@ -55,8 +55,14 @@ class Pursuit(private val random: RandomGenerator) {
     private var carryPitch = 0f
     private var besideFor = 0
 
+    private val sharp
+        get() = max(0f, 2f * precision - 1f)
+
     private val pull
-        get() = min(PULL * speed, 0.9f)
+        get() = min((PULL + 0.15f * sharp) * speed, 0.9f)
+
+    private val thrust
+        get() = (THRUST + 3f * sharp) * speed
 
     fun reset() {
         seen = 0
@@ -74,7 +80,7 @@ class Pursuit(private val random: RandomGenerator) {
         var ticks = 0
         while (left > max(width / 2, 0.5f) && ticks < 60) {
             val change = (left * pull - velocity) * INERTIA
-            velocity += min(change, THRUST * speed)
+            velocity += min(change, thrust)
             left -= velocity
             ticks++
         }
@@ -122,7 +128,8 @@ class Pursuit(private val random: RandomGenerator) {
         val late = min(max(lag, delay), seen - 1)
         val span = min(2, seen - 1 - late)
         val goalSpeedYaw = if (span > 0) (seenYaw[late] - seenYaw[late + span]) / span else 0f
-        val goalSpeedPitch = if (span > 0) (seenPitch[late] - seenPitch[late + span]) * PITCH_GAIN / span else 0f
+        val pitchGain = PITCH_GAIN + (0.85f - PITCH_GAIN) * sharp
+        val goalSpeedPitch = if (span > 0) (seenPitch[late] - seenPitch[late + span]) * pitchGain / span else 0f
         val errorYaw = seenYaw[delay] + goalSpeedYaw * delay * LEAD - view.yaw
         val errorPitch = seenPitch[delay] + goalSpeedPitch * delay * LEAD - view.pitch
         return Observation(goalSpeedYaw, goalSpeedPitch, errorYaw, errorPitch)
@@ -146,15 +153,16 @@ class Pursuit(private val random: RandomGenerator) {
                 INERTIA
         val change = hypot(changeYaw, changePitch)
         val speedsUp = hypot(velocityYaw + changeYaw, velocityPitch + changePitch) > hypot(velocityYaw, velocityPitch)
-        val limit = if (speedsUp && change > THRUST * speed) THRUST * speed / change else 1f
+        val limit = if (speedsUp && change > thrust) thrust / change else 1f
         velocityYaw += changeYaw * limit
         velocityPitch += changePitch * limit
     }
 
     private fun quantizeStep(step: Float): RotationDelta {
         val fresh = sqrt(1f - NOISE_KEEP * NOISE_KEEP)
+        val crossNoise = CROSS_NOISE * (1f - 0.55f * sharp)
         along = 1f + (along - 1f) * NOISE_KEEP + random.nextGaussian().toFloat() * MOTOR_NOISE * fresh
-        across = across * NOISE_KEEP + random.nextGaussian().toFloat() * CROSS_NOISE * mood * fresh
+        across = across * NOISE_KEEP + random.nextGaussian().toFloat() * crossNoise * mood * fresh
         val moveYaw = velocityYaw * along - velocityPitch * across + carryYaw
         val movePitch = velocityPitch * along + velocityYaw * across + carryPitch
         val countsYaw = (moveYaw / step).roundToInt()
@@ -187,6 +195,7 @@ class Pursuit(private val random: RandomGenerator) {
         val moved = hypot((yaw - seenYaw[0]) * cos(pitch.toRadians()), pitch - seenPitch[0])
         if (seen > 0 && moved > max(JUMP, size)) {
             seen = 0
+            rest()
             reactIn = max(reactIn, nextReaction())
         }
         seenYaw.copyInto(seenYaw, 1, 0, HISTORY - 1)
@@ -217,8 +226,10 @@ class Pursuit(private val random: RandomGenerator) {
 }
 
 private fun holdShare(precision: Float, isMoving: Boolean): Float {
-    val still = 1f - (1f - 0.4f) * max(0f, 2f * precision - 1f)
-    return (0.7f - 0.4f * precision) * if (isMoving) 1f else still
+    val sharp = max(0f, 2f * precision - 1f)
+    val still = 1f - 0.6f * sharp
+    val moving = 0.7f - 0.4f * precision - 0.1f * sharp
+    return moving * if (isMoving) 1f else still
 }
 
 private fun beyond(error: Float, tolerance: Float) =
