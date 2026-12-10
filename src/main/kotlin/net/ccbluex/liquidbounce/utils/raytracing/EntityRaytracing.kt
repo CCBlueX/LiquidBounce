@@ -30,6 +30,7 @@ import java.util.function.Predicate
 fun Entity.findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? {
     val cameraVec = eyePosition
@@ -47,14 +48,20 @@ fun Entity.findEntityInCrosshair(
         range.sq()
     )
 
-    return hitResult
+    return hitResult?.takeIf { entityHit ->
+        val distanceSqr = cameraVec.distanceToSqr(entityHit.location)
+
+        distanceSqr <= throughWallsRange.sq() ||
+            distanceSqr <= range.sq() && hasLineOfSight(cameraVec, entityHit.location, this)
+    }
 }
 
 fun findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
-): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, predicate)
+): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, throughWallsRange, predicate)
 
 /**
  * Ray-traces from the current camera entity and returns a hit result when the traced entity equals [toEntity].
@@ -68,7 +75,7 @@ fun isLookingAtEntity(
     range: Double,
     rotation: Rotation,
 ) = findEntityInCrosshair(range, rotation) { entity ->
-    !entity.isSpectator && entity.isPickable && entity == toEntity
+    entity === toEntity
 }
 
 /**
@@ -86,17 +93,6 @@ fun isLookingAtEntity(
     rotation: Rotation,
     range: Double,
     throughWallsRange: Double,
-): EntityHitResult? {
-    val cameraVec = fromEntity.eyePosition
-    val entityHitResult = fromEntity.findEntityInCrosshair(range, rotation) { entity ->
-        entity === toEntity
-    } ?: return null
-
-    val distance = cameraVec.distanceToSqr(entityHitResult.location)
-
-    // Either within through-walls range, or within normal range and has line of sight
-    return entityHitResult.takeIf {
-        distance <= throughWallsRange.sq()
-            || distance <= range.sq() && hasLineOfSight(cameraVec, entityHitResult.location, fromEntity)
-    }
+): EntityHitResult? = fromEntity.findEntityInCrosshair(range, rotation, throughWallsRange) { entity ->
+    entity === toEntity
 }

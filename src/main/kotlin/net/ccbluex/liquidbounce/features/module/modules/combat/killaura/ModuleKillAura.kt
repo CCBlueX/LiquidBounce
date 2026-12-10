@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.criticals.ModuleC
 import net.ccbluex.liquidbounce.features.module.modules.combat.elytratarget.ModuleElytraTarget
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_ALL
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_NONE
+import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_ONLYENEMY
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraAutoBlock
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraFailSwing
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraFailSwing.dealWithFakeSwing
@@ -55,19 +56,20 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
 import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.ccbluex.liquidbounce.utils.entity.serverPosition
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
 import net.ccbluex.liquidbounce.utils.inventory.isInContainerScreen
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
-import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.EntityHitResult
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -254,8 +256,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             val hasUnblocked = KillAuraAutoBlock.stopBlocking()
             if (hasUnblocked && KillAuraAutoBlock.pauseOnUnblockTicks > 0) {
                 waitTicks = KillAuraAutoBlock.pauseOnUnblockTicks
-            }else if (KillAuraFailSwing.enabled) {
-                dealWithFakeSwing(target)
+            } else if (KillAuraFailSwing.enabled) {
+                dealWithFakeSwing(target, rotation)
             }
             return
         }
@@ -352,19 +354,33 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     }
 
     private fun attackHit(target: Entity, rotation: Rotation): EntityHitResult? {
-        val entity = when (raycast) {
-            TRACE_NONE -> null
-            else -> findEntityInCrosshair(range.interactionRange.toDouble(), rotation) {
-                raycast == TRACE_ALL || targetTracker.customTargets.shouldAttack(it)
-            }?.entity
-        } ?: target
-
-        return isLookingAtEntity(
-            toEntity = entity,
+        val reach = range.interactionRange.toDouble()
+        return findEntityInCrosshair(
+            range = reach,
             rotation = rotation,
-            range = range.interactionRange.toDouble(),
-            throughWallsRange = range.interactionThroughWallsRange.toDouble()
-        )
+            throughWallsRange = range.interactionThroughWallsRange.toDouble(),
+        ) { entity ->
+            when (raycast) {
+                TRACE_NONE -> entity === target
+                TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(entity)
+                TRACE_ALL -> true
+            }
+        }?.takeIf { hit ->
+            isWithinServerBox(hit.entity, rotation, reach)
+        }
+    }
+
+    private fun isWithinServerBox(entity: Entity, rotation: Rotation, reach: Double): Boolean {
+        val lag = entity.serverPosition.subtract(entity.position())
+        val distance = lag.length()
+        if (distance <= 1.0E-4) {
+            return true
+        }
+        val maxShift = min(0.09, entity.bbWidth * 0.15)
+        val shift = lag.scale(min(distance * 0.25, maxShift) / distance)
+        val box = entity.boundingBox.move(shift).inflate(entity.pickRadius.toDouble())
+        val eyes = player.eyePosition
+        return box.contains(eyes) || box.clip(eyes, eyes.add(rotation.directionVector.scale(reach))).isPresent
     }
 
     /**
