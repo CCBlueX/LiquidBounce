@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.block.outlineShape
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockOffsetOptions
@@ -68,6 +69,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
 import kotlin.math.hypot
 
 private const val FACE_MARGIN = 0.03
@@ -228,10 +230,15 @@ internal object ScaffoldPlacement {
         if (!held && !isHoldingLook) {
             return false
         }
+        val isSettled = held || ModuleScaffold.hasStarted ||
+            abs(angleDifference(rotation.yaw, aim.yaw)) <= 0.45f && abs(rotation.pitch - aim.pitch) <= 0.45f
+        if (!isSettled) {
+            return false
+        }
         val jumps = player.input.keyPresses.jump && ModuleScaffold.canPlaceInAir
         val simulation = SimulatedPlayer.fromClientPlayer(input, jumps)
         val rotations = if (held) listOf(rotation) else listOf(rotation, aim)
-        val ticks = if (requireMargin) HOLD_TICKS else 1
+        val ticks = if (requireMargin && ModuleScaffold.hasStarted) HOLD_TICKS else 1
         return canPlaceSoon(
             rotations,
             stack,
