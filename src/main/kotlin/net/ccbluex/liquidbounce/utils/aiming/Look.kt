@@ -64,6 +64,10 @@ class Looks : CoroutineContext.Element {
 
     companion object Key : CoroutineContext.Key<Looks>
 
+    fun interface Submitter {
+        fun submit(target: RotationTarget, priority: Int, provider: EventListener)
+    }
+
     private val waiting = ReferenceArrayList<Look<*>>()
 
     val size: Int
@@ -73,7 +77,7 @@ class Looks : CoroutineContext.Element {
         waiting.add(look)
     }
 
-    fun request(submit: (RotationTarget, priority: Int, provider: EventListener) -> Unit) {
+    fun request(submit: Submitter) {
         for (i in 0 until waiting.size) {
             waiting[i].request(submit)
         }
@@ -94,14 +98,15 @@ class Looks : CoroutineContext.Element {
     }
 
     fun settle() {
-        var i = 0
-        while (i < waiting.size) {
-            if (waiting[i].settle()) {
-                waiting.removeAt(i)
-            } else {
-                i++
+        var ready: MutableList<Look<*>>? = null
+        waiting.removeIf { look ->
+            look.isDone.also { done ->
+                if (done) {
+                    (ready ?: ArrayList<Look<*>>(1).also { ready = it }).add(look)
+                }
             }
         }
+        ready?.forEach { it.resume() }
     }
 
 }
@@ -118,7 +123,7 @@ internal class Look<T : Any>(
     private var request: RotationTarget? = null
     private var outcome: Result<T>? = null
 
-    fun request(submit: (RotationTarget, Int, EventListener) -> Unit) {
+    fun request(submit: Looks.Submitter) {
         if (outcome != null || !continuation.isActive) {
             return
         }
@@ -127,7 +132,7 @@ internal class Look<T : Any>(
             guards?.broken()?.let { throw it }
             val planned = target()
             request = planned
-            submit(planned, priority, provider)
+            submit.submit(planned, priority, provider)
             return
         }
     }
@@ -148,14 +153,16 @@ internal class Look<T : Any>(
         return true
     }
 
-    fun settle(): Boolean {
+    val isDone: Boolean
+        get() = !continuation.isActive || outcome != null
+
+    fun resume() {
         if (!continuation.isActive) {
-            return true
+            return
         }
 
-        val outcome = outcome ?: return false
+        val outcome = outcome ?: return
         continuation.resumeWith(outcome)
-        return true
     }
 
 }

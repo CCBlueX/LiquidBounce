@@ -96,18 +96,23 @@ import kotlin.math.sqrt
 @Suppress("TooManyFunctions")
 object RotationManager : ValueGroup("RotationManager"), EventListener {
 
+    @AddonApi
+    fun interface Watcher {
+        fun onGoing(going: Rotation)
+    }
+
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
 
     internal val looks = Looks()
 
     private val requests = ArrayList<RotationTarget>()
     private val packets = ArrayList<RotationTarget>()
-    private val packetWatchers = ArrayList<((Rotation) -> Unit)?>()
+    private val packetWatchers = ArrayList<Watcher?>()
     private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
     private val asked = Reference2ObjectOpenHashMap<EventListener, Asked>()
     private var tickCount = 0L
-    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, (Rotation) -> Unit>()
-    private val due = ArrayList<(Rotation) -> Unit>()
+    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, Watcher>()
+    private val due = ArrayList<Watcher>()
     private var going: Rotation? = null
     private var lastAim: Aim? = null
     private var yawFollowsPlayer = false
@@ -252,7 +257,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         plan: RotationTarget,
         priority: Priority,
         provider: EventListener,
-        onGoing: (going: Rotation) -> Unit,
+        onGoing: Watcher,
     ) {
         setRotationTarget(plan, priority.priority, provider)
         watchers[plan] = onGoing
@@ -624,7 +629,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         packets.mapTo(packetWatchers) { watchers.remove(it) }
         watchers.clear()
         try {
-            going?.let { going -> due.forEach { it(going) } }
+            going?.let { going -> due.forEach { it.onGoing(going) } }
             for (i in 0 until packetWatchers.size) {
                 send(packets[i], packetWatchers[i])
             }
@@ -635,7 +640,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         }
     }
 
-    private fun send(packet: RotationTarget, onGoing: ((Rotation) -> Unit)?) {
+    private fun send(packet: RotationTarget, onGoing: Watcher?) {
         if (!isRotatingAllowed(packet)) {
             return
         }
@@ -649,7 +654,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val isSent = sendRotation(goal)
         try {
             looks.settle()
-            onGoing?.invoke(goal)
+            onGoing?.onGoing(goal)
         } finally {
             if (isSent) {
                 sendRotation(Rotation(goal.yaw + angleDifference(before.yaw, goal.yaw), before.pitch))
