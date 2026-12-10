@@ -131,12 +131,14 @@ class Theme private constructor(
         get() = requireNotNull(_colors) { "colors not loaded" }
 
     private suspend fun loadComponents() {
-        val componentFactoryList = metadata.components.mapNotNull { name ->
-            runCatching {
-                service.component(name.lowercase(Locale.US))
-            }.handleUnrecoverable().onFailure {
-                logger.warn("Failed to load component $name", it)
-            }.getOrNull()
+        val componentFactoryList = withContext(Dispatchers.Default) {
+            metadata.components.mapNotNull { name ->
+                runCatching {
+                    service.component(name.lowercase(Locale.US))
+                }.handleUnrecoverable().onFailure {
+                    logger.warn("Failed to load component $name", it)
+                }.getOrNull()
+            }
         }
 
         componentFactories = buildMap {
@@ -257,7 +259,7 @@ class Theme private constructor(
         val canAdd: Boolean,
     )
 
-    private suspend fun loadFonts() {
+    private suspend fun loadFonts() = withContext(Dispatchers.Default) {
         for (font in metadata.fonts) {
             try {
                 val responseBody = service.font(font)

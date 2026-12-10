@@ -21,11 +21,13 @@ package net.ccbluex.liquidbounce.render
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.AsyncLazy
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
 import net.ccbluex.liquidbounce.render.engine.font.FontGlyphPageManager
+import net.ccbluex.liquidbounce.render.engine.font.PreparedFontGlyphPageManager
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.io.createFont
 import net.minecraft.util.Util
@@ -36,6 +38,7 @@ import okio.Buffer
 import java.awt.Font
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.CompletableFuture
 
 @AddonApi
 object FontManager {
@@ -124,13 +127,22 @@ object FontManager {
      */
     fun fontFace(name: String) = fontFaces[name]
 
-    internal fun createGlyphManager() {
-        _glyphManager?.close()
-        _glyphManager = FontGlyphPageManager(
-            registeredFonts = ObjectOpenHashSet(fontFaces.values),
-            primaryFace = themeFontFace,
-            fallbackFonts = listOfNotNull(COMMON_FONT, CJK_FONT),
+    internal fun prepareGlyphManager(): CompletableFuture<PreparedFontGlyphPageManager> {
+        val registeredFonts = ObjectOpenHashSet(fontFaces.values)
+        val primaryFace = themeFontFace
+        val fallbackFonts = listOfNotNull(COMMON_FONT, CJK_FONT)
+        return CompletableFuture.supplyAsync(
+            { PreparedFontGlyphPageManager(registeredFonts, primaryFace, fallbackFonts) },
+            Dispatchers.Default.asExecutor(),
         )
+    }
+
+    internal fun createGlyphManager(
+        prepared: CompletableFuture<PreparedFontGlyphPageManager> = prepareGlyphManager(),
+    ) {
+        val glyphManager = prepared.join()
+        _glyphManager?.close()
+        _glyphManager = glyphManager.materialize()
     }
 
     /**
