@@ -13,14 +13,17 @@ fabric-loaderMin = "0.18.4"
 fabric-api = "0.165.0+26.3"
 
 # https://github.com/CCBlueX/LiquidBounce-Addon-CEF
-liquidbounce-cef = "1.1.0+26.3"
+liquidbounce-cef = "1.2.2+26.3"
 
 # https://github.com/CCBlueX/gametest
 gametest-harness = "2.0.0+26.3"
 
 # https://github.com/CCBlueX/Minecraft-Agent
-minecraft-agent = "1.0.0-SNAPSHOT"
-minecraft-agent-26-3 = "1.0.0+26.3-SNAPSHOT"
+minecraft-agent = "1.0.0"
+minecraft-agent-26-3 = "1.0.0+26.3"
+
+# https://github.com/CCBlueX/ModLoader
+modloader = "0.1.0-SNAPSHOT"
 
 # MinecraftAuth (CCBlueX fork of RaphiMC/MinecraftAuth)
 minecraftauth = "5.0.3-SNAPSHOT"
@@ -31,11 +34,11 @@ thealtening = "4.1.0"
 # https://mvnrepository.com/artifact/com.squareup.retrofit2/retrofit
 retrofit = "3.0.0"
 # djl
-djl = "0.40.0"
+djl = "0.41.0"
 # https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp
 okhttp = "5.5.1"
 
-ktor = "3.6.1"
+ktor = "3.6.2"
 semver4j = "3.1.0"
 ahocorasick = "0.6.3"
 fastutil4k = "0.2.10"
@@ -100,6 +103,7 @@ gametest-harness = { group = "net.ccbluex", name = "gametest-harness", version.r
 minecraft-agent-common = { group = "net.ccbluex", name = "minecraft-agent-common", version.ref = "minecraft-agent" }
 minecraft-agent-adapter = { group = "net.ccbluex", name = "minecraft-agent-adapter", version.ref = "minecraft-agent-26-3" }
 minecraft-agent-fabric = { group = "net.ccbluex", name = "minecraft-agent-fabric", version.ref = "minecraft-agent-26-3" }
+modloader-api = { group = "net.ccbluex", name = "modloader-api", version.ref = "modloader" }
 semver4j = { group = "com.vdurmont", name = "semver4j", version.ref = "semver4j" }
 ahocorasick = { group = "org.ahocorasick", name = "ahocorasick", version.ref = "ahocorasick" }
 fastutil4k-extensionsOnly = { group = "net.ccbluex", name = "fastutil4k-extensions-only", version.ref = "fastutil4k" }
@@ -113,7 +117,7 @@ djl-pytorch = { group = "ai.djl.pytorch", name = "pytorch-engine", version.ref =
 
 # Ktor
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core", version.ref = "ktor" }
-ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio", version.ref = "ktor" }
+ktor-server-netty = { group = "io.ktor", name = "ktor-server-netty", version.ref = "ktor" }
 ktor-server-websockets = { group = "io.ktor", name = "ktor-server-websockets", version.ref = "ktor" }
 ktor-server-sse = { group = "io.ktor", name = "ktor-server-sse", version.ref = "ktor" }
 ktor-server-cors = { group = "io.ktor", name = "ktor-server-cors", version.ref = "ktor" }

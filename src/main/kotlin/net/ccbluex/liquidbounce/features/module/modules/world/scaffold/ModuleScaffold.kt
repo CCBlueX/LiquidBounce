@@ -299,10 +299,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             // In this case we expand the bounding box by 0.5 in all directions and check if there is a collision
             // This might cause for "Spider-like" behavior, but it's the most reliable way to check
             // and usually the scaffold should start placing blocks
-            return !world.getBlockCollisions(
+            return !world.noBlockCollision(
                 player,
                 player.boundingBox.inflate(0.5, 0.0, 0.5).move(0.0, -1.05, 0.0)
-            ).allEmpty()
+            )
         }
 
     /**

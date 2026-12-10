@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.features.global
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.LiquidBounce.clientBranch
 import net.ccbluex.liquidbounce.LiquidBounce.clientCommit
@@ -29,7 +30,6 @@ import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
 import net.ccbluex.liquidbounce.event.events.NotificationEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.logger
@@ -47,9 +47,6 @@ import java.util.concurrent.Executors
 
 /**
  * Discord Rich Presence
- *
- * todo: use ordered multi choose (https://github.com/CCBlueX/LiquidBounce/pull/7350), which allows
- *   custom ordering of parts.
  */
 object GlobalSettingsRichPresence : ToggleableValueGroup(
     name = "RichPresence",
@@ -66,13 +63,11 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
 
     private val detailsParts by multiEnumChoice(
         "DetailsParts",
-        RichPresencePart.CLIENT_NAME,
-        RichPresencePart.CLIENT_VERSION
+        linkedSetOf(RichPresencePart.CLIENT_NAME, RichPresencePart.CLIENT_VERSION)
     )
     private val stateParts by multiEnumChoice(
         "StateParts",
-        RichPresencePart.MODULES_SUMMARY,
-        RichPresencePart.CLIENT_COMMIT,
+        linkedSetOf(RichPresencePart.MODULES_SUMMARY, RichPresencePart.CLIENT_COMMIT)
     )
 
     private object LargeImageConfig : ToggleableValueGroup(
@@ -83,7 +78,7 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
         val asset by enumChoice("Asset", PresenceAsset.LOGO)
         val parts by multiEnumChoice(
             "Parts",
-            RichPresencePart.PROTOCOL_VERSION,
+            linkedSetOf(RichPresencePart.PROTOCOL_VERSION),
         )
     }
 
@@ -95,8 +90,7 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
         val asset by enumChoice("Asset", PresenceAsset.LOGO)
         val parts by multiEnumChoice(
             "Parts",
-            RichPresencePart.CLIENT_BRANCH,
-            RichPresencePart.CLIENT_COMMIT
+            linkedSetOf(RichPresencePart.CLIENT_BRANCH, RichPresencePart.CLIENT_COMMIT)
         )
     }
 
@@ -177,7 +171,7 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
 
     @Suppress("unused")
     private val updateCycle = tickHandler(Dispatchers.IO) {
-        waitTicks(20)
+        delay(1000)
 
         if (enabled) {
             connectIpc()
@@ -286,10 +280,10 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
         LOGO("Logo", "liquidbounce"),
     }
 
-}
+    private fun Util.OS.toDiscordIpcPlatform(): DiscordIpcPlatform = when (this) {
+        Util.OS.WINDOWS -> DiscordIpcPlatform.WINDOWS
+        Util.OS.LINUX, Util.OS.OSX -> DiscordIpcPlatform.UNIX
+        Util.OS.SOLARIS, Util.OS.UNKNOWN -> DiscordIpcPlatform.UNSUPPORTED
+    }
 
-private fun Util.OS.toDiscordIpcPlatform(): DiscordIpcPlatform = when (this) {
-    Util.OS.WINDOWS -> DiscordIpcPlatform.WINDOWS
-    Util.OS.LINUX, Util.OS.OSX -> DiscordIpcPlatform.UNIX
-    Util.OS.SOLARIS, Util.OS.UNKNOWN -> DiscordIpcPlatform.UNSUPPORTED
 }

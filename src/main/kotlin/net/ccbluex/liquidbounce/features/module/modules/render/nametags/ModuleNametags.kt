@@ -22,10 +22,11 @@ import net.ccbluex.fastutil.Pool
 import net.ccbluex.liquidbounce.config.types.CurveValue.Axis.Companion.axis
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.FontManager
-import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.entity.RenderedEntities
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.render.entity
@@ -55,6 +56,8 @@ object ModuleNametags : ClientModule("Nametags", ModuleCategories.RENDER) {
         yAxis = "Scale" axis 0.25f..4f,
     )
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
+
     val fontRenderer
         get() = FontManager.FONT_RENDERER
 
@@ -69,7 +72,7 @@ object ModuleNametags : ClientModule("Nametags", ModuleCategories.RENDER) {
     }
 
     override fun onEnabled() {
-        RenderedEntities.subscribe(this)
+        RenderedEntities.subscribe(this, customTargets)
         RenderedEntities.onUpdated(::collectAndSortNametagsToRender)
     }
 
@@ -98,7 +101,7 @@ object ModuleNametags : ClientModule("Nametags", ModuleCategories.RENDER) {
         nametagPool.recycleAll(nametagsToRender)
         nametagsToRender.clear()
         val cameraPos = mc.gameRenderer.mainCamera().position()
-        for (entity in RenderedEntities) {
+        for (entity in RenderedEntities.of(customTargets)) {
             val distance = cameraPos.distanceTo(entity.position()).toFloat()
             val scale = scale.transform(distance)
             if (scale > 0.01f) {
@@ -114,7 +117,7 @@ object ModuleNametags : ClientModule("Nametags", ModuleCategories.RENDER) {
         Comparator { a, b -> a.distance compareTo b.distance }
 
     fun shouldRenderVanillaNametag(state: EntityRenderState): Boolean {
-        return !running || !(state.entity ?: return true).shouldBeShown() || state.isCustom
+        return !running || !customTargets.shouldShow(state.entity ?: return true) || state.isCustom
     }
 
 }

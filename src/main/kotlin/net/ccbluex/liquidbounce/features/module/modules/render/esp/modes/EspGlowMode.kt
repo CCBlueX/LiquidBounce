@@ -20,9 +20,12 @@
 package net.ccbluex.liquidbounce.features.module.modules.render.esp.modes
 
 import net.ccbluex.liquidbounce.render.effect.OutlineGlow
+import net.ccbluex.liquidbounce.render.utils.DistanceFadeUniformValueGroup
 
 object EspGlowMode : EspMode("Glow", requiresTrueSight = true) {
 
     val styles = OutlineGlow.styles(this)
+
+    val distanceFade = tree(DistanceFadeUniformValueGroup())
 
 }

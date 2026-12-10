@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.event.events.TickPacketProcessEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.criticals.ModuleCriticals
@@ -44,8 +45,7 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.canSeeBox
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.balanceReset
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
-import net.ccbluex.liquidbounce.utils.combat.findEnemy
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.armorItems
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
@@ -108,6 +108,7 @@ internal object ModuleTickBase : ClientModule(
     private val chargeRange by float("ChargeRange", 50f, 0f..500f)
     private val chargeSpeed by float("ChargeSpeed", 0.9f, 0.1f..1f)
     private val chargeWhileUsingItem by boolean("ChargeWhileUsingItem", false)
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
     @Suppress("unused")
     private val balanceReset = balanceReset()
@@ -148,7 +149,7 @@ internal object ModuleTickBase : ClientModule(
     private fun chargingSpeed() = chargeSpeed.takeIf {
         chargeSpeed < 1f && Timer.balance < maxBalance &&
             (chargeWhileUsingItem || !player.isUsingItem) &&
-            world.findEnemy(0f, chargeRange) != null &&
+            customTargets.findEnemy(0f..chargeRange) != null &&
             hitPointFrom()(player.eyePosition) == null
     }
 
@@ -655,7 +656,7 @@ internal object ModuleTickBase : ClientModule(
         val end = eyes.fma(range, direction)
         // The server box may be off the box on the client, which stays behind while ticks are held
         val candidates = world.getEntities(player, AABB(eyes, end).inflate(8.0)) {
-            EntitySelector.CAN_BE_PICKED.test(it) && it.shouldBeAttacked()
+            EntitySelector.CAN_BE_PICKED.test(it) && customTargets.shouldAttack(it)
         }
 
         return candidates.mapNotNull { entity ->

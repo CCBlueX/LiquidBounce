@@ -22,15 +22,22 @@
 
     let panelElement: HTMLElement;
     let modulesElement: HTMLElement;
+    let contentElement: HTMLElement;
     let expandButtonElement: HTMLElement;
 
     let moving = false;
     let offsetX = 0;
     let offsetY = 0;
+    let isClosing = false;
 
     let scrollPositionSaveTimeout: number | undefined;
 
     const panelConfig = loadPanelConfig();
+
+    const savedScrollTop = panelConfig.scrollTop;
+    const scrollRestorer = new ResizeObserver(() => {
+        modulesElement.scrollTo({top: savedScrollTop, behavior: "instant"});
+    });
 
     let ignoreGrid = false;
 
@@ -148,6 +155,10 @@
     }
 
     function handleModulesScroll() {
+        if (isClosing) {
+            return;
+        }
+
         panelConfig.scrollTop = modulesElement.scrollTop;
 
         if (scrollPositionSaveTimeout !== undefined) {
@@ -156,6 +167,10 @@
         scrollPositionSaveTimeout = setTimeout(() => {
             savePanelConfig();
         }, 500)
+    }
+
+    function stopRestoringScroll() {
+        scrollRestorer.disconnect();
     }
 
     highlightModuleName.subscribe((name) => {
@@ -181,11 +196,9 @@
     });
 
     onMount(() => {
-        if (!modulesElement) {
-            return;
-        }
+        scrollRestorer.observe(contentElement);
 
-        modulesElement.scrollTop = panelConfig.scrollTop;
+        return stopRestoringScroll;
     });
 
     listen("keyboardKey", (e: KeyboardKeyEvent) => {
@@ -208,6 +221,7 @@
         style="left: {panelConfig.left}px; top: {panelConfig.top}px; z-index: {panelConfig.zIndex};"
         bind:this={panelElement}
         transition:fade|global={{duration: 150}}
+        on:outrostart={() => isClosing = true}
 >
     <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div
@@ -229,18 +243,23 @@
         </button>
     </div>
 
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div
             class="modules"
             class:expanded={panelConfig.expanded}
             on:scroll={handleModulesScroll}
+            on:wheel|passive={stopRestoringScroll}
+            on:mousedown={stopRestoringScroll}
             on:transitionend={handleModulesTransitionEnd}
             bind:this={modulesElement}
     >
-        <slot>
-            {#each modules as {name, enabled, description, aliases} (name)}
-                <Module {name} {enabled} {description} {aliases}/>
-            {/each}
-        </slot>
+        <div bind:this={contentElement}>
+            <slot>
+                {#each modules as {name, enabled, description, aliases} (name)}
+                    <Module {name} {enabled} {description} {aliases}/>
+                {/each}
+            </slot>
+        </div>
     </div>
 </div>
 

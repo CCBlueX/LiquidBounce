@@ -17,7 +17,7 @@
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 
-@file:Suppress("NOTHING_TO_INLINE", "TooManyFunctions")
+@file:Suppress("NOTHING_TO_INLINE", "TooManyFunctions", "PLATFORM_CLASS_MAPPED_TO_KOTLIN")
 
 package net.ccbluex.liquidbounce.utils.kotlin
 
@@ -30,6 +30,7 @@ import java.util.Collections
 import java.util.SequencedCollection
 import java.util.function.Predicate
 import java.util.stream.Stream
+import java.util.Collection as JavaCollection
 
 inline fun <T> Stream<T>?.orEmpty(): Stream<T> = this ?: Stream.empty()
 
@@ -73,6 +74,41 @@ inline fun <T : Any> Array<T?>.getOrSet(index: Int, defaultValue: () -> T): T {
     val y = defaultValue()
     set(index, y)
     return y
+}
+
+@Suppress("UNCHECKED_CAST")
+inline fun <T, K> List<T>.nearestFirstChain(
+    start: K,
+    position: (T) -> K?,
+    distanceSqr: (K, K) -> Double,
+): List<T> {
+    if (this.size <= 1) return this
+    val chain = (this as JavaCollection<*>).toArray()
+    val pos = Array<Any?>(chain.size) { position(chain[it] as T) }
+
+    var cursor = start
+    for (i in chain.indices) {
+        var best = i
+        var bestDist = Double.MAX_VALUE
+        for (j in i until chain.size) {
+            val d = pos[j]?.let { distanceSqr(cursor, it as K) } ?: Double.MAX_VALUE
+            if (d < bestDist) {
+                bestDist = d
+                best = j
+            }
+        }
+        if (best != i) {
+            val winner = chain[best]
+            val winnerPos = pos[best]
+            chain.copyInto(chain, i + 1, i, best)
+            pos.copyInto(pos, i + 1, i, best)
+            chain[i] = winner
+            pos[i] = winnerPos
+        }
+        pos[i]?.let { cursor = it as K }
+    }
+
+    return ObjectImmutableList(chain) as List<T>
 }
 
 operator fun <T : Any> ColorCollection<T>.contains(e: T) =

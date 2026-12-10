@@ -56,6 +56,14 @@ import kotlin.contracts.contract
 inline fun String.stripMinecraftColorCodes(): String =
     ChatFormatting.stripFormatting(this)!!
 
+internal fun String.decodeHtmlEntities(): String = replace("&amp;", "&")
+    .replace("&#x2f;", "/", ignoreCase = true)
+    .replace("&#x3a;", ":", ignoreCase = true)
+    .replace("&#x3d;", "=", ignoreCase = true)
+    .replace("&#x26;", "&", ignoreCase = true)
+    .replace("&quot;", "\"")
+    .replace("&#39;", "'")
+
 inline fun String.asTextContent(): ComponentContents = PlainTextContents.create(this)
 
 /**

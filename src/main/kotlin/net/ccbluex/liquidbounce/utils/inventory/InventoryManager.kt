@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.event.Guards
 import net.ccbluex.liquidbounce.event.eventListenerScope
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.ScreenEvent
+import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
@@ -54,6 +55,7 @@ import net.ccbluex.liquidbounce.utils.network.send1_11_1OpenInventory
 import net.ccbluex.liquidbounce.utils.network.sendCloseInventory
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
+import net.ccbluex.liquidbounce.utils.kotlin.nearestFirstChain
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.registries.BuiltInRegistries
@@ -61,6 +63,7 @@ import net.minecraft.network.protocol.game.ClientboundContainerClosePacket
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket
+import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
@@ -109,13 +112,16 @@ object InventoryManager : EventListener {
 
     private var recentInventoryOpen = false
 
+    private var sentCarried: ItemStack = ItemStack.EMPTY
+    private var isCarriedFromServer = false
+
     /**
      * Waits [millis] and continues right then, between two ticks. A wait that continues on a tick would round every
      * click delay up to the next one.
      */
     private suspend fun pause(millis: Int) {
         if (millis > 0) {
-            withContext(Dispatchers.Minecraft) { delay(millis.toLong()) }
+            withContext(Dispatchers.Main) { delay(millis.toLong()) }
         }
     }
 
@@ -138,13 +144,8 @@ object InventoryManager : EventListener {
         fun position(item: T) = menu.slots.getOrNull(slot(item).getIdForServer(null) ?: -1)
             ?.let { Vector2f(it.x.toFloat(), it.y.toFloat()) }
 
-        val left = items.toMutableList()
-        var from = cursor ?: menu.center()
-        return List(items.size) {
-            val next = left.minBy { position(it)?.distanceSquared(from) ?: Float.MAX_VALUE }
-            left -= next
-            position(next)?.let { from = it }
-            next
+        return items.nearestFirstChain(cursor ?: menu.center(), ::position) { a, b ->
+            a.distanceSquared(b).toDouble()
         }
     }
 
@@ -357,7 +358,9 @@ object InventoryManager : EventListener {
         debugParameter("Inventory Open Server Side") { isInventoryOpenServerSide }
         debugParameter("Cursor Stack") { player.containerMenu.carried }
 
-        if (mc.gui.screen() == null && !player.containerMenu.carried.isEmpty && canClickPlayerInventory) {
+        if ((mc.gui.screen() == null || isCarriedFromServer) && !player.containerMenu.carried.isEmpty &&
+            canClickPlayerInventory
+        ) {
             val emptySlot = Slots.Inventory.findSlot { it.isEmpty }
                 ?: Slots.Hotbar.findSlot { it.isEmpty }
             if (emptySlot != null) {
@@ -498,7 +501,7 @@ object InventoryManager : EventListener {
             moveCursor(action, constraints)
 
             // The waits may outlive the chain, e.g. when its menu closes meanwhile
-            if (!chain.canPerformAction()) {
+            if (if (index == 0) !chain.canPerformAction() else !chain.canContinue()) {
                 logger.warn("Cannot perform action $action because it is not possible")
                 request.continuation.cancel(CancellationException("The chain is no longer possible"))
                 return 0
@@ -553,7 +556,9 @@ object InventoryManager : EventListener {
             return@handler
         }
 
-        if (packet is ServerboundContainerClickPacket) {
+        if (packet is ServerboundContainerClickPacket && event.origin == TransferOrigin.OUTGOING) {
+            sentCarried = player.containerMenu.carried.copy()
+            isCarriedFromServer = false
             if (packet.containerId == 0) {
                 isInventoryOpenServerSide = true
             }
@@ -577,7 +582,14 @@ object InventoryManager : EventListener {
         if (packet is ClientboundContainerSetContentPacket) {
             val containerId = packet.containerId
             val items = packet.items
-            mc.execute { onContainerResync(containerId, items) }
+            val carried = packet.carriedItem
+            mc.execute {
+                onContainerResync(containerId, items)
+                onCarriedResync(carried)
+            }
+        } else if (packet is ClientboundSetCursorItemPacket) {
+            val carried = packet.contents
+            mc.execute { onCarriedResync(carried) }
         } else if (packet is ClientboundContainerSetSlotPacket && packet.containerId == 0) {
             val slot = packet.slot
             val stack = packet.item
@@ -638,6 +650,8 @@ object InventoryManager : EventListener {
     private val handleWorldChange = handler<WorldChangeEvent> {
         endRequests { CancellationException("World changed") }
         isInventoryOpenServerSide = false
+        sentCarried = ItemStack.EMPTY
+        isCarriedFromServer = false
         containerOpenWait.stop()
         useItemWait.stop()
         revertWait.stop()
@@ -696,6 +710,10 @@ object InventoryManager : EventListener {
 
     private fun onSlotResync(slot: Int, stack: ItemStack) {
         forgetClicks { click -> click.containerId == 0 && click.slotId == slot && !isRestored(click, stack) }
+    }
+
+    private fun onCarriedResync(stack: ItemStack) {
+        isCarriedFromServer = !stack.isEmpty && !ItemStack.matches(sentCarried, stack)
     }
 
     private val COMPARATOR_ACTION_CHAIN: Comparator<InventoryAction.Chain> =

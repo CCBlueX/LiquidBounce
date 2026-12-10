@@ -977,6 +977,7 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/Bro
 	public abstract fun getSupportsIncognito ()Z
 	public abstract fun isInitialized ()Z
 	public abstract fun makeDependenciesAvailable (Lnet/ccbluex/liquidbounce/integration/task/TaskManager;Lkotlin/jvm/functions/Function0;)V
+	public fun release ()V
 	public abstract fun start ()V
 	public abstract fun stop ()V
 	public abstract fun update ()V
@@ -984,6 +985,7 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/Bro
 
 public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackend$DefaultImpls {
 	public static synthetic fun createBrowser$default (Lnet/ccbluex/liquidbounce/integration/backend/BrowserBackend;Ljava/lang/String;Lnet/ccbluex/liquidbounce/integration/backend/browser/BrowserViewport;Lnet/ccbluex/liquidbounce/integration/backend/browser/BrowserSettings;SZLnet/ccbluex/liquidbounce/integration/backend/input/InputAcceptor;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;
+	public static fun release (Lnet/ccbluex/liquidbounce/integration/backend/BrowserBackend;)V
 }
 
 public final class net/ccbluex/liquidbounce/integration/backend/BrowserBackendManager : net/ccbluex/liquidbounce/event/EventListener {
@@ -1434,6 +1436,7 @@ public final class net/ccbluex/liquidbounce/render/engine/type/Color4b : java/la
 	public final fun isTransparent ()Z
 	public static final fun ofHSB (FFF)Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;
 	public static final fun ofHSB (FFFF)Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;
+	public static final fun ofKelvin (I)Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;
 	public final fun r ()I
 	public final fun toARGB ()I
 	public final fun toAwtColor ()Ljava/awt/Color;

@@ -25,12 +25,13 @@ import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.input.InputTracker.isPressedOnAny
 import net.minecraft.client.KeyMapping
 import net.minecraft.core.registries.BuiltInRegistries
@@ -73,7 +74,7 @@ object ModuleAutoClicker : ClientModule("AutoClicker", ModuleCategories.COMBAT) 
             val crosshair = mc.hitResult
 
             return when (objectiveType) {
-                ObjectiveType.ENEMY -> crosshair is EntityHitResult && crosshair.entity.shouldBeAttacked()
+                ObjectiveType.ENEMY -> crosshair is EntityHitResult && customTargets.shouldAttack(crosshair.entity)
                 ObjectiveType.ENTITY -> crosshair is EntityHitResult
                 ObjectiveType.BLOCK -> crosshair is BlockHitResult
                 ObjectiveType.ANY -> true
@@ -123,6 +124,8 @@ object ModuleAutoClicker : ClientModule("AutoClicker", ModuleCategories.COMBAT) 
         tree(AttackButton)
         tree(UseButton)
     }
+
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
     val attack: Boolean
         get() = mc.options.keyAttack.isPressedOnAny
