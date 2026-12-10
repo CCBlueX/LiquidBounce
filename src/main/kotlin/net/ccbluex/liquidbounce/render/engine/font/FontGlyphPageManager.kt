@@ -40,10 +40,11 @@ import net.ccbluex.liquidbounce.utils.client.logger
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 
-class FontGlyphPageManager(
+class FontGlyphPageManager internal constructor(
     private val registeredFonts: Set<FontFace>,
     internal val primaryFace: FontFace,
-    private val fallbackFonts: List<FontFace> = emptyList()
+    private val fallbackFonts: List<FontFace>,
+    eagerPages: List<PreparedStaticGlyphPage>,
 ) : EventListener, AutoCloseable {
 
     init {
@@ -65,8 +66,7 @@ class FontGlyphPageManager(
     private var commonHanWarmupJob: Job? = null
 
     init {
-        val eagerGlyphs = FontCharacterSet.createEagerGlyphs(registeredFonts, primaryFace, fallbackFonts)
-        registerStaticPages(StaticGlyphPage.createGlyphPages(eagerGlyphs))
+        registerStaticPages(eagerPages.map(PreparedStaticGlyphPage::materialize))
 
         val primaryFallback = requireNotNull(staticGlyphs[primaryFace.plainStyle]?.get('?'.code)) {
             "Primary font $primaryFace has no fallback glyph"
@@ -224,6 +224,18 @@ class FontGlyphPageManager(
         this.resolvedFonts.clear()
     }
 
+}
+
+internal class PreparedFontGlyphPageManager(
+    private val registeredFonts: Set<FontFace>,
+    private val primaryFace: FontFace,
+    private val fallbackFonts: List<FontFace>,
+) {
+    private val eagerPages = StaticGlyphPage.prepareGlyphPages(
+        FontCharacterSet.createEagerGlyphs(registeredFonts, primaryFace, fallbackFonts)
+    )
+
+    fun materialize() = FontGlyphPageManager(registeredFonts, primaryFace, fallbackFonts, eagerPages)
 }
 
 @ValueClassCandidate

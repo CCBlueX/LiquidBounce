@@ -366,13 +366,19 @@ object LiquidBounce : EventListener {
             ApiConfig.config
         }
 
+        if (!ApiConfig.isSkipping) {
+            ioScope.requestApi()
+        }
+
         supervisorScope {
             launch {
                 // Load translations
                 LanguageManager.loadDefault()
             }
             if (!ApiConfig.isSkipping) {
-                requestApi()
+                launch {
+                    MarketplaceManager.updateMissingAuthors()
+                }
             }
             launch {
                 restoreClientAccount()
@@ -396,9 +402,6 @@ object LiquidBounce : EventListener {
         }
         launch {
             MarketplaceItems.refresh()
-        }
-        launch {
-            MarketplaceManager.updateMissingAuthors()
         }
         launch {
             IpInfoApi.original
@@ -457,6 +460,8 @@ object LiquidBounce : EventListener {
         // Holds the chosen browser backend
         ConfigSystem.load(GlobalManager)
 
+        val glyphManager = FontManager.prepareGlyphManager()
+
         taskManager = TaskManager(ioScope).apply {
             // Either immediately starts browser or spawns a task to request browser dependencies,
             // and then starts the browser through render thread.
@@ -498,7 +503,7 @@ object LiquidBounce : EventListener {
 
         // Prepare glyph manager
         val duration = measureTime {
-            FontManager.createGlyphManager()
+            FontManager.createGlyphManager(glyphManager)
         }
         logger.info("Completed loading fonts in ${duration.inWholeMilliseconds} ms.")
         logger.info("Fonts: [ ${FontManager.fontFaces.keys.joinToString()} ]")

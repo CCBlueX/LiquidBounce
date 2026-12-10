@@ -24,7 +24,10 @@ import com.mojang.blaze3d.platform.NativeImage
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -131,12 +134,16 @@ class Theme private constructor(
         get() = requireNotNull(_colors) { "colors not loaded" }
 
     private suspend fun loadComponents() {
-        val componentFactoryList = metadata.components.mapNotNull { name ->
-            runCatching {
-                service.component(name.lowercase(Locale.US))
-            }.handleUnrecoverable().onFailure {
-                logger.warn("Failed to load component $name", it)
-            }.getOrNull()
+        val componentFactoryList = withContext(Dispatchers.Default) {
+            metadata.components.map { name ->
+                async {
+                    runCatching {
+                        service.component(name.lowercase(Locale.US))
+                    }.handleUnrecoverable().onFailure {
+                        logger.warn("Failed to load component $name", it)
+                    }.getOrNull()
+                }
+            }.awaitAll().filterNotNull()
         }
 
         componentFactories = buildMap {
@@ -257,17 +264,19 @@ class Theme private constructor(
         val canAdd: Boolean,
     )
 
-    private suspend fun loadFonts() {
+    private suspend fun loadFonts() = withContext(Dispatchers.Default) {
         for (font in metadata.fonts) {
-            try {
-                val responseBody = service.font(font)
-                if (FontManager.queueFontFromBuffer(responseBody)) {
-                    logger.info("Loaded font $font for theme ${metadata.name}")
+            launch {
+                try {
+                    val responseBody = service.font(font)
+                    if (FontManager.queueFontFromBuffer(responseBody)) {
+                        logger.info("Loaded font $font for theme ${metadata.name}")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.warn("Failed to load font $font for theme ${metadata.name}", e)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn("Failed to load font $font for theme ${metadata.name}", e)
             }
         }
     }

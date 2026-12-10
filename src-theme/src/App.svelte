@@ -1,7 +1,7 @@
 <script lang="ts">
     import Router, {location} from "svelte-spa-router";
     import Hud from "./routes/hud/Hud.svelte";
-    import {getMetadata, getTheme, getVirtualScreen} from "./integration/rest";
+    import {confirmVirtualScreen, getMetadata, getTheme, getVirtualScreen} from "./integration/rest";
     import {cleanupListeners, listenAlways} from "./integration/ws";
     import {onMount} from "svelte";
     import {insertPersistentData} from "./integration/persistent_storage";
@@ -57,6 +57,7 @@
 
         console.log(`[Router] Redirecting to ${name}`);
         await push(nextRoute);
+        await confirmVirtualScreen(name);
     }
 
     function setThemeColor(name: string, value: string) {
