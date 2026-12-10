@@ -19,6 +19,8 @@
 package net.ccbluex.liquidbounce.utils.block
 
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.client.protocolVersion
+import net.ccbluex.liquidbounce.utils.client.usesViaFabricPlus
 import net.ccbluex.liquidbounce.utils.client.world
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.FluidTags
@@ -58,8 +60,7 @@ private fun ItemStack.destroySpeed(state: BlockState): Float {
     }
 
     if (player.hasEffect(MobEffects.MINING_FATIGUE)) {
-        val amplifier = player.getEffect(MobEffects.MINING_FATIGUE)!!.amplifier
-        speed *= 0.3F.pow(amplifier + 1)
+        speed *= fatigueScale(player.getEffect(MobEffects.MINING_FATIGUE)!!.amplifier)
     }
 
     speed *= player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED).toFloat()
@@ -73,3 +74,16 @@ private fun ItemStack.destroySpeed(state: BlockState): Float {
 
     return speed
 }
+
+private val isFatigueFixed: Boolean
+    get() = !usesViaFabricPlus || protocolVersion.version !in 1 until PROTOCOL_26_3
+
+private fun fatigueScale(amplifier: Int): Float = when {
+    isFatigueFixed -> 0.3F.pow(amplifier + 1)
+    amplifier == 0 -> 0.3F
+    amplifier == 1 -> 0.09F
+    amplifier == 2 -> 0.0027F
+    else -> 8.1E-4F
+}
+
+private const val PROTOCOL_26_3 = 777
