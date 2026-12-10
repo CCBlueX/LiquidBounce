@@ -193,6 +193,8 @@ class VirtualScreenEvent(
         CLOSE
     }
 
+    override val serializeAsync get() = false
+
 }
 
 @Tag("serverPinged")
