@@ -19,8 +19,8 @@ liquidbounce-cef = "1.2.2+26.3"
 gametest-harness = "2.0.0+26.3"
 
 # https://github.com/CCBlueX/Minecraft-Agent
-minecraft-agent = "1.0.0"
-minecraft-agent-26-3 = "1.0.0+26.3"
+minecraft-agent = "1.1.0"
+minecraft-agent-26-3 = "1.1.0+26.3"
 
 # https://github.com/CCBlueX/ModLoader
 modloader = "0.1.0-SNAPSHOT"
