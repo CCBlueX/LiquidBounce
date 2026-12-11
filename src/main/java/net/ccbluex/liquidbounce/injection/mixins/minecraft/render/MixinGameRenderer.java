@@ -169,6 +169,7 @@ public abstract class MixinGameRenderer {
         FeatureRenderDispatcher instance, SubmitNodeStorage submitNodeStorage,
         Operation<FeatureRenderDispatcher.PreparedFrame> original
     ) {
+        ModuleItemChams.INSTANCE.getRunning(); // initialize the module before its Lightmap child
         var frame =
             ModuleItemChams.Lightmap.doOverride(() -> original.call(instance, submitNodeStorage));
         ItemChamsEffectRenderer.capture(frame);
@@ -197,6 +198,7 @@ public abstract class MixinGameRenderer {
         )
     )
     private void hookItemChamsLightmapRefresh(CallbackInfo ci) {
+        ModuleItemChams.INSTANCE.getRunning(); // initialize the module before its Lightmap child
         ModuleItemChams.Lightmap.refresh(this.lightmap.getTextureView());
     }
 
