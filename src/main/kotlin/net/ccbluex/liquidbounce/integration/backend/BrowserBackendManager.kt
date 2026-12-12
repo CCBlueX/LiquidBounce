@@ -164,7 +164,17 @@ object BrowserBackendManager : EventListener {
         logger.info("Using the '${provider.id}' browser backend.")
         val browserBackend = provider.create()
         this.backend = browserBackend
-        browserBackend.makeDependenciesAvailable(taskManager, ::start)
+
+        // Checking the dependencies asks the network for checksums, so it never runs on the render thread:
+        // an unreachable host would leave the game on a black window until every attempt times out.
+        // The browser still starts on the render thread once the dependencies are there.
+        Thread.ofPlatform().name("Browser Dependencies").daemon().start {
+            runCatching {
+                browserBackend.makeDependenciesAvailable(taskManager) { mc.execute(::start) }
+            }.onFailure {
+                logger.error("Failed to make the browser dependencies available.", it)
+            }
+        }
     }
 
     /**
