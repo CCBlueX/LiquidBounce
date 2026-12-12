@@ -82,7 +82,7 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         float x = KeyboardInput.calculateImpulse(input.getLeft(), input.getRight());
 
         if (configurable == null || configurable.getMovementCorrection() != MovementCorrection.SILENT
-                || rotation == null || player == null) {
+                || rotation == null || player == null || player.isPassenger()) {
             return input;
         }
 
