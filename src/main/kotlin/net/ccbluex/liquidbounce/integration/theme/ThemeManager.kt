@@ -68,7 +68,7 @@ object ThemeManager : Config("theme") {
             Splash.useTheme(theme)
         }
         // Update integration browser
-        mc.execute {
+        renderScope.launch {
             FontManager.updateThemeFont()
             ScreenManager.update()
             ModuleHud.reopen()
@@ -101,7 +101,7 @@ object ThemeManager : Config("theme") {
             }
 
             // Switching to a remote theme can leave currentTheme unchanged
-            mc.execute(FontManager::updateThemeFont)
+            renderScope.launch { FontManager.updateThemeFont() }
             mc.execute(ThemeSounds::sync)
             Splash.useTheme(theme)
         }
