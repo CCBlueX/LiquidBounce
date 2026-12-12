@@ -19,13 +19,18 @@
 package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.events.PacketEvent
+import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
+import net.minecraft.network.protocol.Packet
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
+import java.util.concurrent.atomic.AtomicInteger
 
 fun ClientGameTestContext.onClient(
     block: FailableConsumer<Minecraft, RuntimeException>
@@ -58,3 +63,13 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
+
+fun countingPackets(predicate: (Packet<*>) -> Boolean, block: (AtomicInteger) -> Unit) {
+    val count = AtomicInteger()
+    val listener = object : EventListener {}
+    listener.on(PacketEvent::class.java) { event ->
+        if (event.origin == TransferOrigin.OUTGOING && predicate(event.packet)) {
+            count.incrementAndGet()
+        }
+    }.use { block(count) }
+}

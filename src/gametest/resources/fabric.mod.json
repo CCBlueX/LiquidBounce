@@ -8,6 +8,8 @@
     "fabric-client-gametest": [
       "net.ccbluex.liquidbounce.gametest.AsyncCommandProgressGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuildSchematicGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoClickerScreenGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
