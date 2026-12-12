@@ -107,7 +107,7 @@ public abstract class MixinLevelRenderer {
         index = 1
     )
     private Vector4fc customFogClearColor(Vector4fc original) {
-        return ModuleCustomAmbience.FogValueGroup.INSTANCE.modifyClearColor(original);
+        return ModuleCustomAmbience.modifyClearColor(original);
     }
 
     @Inject(

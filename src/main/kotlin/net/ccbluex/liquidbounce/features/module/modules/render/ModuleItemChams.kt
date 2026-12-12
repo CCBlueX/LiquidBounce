@@ -57,7 +57,7 @@ object ModuleItemChams : ClientModule("ItemChams", ModuleCategories.RENDER) {
 
     private val lightAccent = Color4b.LIQUID_BOUNCE.interpolateTo(Color4b.WHITE, 0.3F)
 
-    object Lightmap : ToggleableValueGroup(this, "Lightmap", true) {
+    private object Lightmap : ToggleableValueGroup(this, "Lightmap", true) {
         private val blendColor by color("BlendColor", Color4b(0, 64, 255, 186)).markDirtyOnChanged()
         private val alpha by int("Alpha", 95, 1..255).markDirtyOnChanged()
         private val glowColor by color("GlowColor", Color4b(0, 64, 255, 15)).markDirtyOnChanged()
@@ -75,7 +75,6 @@ object ModuleItemChams : ClientModule("ItemChams", ModuleCategories.RENDER) {
 
         private val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR, false)
 
-        @JvmStatic
         fun <T : Any> doOverride(op: Supplier<T>): T {
             if (!this.running || this.textureView == null) return op.get()
             return LightmapOverride.call(this.textureView!!, op)
@@ -88,7 +87,6 @@ object ModuleItemChams : ClientModule("ItemChams", ModuleCategories.RENDER) {
          *
          * @see net.minecraft.client.renderer.Lightmap
          */
-        @JvmStatic
         fun refresh(vanillaLightmapView: GpuTextureView) {
             if (!this.running) return
 
@@ -135,7 +133,7 @@ object ModuleItemChams : ClientModule("ItemChams", ModuleCategories.RENDER) {
 
     }
 
-    object Shield : ToggleableValueGroup(this, "Shield", true) {
+    private object Shield : ToggleableValueGroup(this, "Shield", true) {
         private val tintMode by enumChoice("TintMode", ShieldTintMode.MULTIPLY)
         private val tint by color("Tint", Color4b.WHITE)
 
@@ -218,6 +216,18 @@ object ModuleItemChams : ClientModule("ItemChams", ModuleCategories.RENDER) {
         }
 
     }
+
+    @JvmStatic
+    fun <T : Any> lightmapOverride(op: Supplier<T>): T = Lightmap.doOverride(op)
+
+    @JvmStatic
+    fun refreshLightmap(vanillaLightmapView: GpuTextureView) = Lightmap.refresh(vanillaLightmapView)
+
+    @JvmStatic
+    fun shieldTint(tintedColor: Int) = Shield.applyTint(tintedColor)
+
+    @JvmStatic
+    fun usesTranslucentShieldTint(tintedColor: Int) = Shield.usesTranslucentTint(tintedColor)
 
     init {
         tree(Lightmap)

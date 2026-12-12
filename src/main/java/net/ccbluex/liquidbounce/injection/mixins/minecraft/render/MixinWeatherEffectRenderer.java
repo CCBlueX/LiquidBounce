@@ -41,12 +41,7 @@ public abstract class MixinWeatherEffectRenderer {
 
     @ModifyExpressionValue(method = {"prepare", "extractRenderState"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/WeatherRenderState;intensity:F", opcode = Opcodes.GETFIELD))
     private float modifyPrecipitationGradient(float original) {
-        var precipitation = ModuleCustomAmbience.Precipitation.INSTANCE;
-        if (precipitation.getRunning() && original != 0f) {
-            return precipitation.getGradient();
-        }
-
-        return original;
+        return ModuleCustomAmbience.modifyPrecipitationGradient(original);
     }
 
     @ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
