@@ -151,8 +151,7 @@ public abstract class MixinGameRenderer {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/fog/FogRenderer;getBuffer(Lnet/minecraft/client/renderer/fog/FogRenderer$FogMode;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;")
     )
     private FogRenderer.FogMode disableFog(FogRenderer.FogMode fogMode) {
-        var fogValueGroup = ModuleCustomAmbience.FogValueGroup.INSTANCE;
-        if (fogValueGroup.getRunning() && ModuleCustomAmbience.FogValueGroup.INSTANCE.getDisableWorldFog()) {
+        if (ModuleCustomAmbience.shouldDisableWorldFog()) {
             return FogRenderer.FogMode.NONE;
         }
         return fogMode;
@@ -170,7 +169,7 @@ public abstract class MixinGameRenderer {
         Operation<FeatureRenderDispatcher.PreparedFrame> original
     ) {
         var frame =
-            ModuleItemChams.Lightmap.doOverride(() -> original.call(instance, submitNodeStorage));
+            ModuleItemChams.lightmapOverride(() -> original.call(instance, submitNodeStorage));
         ItemChamsEffectRenderer.capture(frame);
         return frame;
     }
@@ -197,7 +196,7 @@ public abstract class MixinGameRenderer {
         )
     )
     private void hookItemChamsLightmapRefresh(CallbackInfo ci) {
-        ModuleItemChams.Lightmap.refresh(this.lightmap.getTextureView());
+        ModuleItemChams.refreshLightmap(this.lightmap.getTextureView());
     }
 
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)

@@ -39,11 +39,7 @@ public abstract class MixinSkyRenderer {
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/SkyRenderState;skyColor:Lorg/joml/Vector3fc;", opcode = Opcodes.PUTFIELD)
     )
     private void applyCustomSkyColor(SkyRenderState instance, Vector3fc value, Operation<Void> original) {
-        var customSkyColor = ModuleCustomAmbience.SkyColor.INSTANCE;
-        if (customSkyColor.getRunning()) {
-            value = customSkyColor.getColor().toRgbVector3f();
-        }
-        original.call(instance, value);
+        original.call(instance, ModuleCustomAmbience.modifySkyColor(value));
     }
 
 }
