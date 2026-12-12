@@ -304,6 +304,8 @@
   "liquidbounce.command.panic.disabledAllModules": "Disabled all modules.",
   "liquidbounce.command.panic.nonRender": "non-render",
   "liquidbounce.command.panic.panicFailed": "Failed to disable modules. Check the log for details.",
+  "liquidbounce.command.peek.description": "Opens a read-only preview of the container item in your hand.",
+  "liquidbounce.command.peek.noContainer": "You must hold a container item (such as a shulker box or bundle) in your hand.",
   "liquidbounce.command.ping.description": "Checks your ping.",
   "liquidbounce.command.ping.pingCheck": "Your ping is %sms.",
   "liquidbounce.command.remoteview.description": "Allows you to view the perspective of another player.",
