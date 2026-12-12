@@ -765,7 +765,6 @@
   "liquidbounce.module.reach.description": "Allows you to reach further.",
   "liquidbounce.module.replenish.description": "Automatically refills your hotbar with items from your inventory when the count drops to a certain threshold.",
   "liquidbounce.module.reportHelper.description": "Automatically starts a report and confirms it for you.",
-  "liquidbounce.module.resetVL.description": "Resets anticheat violations on flawed anti-cheats.",
   "liquidbounce.module.resourceSpoof.description": "Makes it seem like you accepted a resource pack to the server.",
   "liquidbounce.module.reverseStep.description": "Makes you step down blocks faster.",
   "liquidbounce.module.richPresence.description": "Displays information about the client in your Discord rich presence.",
