@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.utils.aiming.NoRotationMode
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.findClosestPointOnBlockInLineWithCrystal
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceUpperBlockSide
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -37,6 +38,7 @@ import net.ccbluex.liquidbounce.utils.network.clickBlockWithSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -85,7 +87,6 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
     )
 
     private val chronometer = Chronometer()
-    private var blockHitResult: BlockHitResult? = null
 
     // this is shit, but I can't think of a better way right now.
     // the problem with only one rotation is
@@ -101,7 +102,13 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         // if we don't have crystals, we don't need to run the method
         getSlot() ?: return
 
-        CrystalAuraPlaceTargetFactory.updateTarget(excludeIds)
+        val crosshair = if (ModuleCrystalAura.crosshairOnly) {
+            (mc.hitResult as? BlockHitResult)?.takeIf { it.type == HitResult.Type.BLOCK } ?: return
+        } else {
+            null
+        }
+
+        CrystalAuraPlaceTargetFactory.updateTarget(excludeIds, crosshair?.blockPos)
 
         removeFromRenderer()
 
@@ -115,7 +122,10 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         }
 
         var side = Direction.UP
-        val rotation = if (onlyAbove) {
+        val rotation = if (crosshair != null) {
+            side = crosshair.direction
+            RotationWithVector(RotationManager.serverRotation, crosshair.location)
+        } else if (onlyAbove) {
             raytraceUpperBlockSide(
                 player.eyePosition,
                 range.toDouble(),
@@ -138,7 +148,7 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         } ?: return
 
         if (ModuleCrystalAura.rotationMode.activeMode is NoRotationMode) {
-            blockHitResult = raytraceBlock(
+            raytraceBlock(
                 getMaxRange().toDouble(),
                 rotation.rotation,
                 targetPos,
@@ -151,23 +161,17 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         queuePlacing(rotation, targetPos, side)
     }
 
-    private fun queuePlacing(rotation: RotationWithVector, targetPos: BlockPos, side: Direction) {
-        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation.rotation, isFinished = {
-            blockHitResult = raytraceBlock(
-                getMaxRange().toDouble(),
-                RotationManager.serverRotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            ) ?: return@rotate false
-
-            return@rotate blockHitResult!!.type == HitResult.Type.BLOCK && blockHitResult!!.blockPos == targetPos
-        }, onFinished = {
+    private fun queuePlacing(rotation: RotationWithVector, targetPos: BlockPos, side: Direction) = mc.execute {
+        val surface = Surface.of(targetPos, side, throughWalls = wallsRange > 0f)
+        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation.rotation, surface, hit = { view ->
+            raytraceBlockHit(getMaxRange().toDouble(), view, targetPos)
+        }, onHit = { hit ->
             if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
                 return@rotate
             }
 
             player.clickBlockWithSlot(
-                blockHitResult?.withDirection(side) ?: return@rotate,
+                hit.withDirection(side),
                 getSlot() ?: return@rotate,
                 swingMode,
                 switchMode,

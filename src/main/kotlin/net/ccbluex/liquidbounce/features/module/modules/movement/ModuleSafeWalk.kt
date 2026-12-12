@@ -18,31 +18,21 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.movement
 
+import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.group.NoneMode
 import net.ccbluex.liquidbounce.config.types.list.Tagged
-import net.ccbluex.liquidbounce.config.utils.asRefreshable
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PlayerSafeWalkEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
-import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.entity.horizontalSpeed
-import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
+import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.entity.wouldBeCloseToFallOff
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
-import net.ccbluex.liquidbounce.utils.math.bottomCenter
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
-import net.ccbluex.liquidbounce.utils.movement.getDegreesRelativeToView
-import net.ccbluex.liquidbounce.utils.movement.getDirectionalInputForDegrees
-import net.minecraft.world.phys.Vec3
-import kotlin.math.min
+import kotlin.random.Random
 
 /**
  * SafeWalk module
@@ -52,143 +42,168 @@ import kotlin.math.min
 object ModuleSafeWalk : ClientModule("SafeWalk", ModuleCategories.MOVEMENT) {
 
     @Suppress("UnusedPrivateProperty")
-    private val modes = choices("Mode", 1, ::safeWalkChoices) // Default safe mode
+    private val modes = choices("Mode", 1) { safeWalkChoices(it) } // Default safe mode
 
-    fun safeWalkChoices(mode: ModeValueGroup<Mode>): Array<Mode> {
-        return arrayOf(
-            NoneMode(mode),
-            Safe(mode),
-            OnEdge(mode)
-        )
-    }
+    fun safeWalkChoices(mode: ModeValueGroup<Mode>, edge: Edge = object : Edge {}): Array<Mode> =
+        arrayOf(Legit(mode, edge), Blatant(mode, edge))
 
-    private class Safe(override val parent: ModeValueGroup<Mode>) : Mode("Safe") {
+    interface Edge {
 
-        @Suppress("unused")
-        val safeWalkHandler = handler<PlayerSafeWalkEvent> { event ->
-            event.isSafeWalk = true
-        }
+        val placements: Int
+            get() = 0
+
+        fun missesPlacement(input: DirectionalInput) = true
+
+        fun canJump(input: DirectionalInput) = false
 
     }
 
-    private class OnEdge(override val parent: ModeValueGroup<Mode>) : Mode("OnEdge") {
+    fun leavesBlock(input: DirectionalInput, margin: Double = 0.05, ticks: Int = 1): Boolean {
+        val isSprinting = player.isSprinting || player.input.keyPresses.sprint
+        val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false, sprint = isSprinting)
+        return (1..ticks).any {
+            simulation.tick()
+            simulation.hasBackedOffEdge || player.wouldBeCloseToFallOff(simulation.position(), margin)
+        }
+    }
 
-        private val edgeDistance = floatRange("Distance", 0.1f..0.15f, 0.05f..0.5f).asRefreshable()
-        private var center: Vec3? = null
+    class Legit(
+        override val parent: ModeValueGroup<Mode>,
+        private val edge: Edge,
+    ) : Mode("Legit", listOf("Sneak", "OnEdge", "Simulate", "None")) {
 
-        private enum class OnEdgeMode(override val tag: String) : Tagged {
-            STOP("Stop"),
-            INVERT("Invert"),
-            CENTER("Center"),
+        private enum class Action(override val tag: String) : Tagged {
+            JUMP("Jump"),
+            SNEAK("Sneak"),
+
+            STOP_INPUT("StopInput"),
+            BACKWARDS("Backwards"),
         }
 
-        /**
-         * Defines how many ticks we should keep running the [mode]
-         */
-        private val keepTicks by intRange("Keep", 1..2, 1..20, suffix = "ticks")
-        private var overwriteTicks = 0
-
-        private val mode by enumChoice("Mode", OnEdgeMode.STOP)
-        private val sneak by intRange("Sneak", 0..0, 0..20, suffix = "ticks")
+        private val actions by multiEnumChoice("Actions", Action.JUMP, canBeNone = false)
+        private val sneakTime by intRange("SneakTime", 1..1, 1..10, suffix = "ticks")
+        private val early = modes(this, "Early") { arrayOf(Never(it), ByChance(it), ByCount(it)) }
         private var sneakTicks = 0
-        private val jump by boolean("Jump", false)
+        private var isAtEdge = false
+        private var isEarly = false
 
-        /**
-         * The input handler tracks the movement of the player and calculates the predicted future position.
-         */
-        @Suppress("unused")
-        val inputHandler = handler<MovementInputEvent>(
-            priority = EventPriorityConvention.OBJECTION_AGAINST_EVERYTHING
-        ) { event ->
-            val shouldBeActive = player.onGround() && !event.sneak
-            if (shouldBeActive) {
-                val isOnEdge = player.isCloseToEdge(
-                    event.directionalInput,
-                    min(player.horizontalSpeed, edgeDistance.current.toDouble())
-                )
-                if (isOnEdge) {
-                    debugParameter("InputOnEdge") { event.directionalInput }
+        val isSneakingEarly
+            get() = running && isEarly && actions.singleOrNull() == Action.SNEAK && player.onGround() &&
+                leavesBlock(DirectionalInput(player.input))
 
-                    val center = center
-                    if (center != null) {
-                        val nextTick = PlayerSimulationCache.getSimulationForLocalPlayer().getSnapshotAt(1)
-                        debugGeometry("Center") {
-                            DebuggedPoint(center, Color4b.BLUE, 0.05)
-                        }
-
-                        val currentDistance = center.subtract(player.position()).horizontalDistanceSqr()
-                        val nextDistance = center.subtract(nextTick.pos).horizontalDistanceSqr()
-
-                        debugParameter("CurrentDistance") { currentDistance }
-                        debugParameter("NextDistance") { nextDistance }
-
-                        if (nextDistance <= currentDistance) {
-                            return@handler
-                        }
-                    }
-
-                    if (overwriteTicks == 0) {
-                        edgeDistance.refresh()
-                        overwriteTicks = keepTicks.random()
-                    }
-
-                    if (sneakTicks == 0) {
-                        sneakTicks = sneak.random()
-                    }
-                }
-            }
-
-            if (overwriteTicks > 0) {
-                debugParameter("OverwriteInputTicks") { overwriteTicks }
-                overwriteTicks--
-
-                when {
-                    mode == OnEdgeMode.INVERT -> {
-                        event.directionalInput = event.directionalInput.invert()
-                        event.jump = false
-                    }
-                    (mode == OnEdgeMode.CENTER || player.horizontalSpeed > 0.05) -> {
-                        val center = center ?: player.blockPosition().bottomCenter
-                        val degrees = getDegreesRelativeToView(
-                            center.subtract(player.position()),
-                            player.yRot
-                        )
-                        event.directionalInput = getDirectionalInputForDegrees(
-                            DirectionalInput.NONE,
-                            degrees, deadAngle = 20.0F
-                        )
-                    }
-                    // [STOP] and [SNEAK] mode is not powerful enough to prevent falling off
-                    // so we use [CENTER] to fix speed when the player is moving too fast
-                    mode == OnEdgeMode.STOP -> {
-                        event.directionalInput = DirectionalInput.NONE
-                        event.jump = false
-                    }
-                }
-
-                // Can do cool tricks with jumping
-                if (jump) {
-                    event.jump = true
-                }
-            }
-
-            if (sneakTicks > 0) {
-                sneakTicks--
-                event.sneak = true
-            }
-
-            // Find last good position to stand on
-            val blockPos = player.blockPosition().bottomCenter
-            if (!player.wouldBeCloseToFallOff(blockPos)) {
-                center = blockPos
-            }
+        override fun enable() {
+            isEarly = early.activeMode.isDue(edge.placements)
+            super.enable()
         }
 
         override fun disable() {
-            center = null
-            overwriteTicks = 0
-            edgeDistance.refresh()
+            sneakTicks = 0
+            isAtEdge = false
             super.disable()
+        }
+
+        @Suppress("unused")
+        private val inputHandler = handler<MovementInputEvent>(
+            priority = EventPriorityConvention.SAFETY_FEATURE
+        ) { event ->
+            val action = action(event)
+            debugParameter("Action") { action?.tag ?: "None" }
+            when (action) {
+                Action.JUMP -> event.jump = true
+                Action.SNEAK -> event.sneak = true
+                Action.STOP_INPUT -> event.directionalInput = DirectionalInput.NONE
+                Action.BACKWARDS -> event.directionalInput = event.directionalInput.invert()
+                null -> {}
+            }
+        }
+
+        private fun action(event: MovementInputEvent): Action? {
+            if (sneakTicks > 0) {
+                sneakTicks--
+                return Action.SNEAK
+            }
+
+            val input = event.directionalInput
+            if (!player.onGround() || event.jump || !leavesBlock(input)) {
+                if (isAtEdge) {
+                    isAtEdge = false
+                    isEarly = early.activeMode.isDue(edge.placements)
+                }
+                return null
+            }
+            isAtEdge = true
+
+            val isMissed = edge.missesPlacement(input)
+            if (!isMissed && !isEarly) {
+                return null
+            }
+
+            val wanted = actions.random()
+            val action = when {
+                !input.isMoving -> Action.SNEAK
+                wanted != Action.JUMP || edge.canJump(input) -> wanted
+                !isMissed || !leavesBlock(input, margin = 0.02) -> null
+                leavesBlock(DirectionalInput.NONE) -> Action.SNEAK
+                else -> Action.STOP_INPUT
+            }
+            if (action == Action.SNEAK) {
+                sneakTicks = sneakTime.random() - 1
+            }
+            return action
+        }
+
+    }
+
+    private abstract class Early(name: String, final override val parent: ModeValueGroup<*>) : Mode(name) {
+        abstract fun isDue(placements: Int): Boolean
+    }
+
+    private class Never(parent: ModeValueGroup<*>) : Early("Off", parent) {
+        override fun isDue(placements: Int) = false
+    }
+
+    private class ByChance(parent: ModeValueGroup<*>) : Early("Random", parent) {
+
+        private val chance by float("Chance", 50f, 0f..100f, "%")
+
+        override fun isDue(placements: Int) = Random.nextFloat() * 100f < chance
+
+    }
+
+    private class ByCount(parent: ModeValueGroup<*>) : Early("Count", parent) {
+
+        private val blocks by int("Blocks", 1, 1..10)
+        private var last = 0
+
+        override fun isDue(placements: Int): Boolean {
+            if (placements - last in 0 until blocks) {
+                return false
+            }
+            last = placements
+            return true
+        }
+
+    }
+
+    private class Blatant(
+        override val parent: ModeValueGroup<Mode>,
+        private val edge: Edge,
+    ) : Mode("Blatant", listOf("Safe")) {
+
+        private var isStopping = true
+
+        @Suppress("unused")
+        private val inputHandler = handler<MovementInputEvent>(
+            priority = EventPriorityConvention.SAFETY_FEATURE
+        ) { event ->
+            val input = event.directionalInput
+            isStopping = !player.onGround() || !leavesBlock(input) || edge.missesPlacement(input)
+            debugParameter("Action") { if (isStopping) "Stop" else "None" }
+        }
+
+        @Suppress("unused")
+        val safeWalkHandler = handler<PlayerSafeWalkEvent> { event ->
+            event.isSafeWalk = isStopping
         }
 
     }

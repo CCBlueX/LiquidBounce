@@ -19,24 +19,23 @@
 package net.ccbluex.liquidbounce.features.module.modules.world
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
-import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.liquid.TimedPickupTracker
 import net.ccbluex.liquidbounce.utils.block.liquid.planPlacementAtPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlacementPlan
+import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -64,15 +63,12 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         tree(Pickup)
     }
 
-    private var currentTarget: PlacementPlan? = null
-
     private val rotations = tree(RotationsValueGroup(this))
 
     private val cooldownTimer = Chronometer()
     private val pickupTracker = TimedPickupTracker(capacity = 1)
 
     override fun onEnabled() {
-        currentTarget = null
         pickupTracker.clear()
     }
 
@@ -87,23 +83,16 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
             return@handler
         }
 
-        this.currentTarget = null
-
         val target = findAction() ?: return@handler
-
-        this.currentTarget = target
-
         RotationManager.setRotationTarget(
-            target.placementTarget.rotation,
-            valueGroup = rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleExtinguish
-        )
-    }
-
-    @Suppress("unused")
-    private val worldChangeHandler = handler<WorldChangeEvent> {
-        currentTarget = null
+            rotations.toRotationTarget(
+                target.placementTarget.rotation,
+                considerInventory = true,
+                surface = target.placementTarget.surface(),
+            ),
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            ModuleExtinguish,
+        ) { going -> place(target, going) }
     }
 
     private fun findAction(): PlacementPlan? {
@@ -131,15 +120,11 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         return planExtinguishing()
     }
 
-    @Suppress("unused")
-    private val tickHandler = handler<GameTickEvent> {
-        val target = currentTarget ?: return@handler
-
-        val rotation = RotationManager.currentRotation ?: player.rotation
-        val rayTraceResult = target.placementTarget.verifyClick(rotation) ?: return@handler
+    private fun place(target: PlacementPlan, rotation: Rotation) {
+        val rayTraceResult = target.placementTarget.verifyClick(rotation) ?: return
 
         if (!SilentHotbar.selectSlotSilently(this, target.hotbarItemSlot, 1)) {
-            return@handler
+            return
         }
 
         val successFunction = {

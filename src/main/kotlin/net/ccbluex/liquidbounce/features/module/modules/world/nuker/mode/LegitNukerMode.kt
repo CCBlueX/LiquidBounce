@@ -23,8 +23,6 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.events.CancelBlockBreakingEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleBlink
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.areaMode
@@ -33,23 +31,26 @@ import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.wasTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
 import net.ccbluex.liquidbounce.utils.block.doBreak
 import net.ccbluex.liquidbounce.utils.block.isNotBreakable
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 object LegitNukerMode : Mode("Legit") {
 
     private var currentTarget: BlockPos? = null
+
+    private var switchTicks = 0
 
     override val parent: ModeValueGroup<Mode>
         get() = mode
@@ -88,45 +89,33 @@ object LegitNukerMode : Mode("Legit") {
             return@handler
         }
 
-        this.currentTarget = lookupTarget()
+        val target = lookupTarget()
+        if (target?.first != currentTarget) {
+            switchTicks = 0
+        }
+        this.currentTarget = target?.first
 
-        val currentTarget = currentTarget
-        if (currentTarget == null) {
+        if (target == null) {
             wasTarget = null
             return@handler
         }
 
+        val (pos, plan) = target
         if (ModulePacketMine.running) {
-            ModulePacketMine.setTarget(currentTarget)
-        }
-    }
-
-    @Suppress("unused")
-    private val tickHandler = tickHandler {
-        val currentTarget = currentTarget ?: return@tickHandler
-        val state = currentTarget.state ?: return@tickHandler
-
-        if (ModulePacketMine.running) {
-            return@tickHandler
+            ModulePacketMine.setTarget(pos)
+            return@handler
         }
 
-        // Wait for the switch delay to pass
-        if (wasTarget != null && currentTarget != wasTarget) {
-            waitTicks(switchDelay)
+        RotationManager.setRotationTarget(plan, Priority.IMPORTANT_FOR_USAGE_1, this) { going ->
+            if (wasTarget != null && pos != wasTarget && switchTicks++ < switchDelay) {
+                return@setRotationTarget
+            }
+
+            val rayTraceResult = raytraceBlockHit(max(range, wallRange).toDouble() + 1.0, going, pos)
+                ?: return@setRotationTarget
+            doBreak(rayTraceResult, forceImmediateBreak)
+            wasTarget = pos
         }
-
-        val rayTraceResult = raytraceBlock(
-            max(range, wallRange).toDouble() + 1.0,
-            pos = currentTarget,
-            state = state
-        ) ?: return@tickHandler
-
-        if (rayTraceResult.type != HitResult.Type.BLOCK || rayTraceResult.blockPos != currentTarget) {
-            return@tickHandler
-        }
-
-        doBreak(rayTraceResult, forceImmediateBreak)
-        wasTarget = currentTarget
     }
 
     @Suppress("unused")
@@ -137,11 +126,10 @@ object LegitNukerMode : Mode("Legit") {
     }
 
     /**
-     * Chooses the best block to break next and aims at it.
+     * Chooses the best block to break next, with the target that aims at it.
      */
-    private fun lookupTarget(): BlockPos? {
+    private fun lookupTarget(): Pair<BlockPos, RotationTarget>? {
         val eyes = player.eyePosition
-        val packetMine = ModulePacketMine.running
 
         // Check if the current target is still valid
         currentTarget?.let { pos ->
@@ -159,18 +147,12 @@ object LegitNukerMode : Mode("Legit") {
                 wallsRange = wallRange.toDouble(),
             ) ?: return@let
 
-            if (!packetMine) {
-                RotationManager.setRotationTarget(
-                    raytraceResult.rotation,
-                    considerInventory = !ignoreOpenInventory,
-                    valueGroup = rotations,
-                    priority = Priority.IMPORTANT_FOR_USAGE_1,
-                    ModuleNuker
-                )
-            }
-
             // We don't need to update the target if it's still valid
-            return pos
+            return pos to rotations.toRotationTarget(
+                raytraceResult.rotation,
+                considerInventory = !ignoreOpenInventory,
+                surface = Surface.of(pos, throughWalls = wallRange > 0f),
+            )
         }
 
         return selectBlockTarget(
@@ -179,9 +161,7 @@ object LegitNukerMode : Mode("Legit") {
             wallRange,
             areaMode.activeMode.lookupTargets(range),
             rotations,
-            ModuleNuker,
             considerInventory = !ignoreOpenInventory,
-            rotate = !packetMine
         )
     }
 

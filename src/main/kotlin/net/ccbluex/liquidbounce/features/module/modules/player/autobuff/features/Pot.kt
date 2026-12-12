@@ -19,24 +19,22 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.player.autobuff.features
 
+import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
+import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.NORMAL
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_TICK
-import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_USE
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
+import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
+import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.yaw
-import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -52,7 +50,6 @@ import net.minecraft.world.item.SplashPotionItem
 import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
-import java.util.concurrent.ThreadLocalRandom
 
 internal object Pot : StatusEffectBasedBuff("Pot") {
 
@@ -82,6 +79,10 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 return false
             }
 
+            if (isMidAir) {
+                return true
+            }
+
             val collisionBlock = player.fallingPlayer().findCollision(20)?.pos
             val isCloseGround = player.y - (collisionBlock?.y ?: 0) <= tillGroundDistance
 
@@ -94,35 +95,62 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
     private val allowLingering by boolean("AllowLingering", false)
 
+    private val trigger by enumChoice("Trigger", Trigger.NEEDED)
+    private val pitch by floatRange("Pitch", 85f..90f, -90f..90f)
+
+    private object MidAir : ToggleableValueGroup(Pot, "MidAir", false) {
+        val pitch by float("Pitch", 90f, -90f..90f)
+        val delay by intRange("Delay", 2..3, 1..20, "ticks")
+    }
+
+    init {
+        tree(MidAir)
+    }
+
+    private val disableWhenBuffed by boolean("DisableWhenBuffed", false)
+
+    private enum class Trigger(override val tag: String) : Tagged {
+        NEEDED("Needed"),
+
+        HELD("Held"),
+    }
+
+    private val isMidAir
+        get() = MidAir.enabled && !player.onGround() && !player.isFallFlying && !player.isInLiquid
+
+    override fun findBuffSlot(): HotbarItemSlot? = if (trigger == Trigger.HELD) {
+        Slots.OffhandWithHotbar.find { it.isSelected && isValidPotion(it.itemStack) }
+    } else {
+        super.findBuffSlot()
+    }
+
+    override fun isUsable(slot: HotbarItemSlot) =
+        if (trigger == Trigger.HELD) isValidPotion(slot.itemStack) else super.isUsable(slot)
+
+    @Suppress("unused")
+    private val buffedHandler = handler<GameTickEvent> {
+        if (disableWhenBuffed && hasAllWantedEffects) {
+            ModuleAutoBuff.enabled = false
+        }
+    }
+
     override suspend fun execute(slot: HotbarItemSlot) {
-        var rotation = calculateSplashRotation()
+        val midAir = isMidAir
+        var rotation = if (midAir) Rotation(player.yRot, MidAir.pitch) else calculateSplashRotation()
 
-        when (ModuleAutoBuff.Rotations.rotationTiming) {
-            NORMAL -> {
-                RotationManager.setRotationTarget(
-                    rotation,
-                    valueGroup = ModuleAutoBuff.Rotations,
-                    provider = ModuleAutoBuff,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+        if (ModuleAutoBuff.Rotations.isOnUse) {
+            rotation = rotation.normalize()
+        } else {
+            requires { isUsable(slot) }
+            val yaw = rotation.yaw.takeIf { it != player.yRot }
+            rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
+                ModuleAutoBuff.Rotations.toRotationTarget(
+                    yaw = yaw,
+                    pitch = rotation.pitch,
+                    considerInventory = true,
+                    tolerance = 3f,
                 )
-
-                requires { isUsable(slot) }
-                tickUntil { (currentRotation ?: player.rotation).pitch >= rotation.pitch - 1 }
-
-                rotation = rotation.normalize()
-            }
-
-            ON_TICK -> {
-                rotation = rotation.normalize()
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = rotation.yaw
-                    xRot = rotation.pitch
-                })
-            }
-
-            ON_USE -> {
-                rotation = rotation.normalize()
-            }
+            })
         }
 
         useHotbarSlotOrOffhand(
@@ -131,19 +159,9 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
             xRot = rotation.pitch,
         )
 
-        when (ModuleAutoBuff.Rotations.rotationTiming) {
-            ON_TICK -> {
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = player.withFixedYaw(currentRotation ?: player.rotation)
-                    xRot = currentRotation?.pitch ?: player.xRot
-                })
-            }
-
-            else -> {}
-        }
-
-        // The next buff waits at least a tick, so we do not continue with something else too early
-        ModuleAutoBuff.waitBeforeNextBuff(1)
+        // The next buff waits at least a tick so we do not continue with something else too early, mid-air throws
+        // follow each other after MidAir's delay
+        ModuleAutoBuff.waitBeforeNextBuff(if (midAir) MidAir.delay.random() else 1)
     }
 
     /**
@@ -152,11 +170,11 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
      * The potion inherits the player's velocity, so while moving the landing point drifts. We simulate the
      * exact potion trajectory and iteratively adjust the yaw towards the predicted landing spot.
      *
-     * ponytail: pitch stays near vertical and relies on the splash's large radius to cover the player;
-     *   precise landing control / throwing against walls (see #2051) is deferred.
+     * ponytail: only the yaw is adjusted; the pitch is the configured one and relies on the splash's large
+     *   radius to cover the player; precise landing control / throwing against walls (see #2051) is deferred.
      */
     private fun calculateSplashRotation(): Rotation {
-        var rotation = Rotation(player.yRot, ThreadLocalRandom.current().nextFloat(85f, 90f))
+        var rotation = Rotation(player.yRot, pitch.random())
 
         repeat(4) { _ ->
             val sim = TrajectoryInfoRenderer.getHypotheticalTrajectory(

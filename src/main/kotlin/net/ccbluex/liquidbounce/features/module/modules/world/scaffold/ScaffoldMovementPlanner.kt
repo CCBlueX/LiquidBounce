@@ -19,9 +19,7 @@
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLine
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.block.state
@@ -35,7 +33,6 @@ import net.ccbluex.liquidbounce.utils.math.horizontalDistanceToSqr
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.round
@@ -91,12 +88,11 @@ object ScaffoldMovementPlanner {
 
         val lastBlocksLine = fitLinesThroughLastPlacedBlocks()
 
-        // If the recent placements match the current movement direction, follow them. Otherwise use the current
-        // support block as a fresh anchor because the user probably started a new direction.
-        val lineAnchor = if (lastBlocksLine != null && !divergesTooMuchFromDirection(lastBlocksLine, direction)) {
-            lastBlocksLine.getNearestPointTo(player.position())
-        } else {
-            Vec3(
+        val along = lastBlocksLine?.direction?.dot(direction) ?: 0.0
+        val lineAnchor = when {
+            lastBlocksLine != null && along > 0.9 -> lastBlocksLine.getNearestPointTo(player.position())
+            lastBlocksLine != null && along > 0.5 -> lastBlocksLine.position
+            else -> Vec3(
                 supportReference.blockPos.x + 0.5 + supportReference.offsetX,
                 player.position().y,
                 supportReference.blockPos.z + 0.5 + supportReference.offsetZ
@@ -114,10 +110,6 @@ object ScaffoldMovementPlanner {
         return optimalLine
     }
 
-    private fun divergesTooMuchFromDirection(lastBlocksLine: Line, direction: Vec3): Boolean {
-        return lastBlocksLine.direction.dot(direction) < 0.5 // cos(60deg)
-    }
-
     /**
      * Tries to fit a line that goes through the last placed blocks. Currently only considers the last two.
      */
@@ -129,11 +121,6 @@ object ScaffoldMovementPlanner {
         val last = lastPlacedBlocks.last()
         val secondToLast = lastPlacedBlocks[lastPlacedBlocks.size - 2]
 
-        // Just debug stuff
-        if (ModuleDebug.running) {
-            debugLastPlacedBlocks(listOf(secondToLast, last))
-        }
-
         val secondToLastCenter = secondToLast.bottomCenter
         val lastCenter = last.bottomCenter
         val avgPos = secondToLastCenter.add(lastCenter).scale(0.5)
@@ -141,16 +128,6 @@ object ScaffoldMovementPlanner {
 
         // Calculate the average direction of the last placed blocks
         return Line(avgPos, dir)
-    }
-
-    private fun debugLastPlacedBlocks(lastPlacedBlocksToConsider: List<BlockPos>) {
-        lastPlacedBlocksToConsider.forEachIndexed { idx, pos ->
-            val alpha = ((1.0 - idx.toDouble() / lastPlacedBlocksToConsider.size.toDouble()) * 200.0).toInt()
-
-            ModuleScaffold.debugGeometry("lastPlacedBlock$idx") {
-                DebuggedBox(AABB(pos), Color4b(133, 155, 255, alpha))
-            }
-        }
     }
 
     /**

@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.world
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
@@ -72,17 +71,10 @@ object ModuleProjectilePuncher : ClientModule(
     private val onlyInAir by boolean("OnlyInAir", false)
     private val fov by float("FOV", 180f, 0f..180f)
 
-    // Target
-    private var target: Entity? = null
-
     // Rotation
-    private val rotations = tree(RotationsValueGroup(this, combatSpecific = true))
+    private val rotations = tree(RotationsValueGroup(this))
 
-    override fun onDisabled() {
-        target = null
-    }
-
-    val tickHandler = handler<RotationUpdateEvent> {
+    val rotationUpdateHandler = handler<RotationUpdateEvent> {
         if (player.isSpectator) {
             return@handler
         }
@@ -90,32 +82,8 @@ object ModuleProjectilePuncher : ClientModule(
         updateTarget()
     }
 
-    /**
-     * Tries to punch the current projectile target when it is in range and the server-side rotation already faces it.
-     */
-    val repeatable = handler<GameTickEvent> {
-        val target = target ?: return@handler
-
-        if (target.squaredBoxedDistanceTo(player) > range * range ||
-            isLookingAtEntity(
-                toEntity = target,
-                rotation = RotationManager.serverRotation,
-                range = range.toDouble(),
-                throughWallsRange = 0.0
-            ) == null) {
-            return@handler
-        }
-
-        clicker.click {
-            attackEntity(target, swingMode)
-            true
-        }
-    }
-
     private fun updateTarget() {
         val rangeSquared = range * range
-
-        target = null
 
         if (onlyInAir && player.onGround()) {
             return
@@ -144,16 +112,19 @@ object ModuleProjectilePuncher : ClientModule(
                 player.eyePosition, entity.box, range = range.toDouble(), wallsRange = 0.0
             ) ?: continue
 
-            target = entity
-
             // aim at target
             RotationManager.setRotationTarget(
-                spot.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
+                rotations.toRotationTarget(spot.rotation, entity, considerInventory = !ignoreOpenInventory),
                 Priority.IMPORTANT_FOR_USER_SAFETY,
-                this@ModuleProjectilePuncher
-            )
+                this@ModuleProjectilePuncher,
+            ) { going ->
+                if (isLookingAtEntity(player, entity, going, range.toDouble(), 0.0) != null) {
+                    clicker.click {
+                        attackEntity(entity, swingMode)
+                        true
+                    }
+                }
+            }
             break
         }
     }

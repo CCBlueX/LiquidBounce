@@ -16,13 +16,24 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
+@file:Suppress("TooManyFunctions")
+
 package net.ccbluex.liquidbounce.gametest
 
+import com.google.gson.Gson
+import com.google.gson.JsonArray
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.config.types.Value
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext
 import net.minecraft.client.Minecraft
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
@@ -58,3 +69,22 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
+
+fun TestServerContext.groundY(): Int = computeOnServer<Int, RuntimeException> {
+    it.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 8, 8)
+}
+
+fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
+    val group = current as? ValueGroup ?: error("${current.name} has no option $name")
+    group.containedValues.firstOrNull { it.name == name }
+        ?: (group as? ModeValueGroup<*>)?.modes?.firstOrNull { it.name == name }
+        ?: error("${group.name} has no option $name")
+}
+
+fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
+    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
+    else -> option.setByString(value)
+}
+
+fun <T> TestServerContext.query(block: (MinecraftServer) -> T): T =
+    computeOnServer<T, RuntimeException> { block(it) }

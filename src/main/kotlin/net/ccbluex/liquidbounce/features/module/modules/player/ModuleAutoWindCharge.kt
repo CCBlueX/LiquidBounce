@@ -21,18 +21,20 @@ package net.ccbluex.liquidbounce.features.module.modules.player
 import com.mojang.blaze3d.platform.InputConstants
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWindCharge.Rotate.rotations
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
 import net.ccbluex.liquidbounce.utils.input.isPressed
+import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -88,65 +90,61 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
      * so jump and knockback add up.
      */
     @Suppress("unused")
-    private val autoWindChargeHandler = tickHandler {
+    private val autoWindChargeHandler = handler<RotationUpdateEvent> {
         holdJump = false
 
         if (player.isFallFlying || player.isSwimming || player.isInLiquid || !mc.options.keyJump.isDown) {
             aimTicks = 0
-            return@tickHandler
+            return@handler
         }
 
-        val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.WIND_CHARGE) ?: return@tickHandler
+        val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.WIND_CHARGE) ?: return@handler
         if (player.cooldowns.isOnCooldown(itemSlot.itemStack)) {
-            return@tickHandler
+            return@handler
         }
 
-        val rotation = throwRotation()
+        val (yaw, pitch) = throwAngles()
+        val isOnGround = player.onGround()
 
-        if (!player.onGround()) {
-            // Face down before landing, so the throw does not wait for the turn
-            if (Rotate.enabled && isLandingWithin(rotations.calculateTicks(rotation) + 1)) {
-                aim(rotation)
+        if (!Rotate.enabled) {
+            if (isOnGround) {
+                throwCharge(itemSlot, Rotation(yaw ?: player.yRot, pitch).normalize())
             }
-            return@tickHandler
+            return@handler
         }
 
-        if (Rotate.enabled) {
-            aim(rotation)
+        val turn = Rotation(yaw ?: RotationManager.serverRotation.yaw, pitch)
+        if (!isOnGround && !isLandingWithin(rotations.calculateTicks(turn) + 1)) {
+            return@handler
+        }
 
-            if (RotationManager.serverRotation.directionAngleTo(rotation) > 1f) {
-                holdJump = aimTicks++ < MAX_AIM_TICKS
-                return@tickHandler
+        CombatManager.pauseCombatForAtLeast(combatPauseTime)
+        holdJump = isOnGround && aimTicks++ < MAX_AIM_TICKS
+        val target = rotations.toRotationTarget(yaw = yaw, pitch = pitch, tolerance = 1f)
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_3, this) { going ->
+            if (isOnGround && target.isMetBy(going)) {
+                throwCharge(itemSlot, going)
             }
         }
-
-        aimTicks = 0
-        holdJump = true
-        horizontalPitch = null
-
-        val (yaw, pitch) = if (Rotate.enabled) RotationManager.serverRotation else rotation.normalize()
-        useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), yaw, pitch)
     }
 
-    private fun throwRotation(): Rotation {
+    private fun throwCharge(slot: HotbarItemSlot, rotation: Rotation) {
+        aimTicks = 0
+        horizontalPitch = null
+        holdJump = true
+        useHotbarSlotOrOffhand(slot, slotResetDelay.random(), rotation.yaw, rotation.pitch)
+    }
+
+    private fun throwAngles(): Pair<Float?, Float> {
         if (!HorizontalBoost.enabled || !HorizontalBoost.boostKey.isPressed) {
-            return Rotation(player.yRot, 90f)
+            return null to 90f
         }
 
         val pitch = horizontalPitch ?: HorizontalBoost.pitch.random().also { horizontalPitch = it }
-        return Rotation(player.getMovementDirectionOfInput() - 180f, pitch)
+        return player.getMovementDirectionOfInput() - 180f to pitch
     }
 
     private fun isLandingWithin(ticks: Int) =
         player.fallingPlayer(RotationManager.movementYaw).findCollision(ticks) != null
-
-    private fun aim(rotation: Rotation) {
-        CombatManager.pauseCombatForAtLeast(combatPauseTime)
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation),
-            Priority.IMPORTANT_FOR_USAGE_3,
-            this
-        )
-    }
 
 }

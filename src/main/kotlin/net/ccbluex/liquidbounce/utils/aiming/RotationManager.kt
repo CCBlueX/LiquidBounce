@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
+import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
@@ -35,20 +37,31 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.features.blink.BlinkManager
 import net.ccbluex.liquidbounce.features.module.modules.combat.backtrack.ModuleBacktrack
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedSurface
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedView
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawLine
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.liquidbounce.utils.client.network
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.lastRotation
@@ -58,7 +71,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.MODEL_STATE
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.math.sq
+import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.toVec3f
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
@@ -69,6 +82,13 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.Relative
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * A rotation manager. Will also actively affect our F5 model.
@@ -76,12 +96,28 @@ import net.minecraft.world.phys.AABB
 @Suppress("TooManyFunctions")
 object RotationManager : ValueGroup("RotationManager"), EventListener {
 
-    /**
-     * Our final target rotation. This rotation is only used to define our current rotation.
-     */
-    private val rotationTarget
-        get() = rotationTargetHandler.getActiveRequestValue()
+    @AddonApi
+    fun interface Watcher {
+        fun onGoing(going: Rotation)
+    }
+
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
+
+    internal val looks = Looks()
+
+    private val requests = ArrayList<RotationTarget>()
+    private val packets = ArrayList<RotationTarget>()
+    private val packetWatchers = ArrayList<Watcher?>()
+    private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
+    private val asked = Reference2ObjectOpenHashMap<EventListener, Asked>()
+    private var tickCount = 0L
+    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, Watcher>()
+    private val due = ArrayList<Watcher>()
+    private var going: Rotation? = null
+    private var lastAim: Aim? = null
+    private var yawFollowsPlayer = false
+    private var pitchFollowsPlayer = false
+    private var lastCamera = Rotation.ZERO
 
     @Suppress("unused")
     private val lifecycleListener = object : EventListener {
@@ -89,7 +125,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     }
 
     val activeRotationTarget: RotationTarget?
-        get() = rotationTarget ?: previousRotationTarget
+        get() = rotationTargetHandler.getActiveRequestValue() ?: previousRotationTarget
     internal var previousRotationTarget: RotationTarget? = null
         private set
 
@@ -148,7 +184,18 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     private fun reset() {
         rotationTargetHandler.clear()
+        requests.clear()
+        packets.clear()
+        packetWatchers.clear()
+        asks.clear()
+        asked.clear()
+        tickCount = 0L
+        watchers.clear()
+        going = null
         previousRotationTarget = null
+        lastAim = null
+        yawFollowsPlayer = false
+        pitchFollowsPlayer = false
         currentRotation = null
         lastRotation = null
         lastModelRotation = null
@@ -194,10 +241,10 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         valueGroup: RotationsValueGroup,
         priority: Priority,
         provider: EventListener,
-        whenReached: RestrictedSingleUseAction? = null
+        surface: Surface? = null,
     ) {
         setRotationTarget(valueGroup.toRotationTarget(
-            rotation, considerInventory = considerInventory, whenReached = whenReached
+            rotation, considerInventory = considerInventory, surface = surface
         ), priority, provider)
     }
 
@@ -206,19 +253,44 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         setRotationTarget(plan, priority.priority, provider)
 
     @AddonApi
+    fun setRotationTarget(
+        plan: RotationTarget,
+        priority: Priority,
+        provider: EventListener,
+        onGoing: Watcher,
+    ) {
+        setRotationTarget(plan, priority.priority, provider)
+        watchers[plan] = onGoing
+    }
+
+    @AddonApi
     fun setRotationTarget(plan: RotationTarget, priority: Int, provider: EventListener) {
         if (!allowedToUpdate()) {
             return
         }
 
-        rotationTargetHandler.request(
-            RequestHandler.Request(
-                if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
-                priority,
-                provider,
-                plan
-            )
-        )
+        val pause = tickCount - asks.put(provider, tickCount)
+        if (!isTurning(plan)) {
+            return
+        }
+
+        if (plan.aim is PacketAim) {
+            packets.add(plan)
+            return
+        }
+
+        val hold = if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else holdAfter(pause)
+        rotationTargetHandler.request(RequestHandler.Request(hold, priority, provider, plan))
+        if (ModuleDebug.running) {
+            asked[provider] = Asked(plan, priority, tickCount + hold)
+        }
+    }
+
+    private fun isTurning(target: RotationTarget): Boolean {
+        val aim = target.aim ?: return true
+        val isDue = target.isDue ?: return true
+        val view = currentRotation ?: player.rotation
+        return aim.shouldTurn(isDue, aim.ticksToReach(view, aimGoal(view, target)))
     }
 
     /**
@@ -238,46 +310,247 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return true
     }
 
-    /**
-     * Update current rotation to a new rotation step
-     */
-    @Suppress("CognitiveComplexMethod", "NestedBlockDepth")
     fun update() {
         lastModelRotation = currentRotation
-        val playerRotation = player.rotation
-        val activeRotationTarget = this.activeRotationTarget ?: return
-        val rotationTarget = this.rotationTarget
+        going = null
+        rotationTargetHandler.activeRequestValues(requests)
+        val lead = requests.firstOrNull()
+        val target = lead ?: previousRotationTarget
 
-        // Prevents any rotation changes when inventory is opened
-        if (isRotatingAllowed(activeRotationTarget)) {
-            val fromRotation = currentRotation ?: playerRotation
-            val rotation = activeRotationTarget.towards(fromRotation, rotationTarget == null)
-                // After generating the next rotation, we need to normalize it
-                .normalize()
-
-            val diffSqr = rotation.rotationDeltaLengthSqrTo(playerRotation)
-
-            if (rotationTarget == null && (activeRotationTarget.movementCorrection == MovementCorrection.CHANGE_LOOK
-                    || activeRotationTarget.processors.isEmpty()
-                    || diffSqr <= activeRotationTarget.resetThreshold.sq())) {
-                currentRotation?.let { currentRotation ->
-                    player.yRot = player.withFixedYaw(currentRotation)
-                    player.yBob = player.yRot
-                    player.yBobO = player.yRot
-                }
-
-                currentRotation = null
-                previousRotationTarget = null
+        if (target != null && (lead != null || currentRotation != null) && isRotatingAllowed(target)) {
+            if (lead == null && target.movementCorrection == MovementCorrection.CHANGE_LOOK) {
+                release()
             } else {
-                currentRotation = rotation
-                previousRotationTarget = activeRotationTarget
-
-                rotationTarget?.whenReached?.invoke()
+                turn(target, lead)
             }
+        } else {
+            lastAim = null
+        }
+        if (going == null) {
+            debugGeometry("View") { null }
         }
 
-        // Update reset ticks
         rotationTargetHandler.tick()
+        tickCount++
+        lastCamera = player.rotation
+    }
+
+    private fun turn(target: RotationTarget, lead: RotationTarget?) {
+        val camera = player.rotation
+        val yawTarget = requests.firstOrNull { it.yaw != null }
+        val pitchTarget = requests.firstOrNull { it.pitch != null }
+        val returns = target.movementCorrection != MovementCorrection.CHANGE_LOOK
+        val yawReturns = returns && yawTarget == null
+        val pitchReturns = returns && pitchTarget == null
+        yawFollowsPlayer = yawFollowsPlayer && yawReturns
+        pitchFollowsPlayer = pitchFollowsPlayer && pitchReturns
+        val view = followed(currentRotation ?: camera, camera)
+        val own = if (returns) camera else view
+        val goal = Rotation(yawTarget?.yaw ?: own.yaw, pitchTarget?.pitch ?: own.pitch)
+        val step = RotationUtil.gcd.toFloat()
+        val aim = target.aim
+        val delta = aim?.turn(view, aimGoal(view, goal, yawTarget, pitchTarget, step), aim !== lastAim)
+            ?: view.rotationDeltaTo(goal)
+        lastAim = aim
+
+        val yawStays = yawTarget == null && !yawReturns || yawFollowsPlayer
+        val pitchStays = pitchTarget == null && !pitchReturns || pitchFollowsPlayer
+        val turned = RotationUtil.turnByCounts(
+            view,
+            if (yawStays) 0 else (delta.deltaYaw / step).roundToInt(),
+            if (pitchStays) 0 else (delta.deltaPitch / step).roundToInt(),
+        )
+        val next = arrived(view, turned, camera, yawReturns, pitchReturns, step)
+        currentRotation = next
+
+        if (lead == null && yawFollowsPlayer && pitchFollowsPlayer) {
+            release()
+            return
+        }
+
+        debug(target, lead, next)
+        previousRotationTarget = target
+        looks.offer(next, requests)
+        going = next
+    }
+
+    private fun debug(target: RotationTarget, lead: RotationTarget?, view: Rotation) {
+        if (!ModuleDebug.running) {
+            return
+        }
+
+        val eyes = lead?.eyePosition ?: player.eyePosition
+        val goal = lead?.let { aimGoal(view, it) }
+            ?: aimGoal(view, player.rotation, null, null, RotationUtil.gcd.toFloat())
+        val asker = asked.reference2ObjectEntrySet().firstOrNull { it.value.target === target }
+        val surface = lead?.hitSurface?.let { DebuggedSurface(it, eyes, view, goal.rotation) }
+        val isMet = lead?.isMetBy(view)
+        val left = view.rotationDeltaTo(goal.rotation).length()
+
+        debugParameter("Owner") { asker?.let { "${it.key.debugName}, priority ${it.value.priority}" } }
+        debugParameter("Aim") { target.aim?.name ?: "none, turns at once" }
+        debugParameter("State") {
+            val ticks = asker?.let { it.value.expiresAt - tickCount } ?: 1
+            val isFresh = lead !== previousRotationTarget
+            when {
+                lead == null -> "returning to camera"
+                ticks <= 1 -> if (isFresh) "asked this tick" else "held, last tick"
+                isFresh -> "asked this tick, held $ticks ticks"
+                else -> "held, $ticks ticks left"
+            }
+        }
+        debugParameter("Target") { lead?.entity }
+        debugParameter("Surface") {
+            surface?.description ?: lead?.let { "none, rotation within ${it.tolerance}°" } ?: "none"
+        }
+        debugParameter("View") { view }
+        debugParameter("Goal") { goal.rotation }
+        debugParameter("Degrees Left") { left }
+        debugParameter("Ticks Left") { target.aim?.ticksToReach(view, goal) ?: 0 }
+        debugParameter("Due") { lead?.let { it.isDue?.let(::dueTick) ?: "any time" } ?: "none" }
+        debugParameter("Met") { isMet ?: "no request" }
+        debugParameter("Miss") {
+            if (isMet == false) surface?.miss ?: "%.1f° beside the goal".format(Locale.ROOT, left) else "none"
+        }
+        debugGeometry("View") {
+            val color = when (isMet) {
+                true -> DebugColors.MET
+                false -> DebugColors.MISSED
+                null -> Color4b.WHITE
+            }
+            surface ?: DebuggedView(
+                eyes,
+                landing = eyes.fma(4.0, view.viewVector),
+                aimed = eyes.fma(4.0, goal.rotation.viewVector),
+                color,
+            )
+        }
+    }
+
+    private fun dueTick(isDue: (ticks: Int) -> Boolean): String {
+        val ticks = runCatching { (0..20).firstOrNull(isDue) }
+            .getOrElse { return "unknown, ${it.javaClass.simpleName}" }
+        return when (ticks) {
+            null -> "not within 20 ticks"
+            0 -> "now"
+            1 -> "next tick"
+            else -> "in $ticks ticks"
+        }
+    }
+
+    private fun followed(last: Rotation, camera: Rotation) = Rotation(
+        if (yawFollowsPlayer) last.yaw + angleDifference(camera.yaw, last.yaw) else last.yaw,
+        if (pitchFollowsPlayer) camera.pitch else last.pitch,
+    )
+
+    private fun arrived(
+        view: Rotation,
+        turned: Rotation,
+        camera: Rotation,
+        yawReturns: Boolean,
+        pitchReturns: Boolean,
+        step: Float,
+    ): Rotation {
+        val yawLeft = angleDifference(camera.yaw, turned.yaw)
+        val yawMoves = abs(angleDifference(camera.yaw, lastCamera.yaw)) >= step / 2
+        val pitchMoves = abs(camera.pitch - lastCamera.pitch) >= step / 2
+        yawFollowsPlayer = yawReturns && arrives(angleDifference(camera.yaw, view.yaw), yawLeft, step, yawMoves)
+        pitchFollowsPlayer = pitchReturns &&
+            arrives(camera.pitch - view.pitch, camera.pitch - turned.pitch, step, pitchMoves)
+        return Rotation(
+            if (yawFollowsPlayer) turned.yaw + yawLeft else turned.yaw,
+            if (pitchFollowsPlayer) camera.pitch else turned.pitch,
+        )
+    }
+
+    internal fun aimGoal(view: Rotation, target: RotationTarget) = aimGoal(
+        view,
+        target.rotation(view),
+        target.takeIf { it.yaw != null },
+        target.takeIf { it.pitch != null },
+        RotationUtil.gcd.toFloat(),
+    )
+
+    private fun aimGoal(
+        view: Rotation,
+        goal: Rotation,
+        yawTarget: RotationTarget?,
+        pitchTarget: RotationTarget?,
+        step: Float,
+    ): AimGoal {
+        val owner = yawTarget.takeIf { it === pitchTarget }
+        val surface = owner?.hitSurface
+        val entity = (yawTarget ?: pitchTarget)?.entity
+        val kind = when {
+            yawTarget == null && pitchTarget == null -> AimGoal.Kind.CAMERA
+            entity != null -> AimGoal.Kind.ENTITY
+            (yawTarget ?: pitchTarget)?.isRehearsed == true -> AimGoal.Kind.FLICK
+            else -> AimGoal.Kind.BLOCK
+        }
+        if (surface != null) {
+            val eyes = owner.eyePosition
+            return surfaceGoal(goal, eyes, surface, surface.isHitBy(eyes, view), kind, entity)
+        }
+
+        val yawTolerance = yawTarget?.tolerance ?: 0f
+        val pitchTolerance = pitchTarget?.tolerance ?: 0f
+        val delta = view.rotationDeltaTo(goal)
+        val reached = abs(delta.deltaYaw) < max(yawTolerance, step / 2) &&
+            abs(delta.deltaPitch) < max(pitchTolerance, step / 2)
+        return AimGoal(goal, yawTolerance * 2, pitchTolerance * 2, reached, kind, entity = entity)
+    }
+
+    private fun arrives(before: Float, after: Float, step: Float, moves: Boolean) =
+        abs(after) < step / 2 || before * after < 0f && (moves || abs(after) <= step)
+
+    private fun surfaceGoal(
+        goal: Rotation,
+        eyes: Vec3,
+        surface: Surface,
+        reached: Boolean,
+        kind: AimGoal.Kind,
+        entity: Entity?,
+    ): AimGoal {
+        if (surface.box.contains(eyes)) {
+            return AimGoal(goal, 180f, 180f, reached, kind, entity = entity)
+        }
+
+        val corners = surface.corners
+        val center = Rotation.lookingAt(corners.fold(Vec3.ZERO, Vec3::add).scale(1.0 / corners.size), eyes)
+        var minYaw = Float.POSITIVE_INFINITY
+        var maxYaw = Float.NEGATIVE_INFINITY
+        var minPitch = Float.POSITIVE_INFINITY
+        var maxPitch = Float.NEGATIVE_INFINITY
+        for (corner in corners) {
+            val rotation = Rotation.lookingAt(corner, eyes)
+            val yaw = angleDifference(rotation.yaw, center.yaw)
+            minYaw = min(minYaw, yaw)
+            maxYaw = max(maxYaw, yaw)
+            minPitch = min(minPitch, rotation.pitch)
+            maxPitch = max(maxPitch, rotation.pitch)
+        }
+        val distance = sqrt(surface.box.distanceToSqr(eyes)).toFloat()
+        val isOverEyes = eyes.x in corners.minOf { it.x }..corners.maxOf { it.x } &&
+            eyes.z in corners.minOf { it.z }..corners.maxOf { it.z }
+        if (isOverEyes) {
+            val height = if (corners[0].y < eyes.y) 90f - minPitch else maxPitch + 90f
+            return AimGoal(goal, 360f, height, reached, kind, distance, entity)
+        }
+        return AimGoal(goal, maxYaw - minYaw, maxPitch - minPitch, reached, kind, distance, entity)
+    }
+
+    private fun release() {
+        currentRotation?.let { currentRotation ->
+            player.yRot = player.withFixedYaw(currentRotation)
+            player.yBob = player.yRot
+            player.yBobO = player.yRot
+        }
+
+        currentRotation = null
+        previousRotationTarget = null
+        lastAim = null
+        yawFollowsPlayer = false
+        pitchFollowsPlayer = false
     }
 
     fun applyChangeLookRotation(partialTicks: Float) {
@@ -345,7 +618,59 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         priority = FIRST_PRIORITY
     ) { event ->
         EventManager.callEvent(RotationUpdateEvent)
+        looks.request(::setRotationTarget)
         update()
+    }
+
+    @Suppress("unused")
+    private val lookHandler = handler<GameTickEvent>(priority = (FIRST_PRIORITY - 1).toShort()) {
+        looks.settle()
+        requests.mapNotNullTo(due) { watchers.remove(it) }
+        packets.mapTo(packetWatchers) { watchers.remove(it) }
+        watchers.clear()
+        try {
+            going?.let { going -> due.forEach { it.onGoing(going) } }
+            for (i in 0 until packetWatchers.size) {
+                send(packets[i], packetWatchers[i])
+            }
+        } finally {
+            due.clear()
+            packets.clear()
+            packetWatchers.clear()
+        }
+    }
+
+    private fun send(packet: RotationTarget, onGoing: Watcher?) {
+        if (!isRotatingAllowed(packet)) {
+            return
+        }
+
+        val goal = packet.rotation(currentRotation ?: player.rotation).normalize()
+        if (!looks.offer(goal, packet) && onGoing == null) {
+            return
+        }
+
+        val before = serverRotation
+        val isSent = sendRotation(goal)
+        try {
+            looks.settle()
+            onGoing?.onGoing(goal)
+        } finally {
+            if (isSent) {
+                sendRotation(Rotation(goal.yaw + angleDifference(before.yaw, goal.yaw), before.pitch))
+            }
+        }
+    }
+
+    private fun sendRotation(rotation: Rotation): Boolean {
+        if (serverboundRotation(rotation.yaw, rotation.pitch) == serverRotation) {
+            return false
+        }
+
+        network.send(
+            ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(), player.horizontalCollision)
+        )
+        return true
     }
 
     /**
@@ -481,3 +806,7 @@ internal fun resolveMovementYaw(
 } else {
     playerYaw
 }
+
+internal fun holdAfter(pause: Long) = if (pause in 2L..20L) pause.toInt() + 1 else 1
+
+private class Asked(val target: RotationTarget, val priority: Int, val expiresAt: Long)

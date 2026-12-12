@@ -102,6 +102,11 @@ object RotationUtil {
         return RotationDelta(deltaYaw, deltaPitch)
     }
 
+    fun turnByCounts(rotation: Rotation, yawCounts: Int, pitchCounts: Int): Rotation {
+        val factor = mouseSensitivityFactor()
+        return applyMouseTurnDelta(rotation, yawCounts * factor, pitchCounts * factor)
+    }
+
     fun applyMouseTurnDelta(rotation: Rotation, cursorDeltaX: Double, cursorDeltaY: Double): Rotation {
         val delta = mouseTurnDelta(cursorDeltaX, cursorDeltaY)
 

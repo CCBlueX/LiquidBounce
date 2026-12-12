@@ -18,18 +18,21 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes
 
+import kotlinx.coroutines.Job
 import net.ccbluex.agent.simulation.FallingPlayer
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
+import net.ccbluex.liquidbounce.event.EventState
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.launchSequence
+import net.ccbluex.liquidbounce.event.waitMatches
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
-import net.ccbluex.liquidbounce.features.module.modules.player.nofall.ModuleNoFall
-import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.fallDamageMultiplier
 import net.ccbluex.liquidbounce.utils.block.isInteractable
@@ -40,6 +43,7 @@ import net.ccbluex.liquidbounce.utils.block.liquid.requiresSneakForAdjacentFluid
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlacementPlan
 import net.ccbluex.liquidbounce.utils.block.targetfinding.resolvePlacementAt
+import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
@@ -50,6 +54,7 @@ import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FINAL_DECISION
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.world.waterEvaporates
 import net.minecraft.core.BlockPos
@@ -61,6 +66,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ScaffoldingBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.BlockHitResult
 
 internal object NoFallMLG : NoFallMode("MLG") {
     private const val PICKUP_TRACKER_CAPACITY = 8
@@ -77,11 +83,11 @@ internal object NoFallMLG : NoFallMode("MLG") {
 
     private val rotations = tree(RotationsValueGroup(this))
 
-    private var currentTarget: PlacementAction? = null
     private val pickupTracker = TimedPickupTracker(PICKUP_TRACKER_CAPACITY)
     private var scaffoldingTarget: BlockPos? = null
     private var scaffoldingPlacedAtTick = 0
     private var forceSneak = false
+    private var placing: Job? = null
 
     private val netherItems =
         setOf(
@@ -114,7 +120,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }
 
     private fun resetState() {
-        currentTarget = null
         pickupTracker.clear()
         scaffoldingTarget = null
         forceSneak = false
@@ -138,7 +143,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
             forceSneak = false
 
             if (maintainScaffoldingAttempt()) {
-                currentTarget = null
                 return@handler
             }
 
@@ -150,46 +154,40 @@ internal object NoFallMLG : NoFallMode("MLG") {
                     player.isShiftKeyDown,
                 )
             ) {
-                currentTarget = null
                 return@handler
             }
 
             forceSneak = currentGoal.requiresSneak
-            currentTarget = currentGoal.takeUnless { it.requiresSneak && !player.isShiftKeyDown }
-
-            RotationManager.setRotationTarget(
-                currentGoal.plan.placementTarget.rotation,
-                valueGroup = rotations,
-                priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-                provider = ModuleNoFall,
+            val isSneakMissing = currentGoal.requiresSneak && !player.isShiftKeyDown
+            val placementTarget = currentGoal.plan.placementTarget
+            val target = rotations.toRotationTarget(
+                placementTarget.rotation,
+                considerInventory = true,
+                surface = placementTarget.surface(),
             )
-        }
+            RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, this) { going ->
+                val hit = placementTarget.verifyClick(going)
+                if (hit == null || isSneakMissing) {
+                    return@setRotationTarget
+                }
 
-    @Suppress("unused")
-    private val tickHandler = handler<GameTickEvent> {
-        val action = currentTarget ?: return@handler
-
-        if (isOlderThan1_21) {
-            currentTarget = null
-            PostRotationExecutor.addTask(ModuleNoFall, postMove = true, priority = true) {
-                executePlacement(action)
+                if (isOlderThan1_21) {
+                    placing = launchSequence(placing) {
+                        waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+                        executePlacement(currentGoal, hit, going)
+                    }
+                } else {
+                    executePlacement(currentGoal, hit, going)
+                }
             }
-            return@handler
         }
 
-        executePlacement(action)
-    }
-
-    private fun executePlacement(action: PlacementAction) {
+    private fun executePlacement(action: PlacementAction, rayTraceResult: BlockHitResult, rotation: Rotation) {
         val target = action.plan
-
-        val rotation = RotationManager.currentRotation ?: player.rotation
-        val rayTraceResult = target.placementTarget.verifyClick(rotation) ?: return
 
         if (target.hotbarItemSlot.itemStack.item !== action.item ||
             !SilentHotbar.selectSlotSilently(this, target.hotbarItemSlot, 1)
         ) {
-            currentTarget = null
             return
         }
 
@@ -220,8 +218,6 @@ internal object NoFallMLG : NoFallMode("MLG") {
             onItemUseSuccess = onSuccess,
             onPlacementSuccess = onSuccess,
         )
-
-        currentTarget = null
     }
 
     /**

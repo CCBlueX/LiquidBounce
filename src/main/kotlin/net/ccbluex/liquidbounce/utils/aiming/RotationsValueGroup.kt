@@ -22,79 +22,111 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AccelerationAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.CurveAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.FlickAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.FailRotationProcessor
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.ShortStopRotationProcessor
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
+import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.Vec3
 
-/**
- * Configurable to configure the dynamic rotation engine
- */
 @AddonApi
 open class RotationsValueGroup(
     owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    combatSpecific: Boolean = false
+    isTimed: Boolean = false,
+    hasPoint: Boolean = false,
+    isCombat: Boolean = hasPoint,
 ) : ValueGroup("Rotations") {
 
-    private val angleSmooth = modes(owner, "AngleSmooth", 0) {
-        val linearAngleSmooth = LinearAngleSmooth(it)
-        val interpolationAngleSmooth = if (combatSpecific) InterpolationAngleSmooth(it) else null
-
-        listOfNotNull(
-            linearAngleSmooth,
-            SigmoidAngleSmooth(it),
-            interpolationAngleSmooth,
-            AccelerationAngleSmooth(it),
-            if (combatSpecific) AiAngleSmooth(it, interpolationAngleSmooth ?: linearAngleSmooth) else null
-        ).toTypedArray()
+    private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
+        val human = HumanAim(it)
+        buildList {
+            add(ConstantAim(it, hasPoint))
+            add(AccelerationAim(it, hasPoint))
+            add(CurveAim(it, hasPoint))
+            add(human)
+            if (isCombat) {
+                add(HumanAiAim(it, human))
+            }
+            if (isCombat && isTimed) {
+                add(FlickAim(it))
+            }
+            if (isTimed) {
+                add(PacketAim(it))
+            }
+        }.toTypedArray()
     }
 
-    private val shortStop = if (combatSpecific) tree(ShortStopRotationProcessor(owner)) else null
-    private val fail = if (combatSpecific) tree(FailRotationProcessor(owner)) else null
-
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
-    private val resetThreshold by float("ResetThreshold", 2f, 1f..180f)
-    private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
+    private val point = if (hasPoint) PointTracker(owner, this, aim) else null
+
+    val isPacket
+        get() = aim.activeMode is PacketAim
+
+    fun findPoint(eyes: Vec3, entity: Entity, ticks: Int = 0) =
+        checkNotNull(point) { "These rotations aim at no entity" }.findPoint(eyes, entity, ticks)
 
     @AddonApi
+    @JvmOverloads
+    @Suppress("LongParameterList")
     fun toRotationTarget(
         rotation: Rotation,
         entity: Entity? = null,
         considerInventory: Boolean = false,
-        whenReached: RestrictedSingleUseAction? = null
-    ) = RotationTarget(
-        rotation,
-        entity,
-        listOfNotNull(
-            angleSmooth.activeMode,
-            fail?.takeIf { it.running },
-            shortStop?.takeIf { it.running }
-        ),
-        ticksUntilReset,
-        resetThreshold,
-        considerInventory,
-        movementCorrection,
-        whenReached
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        isRehearsed: Boolean = false,
+        isDue: ((ticks: Int) -> Boolean)? = null,
+        eyes: (() -> Vec3)? = null,
+    ) = toRotationTarget(
+        rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed, isDue, eyes,
     )
 
-    /**
-     * How long it takes to rotate to a rotation in ticks
-     *
-     * Calculates the difference from the server rotation to the target rotation and divides it by the
-     * minimum turn speed (to make sure we are always there in time)
-     *
-     * @param rotation The rotation to rotate to
-     * @return The amount of ticks it takes to rotate to the rotation
-     */
-    fun calculateTicks(rotation: Rotation) = angleSmooth.activeMode
-        .calculateTicks(RotationManager.actualServerRotation, rotation)
+    @AddonApi
+    @Suppress("LongParameterList")
+    fun toRotationTarget(
+        yaw: Float? = null,
+        pitch: Float? = null,
+        entity: Entity? = null,
+        considerInventory: Boolean = false,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        isRehearsed: Boolean = false,
+        isDue: ((ticks: Int) -> Boolean)? = null,
+        eyes: (() -> Vec3)? = null,
+    ) = RotationTarget(
+        yaw,
+        pitch,
+        entity,
+        aim.activeMode,
+        considerInventory,
+        movementCorrection,
+        surface,
+        tolerance,
+        isRehearsed,
+        isDue,
+        eyes,
+    )
+
+    fun calculateTicks(
+        rotation: Rotation,
+        kind: AimGoal.Kind = AimGoal.Kind.BLOCK,
+        from: Rotation = RotationManager.actualServerRotation,
+        size: Float = 0f,
+    ) = aim.activeMode.ticksToReach(from, AimGoal(rotation, size, size, false, kind))
+
+    fun calculateTicks(target: RotationTarget): Int {
+        val from = RotationManager.actualServerRotation
+        return target.aim?.ticksToReach(from, RotationManager.aimGoal(from, target)) ?: 0
+    }
 
 }
