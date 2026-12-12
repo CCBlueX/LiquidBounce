@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.utils.render.route
 
+import net.ccbluex.agent.pathfinder.terrain.Terrain
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
@@ -35,7 +36,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.math.fma
-import net.ccbluex.liquidbounce.utils.navigation.terrain.Terrain
 import net.ccbluex.liquidbounce.utils.render.WireframePlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
@@ -216,8 +216,12 @@ class RouteRenderer(
 
         val PLATE = AABB(-0.5, 0.0, -0.5, 0.5, 0.02, 0.5)
         val BODY = AABB(
-            -Terrain.PLAYER_WIDTH / 2, 0.0, -Terrain.PLAYER_WIDTH / 2,
-            Terrain.PLAYER_WIDTH / 2, Terrain.PLAYER_HEIGHT, Terrain.PLAYER_WIDTH / 2,
+            -Terrain.PLAYER_WIDTH / 2,
+            0.0,
+            -Terrain.PLAYER_WIDTH / 2,
+            Terrain.PLAYER_WIDTH / 2,
+            Terrain.PLAYER_HEIGHT,
+            Terrain.PLAYER_WIDTH / 2,
         )
     }
 

@@ -194,7 +194,7 @@ enum class AntiCheat(
         return if (doubt < 1.0) ((1 - doubt) * 100).toInt() else null
     }
 
-    companion object {
+    companion {
 
         /**
          * The most certain anticheat, or null when nothing points at one.

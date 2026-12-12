@@ -25,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import java.util.EnumSet
 import kotlin.test.Test
@@ -66,7 +67,7 @@ class MultiChoiceListValueTest {
     @Test
     fun `deserialization preserves defaults for restore`() {
         val value = value()
-        value.deserializeFrom(Gson(), JsonParser.parseString("[\"B\",\"C\"]"))
+        value.deserializeFrom(GSON_DEFAULT, JsonParser.parseString("""["B","C"]"""))
         assertEquals(setOf(Choice.B, Choice.C), value.get())
 
         value.restore()
@@ -98,7 +99,7 @@ class MultiChoiceListValueTest {
 
         assertFalse(value.toggle(Choice.B))
         assertTrue(value.toggle(Choice.A))
-        value.deserializeFrom(Gson(), JsonParser.parseString("[\"C\"]"))
+        value.deserializeFrom(GSON_DEFAULT, JsonParser.parseString("[\"C\"]"))
 
         assertEquals(setOf(Choice.A), value.get())
         assertEquals(0, changed)
@@ -129,7 +130,7 @@ class MultiChoiceListValueTest {
     @Test
     fun `ordered deserialization can reorder the same members`() {
         val value = value(linkedSetOf(Choice.A, Choice.B), ordered = true)
-        value.deserializeFrom(Gson(), JsonParser.parseString("[\"B\",\"A\"]"))
+        value.deserializeFrom(GSON_DEFAULT, JsonParser.parseString("[\"B\",\"A\"]"))
 
         assertEquals(listOf(Choice.B, Choice.A), value.get().toList())
         value.restore()
@@ -158,7 +159,7 @@ class MultiChoiceListValueTest {
         val published = mutableListOf(value.get())
 
         value.toggle(Choice.B); published += value.get()
-        value.deserializeFrom(Gson(), JsonParser.parseString("[\"C\"]")); published += value.get()
+        value.deserializeFrom(GSON_DEFAULT, JsonParser.parseString("[\"C\"]")); published += value.get()
         value.restore(); published += value.get()
 
         assertTrue(published.all { it is EnumSet<*> })
@@ -171,7 +172,7 @@ class MultiChoiceListValueTest {
         assertTrue(value.toggle(Choice.A))
         assertEquals(setOf(Choice.A), value.get())
 
-        value.deserializeFrom(Gson(), JsonParser.parseString("[\"unknown\"]"))
+        value.deserializeFrom(GSON_DEFAULT, JsonParser.parseString("[\"unknown\"]"))
         assertEquals(Choice.entries.toSet(), value.get())
         value.restore()
         assertEquals(setOf(Choice.A), value.get())

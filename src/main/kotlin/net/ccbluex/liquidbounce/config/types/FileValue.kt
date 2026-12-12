@@ -117,7 +117,7 @@ enum class FileDialogMode(
 
     abstract fun selectFiles(extensions: Iterable<String>?): CompletionStage<List<String>>
 
-    companion object {
+    companion {
         private fun showSdlDialog(
             extensions: Iterable<String>?,
             save: Boolean,
