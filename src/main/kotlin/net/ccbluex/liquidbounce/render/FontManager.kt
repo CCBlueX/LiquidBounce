@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.render
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.future.await
 import net.ccbluex.liquidbounce.api.core.AsyncLazy
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
@@ -136,18 +137,19 @@ object FontManager {
         )
     }
 
-    internal fun createGlyphManager(
+    internal suspend fun createGlyphManager(
         prepared: CompletableFuture<PreparedFontGlyphPageManager> = prepareGlyphManager(),
     ) {
-        val glyphManager = prepared.join()
-        _glyphManager?.close()
-        _glyphManager = glyphManager.materialize()
+        prepared.thenAccept { glyphManager ->
+            _glyphManager?.close()
+            _glyphManager = glyphManager.materialize()
+        }.await()
     }
 
     /**
      * Rebuilds the glyph pages when the active theme draws with another font.
      */
-    internal fun updateThemeFont() {
+    internal suspend fun updateThemeFont() {
         val glyphManager = _glyphManager ?: return
         if (glyphManager.primaryFace !== themeFontFace) {
             createGlyphManager()
