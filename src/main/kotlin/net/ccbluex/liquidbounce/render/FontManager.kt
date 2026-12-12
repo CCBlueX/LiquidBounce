@@ -140,10 +140,9 @@ object FontManager {
     internal suspend fun createGlyphManager(
         prepared: CompletableFuture<PreparedFontGlyphPageManager> = prepareGlyphManager(),
     ) {
-        prepared.thenAccept { glyphManager ->
-            _glyphManager?.close()
-            _glyphManager = glyphManager.materialize()
-        }.await()
+        val glyphManager = prepared.await()
+        _glyphManager?.close()
+        _glyphManager = glyphManager.materialize()
     }
 
     /**
