@@ -25,6 +25,7 @@
     import DraggableComponent from "./elements/DraggableComponent.svelte";
     import KeyBinds from "./elements/KeyBinds.svelte";
     import ClosedCaptions from "./elements/ClosedCaptions.svelte";
+    import TpAuraHud from "./elements/TpAuraHud.svelte";
     import GenericPlayerInventory from "./elements/inventory/GenericPlayerInventory.svelte";
     import {os} from "../clickgui/clickgui_store";
     import InventoryStatistics from "./elements/inventory/InventoryStatistics.svelte";
@@ -134,6 +135,8 @@
                     <KeyBinds/>
                 {:else if c.name === "ClosedCaptions"}
                     <ClosedCaptions/>
+                {:else if c.name === "TpAuraHud"}
+                    <TpAuraHud/>
                 {:else if c.width !== undefined && c.height !== undefined}
                     <div></div>
                 {/if}

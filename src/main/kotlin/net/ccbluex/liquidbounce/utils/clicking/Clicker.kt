@@ -93,7 +93,13 @@ open class Clicker<T>(
     }
 
     private val passesMissCooldown
-        get() = !(missCooldown?.get() == true && mc.missTime > 0)
+        get() = !(missCooldown?.get() == true && mc.missTime in 1 until 10_000)
+
+    val canAttackNow: Boolean
+        get() = canAttackAt(0)
+
+    fun canAttackAt(tick: Int): Boolean =
+        passesMissCooldown && itemCooldown?.isCooldownPassed(tick) != false
 
     private val human = HumanClickTiming()
 

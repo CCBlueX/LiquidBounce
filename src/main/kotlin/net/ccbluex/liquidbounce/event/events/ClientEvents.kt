@@ -107,6 +107,17 @@ class TargetChangeEvent(val target: PlayerData?) : Event(), WebSocketEvent
 @Tag("blockCountChange")
 class BlockCountChangeEvent(val nextBlock: Block?, val count: Int?) : Event(), WebSocketEvent
 
+@Tag("tpAuraStatus")
+data class TpAuraStatusEvent(
+    val phase: String?,
+    val target: String? = null,
+    val distance: Double = 0.0,
+    val lead: Double = 0.0,
+    val hits: Int = 0,
+    val total: Int = 0,
+    val history: List<Boolean> = emptyList(),
+) : Event(), WebSocketEvent
+
 @Tag("bedStateChange")
 class BedStateChangeEvent(val bedStates: Collection<BedState>) : Event(), WebSocketEvent
 
