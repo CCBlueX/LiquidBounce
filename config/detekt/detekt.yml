@@ -46,6 +46,8 @@ style:
   LoopWithTooManyJumpStatements:
     active: true
     maxJumpCount: 3
+  StringShouldBeRawString:
+    active: false
   #  UnusedImports:
   #    active: true
   WildcardImport:
