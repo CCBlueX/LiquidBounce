@@ -33,15 +33,20 @@ import net.ccbluex.liquidbounce.features.module.modules.player.nofall.ModuleNoFa
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.health
 import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
+import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.LadderBlock
+import net.minecraft.world.phys.Vec3
 
 // The platform of the void world is a 9 by 9 of stone with its top at y 64
 private const val LANDING = 64
@@ -160,6 +165,14 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         val climbed = land()
         check(climbed.health == FULL_HEALTH) { "the ladder left ${climbed.health} of ${climbed.fall} blocks" }
         check(carried("minecraft:ladder") == 7) { "no ladder was placed" }
+        movingLadderFall(diagonal = false)
+        movingLadderFall(diagonal = true)
+        fastLadderFall(height = 20, health = FULL_HEALTH, needsSupport = true)
+        for (wall in Direction.Plane.HORIZONTAL) {
+            directionalLadderFall(wall)
+        }
+        interruptLadderFall()
+        if (client { it.singleplayerServer != null }) removedLadderFall()
         ladderFalls()
         ladderTiming()
 
@@ -219,7 +232,131 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         awaitPlaced("water", Blocks.WATER)
         val fast = land()
         check(fast.health == 40f) { "the fall from forty blocks left ${fast.health} of 40" }
+        fastLadderFall(height = 40, health = 40f, needsSupport = false)
     }
+}
+
+private fun GameTestScope.movingLadderFall(diagonal: Boolean) {
+    setUp()
+    setBlock(TARGET.east(), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    val start = if (diagonal) "0.14 ${LANDING + FALL} 0.04 -45" else "-0.05 ${LANDING + FALL} 0.5 -90"
+    run("tp $playerName $start 0")
+    awaitClient("airborne before steering") { it.player?.onGround() == false }
+    input.holdKey { it.keyUp }
+    try {
+        ticks(4)
+    } finally {
+        input.releaseKey { it.keyUp }
+    }
+    ticks(1)
+    val velocity = client { checkNotNull(it.player).deltaMovement }
+    check(velocity.x > 0.03 && (!diagonal || velocity.z > 0.03)) { "No momentum after release: $velocity" }
+    checkLadderLanding(TARGET, Direction.WEST, FULL_HEALTH)
+}
+
+private fun GameTestScope.fastLadderFall(height: Int, health: Float, needsSupport: Boolean) {
+    setUp()
+    if (needsSupport) {
+        give("minecraft:stone", 8)
+    } else {
+        setBlock(TARGET.east(), "minecraft:stone")
+    }
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom(height)
+    val speed = if (needsSupport) 1.3 else 1.8
+    awaitClient("descending faster than $speed blocks per tick", PLACEMENT_TIMEOUT) {
+        checkNotNull(it.player).deltaMovement.y < -speed
+    }
+    checkLadderLanding(TARGET, if (needsSupport) null else Direction.WEST, health)
+    if (needsSupport) check(carried("minecraft:stone") == 7)
+}
+
+private fun GameTestScope.directionalLadderFall(wall: Direction) {
+    setUp()
+    val target = BlockPos(-2, LANDING, -2)
+    setBlock(target.relative(wall), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    val start = Vec3.atBottomCenterOf(target).relative(wall, 0.14)
+    run("tp $playerName ${start.x} ${LANDING + FALL} ${start.z} 0 0")
+    awaitClient("falling beside $wall") { it.player?.onGround() == false }
+    checkLadderLanding(target, wall.opposite, FULL_HEALTH)
+}
+
+private fun GameTestScope.checkLadderLanding(pos: BlockPos, facing: Direction?, health: Float) {
+    val result = land()
+    val state = client { checkNotNull(it.level).getBlockState(pos) }
+    val feet = client { checkNotNull(it.player).position() }
+    check(result.health == health && feet.y == pos.y.toDouble() && state.block === Blocks.LADDER &&
+        (facing == null || state.getValue(LadderBlock.FACING) == facing)) {
+        "Expected $facing at $pos, got $state, feet=$feet, health=${result.health}\n${result.trace.joinToString("\n")}"
+    }
+    val remaining = carried("minecraft:ladder")
+    check(remaining == 7) { "Expected one ladder consumed at $pos facing $facing, $remaining of 8 left" }
+    check(client { !DirectionalInput(checkNotNull(it.player).input).isMoving }) { "Still steering after landing" }
+}
+
+private fun GameTestScope.interruptLadderFall() {
+    setUp()
+    setBlock(TARGET.east(), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.64 ${LANDING + FALL} 0.5 0 0")
+    awaitClient("automatic correction before interruption", PLACEMENT_TIMEOUT) {
+        val player = checkNotNull(it.player)
+        !player.onGround() && DirectionalInput(player.input).isMoving
+    }
+    disable(ModuleNoFall)
+    try {
+        ticks(1)
+        check(client { !DirectionalInput(checkNotNull(it.player).input).isMoving }) { "Still steering after disable" }
+        land()
+    } finally {
+        enable(ModuleNoFall)
+    }
+}
+
+private fun GameTestScope.removedLadderFall() {
+    setUp()
+    setBlock(TARGET.east(), "minecraft:stone")
+    give("minecraft:ladder")
+    val gravity = "attribute $playerName minecraft:gravity modifier"
+    run("$gravity add liquidbounce:ladder_test -0.75 add_multiplied_total")
+    try {
+        ticks(INVENTORY_TICKS)
+        run("tp $playerName 0.64 ${LANDING + FALL} 0.5 0 0")
+        awaitClient("steering before the target disappears", PLACEMENT_TIMEOUT) {
+            val player = checkNotNull(it.player)
+            player.fallDistance > 5 && DirectionalInput(player.input).isMoving
+        }
+        setBlock(TARGET, "minecraft:ladder[facing=west]")
+        run("clear $playerName minecraft:ladder")
+        awaitClient("ladder present with no replacement") {
+            checkNotNull(it.level).getBlockState(TARGET).block === Blocks.LADDER &&
+                checkNotNull(it.player).inventory.countItem(Items.LADDER) == 0
+        }
+        ticks(1)
+        val removal = run("execute if block 0 $LANDING 0 minecraft:ladder run setblock 0 $LANDING 0 minecraft:air")
+        check(server.result(removal) == 1) { "Server did not remove the ladder" }
+        input.holdKey { it.keyLeft }
+        try {
+            awaitClient("ladder removal") { checkNotNull(it.level).getBlockState(TARGET).isAir }
+            ticks(1)
+            client {
+                val player = checkNotNull(it.player)
+                check(!player.onGround() && player.fallDistance > 5) { "Removal was too late: ${describeFall(it)}" }
+                check(DirectionalInput(player.input) == DirectionalInput.LEFT) { "Still steering after ladder removal" }
+            }
+        } finally {
+            input.releaseKey { it.keyLeft }
+        }
+    } finally {
+        run("$gravity remove liquidbounce:ladder_test")
+    }
+    check(land().health < FULL_HEALTH) { "The removed ladder still caught the fall" }
 }
 
 private fun GameTestScope.ladderTiming() {
@@ -318,6 +455,7 @@ private fun GameTestScope.ladderFalls() {
 private fun GameTestScope.setUp() {
     // Off the block below the landing first: a landing that was cut short leaves the player standing in it
     teleport(BlockPos(TARGET.x, LANDING + 1, TARGET.z))
+    run("fill -8 $LANDING -8 8 $LANDING 8 minecraft:air replace minecraft:ladder")
     fill(BlockPos(-8, LANDING, -8), BlockPos(8, LANDING + 2, 8), "minecraft:air")
     setBlock(BlockPos(0, LANDING - 1, 0), "minecraft:stone")
     awaitServer("block 0 $LANDING 0 minecraft:air")
@@ -367,7 +505,8 @@ private fun GameTestScope.land(): Landing {
         val player = checkNotNull(client.player)
         lowest = minOf(lowest, player.health)
         fall = maxOf(fall, player.fallDistance)
-        trace += "y=${"%.3f".format(player.y)} fd=${"%.2f".format(player.fallDistance)} " +
+        trace += "pos=${player.position()} velocity=${player.deltaMovement} input=${DirectionalInput(player.input)} " +
+            "fd=${"%.2f".format(player.fallDistance)} " +
             "ground=${player.onGround()} water=${player.inventory.countItem(Items.WATER_BUCKET)} " +
             "at=${client.level?.getBlockState(TARGET)?.block}"
         player.onGround()
