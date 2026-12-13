@@ -381,7 +381,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }
 
     private fun planLadder(pos: BlockPos, slot: HotbarItemSlot): PlacementAction? {
-        if (!Ladder.enabled || pos.state?.canBeReplaced() != true || player.y < pos.y) {
+        if (!Ladder.enabled || player.y < pos.y) {
             return null
         }
         bestLadderPlan(pos, slot, support = null)?.let { return it }
@@ -401,24 +401,23 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }.minWithOrNull(HotbarItemSlot.PREFER_NEARBY)
 
     /**
-     * The facing whose entry the player still reaches in time: the player has to be clear of the ladder at the tick
-     * it falls into the block, and the rotation and the click before it have to fit into the ticks that are left.
+     * The facing whose entry the player still reaches in time. The ladder goes into the block the player enters at
+     * that tick, which is a block before the one it lands in as long as it still moves sideways, and the rotation and
+     * the click before the ladder have to fit into the ticks that are left.
      */
     private fun bestLadderPlan(
         pos: BlockPos,
         slot: HotbarItemSlot,
         support: HotbarItemSlot?,
     ): PlacementAction? {
-        val plans = Direction.Plane.HORIZONTAL
-            .mapNotNull { ladderPlan(pos, slot, support, NoFallLadder(pos, it)) }
-        if (plans.isEmpty()) {
-            return null
-        }
         val entries = NoFallLadder.entries(pos, DirectionalInput(player.input), Ladder.adjustMovement)
+        val plans = HashMap<BlockPos, List<LadderPlan>>()
         for (entry in entries) {
+            val column = entry.column(pos.y)
+            val candidates = plans.getOrPut(column) { ladderPlans(column, slot, support) }
             var best: LadderPlan? = null
             var margin = 0.0
-            for (plan in plans) {
+            for (plan in candidates) {
                 if (entry.tick - plan.followUp < plan.ready) {
                     continue
                 }
@@ -435,8 +434,14 @@ internal object NoFallMLG : NoFallMode("MLG") {
         return null
     }
 
+    private fun ladderPlans(column: BlockPos, slot: HotbarItemSlot, support: HotbarItemSlot?): List<LadderPlan> {
+        if (column.state?.canBeReplaced() != true) {
+            return emptyList()
+        }
+        return Direction.Plane.HORIZONTAL.mapNotNull { ladderPlan(slot, support, NoFallLadder(column, it)) }
+    }
+
     private fun ladderPlan(
-        pos: BlockPos,
         slot: HotbarItemSlot,
         support: HotbarItemSlot?,
         ladder: NoFallLadder,

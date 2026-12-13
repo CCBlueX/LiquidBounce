@@ -59,6 +59,11 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
     fun safeEntry(input: DirectionalInput, adjust: Boolean): Entry? =
         entries(pos, input, adjust).firstOrNull { clearance(it) > 0.0 }
 
+    /**
+     * How far into [pos] the player is at the tick it enters and how far it is clear of the ladder plate, negative
+     * when the ladder would not be entered exactly then. The climb state is the one the tick ends in, so only the
+     * position it ends at counts: a player still moving sideways is already a tick further than it was.
+     */
     fun clearance(entry: Entry): Double {
         val halfWidth = player.bbWidth / 2.0
         fun margin(feet: Vec3): Double {
@@ -72,10 +77,13 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
             }
             return minOf(edge, distance - halfWidth)
         }
-        return minOf(margin(entry.before), margin(entry.after))
+        return margin(entry.after)
     }
 
-    data class Entry(val before: Vec3, val after: Vec3, val input: DirectionalInput, val tick: Int)
+    data class Entry(val after: Vec3, val input: DirectionalInput, val tick: Int) {
+        /** The block the feet are in at the end of the tick the player enters the level of [y]. */
+        fun column(y: Int): BlockPos = BlockPos.containing(after.x, y.toDouble(), after.z)
+    }
 
     companion object {
         fun at(pos: BlockPos): NoFallLadder? {
@@ -102,11 +110,10 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
             val simulated = SimulatedPlayer.fromClientPlayer(SimulatedInput.fromClientPlayer(input, jump = false))
             simulated.yRot = yaw
             repeat(20) { tick ->
-                val before = simulated.position()
                 simulated.tick()
                 val after = simulated.position()
                 if (after.y < pos.y + 1) {
-                    return Entry(before, after, input, tick)
+                    return Entry(after, input, tick)
                 }
                 if (simulated.onGround()) return null
             }
