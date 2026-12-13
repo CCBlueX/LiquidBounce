@@ -94,7 +94,8 @@ open class RotationsValueGroup(
      * @param rotation The rotation to rotate to
      * @return The amount of ticks it takes to rotate to the rotation
      */
-    fun calculateTicks(rotation: Rotation) = angleSmooth.activeMode
-        .calculateTicks(RotationManager.actualServerRotation, rotation)
+    fun calculateTicks(rotation: Rotation) = calculateTicks(RotationManager.actualServerRotation, rotation)
+
+    internal fun calculateTicks(from: Rotation, to: Rotation) = angleSmooth.activeMode.calculateTicks(from, to)
 
 }

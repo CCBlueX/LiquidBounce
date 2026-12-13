@@ -27,11 +27,14 @@ import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.gametest.harness.action.teleport
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.ModuleNoFall
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.health
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.minecraft.client.Minecraft
@@ -157,6 +160,8 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         val climbed = land()
         check(climbed.health == FULL_HEALTH) { "the ladder left ${climbed.health} of ${climbed.fall} blocks" }
         check(carried("minecraft:ladder") == 7) { "no ladder was placed" }
+        ladderFalls()
+        ladderTiming()
 
         // The control: with nothing to catch it, the same fall hurts
         setUp()
@@ -215,6 +220,98 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         val fast = land()
         check(fast.health == 40f) { "the fall from forty blocks left ${fast.health} of 40" }
     }
+}
+
+private fun GameTestScope.ladderTiming() {
+    val mlg = (ModuleNoFall.setting<Any>("Mode") as ModeValueGroup<*>).activeMode
+    val ladder = mlg.setting<Any>("Ladder") as ValueGroup
+    val rotations = mlg.setting<Any>("Rotations") as ValueGroup
+    val linear = (rotations.setting<Any>("AngleSmooth") as ModeValueGroup<*>).activeMode
+    configure(ladder, "AdjustMovement" to false)
+    configure(linear, "HorizontalTurnSpeed" to (5f..5f))
+
+    fun wallFall(secondWall: Boolean): Landing {
+        setUp()
+        setBlock(TARGET.east(), "minecraft:stone")
+        if (secondWall) setBlock(TARGET.north(), "minecraft:stone")
+        give("minecraft:ladder", 8)
+        ticks(INVENTORY_TICKS)
+        run("tp $playerName 0.5 ${LANDING + FALL} 0.66 -107.74 80")
+        awaitClient("falling beside a wall") { it.player?.onGround() == false }
+        return land()
+    }
+
+    val single = wallFall(false)
+    val corner = wallFall(true)
+    val cornerLadders = carried("minecraft:ladder")
+    setUp()
+    configure(linear, "HorizontalTurnSpeed" to (1f..1f))
+    give("minecraft:stone", 8)
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.32 ${LANDING + FALL} 0.7 -171.47 73")
+    awaitClient("falling with a limited turn speed") { it.player?.onGround() == false }
+    val slow = land()
+    val stones = carried("minecraft:stone")
+    val ladders = carried("minecraft:ladder")
+    configure(linear, "HorizontalTurnSpeed" to (180f..180f))
+    configure(ladder, "AdjustMovement" to true)
+    check(single.health == FULL_HEALTH && corner.health == FULL_HEALTH && cornerLadders == 7) {
+        "single=${single.health}, corner=${corner.health} ($cornerLadders ladders)\n${corner.trace}"
+    }
+    check(stones == 8 && ladders == 8) {
+        "Incomplete two-click plan: $stones stones, $ladders ladders\n${slow.trace}"
+    }
+
+    setUp()
+    configure(ladder, "PlaceSupport" to false)
+    give("minecraft:stone", 8)
+    give("minecraft:ladder", 8)
+    give("minecraft:hay_block", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("hay instead of unsupported ladder", Blocks.HAY_BLOCK)
+    val fallback = land()
+    check(fallback.health > slow.health) { "Hay did not reduce damage: ${fallback.trace}" }
+    check(carried("minecraft:stone") == 8 && carried("minecraft:ladder") == 8 && carried("minecraft:hay_block") == 7)
+    configure(ladder, "PlaceSupport" to true)
+}
+
+private fun GameTestScope.ladderFalls() {
+    setUp()
+    fill(BlockPos(1, LANDING, -1), BlockPos(1, LANDING + 2, 1), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.64 ${LANDING + FALL} 0.5")
+    awaitClient("falling close to the east wall") { it.player?.onGround() == false }
+    awaitPlaced("off-center ladder", Blocks.LADDER)
+    val corrected = land()
+    check(corrected.health == FULL_HEALTH && client { checkNotNull(it.player).y == LANDING.toDouble() }) {
+        "Missed the ladder or landed on its top: ${corrected.trace}"
+    }
+    check(carried("minecraft:ladder") == 7)
+
+    setUp()
+    give("minecraft:ladder", 8)
+    give("minecraft:stone", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("ladder on new support", Blocks.LADDER)
+    val supported = land()
+    check(supported.health == FULL_HEALTH) { "Support attempt failed: ${supported.trace}" }
+    check(carried("minecraft:stone") == 7 && carried("minecraft:ladder") == 7)
+
+    setUp()
+    give("minecraft:ladder", 8)
+    give("minecraft:stone", 8)
+    give("minecraft:water_bucket")
+    client { checkNotNull(it.player).inventory.selectedSlot = 0 }
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("water before ladder", Blocks.WATER)
+    check(land().health == FULL_HEALTH)
+    check(carried("minecraft:stone") == 8 && carried("minecraft:ladder") == 8)
+    awaitClient("water pickup after mixed inventory fall", PICKUP_TIMEOUT) { !water(it) }
 }
 
 /** Empties and heals the player, puts the platform back and stands it on the platform again. */
