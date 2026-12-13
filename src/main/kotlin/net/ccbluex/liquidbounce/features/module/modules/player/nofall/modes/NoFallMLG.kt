@@ -65,6 +65,7 @@ import net.minecraft.world.level.block.ScaffoldingBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.Fluids
 
+@Suppress("TooManyFunctions")
 internal object NoFallMLG : NoFallMode("MLG") {
     private const val PICKUP_TRACKER_CAPACITY = 8
     private const val SCAFFOLDING_ATTEMPT_TIMEOUT_TICKS = 20
@@ -158,9 +159,11 @@ internal object NoFallMLG : NoFallMode("MLG") {
             placedSupport = false
             return false
         }
-        if (!Ladder.enabled || target == null || player.y < target.pos.y) return false
-        val ladder = NoFallLadder.at(target.pos) ?: return false
-        if (ladder.safeEntry(DirectionalInput(player.input), Ladder.adjustMovement) == null) return false
+        val ladder = target
+            ?.takeIf { Ladder.enabled && player.y >= it.pos.y }
+            ?.let { NoFallLadder.at(it.pos) }
+            ?.takeIf { it.safeEntry(DirectionalInput(player.input), Ladder.adjustMovement) != null }
+            ?: return false
         ladderTarget = ladder
         return true
     }
@@ -227,32 +230,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
         }
 
         val targetStateBefore = target.targetPos.state
-
-        val onSuccess: () -> Boolean = {
-            if (!action.wasApplied(targetStateBefore)) {
-                false
-            } else {
-                if (action.type == MlgPlacementActionType.MLG && action.item === Items.WATER_BUCKET) {
-                    pickupTracker.record(target.targetPos)
-                }
-
-                if (action.ladder != null) {
-                    if (action.item === Items.LADDER) {
-                        ladderTarget = NoFallLadder.at(target.targetPos)
-                    } else {
-                        placedSupport = true
-                    }
-                }
-
-                if (action.type == MlgPlacementActionType.SCAFFOLDING) {
-                    scaffoldingTarget = target.targetPos
-                    scaffoldingPlacedAtTick = player.tickCount
-                    forceSneak = true
-                }
-
-                true
-            }
-        }
+        val onSuccess: () -> Boolean = { onPlaced(action, target.targetPos, targetStateBefore) }
 
         doPlacement(
             rayTraceResult,
@@ -263,6 +241,34 @@ internal object NoFallMLG : NoFallMode("MLG") {
         )
 
         currentTarget = null
+    }
+
+    /** Whether the placement went through, and what has to be kept up afterwards if it did. */
+    private fun onPlaced(action: PlacementAction, targetPos: BlockPos, targetStateBefore: BlockState?): Boolean {
+        if (!action.wasApplied(targetStateBefore)) {
+            return false
+        }
+
+        if (action.type == MlgPlacementActionType.MLG && action.item === Items.WATER_BUCKET) {
+            pickupTracker.record(targetPos)
+        }
+
+        val ladder = action.ladder
+        if (ladder != null) {
+            if (action.item === Items.LADDER) {
+                ladderTarget = NoFallLadder.at(targetPos)
+            } else {
+                placedSupport = true
+            }
+        }
+
+        if (action.type == MlgPlacementActionType.SCAFFOLDING) {
+            scaffoldingTarget = targetPos
+            scaffoldingPlacedAtTick = player.tickCount
+            forceSneak = true
+        }
+
+        return true
     }
 
     /**
@@ -375,65 +381,102 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }
 
     private fun planLadder(pos: BlockPos, slot: HotbarItemSlot): PlacementAction? {
-        if (!Ladder.enabled || pos.state?.canBeReplaced() != true || player.y < pos.y) return null
-        val ladders = Direction.Plane.HORIZONTAL.map { NoFallLadder(pos, it) }
-        val input = DirectionalInput(player.input)
-        val entries = NoFallLadder.entries(pos, input, Ladder.adjustMovement)
-
-        fun bestPlan(support: HotbarItemSlot?): PlacementAction? {
-            val plans = ladders.mapNotNull { ladder ->
-                val plan = if (support == null) {
-                    if (ladder.support.state?.isFaceSturdy(world, ladder.support, ladder.facing) != true) {
-                        return@mapNotNull null
-                    }
-                    ladder.placement(slot)
-                } else {
-                    planPlacementAtPos(ladder.support, support) ?: return@mapNotNull null
-                }
-                if (!plan.canPlaceBlockItemAtTarget()) return@mapNotNull null
-                val rotation = plan.placementTarget.rotation
-                val followUp = if (support == null) 0 else {
-                    1 + rotations.calculateTicks(rotation, ladder.placement(slot).placementTarget.rotation)
-                }
-                val sneak = plan.interactedBlockIsInteractable
-                val preparation = if (sneak && !player.isShiftKeyDown) 1 else 0
-                val ready = maxOf(preparation, rotations.calculateTicks(rotation))
-                val action = PlacementAction(
-                    plan = plan,
-                    type = MlgPlacementActionType.MLG,
-                    item = plan.hotbarItemSlot.itemStack.item,
-                    requiresSneak = sneak,
-                    ladder = ladder,
-                )
-                Triple(action, ready, followUp)
-            }
-            if (plans.isEmpty()) return null
-            for (entry in entries) {
-                var best: PlacementAction? = null
-                var margin = 0.0
-                for ((action, ready, followUp) in plans) {
-                    val deadline = entry.tick - followUp
-                    if (deadline < ready) continue
-                    val clearance = checkNotNull(action.ladder).clearance(entry)
-                    if (clearance > margin) {
-                        margin = clearance
-                        best = action.copy(collisionTick = deadline)
-                    }
-                }
-                if (best != null) return best
-            }
+        if (!Ladder.enabled || pos.state?.canBeReplaced() != true || player.y < pos.y) {
             return null
         }
+        bestLadderPlan(pos, slot, support = null)?.let { return it }
+        if (placedSupport || !Ladder.placeSupport) {
+            return null
+        }
+        return supportSlot()?.let { bestLadderPlan(pos, slot, it) }
+    }
 
-        bestPlan(null)?.let { return it }
-        if (placedSupport || !Ladder.placeSupport) return null
-        val support = Slots.OffhandWithHotbar.filter {
-            val stack = it.itemStack
-            val block = (stack.item as? BlockItem)?.block ?: return@filter false
-            stack.item !in itemsForMLG && ScaffoldBlockItemSelection.isValidBlock(stack) &&
-                !ScaffoldBlockItemSelection.isBlockUnfavourable(stack) && !block.isInteractable(block.defaultBlockState())
-        }.minWithOrNull(HotbarItemSlot.PREFER_NEARBY) ?: return null
-        return bestPlan(support)
+    /** A block to hang the ladder on where the wall offers no face for it, which is placed right before the ladder. */
+    private fun supportSlot(): HotbarItemSlot? = Slots.OffhandWithHotbar.filter {
+        val stack = it.itemStack
+        val block = (stack.item as? BlockItem)?.block ?: return@filter false
+        stack.item !in itemsForMLG && ScaffoldBlockItemSelection.isValidBlock(stack) &&
+            !ScaffoldBlockItemSelection.isBlockUnfavourable(stack) &&
+            !block.isInteractable(block.defaultBlockState())
+    }.minWithOrNull(HotbarItemSlot.PREFER_NEARBY)
+
+    /**
+     * The facing whose entry the player still reaches in time: the player has to be clear of the ladder at the tick
+     * it falls into the block, and the rotation and the click before it have to fit into the ticks that are left.
+     */
+    private fun bestLadderPlan(
+        pos: BlockPos,
+        slot: HotbarItemSlot,
+        support: HotbarItemSlot?,
+    ): PlacementAction? {
+        val plans = Direction.Plane.HORIZONTAL
+            .mapNotNull { ladderPlan(pos, slot, support, NoFallLadder(pos, it)) }
+        if (plans.isEmpty()) {
+            return null
+        }
+        val entries = NoFallLadder.entries(pos, DirectionalInput(player.input), Ladder.adjustMovement)
+        for (entry in entries) {
+            var best: LadderPlan? = null
+            var margin = 0.0
+            for (plan in plans) {
+                if (entry.tick - plan.followUp < plan.ready) {
+                    continue
+                }
+                val clearance = plan.ladder.clearance(entry)
+                if (clearance > margin) {
+                    margin = clearance
+                    best = plan
+                }
+            }
+            if (best != null) {
+                return best.action.copy(collisionTick = entry.tick - best.followUp)
+            }
+        }
+        return null
+    }
+
+    private fun ladderPlan(
+        pos: BlockPos,
+        slot: HotbarItemSlot,
+        support: HotbarItemSlot?,
+        ladder: NoFallLadder,
+    ): LadderPlan? {
+        val plan = if (support == null) {
+            if (ladder.support.state?.isFaceSturdy(world, ladder.support, ladder.facing) != true) {
+                return null
+            }
+            ladder.placement(slot)
+        } else {
+            planPlacementAtPos(ladder.support, support) ?: return null
+        }
+        if (!plan.canPlaceBlockItemAtTarget()) {
+            return null
+        }
+        val rotation = plan.placementTarget.rotation
+        val followUp = if (support == null) {
+            0
+        } else {
+            1 + rotations.calculateTicks(rotation, ladder.placement(slot).placementTarget.rotation)
+        }
+        val sneak = plan.interactedBlockIsInteractable
+        val preparation = if (sneak && !player.isShiftKeyDown) 1 else 0
+        return LadderPlan(
+            PlacementAction(
+                plan = plan,
+                type = MlgPlacementActionType.MLG,
+                item = plan.hotbarItemSlot.itemStack.item,
+                requiresSneak = sneak,
+                ladder = ladder,
+            ),
+            ready = maxOf(preparation, rotations.calculateTicks(rotation)),
+            followUp = followUp,
+        )
+    }
+
+    /** A ladder facing, with the ticks the rotation needs ([ready]) and the ticks the ladder needs after the click. */
+    private class LadderPlan(val action: PlacementAction, val ready: Int, val followUp: Int) {
+        val ladder: NoFallLadder
+            get() = checkNotNull(action.ladder)
     }
 
     private fun canUseScaffoldingAt(targetPos: BlockPos): Boolean {
