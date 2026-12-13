@@ -16,6 +16,8 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
+@file:Suppress("TooManyFunctions")
+
 package net.ccbluex.liquidbounce.gametest.server
 
 import net.ccbluex.gametest.harness.GameTestScope
@@ -174,6 +176,10 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         interruptLadderFall()
         if (client { it.singleplayerServer != null }) removedLadderFall()
         ladderFalls()
+        heldLadderFall()
+        chargeLadderFall()
+        heldSupportLadderFall()
+        ladderDisabledFall()
         ladderTiming()
 
         // The control: with nothing to catch it, the same fall hurts
@@ -360,9 +366,10 @@ private fun GameTestScope.removedLadderFall() {
 }
 
 private fun GameTestScope.ladderTiming() {
-    val mlg = (ModuleNoFall.setting<Any>("Mode") as ModeValueGroup<*>).activeMode
-    val ladder = mlg.setting<Any>("Ladder") as ValueGroup
-    val rotations = mlg.setting<Any>("Rotations") as ValueGroup
+    val ladder = mlgGroup("Ladder")
+    val rotations = mlgGroup("Rotations")
+    // The turn speeds below are the settings of this mode, so it must not depend on which one is active by default
+    configure(rotations, "AngleSmooth" to "Linear")
     val linear = (rotations.setting<Any>("AngleSmooth") as ModeValueGroup<*>).activeMode
     configure(ladder, "AdjustMovement" to false)
     configure(linear, "HorizontalTurnSpeed" to (5f..5f))
@@ -392,12 +399,29 @@ private fun GameTestScope.ladderTiming() {
     val stones = carried("minecraft:stone")
     val ladders = carried("minecraft:ladder")
     configure(linear, "HorizontalTurnSpeed" to (180f..180f))
+
+    // The same fall with a turn speed that suffices, so the plan above was skipped for the lack of time and not
+    // because nothing else ruled it out
+    setUp()
+    give("minecraft:stone", 8)
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.32 ${LANDING + FALL} 0.7 -171.47 73")
+    awaitClient("falling with a turn speed that suffices") { it.player?.onGround() == false }
+    val fast = land()
+    val fastStones = carried("minecraft:stone")
+    val fastLadders = carried("minecraft:ladder")
     configure(ladder, "AdjustMovement" to true)
     check(single.health == FULL_HEALTH && corner.health == FULL_HEALTH && cornerLadders == 7) {
         "single=${single.health}, corner=${corner.health} ($cornerLadders ladders)\n${corner.trace}"
     }
     check(stones == 8 && ladders == 8) {
-        "Incomplete two-click plan: $stones stones, $ladders ladders\n${slow.trace}"
+        "The two-click plan was started with a turn speed that cannot finish it: " +
+            "$stones stones, $ladders ladders\n${slow.trace}"
+    }
+    check(fast.health == FULL_HEALTH && fastStones == 7 && fastLadders == 7) {
+        "The same fall stayed uncaught with a turn speed that suffices: ${fast.health}, $fastStones stones, " +
+            "$fastLadders ladders\n${fast.trace}"
     }
 
     setUp()
@@ -449,7 +473,124 @@ private fun GameTestScope.ladderFalls() {
     check(land().health == FULL_HEALTH)
     check(carried("minecraft:stone") == 8 && carried("minecraft:ladder") == 8)
     awaitClient("water pickup after mixed inventory fall", PICKUP_TIMEOUT) { !water(it) }
+
+    // A ladder wins over the hay block it would fall back to, so the fall is caught instead of softened
+    setUp()
+    setBlock(TARGET.east(), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    give("minecraft:hay_block", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("ladder over the hay block", Blocks.LADDER)
+    checkLadderLanding(TARGET, Direction.WEST, FULL_HEALTH)
+    check(carried("minecraft:hay_block") == 8) { "The hay block was used although a ladder fit" }
+
+    // A cobweb is a single placement and goes before the ladder, which has to be turned to and steered into
+    setUp()
+    setBlock(TARGET.east(), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    give("minecraft:cobweb", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("cobweb instead of a ladder", Blocks.COBWEB)
+    val webbed = land()
+    check(webbed.health == FULL_HEALTH) { "The cobweb left ${webbed.health} of ${webbed.fall} blocks: ${webbed.trace}" }
+    check(carried("minecraft:ladder") == 8) { "A ladder was used although a cobweb was in the inventory" }
 }
+
+/**
+ * A fall that keeps the key that made the momentum held. A player who runs off a ledge keeps running, so the module
+ * has to override a live key and still catch a fall that drifts sideways at walking pace.
+ */
+private fun GameTestScope.heldLadderFall() {
+    setUp()
+    fill(BlockPos(1, LANDING, -1), BlockPos(1, LANDING + 2, 1), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.3 ${LANDING + FALL} -1.5 0 0")
+    awaitClient("airborne before running along the wall") { it.player?.onGround() == false }
+    input.holdKey { it.keyUp }
+    try {
+        awaitClient("running speed along the wall", PLACEMENT_TIMEOUT) {
+            checkNotNull(it.player).deltaMovement.z > 0.08
+        }
+        awaitPlaced("ladder on the wall the player runs along", Blocks.LADDER)
+    } finally {
+        input.releaseKey { it.keyUp }
+    }
+    val velocity = client { checkNotNull(it.player).deltaMovement }
+    check(velocity.z > 0.08) { "The held key left no momentum when the ladder went in: $velocity" }
+    checkLadderLanding(TARGET, Direction.WEST, FULL_HEALTH)
+}
+
+/**
+ * A fall that moves into a wall rising above it, which is what running off a ledge next to a wall looks like: the
+ * player keeps running into the wall while falling down beside it.
+ */
+private fun GameTestScope.chargeLadderFall() {
+    setUp()
+    fill(BlockPos(1, LANDING, -1), BlockPos(1, LANDING + 17, 1), "minecraft:stone")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName -0.6 ${LANDING + 16} 0.5 -90 0")
+    awaitClient("airborne before running into the wall") { it.player?.onGround() == false }
+    input.holdKey { it.keyUp }
+    try {
+        awaitClient("running into the wall", PLACEMENT_TIMEOUT) {
+            checkNotNull(it.player).deltaMovement.x > 0.08
+        }
+        awaitPlaced("ladder against the wall", Blocks.LADDER)
+    } finally {
+        input.releaseKey { it.keyUp }
+    }
+    checkLadderLanding(TARGET, Direction.WEST, FULL_HEALTH)
+}
+
+/**
+ * The two-click plan for a fall that keeps the key held: the player runs off over the platform, and the support
+ * block with the ladder have to be up at the block the player still drifts into.
+ */
+private fun GameTestScope.heldSupportLadderFall() {
+    setUp()
+    give("minecraft:stone", 8)
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    run("tp $playerName 0.4 ${LANDING + FALL} -1.5 0 0")
+    awaitClient("airborne before running over the platform") { it.player?.onGround() == false }
+    input.holdKey { it.keyUp }
+    try {
+        awaitClient("running speed over the platform", PLACEMENT_TIMEOUT) {
+            checkNotNull(it.player).deltaMovement.z > 0.05
+        }
+        awaitPlaced("ladder on its support block", Blocks.LADDER)
+    } finally {
+        input.releaseKey { it.keyUp }
+    }
+    checkLadderLanding(TARGET, null, FULL_HEALTH)
+    check(carried("minecraft:stone") == 7) { "The ladder was hung on nothing" }
+}
+
+/** With the `Ladder` group off, a ladder in the inventory is not used to catch the fall any more. */
+private fun GameTestScope.ladderDisabledFall() {
+    configure(mlgGroup("Ladder"), "Enabled" to false)
+    try {
+        setUp()
+        setBlock(TARGET.east(), "minecraft:stone")
+        give("minecraft:ladder", 8)
+        ticks(INVENTORY_TICKS)
+        fallFrom()
+        val fall = land()
+        check(fall.health < FULL_HEALTH && carried("minecraft:ladder") == 8) {
+            "The ladder caught the fall with the Ladder group off: ${fall.trace}"
+        }
+    } finally {
+        configure(mlgGroup("Ladder"), "Enabled" to true)
+    }
+}
+
+/** A settings group of the active MLG mode. */
+private fun mlgGroup(name: String): ValueGroup =
+    (ModuleNoFall.setting<Any>("Mode") as ModeValueGroup<*>).activeMode.setting<Any>(name) as ValueGroup
 
 /** Empties and heals the player, puts the platform back and stands it on the platform again. */
 private fun GameTestScope.setUp() {
