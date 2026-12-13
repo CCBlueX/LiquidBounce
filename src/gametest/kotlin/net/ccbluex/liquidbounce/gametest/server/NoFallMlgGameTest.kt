@@ -179,6 +179,7 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         heldLadderFall()
         chargeLadderFall()
         heldSupportLadderFall()
+        jumpLadderFall()
         ladderDisabledFall()
         ladderTiming()
 
@@ -525,7 +526,8 @@ private fun GameTestScope.heldLadderFall() {
 
 /**
  * A fall that moves into a wall rising above it, which is what running off a ledge next to a wall looks like: the
- * player keeps running into the wall while falling down beside it.
+ * player keeps running into the wall while falling down beside it. Steering a player that keeps running moves the
+ * block it enters along the wall, so the ladder is expected where the player ends up, not in a fixed one.
  */
 private fun GameTestScope.chargeLadderFall() {
     setUp()
@@ -539,11 +541,20 @@ private fun GameTestScope.chargeLadderFall() {
         awaitClient("running into the wall", PLACEMENT_TIMEOUT) {
             checkNotNull(it.player).deltaMovement.x > 0.08
         }
-        awaitPlaced("ladder against the wall", Blocks.LADDER)
+        awaitClient("the ladder", PLACEMENT_TIMEOUT) {
+            checkNotNull(it.player).inventory.countItem(Items.LADDER) == 7
+        }
     } finally {
         input.releaseKey { it.keyUp }
     }
-    checkLadderLanding(TARGET, Direction.WEST, FULL_HEALTH)
+    val caught = land()
+    val feet = client { checkNotNull(it.player).blockPosition() }
+    val ladder = client { checkNotNull(it.level).getBlockState(feet) }
+    check(caught.health == FULL_HEALTH && carried("minecraft:ladder") == 7 &&
+        ladder.block === Blocks.LADDER && ladder.getValue(LadderBlock.FACING) == Direction.WEST) {
+        "The fall into the wall was not caught with a west ladder at $feet: $ladder, " +
+            "${caught.health} health\n" + caught.trace.joinToString("\n")
+    }
 }
 
 /**
@@ -568,6 +579,62 @@ private fun GameTestScope.heldSupportLadderFall() {
     }
     checkLadderLanding(TARGET, null, FULL_HEALTH)
     check(carried("minecraft:stone") == 7) { "The ladder was hung on nothing" }
+}
+
+/**
+ * The fall the two-click plan exists for: the player jumps off a ledge ten blocks above flat ground with the keys
+ * still held, once per direction. A fall that begins with the momentum of a jump is what the plan has to catch, and
+ * where the player ends up in the landing block is left to the jump.
+ */
+private fun GameTestScope.jumpLadderFall() {
+    val ledge = LANDING + 10
+    setUp()
+    fill(BlockPos(-12, LANDING - 1, -12), BlockPos(12, LANDING - 1, 12), "minecraft:stone")
+    fill(BlockPos(-2, ledge, -2), BlockPos(2, ledge, 2), "minecraft:stone")
+    awaitServer("block 0 $ledge 0 minecraft:stone")
+    try {
+        for (yaw in 0 until 360 step 45) {
+            run("fill -12 $LANDING -12 12 ${ledge - 1} 12 minecraft:air")
+            setUp()
+            give("minecraft:stone", 8)
+            give("minecraft:ladder", 8)
+            ticks(INVENTORY_TICKS)
+            val radians = Math.toRadians(yaw.toDouble())
+            val start = Vec3(0.5, (ledge + 1).toDouble(), 0.5)
+                .subtract(-Math.sin(radians), 0.0, Math.cos(radians))
+            run("tp $playerName ${start.x} ${start.y} ${start.z} $yaw 0")
+            awaitClient("standing on the ledge") {
+                val onLedge = checkNotNull(it.player)
+                onLedge.onGround() && onLedge.y >= ledge
+            }
+            input.holdKey { it.keyUp }
+            input.holdKey { it.keySprint }
+            input.holdKey { it.keyJump }
+            try {
+                awaitClient("running on the ledge at $yaw", PLACEMENT_TIMEOUT) {
+                    checkNotNull(it.player).deltaMovement.horizontalDistance() > 0.2
+                }
+                awaitClient("jumping off the ledge at $yaw", PLACEMENT_TIMEOUT) {
+                    checkNotNull(it.player).y < ledge
+                }
+                val speed = client { checkNotNull(it.player).deltaMovement.horizontalDistance() }
+                check(speed > 0.16) { "The player jumped off at yaw $yaw with only $speed blocks per tick" }
+                val caught = land()
+                check(caught.health == FULL_HEALTH && carried("minecraft:stone") == 7 &&
+                    carried("minecraft:ladder") == 7) {
+                    "The jump at yaw $yaw was not caught with a support block and a ladder: " +
+                        "${caught.health} health, ${carried("minecraft:stone")} stone, " +
+                        "${carried("minecraft:ladder")} ladder\n" + caught.trace.joinToString("\n")
+                }
+            } finally {
+                input.releaseKey { it.keyUp }
+                input.releaseKey { it.keySprint }
+                input.releaseKey { it.keyJump }
+            }
+        }
+    } finally {
+        run("fill -12 $LANDING -12 12 ${ledge + 2} 12 minecraft:air")
+    }
 }
 
 /** With the `Ladder` group off, a ladder in the inventory is not used to catch the fall any more. */
@@ -691,8 +758,9 @@ private fun GameTestScope.awaitPlaced(what: String, block: Block, timeout: Int =
 private fun describeFall(client: Minecraft): String {
     val player = client.player ?: return "no player"
     val collision = player.fallingPlayer(player.yRot).findCollision(20)
-    return "y=${"%.3f".format(player.y)} fd=${"%.2f".format(player.fallDistance)} ground=${player.onGround()} " +
-        "sneak=${player.isShiftKeyDown} collision=${collision?.pos} in ${collision?.tick} " +
+    return "pos=${player.position()} fd=${"%.2f".format(player.fallDistance)} " +
+        "ground=${player.onGround()} sneak=${player.isShiftKeyDown} " +
+        "collision=${collision?.pos} in ${collision?.tick} " +
         "above=${player.y >= TARGET.y} scaffolding=${player.inventory.countItem(Items.SCAFFOLDING)} " +
         "ladder=${player.inventory.countItem(Items.LADDER)}"
 }
