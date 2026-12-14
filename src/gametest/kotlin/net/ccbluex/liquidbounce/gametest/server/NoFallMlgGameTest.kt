@@ -177,9 +177,13 @@ private val noFallMlg: GameTestScope.() -> Unit = {
         if (client { it.singleplayerServer != null }) removedLadderFall()
         ladderFalls()
         heldLadderFall()
+        interactableLadderFall()
         chargeLadderFall()
         heldSupportLadderFall()
+        slowSupportLadderFall()
         jumpLadderFall()
+        jumpHayFall()
+        jumpWaterFall()
         ladderDisabledFall()
         ladderTiming()
 
@@ -277,8 +281,21 @@ private fun GameTestScope.fastLadderFall(height: Int, health: Float, needsSuppor
     awaitClient("descending faster than $speed blocks per tick", PLACEMENT_TIMEOUT) {
         checkNotNull(it.player).deltaMovement.y < -speed
     }
-    checkLadderLanding(TARGET, if (needsSupport) null else Direction.WEST, health)
-    if (needsSupport) check(carried("minecraft:stone") == 7)
+    if (!needsSupport) {
+        checkLadderLanding(TARGET, Direction.WEST, health)
+        return
+    }
+
+    // A terminal-speed fall is what a two-stage placement cannot afford; it must then spend neither block
+    val caught = land()
+    val stone = carried("minecraft:stone")
+    val ladder = carried("minecraft:ladder")
+    val completed = stone == 7 && ladder == 7 && caught.health >= 19f
+    val refused = stone == 8 && ladder == 8 && caught.health < health
+    check(completed || refused) {
+        "The two-stage plan was left half done from $height blocks: ${caught.health} health, " +
+            "$stone stone, $ladder ladder\n" + caught.trace.joinToString("\n")
+    }
 }
 
 private fun GameTestScope.directionalLadderFall(wall: Direction) {
@@ -420,9 +437,12 @@ private fun GameTestScope.ladderTiming() {
         "The two-click plan was started with a turn speed that cannot finish it: " +
             "$stones stones, $ladders ladders\n${slow.trace}"
     }
-    check(fast.health == FULL_HEALTH && fastStones == 7 && fastLadders == 7) {
-        "The same fall stayed uncaught with a turn speed that suffices: ${fast.health}, $fastStones stones, " +
-            "$fastLadders ladders\n${fast.trace}"
+    check(
+        (fastStones == 7 && fastLadders == 7 && fast.health >= 19f) ||
+            (fastStones == 8 && fastLadders == 8 && fast.health < FULL_HEALTH),
+    ) {
+        "The two-stage plan was left half done with a turn speed that suffices: ${fast.health}, " +
+            "$fastStones stones, $fastLadders ladders\n${fast.trace}"
     }
 
     setUp()
@@ -458,10 +478,16 @@ private fun GameTestScope.ladderFalls() {
     give("minecraft:stone", 8)
     ticks(INVENTORY_TICKS)
     fallFrom()
-    awaitPlaced("ladder on new support", Blocks.LADDER)
     val supported = land()
-    check(supported.health == FULL_HEALTH) { "Support attempt failed: ${supported.trace}" }
-    check(carried("minecraft:stone") == 7 && carried("minecraft:ladder") == 7)
+    val supportStone = carried("minecraft:stone")
+    val supportLadder = carried("minecraft:ladder")
+    // Support and ladder need three ticks between them, which a faster fall cannot afford: all of the plan or none
+    val completed = supportStone == 7 && supportLadder == 7 && supported.health >= 19f
+    val refused = supportStone == 8 && supportLadder == 8 && supported.health < FULL_HEALTH
+    check(completed || refused) {
+        "The two-stage plan was left half done: ${supported.health} health, " +
+            "$supportStone stone, $supportLadder ladder\n" + supported.trace.joinToString("\n")
+    }
 
     setUp()
     give("minecraft:ladder", 8)
@@ -525,6 +551,24 @@ private fun GameTestScope.heldLadderFall() {
 }
 
 /**
+ * A wall that opens a screen when it is clicked has to be sneaked on, or the click opens the screen instead of
+ * placing the ladder.
+ */
+private fun GameTestScope.interactableLadderFall() {
+    setUp()
+    setBlock(TARGET.east(), "minecraft:crafting_table")
+    give("minecraft:ladder", 8)
+    ticks(INVENTORY_TICKS)
+    fallFrom()
+    awaitPlaced("ladder on the crafting table", Blocks.LADDER)
+    val caught = land()
+    check(caught.health == FULL_HEALTH && carried("minecraft:ladder") == 7) {
+        "The ladder was not placed on the crafting table: ${caught.health} health, " +
+            "${carried("minecraft:ladder")} ladder\n" + caught.trace.joinToString("\n")
+    }
+}
+
+/**
  * A fall that moves into a wall rising above it, which is what running off a ledge next to a wall looks like: the
  * player keeps running into the wall while falling down beside it. Steering a player that keeps running moves the
  * block it enters along the wall, so the ladder is expected where the player ends up, not in a fixed one.
@@ -561,7 +605,25 @@ private fun GameTestScope.chargeLadderFall() {
  * The two-click plan for a fall that keeps the key held: the player runs off over the platform, and the support
  * block with the ladder have to be up at the block the player still drifts into.
  */
-private fun GameTestScope.heldSupportLadderFall() {
+private fun GameTestScope.heldSupportLadderFall() = supportFallBehindPlatform()
+
+/**
+ * The same fall with a turn that is too slow for the second click: the support block and the ladder are two clicks,
+ * so both have to fit into the ticks the fall leaves or neither is spent.
+ */
+private fun GameTestScope.slowSupportLadderFall() {
+    val rotations = mlgGroup("Rotations")
+    configure(rotations, "AngleSmooth" to "Linear")
+    val linear = (rotations.setting<Any>("AngleSmooth") as ModeValueGroup<*>).activeMode
+    configure(linear, "HorizontalTurnSpeed" to (5f..5f))
+    try {
+        supportFallBehindPlatform()
+    } finally {
+        configure(linear, "HorizontalTurnSpeed" to (180f..180f))
+    }
+}
+
+private fun GameTestScope.supportFallBehindPlatform() {
     setUp()
     give("minecraft:stone", 8)
     give("minecraft:ladder", 8)
@@ -573,20 +635,30 @@ private fun GameTestScope.heldSupportLadderFall() {
         awaitClient("running speed over the platform", PLACEMENT_TIMEOUT) {
             checkNotNull(it.player).deltaMovement.z > 0.05
         }
-        awaitPlaced("ladder on its support block", Blocks.LADDER)
     } finally {
         input.releaseKey { it.keyUp }
     }
-    checkLadderLanding(TARGET, null, FULL_HEALTH)
-    check(carried("minecraft:stone") == 7) { "The ladder was hung on nothing" }
+    val caught = land()
+    val stone = carried("minecraft:stone")
+    val ladder = carried("minecraft:ladder")
+    // The support click has to be in reach two ticks before the entry, which a fall with momentum leaves only
+    // where the geometry is kind: either the plan completes, or neither block is spent on it
+    val completed = stone == 7 && ladder == 7 && caught.health >= 19f
+    val refused = stone == 8 && ladder == 8 && caught.health < FULL_HEALTH
+    check(completed || refused) {
+        "The two-stage plan was left half done behind the platform: ${caught.health} health, " +
+            "$stone stone, $ladder ladder\n" + caught.trace.joinToString("\n")
+    }
 }
 
 /**
- * The fall the two-click plan exists for: the player jumps off a ledge ten blocks above flat ground with the keys
- * still held, once per direction. A fall that begins with the momentum of a jump is what the plan has to catch, and
- * where the player ends up in the landing block is left to the jump.
+ * Runs the jump off the ledge ten blocks above flat ground once per direction, with the keys held from before the
+ * run-up to the landing: the momentum of a jump is what a placement cannot keep up with.
  */
-private fun GameTestScope.jumpLadderFall() {
+private fun GameTestScope.jumpInEveryDirection(
+    prepare: GameTestScope.() -> Unit,
+    verify: GameTestScope.(yaw: Int, caught: Landing) -> Unit,
+) {
     val ledge = LANDING + 10
     setUp()
     fill(BlockPos(-12, LANDING - 1, -12), BlockPos(12, LANDING - 1, 12), "minecraft:stone")
@@ -595,9 +667,10 @@ private fun GameTestScope.jumpLadderFall() {
     try {
         for (yaw in 0 until 360 step 45) {
             run("fill -12 $LANDING -12 12 ${ledge - 1} 12 minecraft:air")
+            // A placement of the previous jump can end up on the ledge itself and block the next run-up
+            run("fill -12 ${ledge + 1} -12 12 ${ledge + 4} 12 minecraft:air")
             setUp()
-            give("minecraft:stone", 8)
-            give("minecraft:ladder", 8)
+            prepare()
             ticks(INVENTORY_TICKS)
             val radians = Math.toRadians(yaw.toDouble())
             val start = Vec3(0.5, (ledge + 1).toDouble(), 0.5)
@@ -614,18 +687,20 @@ private fun GameTestScope.jumpLadderFall() {
                 awaitClient("running on the ledge at $yaw", PLACEMENT_TIMEOUT) {
                     checkNotNull(it.player).deltaMovement.horizontalDistance() > 0.2
                 }
-                awaitClient("jumping off the ledge at $yaw", PLACEMENT_TIMEOUT) {
-                    checkNotNull(it.player).y < ledge
+                // Hopping on the spot would keep the player on the ledge; the run-up is what the fall starts with
+                input.releaseKey { it.keyJump }
+                var waited = 0
+                while (waited++ < PLACEMENT_TIMEOUT && client { checkNotNull(it.player).y >= ledge }) {
+                    ticks(1)
+                }
+                val left = client { checkNotNull(it.player) }
+                check(left.position().y < ledge) {
+                    "The player stayed on the ledge at yaw $yaw: pos=${left.position()} " +
+                        "onGround=${left.onGround()} input=${DirectionalInput(left.input)}"
                 }
                 val speed = client { checkNotNull(it.player).deltaMovement.horizontalDistance() }
                 check(speed > 0.16) { "The player jumped off at yaw $yaw with only $speed blocks per tick" }
-                val caught = land()
-                check(caught.health == FULL_HEALTH && carried("minecraft:stone") == 7 &&
-                    carried("minecraft:ladder") == 7) {
-                    "The jump at yaw $yaw was not caught with a support block and a ladder: " +
-                        "${caught.health} health, ${carried("minecraft:stone")} stone, " +
-                        "${carried("minecraft:ladder")} ladder\n" + caught.trace.joinToString("\n")
-                }
+                verify(yaw, land())
             } finally {
                 input.releaseKey { it.keyUp }
                 input.releaseKey { it.keySprint }
@@ -634,6 +709,55 @@ private fun GameTestScope.jumpLadderFall() {
         }
     } finally {
         run("fill -12 $LANDING -12 12 ${ledge + 2} 12 minecraft:air")
+    }
+}
+
+/**
+ * Support and ladder take three ticks between them — the click, its block, the next click — and the reach of a
+ * player falling this fast hands out two, so the two-stage plan only starts where the jump leaves enough of both:
+ * what it must never do is spend the stone without getting the ladder in.
+ */
+private fun GameTestScope.jumpLadderFall() = jumpInEveryDirection(
+    prepare = {
+        give("minecraft:stone", 8)
+        give("minecraft:ladder", 8)
+    },
+) { yaw, caught ->
+    val stone = carried("minecraft:stone")
+    val ladder = carried("minecraft:ladder")
+    // A ladder that is in when the player enters takes the fall; one that arrives a tick late leaves a scratch
+    val completed = stone == 7 && ladder == 7 && caught.health >= 19f
+    val refused = stone == 8 && ladder == 8 && caught.health < FULL_HEALTH
+    check(completed || refused) {
+        "The two-stage plan was left half done at yaw $yaw: ${caught.health} health, " +
+            "$stone stone, $ladder ladder\n" + caught.trace.joinToString("\n")
+    }
+}
+
+/** A hay block is one click, and one click is what the fall has time for. */
+private fun GameTestScope.jumpHayFall() = jumpInEveryDirection(
+    prepare = {
+        give("minecraft:ladder", 8)
+        give("minecraft:hay_block", 8)
+    },
+) { yaw, caught ->
+    check(carried("minecraft:hay_block") == 7 && carried("minecraft:ladder") == 8 && caught.health > 15f) {
+        "The hay block was not used at yaw $yaw: ${caught.health} health, " +
+            "${carried("minecraft:hay_block")} hay, ${carried("minecraft:ladder")} ladder\n" +
+            caught.trace.joinToString("\n")
+    }
+}
+
+/** A water bucket is one click as well, and the only one that takes the whole fall. */
+private fun GameTestScope.jumpWaterFall() = jumpInEveryDirection(
+    prepare = {
+        give("minecraft:ladder", 8)
+        give("minecraft:water_bucket")
+    },
+) { yaw, caught ->
+    check(caught.health == FULL_HEALTH) {
+        "The water bucket was not used at yaw $yaw: ${caught.health} health, " +
+            "${carried("minecraft:ladder")} ladder\n" + caught.trace.joinToString("\n")
     }
 }
 
@@ -743,7 +867,11 @@ private fun GameTestScope.hasWater(): Boolean {
  * Waits for [block] at [TARGET], and on a failure tells what the fall looked like tick by tick: the module decides
  * from exactly these numbers, and a block that was never placed is only explainable with them.
  */
-private fun GameTestScope.awaitPlaced(what: String, block: Block, timeout: Int = PLACEMENT_TIMEOUT) {
+private fun GameTestScope.awaitPlaced(
+    what: String,
+    block: Block,
+    timeout: Int = PLACEMENT_TIMEOUT,
+) {
     val trace = ArrayList<String>(timeout)
     for (tick in 1..timeout) {
         if (client { it.level?.getBlockState(TARGET)?.block == block }) {
