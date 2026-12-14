@@ -474,7 +474,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
     private fun NoFallLadder.Entry.clicksWithinReach(plan: LadderPlan): Boolean {
         val eye = eyeAt((tick - plan.followUp).coerceAtLeast(0)) ?: return false
         val reach = maxOf(player.blockInteractionRange(), player.entityInteractionRange())
-        return eye.distanceTo(plan.action.plan.placementTarget.interactionPoint) <= reach
+        return eye.closerThan(plan.action.plan.placementTarget.interactionPoint, reach)
     }
 
     private fun ladderPlans(column: BlockPos, slot: HotbarItemSlot, support: HotbarItemSlot?): List<LadderPlan> {

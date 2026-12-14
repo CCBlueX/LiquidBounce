@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
+import net.ccbluex.liquidbounce.utils.math.centerOnSide
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.getDirectionalInputForMovementYaw
 import net.ccbluex.liquidbounce.utils.movement.inputFrameYaw
@@ -36,15 +37,16 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LadderBlock
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 
 internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
-    val support: BlockPos = pos.relative(facing.opposite)
+    @JvmField val support: BlockPos = pos.relative(facing.opposite)
     private val shape = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing)
         .getCollisionShape(world, pos).bounds().move(pos)
 
     fun placement(slot: HotbarItemSlot): PlacementPlan =
-        clickable(slot, pos, support, facing, Vec3.atCenterOf(support).add(facing.unitVec3.scale(0.5)))
+        clickable(slot, pos, support, facing, AABB(support).centerOnSide(facing))
 
     /**
      * The support block is clicked on the top face of the block below it, at the point closest to the player. A
