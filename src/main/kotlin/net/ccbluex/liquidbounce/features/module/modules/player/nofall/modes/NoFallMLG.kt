@@ -64,11 +64,22 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ScaffoldingBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.Fluids
+import java.util.Comparator.comparingInt
 
 @Suppress("TooManyFunctions")
 internal object NoFallMLG : NoFallMode("MLG") {
     private const val PICKUP_TRACKER_CAPACITY = 8
     private const val SCAFFOLDING_ATTEMPT_TIMEOUT_TICKS = 20
+
+    private val MLG_PRIORITY: Comparator<HotbarItemSlot> =
+        comparingInt<HotbarItemSlot> {
+            when (it.itemStack.item) {
+                Items.WATER_BUCKET -> 0
+                Items.LADDER -> 2
+                Items.HAY_BLOCK, Items.HONEY_BLOCK -> 3
+                else -> 1
+            }
+        }.thenComparing(HotbarItemSlot.PREFER_NEARBY)
 
     private val minFallDist by float("MinFallDistance", 5f, 2f..50f)
 
@@ -342,8 +353,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
         val targetPos = collisionPos.above()
         val candidates = Slots.OffhandWithHotbar
             .filter { it.itemStack.item in itemsForMLG }
-            .sortedWith(compareBy<HotbarItemSlot> { mlgPriority(it.itemStack.item) }
-                .then(HotbarItemSlot.PREFER_NEARBY))
+            .sortedWith(MLG_PRIORITY)
 
         for (slot in candidates) {
             if (slot.itemStack.item === Items.LADDER) {
@@ -587,13 +597,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
             return wasMlgPlacementApplied(type, item, targetStateBefore, plan.targetPos.state)
         }
     }
-}
 
-internal fun mlgPriority(item: Item): Int = when (item) {
-    Items.WATER_BUCKET -> 0
-    Items.LADDER -> 2
-    Items.HAY_BLOCK, Items.HONEY_BLOCK -> 3
-    else -> 1
 }
 
 internal enum class MlgPlacementActionType {
