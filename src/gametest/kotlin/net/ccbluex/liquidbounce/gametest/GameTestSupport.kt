@@ -16,17 +16,27 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
+@file:Suppress("TooManyFunctions")
+
 package net.ccbluex.liquidbounce.gametest
 
+import com.google.gson.Gson
+import com.google.gson.JsonArray
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.config.types.Value
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext
 import net.minecraft.client.Minecraft
 import net.minecraft.network.protocol.Packet
+import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
@@ -34,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 fun ClientGameTestContext.onClient(
     block: FailableConsumer<Minecraft, RuntimeException>
-) = runOnClient<RuntimeException>(block)
+) = runOnClient(block)
 
 fun <T> ClientGameTestContext.fromClient(
     block: FailableFunction<Minecraft, T, RuntimeException>
@@ -63,6 +73,21 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
+
+fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
+    val group = current as? ValueGroup ?: error("${current.name} has no option $name")
+    group.containedValues.firstOrNull { it.name == name }
+        ?: (group as? ModeValueGroup<*>)?.modes?.firstOrNull { it.name == name }
+        ?: error("${group.name} has no option $name")
+}
+
+fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
+    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
+    else -> option.setByString(value)
+}
+
+fun <T> TestServerContext.query(block: FailableFunction<MinecraftServer, T, RuntimeException>) =
+    computeOnServer(block)
 
 fun countingPackets(
     predicate: (Packet<*>) -> Boolean,
