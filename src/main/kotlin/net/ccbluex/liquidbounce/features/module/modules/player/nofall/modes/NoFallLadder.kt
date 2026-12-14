@@ -43,18 +43,43 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
     private val shape = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing)
         .getCollisionShape(world, pos).bounds().move(pos)
 
-    fun placement(slot: HotbarItemSlot): PlacementPlan {
-        val point = Vec3.atCenterOf(support).add(facing.unitVec3.scale(0.5))
-        val target = BlockPlacementTarget(
-            interactedBlockPos = support,
-            placedBlock = pos,
-            direction = facing,
-            interactionPoint = point,
-            minPlacementY = support.y.toDouble(),
-            rotation = Rotation.lookingAt(point = point, from = player.eyePosition),
+    fun placement(slot: HotbarItemSlot): PlacementPlan =
+        clickable(slot, pos, support, facing, Vec3.atCenterOf(support).add(facing.unitVec3.scale(0.5)))
+
+    /**
+     * The support block is clicked on the top face of the block below it, at the point closest to the player. A
+     * player falling at speed runs out of reach before the two-stage plan runs out of ticks, so the shortest way to
+     * the face is what decides whether the plan fits at all.
+     */
+    fun supportPlacement(slot: HotbarItemSlot): PlacementPlan {
+        val below = support.below()
+        val center = Vec3.atCenterOf(below)
+        val point = Vec3(
+            player.x.coerceIn(center.x - 0.45, center.x + 0.45),
+            center.y + 0.5,
+            player.z.coerceIn(center.z - 0.45, center.z + 0.45),
         )
-        return PlacementPlan(pos, target, slot)
+        return clickable(slot, support, below, Direction.UP, point)
     }
+
+    private fun clickable(
+        slot: HotbarItemSlot,
+        placed: BlockPos,
+        clicked: BlockPos,
+        face: Direction,
+        point: Vec3,
+    ) = PlacementPlan(
+        placed,
+        BlockPlacementTarget(
+            interactedBlockPos = clicked,
+            placedBlock = placed,
+            direction = face,
+            interactionPoint = point,
+            minPlacementY = clicked.y.toDouble(),
+            rotation = Rotation.lookingAt(point = point, from = player.eyePosition),
+        ),
+        slot,
+    )
 
     fun safeEntry(input: DirectionalInput, adjust: Boolean): Entry? =
         entries(pos, input, adjust).firstOrNull { clearance(it) > 0.0 }
@@ -80,9 +105,17 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
         return margin(entry.after)
     }
 
-    data class Entry(val after: Vec3, val input: DirectionalInput, val tick: Int) {
+    /**
+     * @param track where the feet stand at the start of each tick up to the entry, so the tick a click is due on can
+     * be looked at: element `k` is the position `k` ticks from now.
+     */
+    data class Entry(val after: Vec3, val input: DirectionalInput, val tick: Int, val track: List<Vec3>) {
         /** The block the feet are in at the end of the tick the player enters the level of [y]. */
         fun column(y: Int): BlockPos = BlockPos.containing(after.x, y.toDouble(), after.z)
+
+        /** The eye [index] ticks from now, or null when that tick lies past the entry. */
+        fun eyeAt(index: Int): Vec3? =
+            track.getOrNull(index)?.add(0.0, player.eyePosition.y - player.y, 0.0)
     }
 
     companion object {
@@ -109,11 +142,13 @@ internal data class NoFallLadder(val pos: BlockPos, val facing: Direction) {
         private fun simulate(pos: BlockPos, input: DirectionalInput, yaw: Float): Entry? {
             val simulated = SimulatedPlayer.fromClientPlayer(SimulatedInput.fromClientPlayer(input, jump = false))
             simulated.yRot = yaw
+            val track = arrayListOf(simulated.position())
             repeat(20) { tick ->
                 simulated.tick()
                 val after = simulated.position()
+                track += after
                 if (after.y < pos.y + 1) {
-                    return Entry(after, input, tick)
+                    return Entry(after, input, tick, track)
                 }
                 if (simulated.onGround()) return null
             }

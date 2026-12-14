@@ -85,6 +85,9 @@ internal object NoFallMLG : NoFallMode("MLG") {
     }
 
     private var ladderTarget: NoFallLadder? = null
+
+    /** The keys the plan for [ladderTarget] was made for, which the player is steered with until it is up. */
+    private var ladderInput: DirectionalInput? = null
     private var placedSupport = false
     private val rotations = tree(RotationsValueGroup(this))
 
@@ -146,7 +149,8 @@ internal object NoFallMLG : NoFallMode("MLG") {
         }
         val ladder = ladderTarget ?: return@handler
         if (Ladder.adjustMovement && !player.onGround() && player.fallDistance > playerSafeFallDistance) {
-            ladder.safeEntry(event.directionalInput, adjust = true)?.let { event.directionalInput = it.input }
+            val steer = ladderInput ?: ladder.safeEntry(event.directionalInput, adjust = true)?.input
+            steer?.let { event.directionalInput = it }
         }
     }
 
@@ -155,6 +159,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
     private fun maintainLadder(): Boolean {
         val target = ladderTarget
         ladderTarget = null
+        ladderInput = null
         if (player.onGround() || player.fallDistance <= playerSafeFallDistance) {
             placedSupport = false
             return false
@@ -179,6 +184,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
             }
 
             val currentGoal = this.getCurrentGoal()
+            forceSneak = currentGoal?.requiresSneak == true
             if (currentGoal == null || !shouldPrepareMlgAction(
                     currentGoal.collisionTick,
                     rotations.calculateTicks(currentGoal.plan.placementTarget.rotation),
@@ -190,7 +196,8 @@ internal object NoFallMLG : NoFallMode("MLG") {
                 return@handler
             }
 
-            forceSneak = currentGoal.requiresSneak
+            // A block that opens a screen has to be clicked while sneaking, and the sneak reaches the player in a
+            // tick of its own: the click waits for it instead of opening the screen.
             currentTarget = currentGoal.takeUnless { it.requiresSneak && !player.isShiftKeyDown }
 
             RotationManager.setRotationTarget(
@@ -257,6 +264,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
         if (ladder != null) {
             if (action.item === Items.LADDER) {
                 ladderTarget = NoFallLadder.at(targetPos)
+                ladderInput = null
             } else {
                 placedSupport = true
             }
@@ -341,6 +349,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
             if (slot.itemStack.item === Items.LADDER) {
                 val action = planLadder(targetPos, slot) ?: continue
                 ladderTarget = action.ladder
+                ladderInput = action.input
                 return action
             }
             val plan = planPlacementAtPos(targetPos, slot) ?: continue
@@ -374,7 +383,14 @@ internal object NoFallMLG : NoFallMode("MLG") {
             } else {
                 MlgPlacementActionType.MLG
             }
-            return PlacementAction(plan, type, item, requiresSneak, collision.tick)
+            // Scaffolding catches the fall while the player passes through it, a tick before the landing, so its
+            // block has to be in one tick earlier than the blocks that catch the landing itself.
+            val collisionTick = if (type == MlgPlacementActionType.SCAFFOLDING) {
+                collision.tick?.minus(1)
+            } else {
+                collision.tick
+            }
+            return PlacementAction(plan, type, item, requiresSneak, collisionTick)
         }
 
         return null
@@ -418,7 +434,14 @@ internal object NoFallMLG : NoFallMode("MLG") {
             var best: LadderPlan? = null
             var margin = 0.0
             for (plan in candidates) {
-                if (entry.tick - plan.followUp < plan.ready) {
+                // The turn to the click has to fit into the ticks the fall leaves as well: a facing the player cannot
+                // turn to before it enters never gets its click out, however much room it leaves for the body.
+                if (entry.tick - plan.followUp < plan.rotationTicks) {
+                    continue
+                }
+                // Only the two-stage plan needs its first click validated: a ladder hung on a wall is one click,
+                // and where it lands is what `shouldPrepareMlgAction` and the click verification decide.
+                if (plan.followUp > 0 && !entry.clicksWithinReach(plan)) {
                     continue
                 }
                 val clearance = plan.ladder.clearance(entry)
@@ -428,10 +451,20 @@ internal object NoFallMLG : NoFallMode("MLG") {
                 }
             }
             if (best != null) {
-                return best.action.copy(collisionTick = entry.tick - best.followUp)
+                return best.action.copy(collisionTick = entry.tick - best.followUp, input = entry.input)
             }
         }
         return null
+    }
+
+    /**
+     * Whether the click that starts [plan] still lands. It is due [LadderPlan.followUp] ticks before the entry, so a
+     * plan whose click is out of reach there never gets the support in, and the fall goes to a single placement.
+     */
+    private fun NoFallLadder.Entry.clicksWithinReach(plan: LadderPlan): Boolean {
+        val eye = eyeAt((tick - plan.followUp).coerceAtLeast(0)) ?: return false
+        val reach = maxOf(player.blockInteractionRange(), player.entityInteractionRange())
+        return eye.distanceTo(plan.action.plan.placementTarget.interactionPoint) <= reach
     }
 
     private fun ladderPlans(column: BlockPos, slot: HotbarItemSlot, support: HotbarItemSlot?): List<LadderPlan> {
@@ -452,34 +485,37 @@ internal object NoFallMLG : NoFallMode("MLG") {
             }
             ladder.placement(slot)
         } else {
-            planPlacementAtPos(ladder.support, support) ?: return null
+            ladder.supportPlacement(support).takeIf { it.canPlaceBlockItemAtTarget() }
+                ?: planPlacementAtPos(ladder.support, support)
+                ?: return null
         }
         if (!plan.canPlaceBlockItemAtTarget()) {
             return null
         }
-        val rotation = plan.placementTarget.rotation
+        // Both blocks arrive a tick after their click, and the ladder is clicked on a face of its own, which costs
+        // the turn from the support to it: the support cannot be taken back once it is up.
         val followUp = if (support == null) {
             0
         } else {
-            1 + rotations.calculateTicks(rotation, ladder.placement(slot).placementTarget.rotation)
+            2 + rotations.calculateTicks(
+                plan.placementTarget.rotation,
+                ladder.placement(slot).placementTarget.rotation,
+            )
         }
-        val sneak = plan.interactedBlockIsInteractable
-        val preparation = if (sneak && !player.isShiftKeyDown) 1 else 0
         return LadderPlan(
             PlacementAction(
                 plan = plan,
                 type = MlgPlacementActionType.MLG,
                 item = plan.hotbarItemSlot.itemStack.item,
-                requiresSneak = sneak,
+                requiresSneak = plan.interactedBlockIsInteractable,
                 ladder = ladder,
             ),
-            ready = maxOf(preparation, rotations.calculateTicks(rotation)),
+            rotationTicks = rotations.calculateTicks(plan.placementTarget.rotation),
             followUp = followUp,
         )
     }
 
-    /** A ladder facing, with the ticks the rotation needs ([ready]) and the ticks the ladder needs after the click. */
-    private class LadderPlan(val action: PlacementAction, val ready: Int, val followUp: Int) {
+    private class LadderPlan(val action: PlacementAction, val rotationTicks: Int, val followUp: Int) {
         val ladder: NoFallLadder
             get() = checkNotNull(action.ladder)
     }
@@ -544,6 +580,8 @@ internal object NoFallMLG : NoFallMode("MLG") {
         val requiresSneak: Boolean,
         val collisionTick: Int? = null,
         val ladder: NoFallLadder? = null,
+        /** The keys the entry was planned for, which the player is steered with. */
+        val input: DirectionalInput? = null,
     ) {
         fun wasApplied(targetStateBefore: BlockState?): Boolean {
             return wasMlgPlacementApplied(type, item, targetStateBefore, plan.targetPos.state)
