@@ -160,8 +160,19 @@ private object ScaffoldBridge {
         add(Run("Backward", "Constant", Course.TOWER, holding))
 
         for (aim in listOf("Constant", "Human")) {
+            add(Run("Andromeda", aim, Course.STRAIGHT, hasCeiling = true))
+            add(Run("Andromeda", aim, Course.DIAGONAL, hasCeiling = true))
+            add(Run("Andromeda", aim, Course.STRAIGHT))
+            add(Run("Andromeda", aim, Course.DIAGONAL))
+        }
+        EFFECTS.mapTo(this) { Run("Andromeda", "Constant", Course.STRAIGHT, hasCeiling = true, effects = it) }
+        add(Run("Andromeda", "Human", Course.STRAIGHT, hasCeiling = true, effects = EFFECTS.last()))
+
+        for (aim in listOf("Constant", "Human")) {
             add(Run("Telly", aim, Course.STRAIGHT, WAITING))
             add(Run("Telly", aim, Course.DIAGONAL, WAITING))
+            add(Run("Andromeda", aim, Course.DIAGONAL, WAITING, hasCeiling = true))
+            add(Run("Andromeda", aim, Course.DIAGONAL, WAITING))
         }
         add(Run("Backward", "Human", Course.DIAGONAL, WAITING))
         add(Run("GodBridge", "Human", Course.STRAIGHT, WAITING))
