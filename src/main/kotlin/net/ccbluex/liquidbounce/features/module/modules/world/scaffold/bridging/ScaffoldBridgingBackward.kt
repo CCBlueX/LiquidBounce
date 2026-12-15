@@ -16,12 +16,20 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features
+package net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging
 
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldNormalTechnique
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
+import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
+import net.minecraft.world.phys.HitResult
 
-object ScaffoldCeilingFeature : ToggleableValueGroup(ScaffoldNormalTechnique, "Ceiling", false) {
-    fun canConstructCeiling() = !player.blockPosition().below().stateOrEmpty.isAir
+object ScaffoldBridgingBackward : ScaffoldBridging("Backward", listOf("Direct", "Normal")) {
+
+    override fun rotationFor(target: BlockPlacementTarget): Rotation? {
+        val isHidden = traceFromPlayer(rotation = target.rotation).let { raycast ->
+            raycast.type != HitResult.Type.BLOCK || raycast.blockPos != target.interactedBlockPos
+        }
+        return target.rotation.takeUnless { isHidden }
+    }
+
 }

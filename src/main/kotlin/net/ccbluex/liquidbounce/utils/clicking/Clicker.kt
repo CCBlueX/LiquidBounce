@@ -37,6 +37,7 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.util.Util
+import java.util.EnumSet
 
 /**
  * An attack scheduler
@@ -57,9 +58,10 @@ open class Clicker<T>(
     val keyBinding: KeyMapping,
     val itemCooldown: ItemCooldown? = ItemCooldown(),
     maxCps: Int = 30,
-    name: String = "Clicker",
     simulateAttackKeyDown: Boolean = false,
-) : ValueGroup(name, aliases = listOf("ClickScheduler")), EventListener where T : EventListener {
+    technique: ClickTechnique = ClickTechnique.HUMAN,
+    cps: IntRange = 11..14,
+) : ValueGroup("Clicker", aliases = listOf("ClickScheduler")), EventListener where T : EventListener {
 
     companion object {
         private const val TICKS_AHEAD = 20
@@ -71,8 +73,14 @@ open class Clicker<T>(
         clickers.getOrPut(keyBinding) { ArrayList() }.add(this)
     }
 
-    private val technique by enumChoice("Technique", ClickTechnique.HUMAN)
-    private val cps by intRange("CPS", 11..14, 1..maxCps, "clicks")
+    private val technique by enumChoice(
+        "Technique",
+        technique,
+        ClickTechnique.entries.filterTo(EnumSet.noneOf(ClickTechnique::class.java)) {
+            it != ClickTechnique.HOLD || keyBinding == mc.options.keyUse
+        },
+    )
+    private val cps by intRange("CPS", cps, 1..maxCps, "clicks")
     private val maxPerTick by int("MaxPerTick", 2, 1..5, "clicks")
 
     init {
@@ -101,6 +109,7 @@ open class Clicker<T>(
         when (technique) {
             ClickTechnique.HUMAN -> human
             ClickTechnique.CONSTANT -> ConstantClickTiming
+            ClickTechnique.HOLD -> HoldClickTiming
         }.nextInterval(recent, comboMs, cps, random)
     }).apply {
         // Once, on the tick the cooldown fills up; one that is always ready would otherwise click every tick
@@ -125,6 +134,9 @@ open class Clicker<T>(
         private set
 
     fun willClickAt(tick: Int = 1) = getClickAmount(tick) > 0
+
+    fun isDueAt(tick: Int) = willClickAt(tick) && itemCooldown?.isCooldownPassed(tick) != false &&
+        !(missCooldown?.get() == true && mc.missTime > tick)
 
     /**
      * Presses consumed by the tick [tick] ticks from now.
