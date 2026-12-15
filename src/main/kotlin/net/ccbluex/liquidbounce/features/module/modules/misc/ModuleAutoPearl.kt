@@ -34,6 +34,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKi
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.SimulatedProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.CustomTargets
@@ -41,7 +42,6 @@ import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toRadians
-import net.ccbluex.liquidbounce.utils.math.yaw
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -54,11 +54,6 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnder
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-
-private const val MAX_SIMULATED_TICKS = 240
-private const val REFINE_STEPS = 10
-private const val REFINE_STEP = 0.1f
-private const val LANDING_TOLERANCE = 1.0
 
 /**
  * Auto pearl module
@@ -179,7 +174,11 @@ object ModuleAutoPearl : ClientModule(
             return
         }
 
-        val aim = aimAt(destination) ?: return
+        val aim = SimulatedProjectileAngleCalculator.calculateLandingForStaticTarget(
+            projectileInfo = TrajectoryInfo.GENERIC,
+            target = destination,
+            trajectoryType = TrajectoryType.ENDER_PEARL,
+        ) ?: return
 
         if (Limits.enabled && aim.error > Limits.destDistance) {
             return
@@ -209,43 +208,6 @@ object ModuleAutoPearl : ClientModule(
         }
     }
 
-    private class Throw(val rotation: Rotation, val error: Double, val ticks: Int)
-
-    private fun aimAt(destination: Vec3): Throw? {
-        val yaw = destination.subtract(player.eyePosition).yaw
-
-        fun simulate(pitch: Float): Throw? {
-            val rotation = Rotation(yaw, pitch.coerceIn(-90f, 90f))
-            val result = TrajectoryInfoRenderer.getHypotheticalTrajectory(
-                simulationOwner = player,
-                trajectoryInfo = TrajectoryInfo.GENERIC,
-                trajectoryType = TrajectoryType.ENDER_PEARL,
-                rotation = rotation
-            ).runSimulation(MAX_SIMULATED_TICKS)
-            val landing = result.hitResult?.location ?: return null
-            return Throw(rotation, landing.distanceTo(destination), result.positions.size)
-        }
-
-        val coarse = (-90..90).map { simulate(it.toFloat()) }
-        val arcs = coarse.withIndex().mapNotNull { (index, current) ->
-            if (current == null) {
-                return@mapNotNull null
-            }
-
-            val neighbours = listOfNotNull(coarse.getOrNull(index - 1), coarse.getOrNull(index + 1))
-            if (neighbours.any { it.error < current.error }) {
-                return@mapNotNull null
-            }
-
-            (-REFINE_STEPS..REFINE_STEPS)
-                .mapNotNull { step -> simulate(current.rotation.pitch + step * REFINE_STEP) }
-                .minByOrNull { it.error }
-        }
-
-        return arcs.filter { it.error <= LANDING_TOLERANCE }.minByOrNull { it.ticks }
-            ?: arcs.minByOrNull { it.error }
-    }
-
     private fun runSimulation(
         owner: Entity,
         velocity: Vec3,
@@ -263,7 +225,7 @@ object ModuleAutoPearl : ClientModule(
             trajectoryType = TrajectoryType.ENDER_PEARL,
             type = TrajectoryInfoRenderer.Type.REAL,
             renderOffset = renderOffset
-        ).runSimulation(MAX_SIMULATED_TICKS).hitResult
+        ).runSimulation(SimulatedProjectileAngleCalculator.DEFAULT_MAX_TICKS).hitResult
 
     override fun onDisabled() {
         pendingRotation = null
