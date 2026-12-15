@@ -29,13 +29,9 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoi
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.AngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBestHitVector
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBoxPart
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptContext
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussian
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
 import net.ccbluex.liquidbounce.utils.aiming.utils.projectPointsOnBox
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
@@ -53,10 +49,6 @@ class PointTracker(
 
     private val predicateBoxParts by group.multiEnumChoice<ExemptBoxPart>("ExemptBoxParts")
     private val predicateBestHitVector = group.tree(ExemptBestHitVector(parent))
-    private val gaussian = group.tree(PointProcessorGaussian(parent))
-    private val lazy = group.tree(PointProcessorLazy(parent))
-    private val delay = group.tree(PointProcessorDelay(parent))
-    private val processors = arrayOf(delay, lazy, gaussian)
 
     /**
      * The point tracker is being used to track a certain point of an entity.
@@ -88,15 +80,7 @@ class PointTracker(
 
         val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
         val isExempt = { point: Vec3 -> predicates.any { it.predicate(predicateContext, point) } }
-        var point = PointInsideBox(pos, box)
-        if (aim.activeMode is AngleSmooth) {
-            for (processor in processors) {
-                if (processor.enabled) {
-                    point = processor.process(point)
-                }
-            }
-        }
-        val chosen = aim.activeMode.adjust(point, eyes, isExempt)
+        val chosen = aim.activeMode.adjust(PointInsideBox(pos, box), eyes, isExempt)
 
         parent.debugGeometry("Point") {
             DebugCollection(buildList<DebuggedGeometry> {

@@ -28,13 +28,14 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAura
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AccelerationAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.CurveAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
@@ -106,13 +107,14 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
         get() = (IgnoreOpened.SCREEN in ignores || mc.gui.screen() == null) && requires.all { it.asBoolean }
 
     private val aim = modes<Aim>(this, "Aim", listOf("AngleSmooth"), { 0 }) {
-        val linear = LinearAngleSmooth(it)
+        val constant = ConstantAim(it, hasPoint = true)
         arrayOf(
-            linear,
+            constant,
+            AccelerationAim(it, hasPoint = true),
+            CurveAim(it, hasPoint = true),
             SigmoidAngleSmooth(it),
             InterpolationAngleSmooth(it),
-            AccelerationAngleSmooth(it),
-            AiAngleSmooth(it, linear),
+            HumanAiAim(it, constant),
         )
     }
     private val pointTracker = PointTracker(this, this, aim)

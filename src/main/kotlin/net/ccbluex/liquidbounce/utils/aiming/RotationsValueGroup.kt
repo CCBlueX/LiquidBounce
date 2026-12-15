@@ -22,16 +22,17 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AccelerationAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.CurveAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.minecraft.world.entity.Entity
@@ -47,14 +48,15 @@ open class RotationsValueGroup(
 ) : ValueGroup("Rotations") {
 
     private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
-        val linear = LinearAngleSmooth(it)
+        val constant = ConstantAim(it, hasPoint)
         buildList {
-            add(linear)
+            add(constant)
+            add(AccelerationAim(it, hasPoint))
+            add(CurveAim(it, hasPoint))
             add(SigmoidAngleSmooth(it))
             add(InterpolationAngleSmooth(it))
-            add(AccelerationAngleSmooth(it))
             if (isCombat) {
-                add(AiAngleSmooth(it, linear))
+                add(HumanAiAim(it, constant))
             }
             if (isTimed) {
                 add(PacketAim(it))
