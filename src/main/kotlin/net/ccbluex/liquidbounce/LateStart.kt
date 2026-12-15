@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud
 import net.ccbluex.liquidbounce.integration.backend.isBrowserSkipped
 import net.ccbluex.liquidbounce.integration.interop.ClientInteropServer
 import net.ccbluex.liquidbounce.integration.screen.ScreenManager
+import net.ccbluex.liquidbounce.utils.client.error.ErrorScreen
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.Minecraft
 import net.ccbluex.modloader.api.LoadedMod
@@ -73,6 +74,7 @@ class LateStart : RuntimeMod {
     }
 
     override fun unload() {
+        ErrorScreen.dismiss()
         // Shutdown stops the server in the background, which would outlive the class loader ModLoader closes next
         runBlocking { ClientInteropServer.stop() }
         EventManager.callEvent(ClientShutdownEvent)

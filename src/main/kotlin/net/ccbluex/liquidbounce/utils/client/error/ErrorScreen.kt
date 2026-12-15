@@ -226,6 +226,18 @@ class ErrorScreen private constructor(
         @JvmStatic
         fun keeps(screen: Any?) = current.let { it != null && it !== screen }
 
+        internal fun dismiss() {
+            val screen = synchronized(this) {
+                val active = current ?: return
+                current = null
+                fallback = null
+                active
+            }
+            if (mc.gui.screen() === screen) {
+                mc.gui.setScreen(null)
+            }
+        }
+
         /**
          * Shows the error instead of the game and never returns, unless the game loop is not running yet
          * or the screen does not come up in time.
@@ -254,7 +266,7 @@ class ErrorScreen private constructor(
                 throw Shown
             }
 
-            mc.execute { show(screen) }
+            mc.execute { if (current === screen) show(screen) }
             if (!screen.drawn.await(DRAW_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 return
             }
@@ -283,6 +295,7 @@ class ErrorScreen private constructor(
          * behind the screen.
          */
         private fun leaveWorld(screen: ErrorScreen) {
+            if (current !== screen) return
             val level = mc.level ?: return
             try {
                 level.disconnect(ClientLevel.DEFAULT_QUIT_MESSAGE)
