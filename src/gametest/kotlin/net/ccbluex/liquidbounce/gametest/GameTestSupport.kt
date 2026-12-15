@@ -18,7 +18,13 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
+import com.google.gson.Gson
+import com.google.gson.JsonArray
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.config.types.Value
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
@@ -63,6 +69,18 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
+
+fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
+    val group = current as? ValueGroup ?: error("${current.name} has no option $name")
+    group.containedValues.firstOrNull { it.name == name }
+        ?: (group as? ModeValueGroup<*>)?.modes?.firstOrNull { it.name == name }
+        ?: error("${group.name} has no option $name")
+}
+
+fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
+    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
+    else -> option.setByString(value)
+}
 
 fun countingPackets(predicate: (Packet<*>) -> Boolean, block: (AtomicInteger) -> Unit) {
     val count = AtomicInteger()
