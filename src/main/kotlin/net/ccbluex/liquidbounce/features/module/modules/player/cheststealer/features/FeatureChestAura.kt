@@ -37,10 +37,12 @@ import net.ccbluex.liquidbounce.utils.block.anotherChestPartDirection
 import net.ccbluex.liquidbounce.utils.block.searchBlocksInRangeSorted
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.shouldSwingHand
 import net.ccbluex.liquidbounce.utils.inventory.findBlocksEndingWith
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_STATE
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
@@ -49,7 +51,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ChestBlock
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.phys.HitResult
+import net.minecraft.world.phys.BlockHitResult
 import java.util.function.BooleanSupplier
 
 /**
@@ -156,22 +158,23 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
             pos !in interactedBlocksSet && state.block in validStorageBlocks && isUnblockedChestOrNotChest(state, pos)
         }
 
-        var nextTargetBlock = selectBlockTarget(
+        val nextTarget = selectBlockTarget(
             player.eyePosition,
             interactionRange,
             wallInteractionRange,
             nearbyStorageBlocks,
             rotations,
-            ModuleChestStealer
         )
 
         // If the current target has changed, reset the retries counter
-        if (currentTargetBlock != nextTargetBlock) {
+        if (currentTargetBlock != nextTarget?.first) {
             interactionAttempts = 0
         }
 
         // Update the current target block
-        currentTargetBlock = nextTargetBlock
+        currentTargetBlock = nextTarget?.first
+
+        RotationManager.setRotationTarget(nextTarget?.second ?: return@handler, Priority.IMPORTANT_FOR_USAGE_1, this)
     }
 
     @Suppress("unused")
@@ -192,20 +195,8 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
         }
 
         val targetBlockPos = currentTargetBlock ?: return@tickHandler
-        val currentPlayerRotation = RotationManager.serverRotation
-
-        // Trace a ray from the player to the target block position
-        val rayTraceResult = raytraceBlock(
-            interactionRange.toDouble(),
-            currentPlayerRotation,
-            targetBlockPos,
-            targetBlockPos.state ?: return@tickHandler
-        )
-
-        // Verify if the block is hit and is the correct target
-        if (rayTraceResult?.type != HitResult.Type.BLOCK || rayTraceResult.blockPos != targetBlockPos) {
-            return@tickHandler
-        }
+        val view = RotationManager.currentRotation ?: player.rotation
+        val rayTraceResult = raytraceBlockHit(interactionRange.toDouble(), view, targetBlockPos) ?: return@tickHandler
 
         // Attempt to interact with the block
         val useItemOnResult = interaction.useItemOn(player, InteractionHand.MAIN_HAND, rayTraceResult)

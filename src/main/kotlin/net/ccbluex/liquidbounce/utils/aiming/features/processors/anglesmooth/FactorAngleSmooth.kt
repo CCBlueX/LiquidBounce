@@ -20,7 +20,7 @@
 package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth
 
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.math.component1
 import net.ccbluex.liquidbounce.utils.math.component2
@@ -36,17 +36,17 @@ abstract class FactorAngleSmooth(name: String, parent: ModeValueGroup<*>) : Angl
      * @return horizontal speed, vertical speed
      */
     abstract fun calculateFactors(
-        rotationTarget: RotationTarget?,
+        goal: AimGoal?,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Vec2
 
     override fun process(
-        rotationTarget: RotationTarget,
+        goal: AimGoal,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Rotation {
-        val (horizontalFactor, verticalFactor) = calculateFactors(rotationTarget, currentRotation, targetRotation)
+        val (horizontalFactor, verticalFactor) = calculateFactors(goal, currentRotation, targetRotation)
         return currentRotation.towardsLinear(targetRotation, horizontalFactor, verticalFactor)
     }
 

@@ -61,6 +61,19 @@ class RequestHandler<T> {
         return top.request.value
     }
 
+    fun activeRequestValues(into: MutableList<T>) {
+        into.clear()
+        val top = getActiveRequestValue() ?: return
+        into += top
+        if (activeRequests.size == 1) {
+            return
+        }
+        activeRequests
+            .filter { it.request.value !== top && it.expiresAt > currentTick && it.request.provider.running }
+            .sortedByDescending { it.request.priority }
+            .mapTo(into) { it.request.value }
+    }
+
     /**
      * A requested state of the system.
      *

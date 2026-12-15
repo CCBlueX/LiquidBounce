@@ -20,8 +20,6 @@ package net.ccbluex.liquidbounce.features.module.modules.world.traps
 
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
@@ -31,12 +29,13 @@ import net.ccbluex.liquidbounce.features.module.modules.world.traps.traps.TrapPl
 import net.ccbluex.liquidbounce.features.module.modules.world.traps.traps.WebTrapPlanner
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.state
+import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
@@ -60,7 +59,7 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
 
     private var currentPlan: BlockChangeIntent<*>? = null
 
-    private var timeout = false
+    private var cooldownLeft = 0
 
     private var pendingCombatWaitTicks = 0
 
@@ -74,7 +73,7 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
     }
 
     private fun resetState() {
-        timeout = false
+        cooldownLeft = 0
         currentPlan = null
         pendingCombatWaitTicks = 0
         targetTracker.reset()
@@ -82,7 +81,8 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        if (timeout) {
+        if (cooldownLeft > 0) {
+            cooldownLeft--
             return@handler
         }
 
@@ -110,43 +110,29 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
             }
 
             RotationManager.setRotationTarget(
-                blockChangeInfo.blockPlacementTarget.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
+                rotations.toRotationTarget(
+                    blockChangeInfo.blockPlacementTarget.rotation,
+                    considerInventory = !ignoreOpenInventory,
+                    surface = blockChangeInfo.blockPlacementTarget.surface(),
+                ),
                 Priority.IMPORTANT_FOR_PLAYER_LIFE,
-                this
-            )
+                this,
+            ) { going -> place(intent, going) }
         }
     }
 
-    @Suppress("unused")
-    private val placementHandler = tickHandler {
-        if (!ignoreOpenInventory && mc.gui.screen() is AbstractContainerScreen<*>) {
-            return@tickHandler
-        }
-
-        val plan = currentPlan ?: return@tickHandler
-        if (plan.blockChangeInfo !is BlockChangeInfo.PlaceBlock) {
-            currentPlan = null
-            return@tickHandler
-        }
-
-        if (shouldWaitForTiming(plan)) {
-            return@tickHandler
-        }
-
-        val rotation = RotationManager.currentRotation ?: player.rotation
+    private fun place(intent: BlockChangeIntent<*>, rotation: Rotation) {
         val raycast = traceFromPlayer(rotation)
-        if (!plan.validate(raycast)) {
-            return@tickHandler
+        if (!intent.validate(raycast) || shouldWaitForTiming(intent)) {
+            return
         }
 
         CombatManager.pauseCombatForAtLeast(1)
-        SilentHotbar.selectSlotSilently(this@ModuleAutoTrap, plan.slot, 1)
+        SilentHotbar.selectSlotSilently(this, intent.slot, 1)
 
         var successful = false
         val onSuccess = {
-            plan.onIntentFulfilled()
+            intent.onIntentFulfilled()
             successful = true
             true
         }
@@ -154,22 +140,17 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
         doPlacement(
             raycast,
             rotation,
-            hand = plan.slot.useHand,
+            hand = intent.slot.useHand,
             onPlacementSuccess = onSuccess,
             onItemUseSuccess = onSuccess
         )
 
         if (!successful) {
-            return@tickHandler
+            return
         }
 
-        timeout = true
+        cooldownLeft = delay
         pendingCombatWaitTicks = 0
-        try {
-            waitTicks(delay)
-        } finally {
-            timeout = false
-        }
     }
 
     /**

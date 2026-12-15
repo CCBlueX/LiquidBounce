@@ -33,15 +33,16 @@ import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import java.util.function.BooleanSupplier
 
 /**
@@ -106,11 +107,12 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
     @Suppress("unused")
     private val simulatedTickHandler = handler<RotationUpdateEvent> {
+        currentTargetBlock = null
         if (!rotateToTarget || ModuleAutoDeposit.matchingSlots(inventory = false).isEmpty()) {
             return@handler
         }
 
-        currentTargetBlock = selectBlockTarget(
+        val (blockPos, target) = selectBlockTarget(
             player.eyePosition,
             interactionRange,
             wallInteractionRange,
@@ -118,8 +120,9 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
                 state.block in validStorageBlocks
             },
             rotations,
-            ModuleAutoDeposit
-        )
+        ) ?: return@handler
+        currentTargetBlock = blockPos
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_1, this)
     }
 
     @Suppress("unused")
@@ -133,19 +136,8 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
         val rayTraceResult = if (rotateToTarget) {
             val targetBlockPos = currentTargetBlock ?: return@tickHandler
-            val currentPlayerRotation = RotationManager.serverRotation
-
-            val hit = raytraceBlock(
-                interactionRange.toDouble(),
-                currentPlayerRotation,
-                targetBlockPos,
-                targetBlockPos.state ?: return@tickHandler
-            )
-
-            if (hit?.type != HitResult.Type.BLOCK || hit.blockPos != targetBlockPos) {
-                return@tickHandler
-            }
-            hit
+            val view = RotationManager.currentRotation ?: player.rotation
+            raytraceBlockHit(interactionRange.toDouble(), view, targetBlockPos) ?: return@tickHandler
         } else {
             val hit = mc.hitResult as? BlockHitResult ?: return@tickHandler
             val state = hit.blockPos.state ?: return@tickHandler
@@ -158,10 +150,6 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
         SilentHotbar.selectSlotSilently(this@PunchToDeposit, slot, 1)
         clickStorage(rayTraceResult)
         swingMode.attackSwing()
-
-        if (rotateToTarget) {
-            currentTargetBlock = null
-        }
 
         waitTicks(interactionDelay)
     }
