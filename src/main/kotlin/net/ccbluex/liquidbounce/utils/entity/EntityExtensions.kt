@@ -261,14 +261,23 @@ val Player.isSlowDueToUsingItem: Boolean
 
 fun Entity.lastRenderPos() = Vec3(this.xOld, this.yOld, this.zOld)
 
-fun Player.wouldBeCloseToFallOff(position: Vec3): Boolean {
+fun Player.wouldBeCloseToFallOff(position: Vec3, margin: Double = 0.05): Boolean {
     val hitbox =
         this.dimensions
             .makeBoundingBox(position)
-            .inflate(-0.05, 0.0, -0.05)
+            .inflate(-margin, 0.0, -margin)
             .move(0.0, this.fallDistance - this.maxUpStep(), 0.0)
 
     return this.level().noCollision(this, hitbox)
+}
+
+fun LocalPlayer.leavesBlock(input: DirectionalInput, margin: Double = 0.05, ticks: Int = 1): Boolean {
+    val isSprinting = isSprinting || this.input.keyPresses.sprint
+    val simulation = SimulatedPlayer.fromClientPlayer(input, jump = false, sprint = isSprinting)
+    return (1..ticks).any {
+        simulation.tick()
+        simulation.hasBackedOffEdge || wouldBeCloseToFallOff(simulation.position(), margin)
+    }
 }
 
 fun LocalPlayer.isCloseToEdge(
