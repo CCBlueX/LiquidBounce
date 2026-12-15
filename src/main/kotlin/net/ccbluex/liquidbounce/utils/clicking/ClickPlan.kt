@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.utils.clicking
 import it.unimi.dsi.fastutil.longs.LongArrayList
 import java.util.Random
 import java.util.function.IntPredicate
-import kotlin.math.abs
 
 /**
  * Press timestamps planned ahead in milliseconds and batched into ticks the way
@@ -108,9 +107,9 @@ class ClickPlan(
             reset(now)
         }
 
-        // Stay on the 50 ms grid so lookahead matches consumption, unless the real tick drifted off it
+        // Stay on the 50 ms grid so lookahead matches consumption, unless the real tick fell behind it
         val expected = tickTime + TICK_MS
-        tickTime = if (abs(now - expected) > TICK_MS) now else expected
+        tickTime = if (now - expected > TICK_MS) now else expected
 
         planUntil(tickTime + HORIZON_MS)
         var count = 0
@@ -124,7 +123,7 @@ class ClickPlan(
     }
 
     fun clicksAt(tick: Int): Int {
-        val planned = if (tick <= 0) due else plannedAt(tick)
+        val planned = if (tick <= 0 || times.isEmpty) due else plannedAt(tick)
         return if (planned == 0 && enforced.test(tick.coerceAtLeast(0))) 1 else planned
     }
 

@@ -20,14 +20,27 @@ package net.ccbluex.liquidbounce.features.module.modules.world.scaffold
 
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAutoBlockFeature
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
+import net.ccbluex.liquidbounce.utils.item.PreferAverageHardBlocks
+import net.ccbluex.liquidbounce.utils.item.PreferFavourableBlocks
+import net.ccbluex.liquidbounce.utils.item.PreferFullCubeBlocks
+import net.ccbluex.liquidbounce.utils.item.PreferSolidBlocks
+import net.ccbluex.liquidbounce.utils.item.PreferStackSize
+import net.ccbluex.liquidbounce.utils.item.PreferWalkableBlocks
 import net.ccbluex.liquidbounce.utils.item.getBlock
+import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.BaseEntityBlock
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.FallingBlock
 
@@ -101,6 +114,95 @@ object ScaffoldBlockItemSelection : ValueGroup("BlockItemSelection") {
             // Is there a hard coded answer?
             else -> block in unfavorableBlocksToPlace
         }
+    }
+
+    private val BLOCK_COMPARATOR_FOR_HOTBAR =
+        ComparatorChain(
+            PreferFavourableBlocks,
+            PreferSolidBlocks,
+            PreferFullCubeBlocks,
+            PreferWalkableBlocks,
+            PreferAverageHardBlocks(neutralRange = true),
+            PreferStackSize.PREFER_MORE,
+            PreferAverageHardBlocks(neutralRange = false),
+        )
+
+    internal val blockCount: Int
+        get() {
+            fun ItemStack.validCount() = if (isValidBlock(this)) this.count else 0
+
+            return player.offhandItem.validCount() + if (ScaffoldAutoBlockFeature.enabled) {
+                findPlaceableSlots().sumOf { it.value.validCount() }
+            } else {
+                player.inventory.getItem(player.inventory.selectedSlot).validCount()
+            }
+        }
+
+    internal fun selectBlockStack(onSelect: (Block?) -> Unit): ItemStack {
+        val blockInHotbar = findBestValidHotbarSlotForTarget() ?: run {
+            onSelect(null)
+            return ItemStack(Items.SANDSTONE, Items.SANDSTONE.defaultMaxStackSize)
+        }
+        return player.inventory.getItem(blockInHotbar).also { onSelect(it.getBlock()) }
+    }
+
+    internal fun handToPlaceWith(): InteractionHand? {
+        val hasBlockInOffHand = isValidBlock(player.offhandItem)
+        val hasBlockInMainHand = handleSilentBlockSelection(
+            isValidBlock(player.inventory.getItem(player.inventory.selectedSlot)),
+            hasBlockInOffHand,
+        )
+
+        return when {
+            hasBlockInMainHand -> InteractionHand.MAIN_HAND
+            hasBlockInOffHand -> InteractionHand.OFF_HAND
+            else -> null
+        }
+    }
+
+    internal fun handleSilentBlockSelection(hasBlockInMainHand: Boolean, hasBlockInOffHand: Boolean): Boolean {
+        if (ScaffoldAutoBlockFeature.enabled && !hasBlockInMainHand && !hasBlockInOffHand) {
+            val bestMainHandSlot = findBestValidHotbarSlotForTarget()
+
+            if (bestMainHandSlot != null) {
+                SilentHotbar.selectSlotSilently(
+                    ModuleScaffold,
+                    bestMainHandSlot,
+                    ScaffoldAutoBlockFeature.slotResetDelay,
+                )
+
+                return true
+            } else {
+                SilentHotbar.resetSlot(ModuleScaffold)
+            }
+        } else {
+            SilentHotbar.resetSlot(ModuleScaffold)
+        }
+
+        return hasBlockInMainHand
+    }
+
+    private fun findPlaceableSlots() = buildList(Inventory.SELECTION_SIZE) {
+        for (i in 0 until Inventory.SELECTION_SIZE) {
+            val stack = player.inventory.getItem(i)
+
+            if (isValidBlock(stack)) {
+                add(IndexedValue(i, stack))
+            }
+        }
+    }
+
+    private fun findBestValidHotbarSlotForTarget(): Int? {
+        val placeableSlots = findPlaceableSlots()
+        val doNotUseBelowCount = ScaffoldAutoBlockFeature.doNotUseBelowCount
+
+        val (slot, _) = placeableSlots
+            .filter { (_, stack) -> stack.count > doNotUseBelowCount }
+            .maxWithOrNull { o1, o2 -> BLOCK_COMPARATOR_FOR_HOTBAR.compare(o1.value, o2.value) }
+            ?: placeableSlots.maxWithOrNull { o1, o2 -> BLOCK_COMPARATOR_FOR_HOTBAR.compare(o1.value, o2.value) }
+            ?: return null
+
+        return slot
     }
 
 }
