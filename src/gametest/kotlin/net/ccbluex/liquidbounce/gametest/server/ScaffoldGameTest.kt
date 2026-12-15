@@ -75,6 +75,7 @@ private val COURSES = listOf(
     Course("GodBridge", BlockPos(-4, 64, 0), 90f),
     Course("Breezily", BlockPos(0, 64, 4), 0f),
     Course("Telly", BlockPos(0, 64, -4), 180f),
+    Course("Andromeda", BlockPos(0, 80, 0), -90f, blocks = 16, hasFloor = true),
 )
 
 private class Run(private val course: Course, private val stack: Int) {
