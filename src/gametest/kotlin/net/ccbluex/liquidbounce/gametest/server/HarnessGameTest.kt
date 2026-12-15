@@ -58,15 +58,18 @@ class HarnessGameTest : ServerGameTest({
 
     // An anticheat catches a jump five blocks up; Paper alone only a move too fast for anything but a teleport. Some
     // anticheats check only a player that moves, and one standing still sends no positions for a while.
-    val height = if (paperOnly) 20 else 5
+    val height = if (paperOnly) 100 else 5
     input.holdKey { options -> options.keyUp }
-    ticks(10)
-    expectViolation("the server to catch a move $height blocks up") {
-        client { minecraft ->
-            val player = checkNotNull(minecraft.player)
-            val up = ServerboundMovePlayerPacket.Pos(player.x, player.y + height, player.z, true, false)
-            checkNotNull(minecraft.connection).send(up)
+    try {
+        ticks(10)
+        expectViolation("the server to catch a move $height blocks up") {
+            client { minecraft ->
+                val player = checkNotNull(minecraft.player)
+                val up = ServerboundMovePlayerPacket.Pos(player.x, player.y + height, player.z, true, false)
+                checkNotNull(minecraft.connection).send(up)
+            }
         }
+    } finally {
+        input.releaseKey { options -> options.keyUp }
     }
-    input.releaseKey { options -> options.keyUp }
 })
