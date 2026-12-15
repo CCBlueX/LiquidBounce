@@ -349,12 +349,15 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         wallsRange: Float
     ): Boolean {
         val (rotation, surface) = findRotation(entity, range, wallsRange) ?: return false
+        val displacement = rotations.displacement
         RotationManager.setRotationTarget(
             rotations.toRotationTarget(
-                rotation,
+                rotation.yaw + displacement,
+                rotation.pitch,
                 entity,
                 considerInventory = !ignoreOpenInventory,
-                surface = surface,
+                surface = surface.takeIf { displacement == 0f },
+                isDue = clicker::isDueAt,
             ),
             Priority.IMPORTANT_FOR_USAGE_2,
             this,

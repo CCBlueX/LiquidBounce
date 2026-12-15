@@ -457,6 +457,23 @@ class Hand(private val random: RandomGenerator) {
 private val AimGoal.Kind.isBlock
     get() = this == AimGoal.Kind.BLOCK || this == AimGoal.Kind.FLICK
 
+internal fun Hand.ticksToReach(
+    from: Rotation,
+    goal: AimGoal,
+    step: Double,
+    kind: AimGoal.Kind = goal.kind,
+    ticksFor: (distance: Float, width: Float) -> Int = { d, w -> ticksFor(d, w, kind) },
+): Int {
+    val delta = from.rotationDeltaTo(goal.rotation)
+    val distance = delta.length()
+    if (distance < step / 2) {
+        return 0
+    }
+
+    val width = if (abs(delta.deltaYaw) >= abs(delta.deltaPitch)) goal.width else goal.height
+    return reactionFor(kind).first + ticksFor(distance, width) - 1
+}
+
 private fun holdShare(kind: AimGoal.Kind) = if (kind == AimGoal.Kind.FLICK) 0f else 0.3f
 
 private fun alongScale(kind: AimGoal.Kind, direct: Boolean, random: RandomGenerator): Float {

@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.CurveAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.FlickAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
@@ -55,6 +56,9 @@ open class RotationsValueGroup(
             add(human)
             if (isCombat) {
                 add(HumanAiAim(it, human))
+            }
+            if (isCombat && isTimed) {
+                add(FlickAim(it))
             }
             if (isTimed) {
                 add(PacketAim(it))

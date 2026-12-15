@@ -26,7 +26,6 @@ import net.ccbluex.liquidbounce.utils.aiming.point.features.atViewHeight
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.minecraft.world.phys.Vec3
 import java.util.Random
-import kotlin.math.abs
 import kotlin.math.min
 
 class HumanAim(parent: ModeValueGroup<*>) : Aim(
@@ -62,23 +61,17 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim(
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
-        val delta = from.rotationDeltaTo(goal.rotation)
-        val distance = delta.length()
-        if (distance < RotationUtil.gcd / 2) {
-            return 0
-        }
-
         hand.speed = speed
         hand.reaction = reaction
         pursuit.speed = speed
         pursuit.precision = precision
-        val width = if (abs(delta.deltaYaw) >= abs(delta.deltaPitch)) goal.width else goal.height
-        val ticks = if (goal.kind == AimGoal.Kind.ENTITY) {
-            pursuit.ticksFor(distance, width)
-        } else {
-            hand.ticksFor(distance, width, goal.kind)
+        return hand.ticksToReach(from, goal, RotationUtil.gcd) { distance, width ->
+            if (goal.kind == AimGoal.Kind.ENTITY) {
+                pursuit.ticksFor(distance, width)
+            } else {
+                hand.ticksFor(distance, width, goal.kind)
+            }
         }
-        return hand.reactionFor(goal.kind).first + ticks - 1
     }
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
