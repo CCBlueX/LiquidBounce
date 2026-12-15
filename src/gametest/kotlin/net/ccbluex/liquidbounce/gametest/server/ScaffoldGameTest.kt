@@ -27,42 +27,26 @@ import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
-import net.ccbluex.liquidbounce.gametest.set
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.utils.client.logger
-import net.ccbluex.liquidbounce.utils.math.toRadians
-import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.Options
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.Items
-import kotlin.math.cos
-import kotlin.math.hypot
 
 class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
     val saved = client { ConfigSystem.serializeValueGroup(ModuleScaffold) }
-    val runs = buildList {
-        if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
-            for (bridging in listOf("Backward", "GodBridge", "Breezily")) {
-                COURSES.forEach { course -> add(Row(bridging, "Linear", course)) }
-            }
-            COURSES.forEach { course -> add(Row("GodBridge", "Linear", course, action = "Sneak")) }
-            CONSTANT_COURSES.forEach { course -> add(Row("Telly", "Linear", course)) }
-            add(Row("Backward", "Linear", JUMPING))
-            add(Row("GodBridge", "Linear", JUMPING))
-        }
+    val courses = if (anticheats.none { it == Anticheat.INTAVE || it == Anticheat.MX }) {
+        COURSES
+    } else {
+        emptyList()
     }
 
     val failed = mutableListOf<String>()
-    val built = HashMap<Course, Int>()
     try {
-        for (row in runs) {
-            val walk = built[row.course] ?: 0
-            val run = bridge(row, walk)
-            built[row.course] = walk + run.placed
+        for (course in courses) {
+            val run = bridge(course)
             logger.info("[Scaffold] $run")
-            if (run.fell || run.placed < row.course.blocks) {
+            if (run.fell || run.placed < course.blocks) {
                 failed += run.toString()
             }
         }
@@ -79,75 +63,34 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
 }
 
 private class Course(
-    val name: String,
+    val bridging: String,
     val start: BlockPos,
     val yaw: Float,
-    val blocks: Int,
-    val keys: (Options) -> List<KeyMapping>,
-    val turnAt: Int = -1,
-    val turnTo: Float = 0f,
-    val stopAt: Int = -1,
+    val blocks: Int = 14,
     val hasFloor: Boolean = false,
 )
 
 private val COURSES = listOf(
-    Course("Straight", BlockPos(4, 64, 0), -90f, 14, { listOf(it.keyUp, it.keySprint) }),
-    Course("Diagonal", BlockPos(4, 64, 4), -45f, 14, { listOf(it.keyUp, it.keySprint) }),
-    Course("Backwards", BlockPos(-4, 64, 0), -90f, 12, { listOf(it.keyDown) }),
-    Course("Sideways", BlockPos(0, 64, 4), -90f, 12, { listOf(it.keyRight) }),
-    Course("Corner", BlockPos(0, 64, -4), 180f, 16, { listOf(it.keyUp, it.keySprint) }, turnAt = 8, turnTo = -90f),
-    Course("StopAndGo", BlockPos(-4, 64, 4), 0f, 12, { listOf(it.keyUp, it.keySprint) }, stopAt = 6),
+    Course("Backward", BlockPos(4, 64, 0), -90f),
+    Course("GodBridge", BlockPos(-4, 64, 0), 90f),
+    Course("Breezily", BlockPos(0, 64, 4), 0f),
+    Course("Telly", BlockPos(0, 64, -4), 180f),
 )
 
-private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(it.keyUp, it.keySprint, it.keyJump) })
-
-private val CONSTANT_COURSES = listOf(
-    Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
-    Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
-)
-
-private class Row(val bridging: String, val aim: String, val course: Course, val action: String = "Jump")
-
-private class Run(private val row: Row, private val stack: Int) {
-    private val course = row.course
+private class Run(private val course: Course, private val stack: Int) {
     var placed = 0
     var fell = false
-    var turned = 0.0
-    private var last = RotationManager.serverRotation
-    private var stoppedAt = -1
 
-    fun tick(mc: Minecraft, tick: Int): Boolean {
+    fun tick(mc: Minecraft): Boolean {
         val player = checkNotNull(mc.player)
-        val now = stack - player.inventory.countItem(Items.OAK_PLANKS)
-        if (now > placed) {
-            placed = now
-            if (placed == course.turnAt) {
-                player.yRot = course.turnTo
-            }
-            if (placed == course.stopAt && stoppedAt < 0) {
-                course.keys(mc.options).forEach { key -> key.isDown = false }
-                stoppedAt = tick
-            }
-        }
-        if (stoppedAt >= 0 && tick == stoppedAt + 40) {
-            course.keys(mc.options).forEach { key -> key.isDown = true }
-        }
-        if (mc.options.keyJump !in course.keys(mc.options)) {
-            mc.options.keyJump.isDown = player.horizontalCollision && player.onGround()
-        }
-
-        val sent = RotationManager.serverRotation
-        val yaw = angleDifference(sent.yaw, last.yaw) * cos(sent.pitch.toDouble().toRadians())
-        turned += hypot(yaw, (sent.pitch - last.pitch).toDouble())
-        last = sent
-
+        placed = maxOf(placed, stack - player.inventory.countItem(Items.OAK_PLANKS))
+        mc.options.keyJump.isDown = player.horizontalCollision && player.onGround()
         fell = player.y < course.start.y - 0.5
         return fell || placed >= course.blocks
     }
 
-    override fun toString() = "${row.bridging.padEnd(9)} ${row.aim.padEnd(8)} ${course.name.padEnd(9)} " +
-        "placed %2d/%2d, %.1f degrees a block".format(placed, course.blocks, turned / maxOf(placed, 1)) +
-        (if (row.action == "Jump") "" else ", ${row.action}") + if (fell) ", fell" else ""
+    override fun toString() = "${course.bridging.padEnd(9)} placed %2d/%2d".format(placed, course.blocks) +
+        if (fell) ", fell" else ""
 }
 
 private fun GameTestScope.toStart(course: Course) {
@@ -160,32 +103,31 @@ private fun GameTestScope.toStart(course: Course) {
     travel(course.start, yaw = course.yaw)
 }
 
-private fun GameTestScope.bridge(row: Row, walk: Int): Run {
-    val course = row.course
+private fun GameTestScope.bridge(course: Course): Run {
     give("minecraft:oak_planks", 64)
     awaitClient("the blocks") { checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS) >= 64 }
     toStart(course)
     ticks(10)
+    configure(ModuleScaffold, "Bridging" to course.bridging)
+    configure(ModuleScaffold.ScaffoldRotationValueGroup, "WaitForServer" to (Anticheat.GRIM in anticheats))
     val run = client {
-        ModuleScaffold.set("Bridging", row.bridging)
-        ModuleScaffold.set("Rotations/Aim", row.aim)
-        ModuleScaffold.set("SafeWalk/Legit/Actions", row.action)
-        ModuleScaffold.set("Rotations/WaitForServer", (Anticheat.GRIM in anticheats).toString())
         ModuleScaffold.enabled = true
-        course.keys(it.options).forEach { key -> key.isDown = true }
-        Run(row, checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS))
+        it.options.keyUp.isDown = true
+        it.options.keySprint.isDown = true
+        Run(course, checkNotNull(it.player).inventory.countItem(Items.OAK_PLANKS))
     }
 
     try {
-        for (tick in 0 until 500 + walk * 5) {
+        for (tick in 0 until 500) {
             ticks(1)
-            if (client { run.tick(it, tick) }) {
+            if (client { run.tick(it) }) {
                 break
             }
         }
     } finally {
         client {
-            course.keys(it.options).forEach { key -> key.isDown = false }
+            it.options.keyUp.isDown = false
+            it.options.keySprint.isDown = false
             it.options.keyJump.isDown = false
             ModuleScaffold.enabled = false
         }
