@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
+import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
@@ -26,17 +27,21 @@ import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.Packet
+import net.minecraft.world.item.Item
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
 import java.util.concurrent.atomic.AtomicInteger
 
-fun ClientGameTestContext.onClient(
+inline fun ClientGameTestContext.onClient(
     block: FailableConsumer<Minecraft, RuntimeException>
-) = runOnClient<RuntimeException>(block)
+) = runOnClient(block)
 
-fun <T> ClientGameTestContext.fromClient(
+inline fun <T> ClientGameTestContext.fromClient(
     block: FailableFunction<Minecraft, T, RuntimeException>
 ): T = computeOnClient(block)
 
@@ -63,6 +68,43 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
+
+fun GameTestScope.stock(item: Item, count: Int = 64) {
+    run("clear $playerName")
+    val id = BuiltInRegistries.ITEM.getKey(item)
+    run("give $playerName $id $count")
+    awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
+}
+
+fun GameTestScope.awaitBlocks(
+    what: String,
+    positions: Collection<BlockPos>,
+    block: Block,
+    timeout: Int = 400,
+) {
+    try {
+        awaitClient(what, timeout) { mc ->
+            val level = checkNotNull(mc.level)
+            positions.all { level.getBlockState(it).block == block }
+        }
+    } catch (error: AssertionError) {
+        val actual = client { mc -> positions.associateWith { mc.level?.getBlockState(it) } }
+        throw AssertionError("$what: $actual", error)
+    }
+}
+
+fun GameTestScope.checkAir(what: String, positions: Collection<BlockPos>) {
+    val occupied = client { mc ->
+        val level = checkNotNull(mc.level)
+        positions.filter { !level.getBlockState(it).isAir }.associateWith { level.getBlockState(it) }
+    }
+    check(occupied.isEmpty()) { "$what: $occupied" }
+}
+
+fun GameTestScope.checkBlock(what: String, pos: BlockPos, block: Block) {
+    val actual = client { mc -> checkNotNull(mc.level).getBlockState(pos) }
+    check(actual.block == block) { "$what: $pos is $actual" }
+}
 
 fun countingPackets(
     predicate: (Packet<*>) -> Boolean,
