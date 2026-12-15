@@ -24,15 +24,15 @@ import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.FlickAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
@@ -50,11 +50,13 @@ open class RotationsValueGroup(
         val linear = LinearAngleSmooth(it)
         buildList {
             add(linear)
-            add(SigmoidAngleSmooth(it))
-            add(InterpolationAngleSmooth(it))
             add(AccelerationAngleSmooth(it))
+            add(HumanAim(it))
             if (isCombat) {
                 add(AiAngleSmooth(it, linear))
+            }
+            if (isCombat && isTimed) {
+                add(FlickAim(it))
             }
             if (isTimed) {
                 add(PacketAim(it))

@@ -23,5 +23,6 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura, isTimed = true, hasPoint = true) {
 
     val aimThroughWalls by boolean("ThroughWalls", false)
+    val displacement by float("Displacement", 0f, -15f..15f, "°")
 
 }
