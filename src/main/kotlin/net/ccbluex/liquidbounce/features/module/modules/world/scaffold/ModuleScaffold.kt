@@ -18,131 +18,155 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.scaffold
 
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.BlockCountChangeEvent
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
+import net.ccbluex.liquidbounce.event.events.PlayerTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.tickHandler
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSafeWalk
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes.NoFallBlink
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLineSegment
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleClutch
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.NORMAL
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.ON_TICK
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.RotationTimingMode.ON_TICK_SNAP
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.considerInventory
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup.rotationTiming
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldBlockItemSelection.isValidBlock
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridging
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBackward
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingBreezily
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingForward
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingGodBridge
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.bridging.ScaffoldBridgingTelly
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAccelerationFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldAutoBlockFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldBlinkFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldCeilingFeature
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldDownFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldJumpStrafe
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldLedgeExtension
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldMovementPrediction
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldSimulatePlacementFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldSpeedLimiterFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldSprintControlFeature
+import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldStabilizeMovementFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ScaffoldStrafeFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.features.ledge
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldBreezilyTechnique
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldClutchTechnique
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldExpandTechnique
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldGodBridgeTechnique
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.ScaffoldNormalTechnique
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.normal.ScaffoldDownFeature
-import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.techniques.normal.ScaffoldEagleFeature
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerHypixel
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerKarhu
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerMotion
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerNone
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerPulldown
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerVulcan
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
-import net.ccbluex.liquidbounce.utils.block.targetBlockPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
+import net.ccbluex.liquidbounce.utils.block.targetfinding.isSeenByServer
+import net.ccbluex.liquidbounce.utils.clicking.ClickTechnique
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.Timer
-import net.ccbluex.liquidbounce.utils.entity.moving
+import net.ccbluex.liquidbounce.utils.entity.leavesBlock
+import net.ccbluex.liquidbounce.utils.entity.nextTickEyePosition
 import net.ccbluex.liquidbounce.utils.entity.rotation
-import net.ccbluex.liquidbounce.utils.item.PreferAverageHardBlocks
-import net.ccbluex.liquidbounce.utils.item.PreferFavourableBlocks
-import net.ccbluex.liquidbounce.utils.item.PreferFullCubeBlocks
-import net.ccbluex.liquidbounce.utils.item.PreferSolidBlocks
-import net.ccbluex.liquidbounce.utils.item.PreferStackSize
-import net.ccbluex.liquidbounce.utils.item.PreferWalkableBlocks
-import net.ccbluex.liquidbounce.utils.item.getBlock
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
-import net.ccbluex.liquidbounce.utils.math.minus
-import net.ccbluex.liquidbounce.utils.math.allEmpty
-import net.ccbluex.liquidbounce.utils.math.topCenter
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
-import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Pose
-import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
-import net.minecraft.world.item.context.BlockPlaceContext
-import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
-import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * Scaffold module
  *
  * Places blocks under you.
  */
-@Suppress("TooManyFunctions")
 object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
-    private val delay by intRange("Delay", 0..0, 0..40, "ticks")
-    private val minDist by float("MinDist", 0.0f, 0.0f..0.25f)
+    private val clutchGatedListener = object : EventListener {
+        override fun parent() = ModuleScaffold
+
+        override val running: Boolean
+            get() = super.running && ModuleClutch.fall == null
+    }
+
+    val bridging = modes(clutchGatedListener, "Bridging", listOf("Technique"), { 0 }) {
+        arrayOf<ScaffoldBridging>(
+            ScaffoldBridgingBackward,
+            ScaffoldBridgingForward,
+            ScaffoldBridgingGodBridge,
+            ScaffoldBridgingBreezily,
+            ScaffoldBridgingTelly,
+        )
+    }.apply(::tagBy)
+
+    /**
+     * Scaffold tower mode
+     */
+    val towerMode = choices("Tower", 0) {
+        arrayOf(
+            ScaffoldTowerNone,
+            ScaffoldTowerMotion,
+            ScaffoldTowerPulldown,
+            ScaffoldTowerKarhu,
+            ScaffoldTowerVulcan,
+            ScaffoldTowerHypixel
+        )
+    }
+
+    internal val safeWalk = modes<Mode>(clutchGatedListener, "SafeWalk", { 0 }) {
+        ModuleSafeWalk.safeWalkChoices(it, object : ModuleSafeWalk.Edge {
+            override val placements
+                get() = ModuleScaffold.placements
+
+            override fun missesPlacement(input: DirectionalInput) = ScaffoldEdgeSafety.missesPlacement(input)
+
+            override fun canJump(input: DirectionalInput) = ScaffoldEdgeSafety.canJumpAtEdge(input)
+        })
+    }
+
+    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this, isTimed = true) {
+
+        val considerInventory by boolean("ConsiderInventory", false)
+        val afterPlace by enumChoice("AfterPlace", AfterPlace.PRE_AIM)
+        val waitForServer by boolean("WaitForServer", false)
+
+    }
+
+    internal enum class AfterPlace(override val tag: String) : Tagged {
+        PRE_AIM("PreAim"),
+        RESET("Reset"),
+    }
+
+    init {
+        tree(ScaffoldAutoBlockFeature)
+        tree(ScaffoldRotationValueGroup)
+    }
+
+    internal val clicker = tree(
+        Clicker(this, mc.options.keyUse, null, maxCps = 100, technique = ClickTechnique.CONSTANT, cps = 20..20)
+    )
+    internal val minDist by float("MinDist", 0.0f, 0.0f..0.25f)
     private val timer by float("Timer", 1f, 0.01f..10f)
 
     init {
         tree(ScaffoldBlockItemSelection)
-        tree(ScaffoldAutoBlockFeature)
         tree(ScaffoldMovementPrediction)
+        tree(ScaffoldDownFeature)
+        tree(ScaffoldStabilizeMovementFeature)
     }
-
-    internal val technique = choices(
-        "Technique",
-        ScaffoldNormalTechnique,
-        arrayOf(
-            ScaffoldNormalTechnique,
-            ScaffoldExpandTechnique,
-            ScaffoldGodBridgeTechnique,
-            ScaffoldBreezilyTechnique
-        )
-    ).apply(::tagBy)
 
     private val sameYMode by enumChoice("SameY", SameYMode.OFF)
 
@@ -190,92 +214,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     }
 
-    /**
-     * Scaffold tower mode
-     */
-    val towerMode = choices("Tower", 0) {
-        arrayOf(
-            ScaffoldTowerNone,
-            ScaffoldTowerMotion,
-            ScaffoldTowerPulldown,
-            ScaffoldTowerKarhu,
-            ScaffoldTowerVulcan,
-            ScaffoldTowerHypixel
-        )
-    }
-
-    internal val isTowering: Boolean
-        get() = if (towerMode.activeMode != ScaffoldTowerNone && mc.options.keyJump.isDown) {
-            this.wasTowering = true
-            true
-        } else {
-            false
-        }
-    private var wasTowering: Boolean = false
-
-    private val activeTechnique get() = when {
-        ModuleClutch.fall != null -> ScaffoldClutchTechnique
-        isTowering -> ScaffoldNormalTechnique
-        else -> technique.activeMode
-    }
-
-    /**
-     * [ModuleClutch] has scaffold build under a fall without enabling it.
-     */
-    override val running: Boolean
-        get() = super.running || ModuleClutch.fall != null
-
-    private object SafeWalk : EventListener {
-        override fun parent() = ModuleScaffold
-
-        // Not during a catch by [ModuleClutch]: stopping at an edge without sneaking gets flagged by Grim
-        override val running: Boolean
-            get() = super.running && ModuleClutch.fall == null
-    }
-
-    // SafeWalk feature - uses the SafeWalk module as a base
-    @Suppress("unused")
-    private val safeWalkMode = modes(SafeWalk, "SafeWalk", 1, ModuleSafeWalk::safeWalkChoices)
-
-    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this) {
-
-        val considerInventory by boolean("ConsiderInventory", false)
-        val rotationTiming by enumChoice("RotationTiming", NORMAL)
-
-        enum class RotationTimingMode(override val tag: String) : Tagged {
-
-            /**
-             * Rotates the player before the block is placed
-             */
-            NORMAL("Normal"),
-
-            /**
-             * Rotates the player on the tick the block is placed
-             */
-            ON_TICK("OnTick"),
-
-            /**
-             * Similar to ON_TICK, but the player will keep the rotation after placing
-             */
-            ON_TICK_SNAP("OnTickSnap")
-
-        }
-
-    }
-
-    private var currentTarget: BlockPlacementTarget? = null
-
     private val swingMode by enumChoice("Swing", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
-    private object SimulatePlacementAttempts : ToggleableValueGroup(this, "SimulatePlacementAttempts", false) {
-        val clicker = tree(Clicker(ModuleScaffold, mc.options.keyUse, null, maxCps = 100))
-        val failedAttemptsOnly by boolean("FailedAttemptsOnly", true)
-    }
-
     init {
-        tree(ScaffoldRotationValueGroup)
         tree(ScaffoldSprintControlFeature)
-        tree(SimulatePlacementAttempts)
+        tree(ScaffoldSimulatePlacementFeature)
         tree(ScaffoldAccelerationFeature)
         tree(ScaffoldStrafeFeature)
         tree(ScaffoldJumpStrafe)
@@ -289,27 +232,73 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
      */
     val autoSpeed by boolean("AutoSpeed", false)
 
-    private val ledge by boolean("Ledge", true)
-
     private val renderer = tree(PlacementRenderer("Render", true, this, keep = false))
 
-    private var placementY = 0
-    private var forceSneak = 0
+    internal var placementY = 0
+        private set
     private var startY = 0
     private var jumps = 0
-
+    private var placements = 0
+    private var wasTowering = false
+    private var going: Rotation? = null
+    private var aimedTarget: BlockPlacementTarget? = null
     private var nextBlock: Block? = null
 
-    val blockCount: Int
-        get() {
-            fun ItemStack.blockCount() = if (isValidBlock(this)) this.count else 0
+    internal var promised: BlockPlacementTarget? = null
 
-            return player.offhandItem.blockCount() + if (ScaffoldAutoBlockFeature.enabled) {
-                findPlaceableSlots().sumOf { it.value.blockCount() }
-            } else {
-                player.inventory.getItem(player.inventory.selectedSlot).blockCount()
-            }
-        }
+    internal var isAimed = false
+        private set
+
+    internal var currentTarget: BlockPlacementTarget? = null
+        private set
+
+    internal var aim: Rotation? = null
+        private set
+
+    internal var hasStarted = false
+        private set
+
+    var currentOptimalLine: Line? = null
+        private set
+
+    var rawInput = DirectionalInput.NONE
+        private set
+
+    internal const val HELD_LOOK_TOLERANCE = 1.5f
+
+    internal val isTowering: Boolean
+        get() = towerMode.activeMode != ScaffoldTowerNone && mc.options.keyJump.isDown
+
+    internal val isSameYEnabled: Boolean
+        get() = sameYMode != SameYMode.OFF
+
+    internal val isUsingSameY: Boolean
+        get() = sameYMode != SameYMode.OFF && (sameYMode != SameYMode.JUMP_KEY || mc.options.keyJump.isDown)
+
+    override val running: Boolean
+        get() = super.running || ModuleClutch.fall != null
+
+    internal val canClickUnseen: Boolean
+        get() = !ScaffoldRotationValueGroup.waitForServer || bridging.activeMode.canClickUnseen
+
+    internal val hasInstantAim: Boolean
+        get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(180f, 0f), from = Rotation.ZERO) == 0
+
+    internal val canPlaceInAir: Boolean
+        get() = hasStarted && (hasInstantAim || bridging.activeMode.canPlaceInAir)
+
+    internal val isHopping: Boolean
+        get() = !player.onGround() && !canPlaceInAir && player.y >= placementY + 1
+
+    private val isResetting: Boolean
+        get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.RESET && bridging.activeMode.allowsAfterPlace
+
+    private val isPreAiming: Boolean
+        get() = ScaffoldRotationValueGroup.afterPlace == AfterPlace.PRE_AIM && rawInput.isMoving &&
+            ModuleClutch.fall == null && bridging.activeMode.allowsAfterPlace
+
+    val blockCount: Int
+        get() = ScaffoldBlockItemSelection.blockCount
 
     val isBlockBelow: Boolean
         get() {
@@ -317,28 +306,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             // In this case we expand the bounding box by 0.5 in all directions and check if there is a collision
             // This might cause for "Spider-like" behavior, but it's the most reliable way to check
             // and usually the scaffold should start placing blocks
-            return !world.noBlockCollision(
+            return !world.getBlockCollisions(
                 player,
                 player.boundingBox.inflate(0.5, 0.0, 0.5).move(0.0, -1.05, 0.0)
-            )
+            ).allEmpty()
         }
-
-    /**
-     * This comparator will estimate the value of a block. If this comparator says that Block A > Block B, Scaffold will
-     * prefer Block A over Block B.
-     * The chain will prefer the block that is solid. If both are solid, it goes to the next criteria
-     * (in this case full cube) and so on
-     */
-    private val BLOCK_COMPARATOR_FOR_HOTBAR =
-        ComparatorChain(
-            PreferFavourableBlocks,
-            PreferSolidBlocks,
-            PreferFullCubeBlocks,
-            PreferWalkableBlocks,
-            PreferAverageHardBlocks(neutralRange = true),
-            PreferStackSize.PREFER_MORE,
-            PreferAverageHardBlocks(neutralRange = false),
-        )
 
     override fun onEnabled() {
         // Placement Y is the Y coordinate of the block below the player
@@ -359,11 +331,20 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         NoFallBlink.waitUntilGround = false
         ScaffoldMovementPlanner.reset()
         ScaffoldMovementPrediction.reset()
+        ScaffoldPlacement.reset()
         SilentHotbar.resetSlot(this)
         nextBlock = null
-        updateRenderCount(null)
-        forceSneak = 0
+        EventManager.callEvent(BlockCountChangeEvent(null, null))
         currentTarget = null
+        aimedTarget = null
+        promised = null
+        isAimed = false
+        wasTowering = false
+        going = null
+        aim = null
+        hasStarted = false
+        placements = 0
+        rawInput = DirectionalInput.NONE
         renderer.clearSilently()
     }
 
@@ -372,132 +353,194 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         reset()
     }
 
-    private fun updateRenderCount(count: Int?) {
-        EventManager.callEvent(BlockCountChangeEvent(nextBlock, count))
-    }
-
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         NoFallBlink.waitUntilGround = true
+        going = null
+        if (isTowering) {
+            wasTowering = true
+        }
 
-        val blockInHotbar = findBestValidHotbarSlotForTarget()
+        val bestStack = ScaffoldBlockItemSelection.selectBlockStack { nextBlock = it }
+        ScaffoldPlacement.stack = bestStack
+        val optimalLine = currentOptimalLine
+        val activeBridging = bridging.activeMode
+        val held = activeBridging.heldAim()
+        val prediction = activeBridging.placementPos { pos, margin ->
+            ScaffoldPlacement.aimFrom(pos, margin, bestStack)
+        } ?: ScaffoldMovementPrediction.getPredictedPlacementPos(optimalLine)
+        val predictedPos = prediction ?: player.position()
+        val predictedPose = when {
+            (safeWalk.activeMode as? ModuleSafeWalk.Legit)?.isSneakingEarly == true -> Pose.CROUCHING
+            prediction == null -> player.pose
+            else -> Pose.STANDING
+        }
 
-        val bestStack = if (blockInHotbar == null) {
-            nextBlock = null
-            ItemStack(Items.SANDSTONE, 64)
-        } else {
-            player.inventory.getItem(blockInHotbar).also {
-                nextBlock = it.getBlock()
+        val view = RotationManager.currentRotation ?: player.rotation
+        aimedTarget = currentTarget?.takeIf { isAimed }
+        val planned = held?.target ?: ScaffoldPlacement.findPlacementTarget(
+            predictedPos,
+            predictedPose,
+            optimalLine,
+            bestStack,
+        )
+        val target = promised?.takeIf { ScaffoldPlacement.hitForTarget(it, view) != null } ?: planned
+        currentTarget = target
+        promised = null
+
+        isAimed = false
+        val rotation = held?.rotation ?: ScaffoldPlacement.aimAt(target) ?: aim.takeIf { isPreAiming }
+        activeBridging.hold(target, rotation)
+        debugTarget(target, rotation) {
+            rotation?.let { ScaffoldPlacement.hitForTarget(target, it) }?.location ?: target?.interactionPoint
+        }
+        rotation ?: return@handler
+        debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.calculateTicks(rotation)} ticks" }
+
+        if (isResetting && !isPlacementDue(max(ScaffoldRotationValueGroup.calculateTicks(rotation), 1))) {
+            if (aim != null) {
+                RotationManager.setRotationTarget(
+                    ScaffoldRotationValueGroup.toRotationTarget(player.rotation, considerInventory = considerInventory),
+                    Priority.IMPORTANT_FOR_PLAYER_LIFE,
+                    this,
+                )
             }
-        }
-
-        val optimalLine = this.currentOptimalLine
-
-        val predictedPos = ScaffoldMovementPrediction.getPredictedPlacementPos(optimalLine) ?: player.position()
-        // Check if the player is probably going to sneak at the predicted position
-        val predictedPose =
-            if (ScaffoldEagleFeature.enabled && ScaffoldEagleFeature.shouldEagle(DirectionalInput(player.input))) {
-                Pose.CROUCHING
-            } else {
-                Pose.STANDING
-            }
-
-        debugGeometry("predictedPos") {
-            DebuggedPoint(predictedPos, Color4b.GREEN, size = 0.1)
-        }
-
-        val technique = activeTechnique
-
-        val target = technique.findPlacementTarget(predictedPos, predictedPose, optimalLine, bestStack)
-            .also { this.currentTarget = it }
-
-        debugGeometry("lineToBlock") {
-            // Debug stuff
-            val b = target?.placedBlock?.topCenter ?: return@debugGeometry null
-            val a = optimalLine?.getNearestPointTo(b)  ?: return@debugGeometry null
-
-            // Debug the line a-b
-            DebuggedLineSegment(
-                from = a,
-                to = b,
-                Color4b.RED,
-            )
-        }
-
-        // Do not aim yet in SKIP mode, since we want to aim at the block only when we are about to place it
-        if (rotationTiming == NORMAL) {
-            val rotation = technique.getRotations(target)
-
-            RotationManager.setRotationTarget(
-                rotation ?: return@handler,
-                considerInventory = considerInventory,
-                valueGroup = ScaffoldRotationValueGroup,
-                provider = this@ModuleScaffold,
-                priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
-            )
-        }
-    }
-
-    var currentOptimalLine: Line? = null
-        private set
-    var rawInput = DirectionalInput.NONE
-        private set
-
-    @Suppress("unused")
-    private val handleMovementInput = handler<MovementInputEvent>(
-        priority = EventPriorityConvention.MODEL_STATE
-    ) { event ->
-        this.currentOptimalLine = null
-        this.rawInput = event.directionalInput
-
-        val currentInput = event.directionalInput
-
-        if (currentInput == DirectionalInput.NONE) {
+            aim = null
             return@handler
         }
 
-        this.currentOptimalLine = ScaffoldMovementPlanner.getOptimalMovementLine(event.directionalInput)
+        isAimed = target != null
+        aim = rotation
+        RotationManager.setRotationTarget(
+            ScaffoldRotationValueGroup.toRotationTarget(
+                rotation,
+                considerInventory = considerInventory,
+                surface = currentTarget?.let(ScaffoldPlacement::surfaceFor),
+                tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else activeBridging.tolerance,
+                isRehearsed = activeBridging.isRehearsed,
+                isDue = ::isPlacementDue,
+                eyes = { player.nextTickEyePosition(RotationManager.movementYaw) }.takeUnless { canClickUnseen },
+            ),
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            this,
+        ) { going -> this.going = going }
     }
 
     @Suppress("unused")
-    private val movementInputHandler = handler<MovementInputEvent>(
-        // Runs after the model state
-        priority = EventPriorityConvention.SAFETY_FEATURE
-    ) { event ->
-        if (forceSneak > 0) {
-            event.sneak = true
-            forceSneak--
+    private val playerTickHandler = handler<PlayerTickEvent> {
+        val target = currentTarget
+        val rotation = going ?: (RotationManager.currentRotation ?: player.rotation).takeUnless { isAimed }
+        going = null
+        if (clicker.isClickTick) {
+            click(target, rotation)
         }
 
-        // Ledge feature - AutoJump and AutoSneak
-        if (ledge) {
-            val technique = activeTechnique
-
-            val ledgeAction = ledge(
-                this.currentTarget,
-                RotationManager.currentRotation ?: player.rotation,
-                technique as? ScaffoldLedgeExtension
-            )
-
-            if (ledgeAction.jump) {
-                event.jump = true
+        debugParameter("Placement") {
+            when {
+                clicker.ticksSinceLastClick == 0 -> "Placed"
+                blockCount <= 0 -> "NoBlocks"
+                target == null -> "NoTarget"
+                !clicker.isClickTick -> "ClickNotDue"
+                else -> "NotAimed"
             }
+        }
+    }
 
-            if (ledgeAction.stopInput) {
-                event.directionalInput = DirectionalInput.NONE
-            }
+    private fun click(target: BlockPlacementTarget?, rotation: Rotation?) {
+        if (!canClickUnseen) {
+            val seen = RotationManager.serverRotation
+            val (candidate, hit) = listOfNotNull(aimedTarget, target).firstNotNullOfOrNull { candidate ->
+                ScaffoldPlacement.hitForTarget(candidate, seen)
+                    ?.takeIf { world.getBlockState(candidate.placedBlock).canBeReplaced() }
+                    ?.let { candidate to it }
+            } ?: return
+            place(candidate, hit, seen.normalize())
+            return
+        }
+        val hit = if (target != null && rotation != null) ScaffoldPlacement.hitForTarget(target, rotation) else null
+        if (hit == null || target == null || rotation == null) {
+            return
+        }
+        if (ScaffoldRotationValueGroup.waitForServer && !isNeeded(target, 0) && !hit.blockPos.isSeenByServer()) {
+            return
+        }
+        place(target, hit, rotation.normalize())
+    }
 
-            if (ledgeAction.stepBack) {
-                event.directionalInput = event.directionalInput.copy(
-                    forwards = false,
-                    backwards = true
-                )
-            }
+    private fun isPlacementDue(ticks: Int): Boolean {
+        val target = currentTarget ?: return false
+        return clicker.willClickAt(ticks) &&
+            (ScaffoldRotationValueGroup.afterPlace == AfterPlace.PRE_AIM || isNeeded(target, ticks))
+    }
 
-            if (ledgeAction.sneakTime > forceSneak) {
-                event.sneak = true
-                forceSneak = ledgeAction.sneakTime
+    private fun isNeeded(target: BlockPlacementTarget, ticks: Int) =
+        !player.onGround() || target.placedBlock.y >= player.blockY ||
+            player.leavesBlock(rawInput, ticks = ticks + 1)
+
+    private fun place(target: BlockPlacementTarget, hit: BlockHitResult, rotation: Rotation) {
+        val hand = ScaffoldBlockItemSelection.handToPlaceWith() ?: return
+
+        val previousFallOffPos = currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
+
+        var isTried = false
+        clicker.click {
+            var isPlaced = false
+            if (!isTried) {
+                isTried = true
+                doPlacement(hit, rotation, hand, {
+                    onPlaced(target.placedBlock)
+                    currentTarget = null
+                    ScaffoldMovementPrediction.onPlace(currentOptimalLine, previousFallOffPos)
+                    isPlaced = true
+                    true
+                }, swingMode = swingMode)
             }
+            isPlaced
+        }
+    }
+
+    private fun onPlaced(placed: BlockPos) {
+        hasStarted = true
+        placements++
+        ScaffoldMovementPlanner.trackPlacedBlock(placed)
+        renderer.addBlock(placed)
+        ScaffoldBlinkFeature.onBlockPlacement()
+        ScaffoldSprintControlFeature.onBlockPlacement()
+    }
+
+    @Suppress("unused")
+    private val jumpHandler = handler<MovementInputEvent>(
+        priority = (EventPriorityConvention.MODEL_STATE + 1).toShort()
+    ) { event ->
+        val jumps = event.jump && player.onGround() && !isTowering && ModuleClutch.fall == null &&
+            !player.horizontalCollision
+        if (jumps && !canPlaceInAir && ScaffoldEdgeSafety.landsOffBridge(event.directionalInput)) {
+            event.jump = false
+        }
+    }
+
+    @Suppress("unused")
+    private val hopHandler = handler<MovementInputEvent>(
+        priority = EventPriorityConvention.OBJECTION_AGAINST_EVERYTHING
+    ) { event ->
+        val hops = isHopping && bridging.activeMode.shouldHoldLook && ModuleClutch.fall == null &&
+            player.hurtTime == 0
+        if (hops && event.directionalInput != DirectionalInput.NONE &&
+            ScaffoldEdgeSafety.landsOffBridge(event.directionalInput)
+        ) {
+            event.directionalInput = DirectionalInput.NONE
+        }
+    }
+
+    @Suppress("unused")
+    private val rawInputHandler = handler<MovementInputEvent>(
+        priority = (EventPriorityConvention.MODEL_STATE + 1).toShort()
+    ) { event ->
+        rawInput = event.directionalInput
+        currentOptimalLine = if (rawInput == DirectionalInput.NONE) {
+            null
+        } else {
+            ScaffoldMovementPlanner.getOptimalMovementLine(rawInput)?.let(bridging.activeMode::wantedLine)
         }
     }
 
@@ -509,8 +552,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     }
 
     @Suppress("unused")
-    private val tickHandler = tickHandler {
-        updateRenderCount(blockCount)
+    private val tickHandler = handler<GameTickEvent> {
+        EventManager.callEvent(BlockCountChangeEvent(nextBlock, blockCount))
 
         if (player.onGround()) {
             // Placement Y is the Y coordinate of the block below the player
@@ -518,248 +561,54 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             jumps++
             wasTowering = false
         }
+        if (isTowering) {
+            wasTowering = true
+        }
 
         if (mc.options.keyJump.isDown) {
             startY = player.blockPosition().y
             jumps = 2
         }
 
-        debugParameter("IsTowering") { isTowering }
-        debugParameter("WasTowering") { wasTowering }
-
         val target = currentTarget
-        val technique = activeTechnique
-
-        val currentRotation = if ((rotationTiming == ON_TICK || rotationTiming == ON_TICK_SNAP) && target != null) {
-            technique.getRotations(target) ?: (RotationManager.currentRotation ?: player.rotation)
-        } else {
-            RotationManager.currentRotation ?: player.rotation
-        }.normalize()
-        val currentCrosshairTarget = technique.getCrosshairTarget(target, currentRotation)
-        // The clicker decides on the hit the technique would place with, falling back to the raw crosshair hit when
-        // the technique has none: it also fires without a placement target, and on hits the technique rejected.
-        val clickerTarget = if (SimulatePlacementAttempts.enabled) {
-            currentCrosshairTarget ?: traceFromPlayer(currentRotation)
-        } else {
-            null
-        }
-        val currentDelay = delay.random()
-
-        var hasBlockInMainHand = isValidBlock(player.inventory.getItem(player.inventory.selectedSlot))
-        val hasBlockInOffHand = isValidBlock(player.offhandItem)
+        val currentRotation = (RotationManager.currentRotation ?: player.rotation).normalize()
 
         if (ScaffoldAutoBlockFeature.alwaysHoldBlock) {
-            hasBlockInMainHand = handleSilentBlockSelection(hasBlockInMainHand, hasBlockInOffHand)
-        }
-
-        // Prioritize by all means the main hand if it has a block
-        val suitableHand = InteractionHand.entries.firstOrNull {
-            isValidBlock(player.getItemInHand(it))
-        }
-
-        fun commonPlaceSucceed(placed: BlockPos) {
-            ScaffoldMovementPlanner.trackPlacedBlock(placed)
-            renderer.addBlock(placed)
-            ScaffoldEagleFeature.onBlockPlacement()
-            ScaffoldBlinkFeature.onBlockPlacement()
-            ScaffoldSprintControlFeature.onBlockPlacement()
-        }
-
-        if (simulatePlacementAttempts(clickerTarget, suitableHand) && player.moving
-            && SimulatePlacementAttempts.clicker.isClickTick
-        ) {
-            SimulatePlacementAttempts.clicker.click {
-                doPlacement(clickerTarget!!, currentRotation, suitableHand!!, {
-                    commonPlaceSucceed(clickerTarget.targetBlockPos)
-                    true
-                }, swingMode = swingMode)
-                true
-            }
-        }
-
-        if (target == null || currentCrosshairTarget == null) {
-            return@tickHandler
-        }
-
-        // Does the crosshair target meet the requirements?
-        if (!isValidCrosshairTarget(currentCrosshairTarget)) {
-            return@tickHandler
-        }
-
-        if (!ScaffoldAutoBlockFeature.alwaysHoldBlock) {
-            hasBlockInMainHand = handleSilentBlockSelection(hasBlockInMainHand, hasBlockInOffHand)
-        }
-
-        if (!hasBlockInMainHand && !hasBlockInOffHand) {
-            return@tickHandler
-        }
-
-        val handToInteractWith = if (hasBlockInMainHand) InteractionHand.MAIN_HAND else InteractionHand.OFF_HAND
-        var wasSuccessful = false
-
-        if (rotationTiming == ON_TICK || rotationTiming == ON_TICK_SNAP) {
-            // Check if server rotation matches the current rotation
-            if (currentRotation != RotationManager.serverRotation) {
-                network.send(
-                    PosRot(
-                        player.x, player.y, player.z,
-                        currentRotation.yaw,
-                        currentRotation.pitch,
-                        player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
-            }
-
-            if (rotationTiming == ON_TICK_SNAP) {
-                RotationManager.setRotationTarget(
-                    currentRotation,
-                    considerInventory = considerInventory,
-                    valueGroup = ScaffoldRotationValueGroup,
-                    provider = this@ModuleScaffold,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
-                )
-            }
-        }
-
-        // Take the fall off position before placing the block
-        val previousFallOffPos = currentOptimalLine?.let { l -> ScaffoldMovementPrediction.getFallOffPositionOnLine(l) }
-
-        doPlacement(currentCrosshairTarget, currentRotation, handToInteractWith, {
-            commonPlaceSucceed(target.placedBlock)
-            currentTarget = null
-            wasSuccessful = true
-            true
-        }, swingMode = swingMode)
-
-        if (rotationTiming == ON_TICK && RotationManager.serverRotation != player.rotation) {
-            network.send(
-                PosRot(
-                    player.x, player.y, player.z, player.withFixedYaw(currentRotation), player.xRot, player.onGround(),
-                    player.horizontalCollision
-                )
+            ScaffoldBlockItemSelection.handleSilentBlockSelection(
+                isValidBlock(player.inventory.getItem(player.inventory.selectedSlot)),
+                isValidBlock(player.offhandItem),
             )
         }
 
-        if (wasSuccessful) {
-            ScaffoldMovementPrediction.onPlace(currentOptimalLine, previousFallOffPos)
-
-            waitTicks(currentDelay)
-        }
-    }
-
-    private fun findPlaceableSlots() = buildList(9) {
-        for (i in 0..8) {
-            val stack = player.inventory.getItem(i)
-
-            if (isValidBlock(stack)) {
-                add(IndexedValue(i, stack))
-            }
-        }
-    }
-
-    private fun findBestValidHotbarSlotForTarget(): Int? {
-        val placeableSlots = findPlaceableSlots()
-        val doNotUseBelowCount = ScaffoldAutoBlockFeature.doNotUseBelowCount
-
-        val (slot, _) = placeableSlots
-            .filter { (_, stack) -> stack.count > doNotUseBelowCount }
-            .maxWithOrNull { o1, o2 -> BLOCK_COMPARATOR_FOR_HOTBAR.compare(o1.value, o2.value) }
-            ?: placeableSlots.maxWithOrNull { o1, o2 -> BLOCK_COMPARATOR_FOR_HOTBAR.compare(o1.value, o2.value) }
-            ?: return null
-
-        return slot
-    }
-
-    internal fun isValidCrosshairTarget(rayTraceResult: BlockHitResult): Boolean {
-        val diff = rayTraceResult.location - player.eyePosition
-
-        val side = rayTraceResult.direction
-
-        // Apply minDist
-        if (side.axis != Direction.Axis.Y) {
-            val dist = if (side == Direction.NORTH || side == Direction.SOUTH) diff.z else diff.x
-
-            if (abs(dist) < minDist) {
-                return false
-            }
+        if (ScaffoldSimulatePlacementFeature.enabled) {
+            ScaffoldSimulatePlacementFeature.simulate(
+                ScaffoldPlacement.crosshairTarget(target, currentRotation) ?: traceFromPlayer(currentRotation),
+                currentRotation,
+                clicker,
+                swingMode,
+                ::onPlaced,
+            )
         }
 
-        return true
+        debugParameter("Edge") {
+            currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
+                ?.let { "%.2f".format(it.distanceTo(player.position())) } ?: "None"
+        }
     }
 
     internal fun getTargetedPosition(blockPos: BlockPos) = when {
         isTowering || wasTowering -> towerMode.activeMode.getTargetedPosition(blockPos)
         ScaffoldDownFeature.running && ScaffoldDownFeature.shouldGoDown ->
             blockPos.offset(0, -2, 0)
-        ScaffoldCeilingFeature.running && ScaffoldCeilingFeature.canConstructCeiling() ->
-            blockPos.offset(0, 3, 0)
-        player.input.keyPresses.jump && (!player.moving || player.horizontalCollision) ->
-            blockPos.offset(0, -1, 0)
-        else -> sameYMode.getTargetedBlockPos(blockPos)
-            ?: blockPos.offset(0, -1, 0)
-    }
-
-    private fun simulatePlacementAttempts(
-        hitResult: BlockHitResult?,
-        suitableHand: InteractionHand?,
-    ): Boolean {
-        val stack = suitableHand?.let(player::getItemInHand) ?: return false
-
-        if (hitResult == null || !SimulatePlacementAttempts.enabled) {
-            return false
-        }
-
-        if (hitResult.type != HitResult.Type.BLOCK) {
-            return false
-        }
-
-        val context = UseOnContext(player, suitableHand, hitResult)
-
-        val canPlaceOnFace = (stack.item as BlockItem).getPlacementState(BlockPlaceContext(context)) != null
-
-        return when {
-            SimulatePlacementAttempts.failedAttemptsOnly -> {
-                !canPlaceOnFace
-            }
-
-            sameYMode != SameYMode.OFF &&
-                (sameYMode != SameYMode.JUMP_KEY || mc.options.keyJump.isDown) -> {
-                context.clickedPos.y == placementY && (hitResult.direction != Direction.UP || !canPlaceOnFace)
-            }
-
-            else -> {
-                val isTargetUnderPlayer = context.clickedPos.y <= player.blockY - 1
-                val isTowering =
-                    context.clickedPos.y == player.blockY - 1 &&
-                        canPlaceOnFace &&
-                        context.clickedFace == Direction.UP
-
-                isTargetUnderPlayer && !isTowering
-            }
+        else -> {
+            val isJumpingInPlace = player.input.keyPresses.jump &&
+                (!DirectionalInput(mc.options).isMoving || player.horizontalCollision)
+            val defaultTarget = if (isJumpingInPlace) blockPos.offset(0, -1, 0) else sameYPosition(blockPos)
+            bridging.activeMode.targetedPosition(blockPos, defaultTarget, isJumpingInPlace)
         }
     }
 
-    private fun handleSilentBlockSelection(hasBlockInMainHand: Boolean, hasBlockInOffHand: Boolean): Boolean {
-        // Handle silent block selection
-        if (ScaffoldAutoBlockFeature.enabled && !hasBlockInMainHand && !hasBlockInOffHand) {
-            val bestMainHandSlot = findBestValidHotbarSlotForTarget()
-
-            if (bestMainHandSlot != null) {
-                SilentHotbar.selectSlotSilently(
-                    this, bestMainHandSlot,
-                    ScaffoldAutoBlockFeature.slotResetDelay
-                )
-
-                return true
-            } else {
-                SilentHotbar.resetSlot(this)
-            }
-        } else {
-            SilentHotbar.resetSlot(this)
-        }
-
-        return hasBlockInMainHand
-    }
+    internal fun sameYPosition(blockPos: BlockPos) = sameYMode.getTargetedBlockPos(blockPos)
+        ?: blockPos.offset(0, -1, 0)
 
 }

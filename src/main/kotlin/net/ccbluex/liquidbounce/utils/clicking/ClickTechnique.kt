@@ -27,4 +27,6 @@ enum class ClickTechnique(override val tag: String) : Tagged {
      * Evenly spaced at the top of the CPS range, for anticheats that only look at the time since the last attack.
      */
     CONSTANT("Constant"),
+
+    HOLD("Hold"),
 }
