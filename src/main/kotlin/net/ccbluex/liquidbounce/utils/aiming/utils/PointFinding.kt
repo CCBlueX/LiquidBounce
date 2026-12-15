@@ -22,9 +22,11 @@ package net.ccbluex.liquidbounce.utils.aiming.utils
 import net.ccbluex.fastutil.mapToArray
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleProjectileAimbot
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLineSegment
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.client.world
@@ -182,7 +184,7 @@ fun findVisiblePointFromVirtualEye(
         DebugCollection(points.map { DebuggedPoint(it, Color4b.BLUE, 0.01) })
     }
 
-    val rays = ArrayList<DebuggedGeometry>()
+    val rays = if (ModuleDebug.running) ArrayList<DebuggedGeometry>() else null
 
     val center = box.center
     points.sortBy { it.distanceToSqr(center) }
@@ -196,15 +198,15 @@ fun findVisiblePointFromVirtualEye(
 
         val visible = visibilityPredicate.isVisible(rayStart, spotOnBox)
 
-        rays.add(DebuggedLineSegment(rayStart, spotOnBox, if (visible) Color4b.GREEN else Color4b.RED))
+        rays?.add(DebuggedLineSegment(rayStart, spotOnBox, if (visible) DebugColors.MET else DebugColors.MISSED))
 
         if (visible) {
-            ModuleProjectileAimbot.debugGeometry("rays") { DebugCollection(rays) }
+            ModuleProjectileAimbot.debugGeometry("rays") { rays?.let(::DebugCollection) }
             return spotOnBox
         }
     }
 
-    ModuleProjectileAimbot.debugGeometry("rays") { DebugCollection(rays) }
+    ModuleProjectileAimbot.debugGeometry("rays") { rays?.let(::DebugCollection) }
 
     return null
 }

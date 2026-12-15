@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
-import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRotationsValueGroup.rotationTiming
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.simulateInventoryClosing
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraAutoBlock
 import net.ccbluex.liquidbounce.features.module.modules.combat.velocity.mode.VelocityReduce
@@ -28,9 +27,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoi
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.canSeeBox
-import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.clicking.ItemCooldown
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -43,7 +40,6 @@ import net.ccbluex.liquidbounce.utils.entity.wouldBlockHit
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.network.send1_11_1OpenInventory
 import net.ccbluex.liquidbounce.utils.network.sendCloseInventory
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot
 
 object KillAuraClicker : Clicker<ModuleKillAura>(
     ModuleKillAura,
@@ -112,7 +108,7 @@ object KillAuraClicker : Clicker<ModuleKillAura>(
      * - Unblocking if we are blocking and the tick on is 0
      */
     @Suppress("CognitiveComplexMethod")
-    fun prepareForAttack(rotation: Rotation? = null, attack: () -> Boolean) {
+    fun prepareForAttack(attack: () -> Boolean) {
         if (!canExecuteClickNow()) {
             // If we are not going to click, we don't need to prepare the environment
             return
@@ -143,38 +139,8 @@ object KillAuraClicker : Clicker<ModuleKillAura>(
             network.sendCloseInventory()
         }
 
-        // 3. Rotate to target (if we have on-tick enabled)
-        if (rotationTiming == KillAuraRotationsValueGroup.KillAuraRotationTiming.ON_TICK && rotation != null) {
-            network.send(
-                PosRot(
-                    player.x,
-                    player.y,
-                    player.z,
-                    rotation.yaw,
-                    rotation.pitch,
-                    player.onGround(),
-                    player.horizontalCollision
-                )
-            )
-        }
-
         // Run the attack
         click(attack)
-
-        // 1. Rotate back
-        if (rotationTiming == KillAuraRotationsValueGroup.KillAuraRotationTiming.ON_TICK && rotation != null) {
-            network.send(
-                PosRot(
-                    player.x,
-                    player.y,
-                    player.z,
-                    player.withFixedYaw(rotation),
-                    player.xRot,
-                    player.onGround(),
-                    player.horizontalCollision
-                )
-            )
-        }
 
         // 2. Start blocking again
         if (KillAuraAutoBlock.blockImmediate) {

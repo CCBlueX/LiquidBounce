@@ -38,6 +38,7 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
@@ -73,7 +74,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     private val targetSelector = tree(TargetSelector(TargetPriority.DISTANCE, rangeValue))
     private val clicker = tree(Clicker(this, mc.options.keyAttack))
-    private val rotations = tree(RotationsValueGroup(this, combatSpecific = true))
+    private val rotations = tree(RotationsValueGroup(this, isCombat = true))
     private val steps = tree(StepsValueGroup())
 
     private val view = RouteView().apply {
@@ -144,7 +145,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             Phase.ROUTING -> route()
             Phase.READY -> launch()
             Phase.APPROACH -> approach()
-            Phase.ATTACK -> attack()
+            Phase.ATTACK -> {}
             Phase.RETURN -> if (!trip.isAway) {
                 view.done()
                 phase = Phase.IDLE
@@ -166,11 +167,16 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val rotation = raytraceBox(eyes, box, range = reach, wallsRange = 0.0)?.rotation
             ?: Rotation.lookingAt(box.center, eyes)
 
+        val seen = box.inflate(engagement.target.pickRadius.toDouble()).move(player.eyePosition.subtract(eyes))
         RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, engagement.target),
+            rotations.toRotationTarget(rotation, engagement.target, surface = Surface(seen, throughWalls = true)),
             priority = Priority.IMPORTANT_FOR_USAGE_2,
             provider = this@ModuleTpAura
-        )
+        ) { going ->
+            if (phase == Phase.ATTACK) {
+                attack(going)
+            }
+        }
     }
 
     private fun engage() {
@@ -264,7 +270,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         phase = Phase.ATTACK
     }
 
-    private fun attack() {
+    private fun attack(going: Rotation) {
         if (trip.run?.state == Teleport.State.REJECTED) {
             return rejected()
         }
@@ -278,7 +284,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
 
         view.engaged = true
-        if (clicker.isClickTick && isFacing(player.getEyePositionAt(feet), target) &&
+        if (clicker.isClickTick && isFacing(player.getEyePositionAt(feet), target, going) &&
             !player.cannotAttackWithItem(player.mainHandItem, 0)
         ) {
             clicker.click {
@@ -343,14 +349,14 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private fun isInReach(feet: Vec3, target: LivingEntity) =
         target.boundingBox.distanceToSqr(player.getEyePositionAt(feet)) <= Mth.square(reach)
 
-    /** Whether the rotation the server has hits [target] from [eyes]. */
-    private fun isFacing(eyes: Vec3, target: LivingEntity): Boolean {
+    /** Whether [rotation] hits [target] from [eyes]. */
+    private fun isFacing(eyes: Vec3, target: LivingEntity, rotation: Rotation): Boolean {
         val box = target.boundingBox.inflate(target.pickRadius.toDouble())
         if (box.contains(eyes)) {
             return true
         }
 
-        val end = eyes.fma(reach + REACH_MARGIN, RotationManager.serverRotation.directionVector)
+        val end = eyes.fma(reach + REACH_MARGIN, rotation.directionVector)
         val hit = box.clip(eyes, end).orElse(null) ?: return false
         return hasLineOfSight(eyes, hit)
     }

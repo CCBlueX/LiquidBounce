@@ -46,7 +46,9 @@
       "net.ccbluex.liquidbounce.gametest.server.NoFallMlgGameTest",
       "net.ccbluex.liquidbounce.gametest.server.NoFallMlgServerGameTest",
       "net.ccbluex.liquidbounce.gametest.server.NoRotateSetGameTest",
+      "net.ccbluex.liquidbounce.gametest.server.KillAuraAimGameTest",
       "net.ccbluex.liquidbounce.gametest.navigation.NavigationGameTests",
+      "net.ccbluex.liquidbounce.gametest.combat.AimbotCrystalsGameTest",
       "net.ccbluex.gametest.harness.ResultsGameTest"
     ]
   },

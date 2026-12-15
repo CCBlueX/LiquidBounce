@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
@@ -74,6 +75,14 @@ inline fun EventListener.tickHandler(
     behavior = SuspendHandlerBehavior.Exclusive(SuspendHandlerBehavior.WhenBusy.DROP, onCancellation),
 ) {
     eventHandler()
+}
+
+fun EventListener.launchSequence(running: Job?, block: suspend CoroutineScope.() -> Unit): Job {
+    if (running?.isActive == true) {
+        return running
+    }
+
+    return eventListenerScope.launch(wrapContinuationInterceptor(), CoroutineStart.UNDISPATCHED, block)
 }
 
 /**
