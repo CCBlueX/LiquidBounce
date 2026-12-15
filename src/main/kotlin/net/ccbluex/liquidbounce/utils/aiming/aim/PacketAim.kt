@@ -16,23 +16,17 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.utils.client
+package net.ccbluex.liquidbounce.utils.aiming.aim
 
-import java.util.function.BooleanSupplier
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 
-/**
- * Represents an operation that does not return a result and can only be executed once when [canExecute] returns true.
- * This is protected, so all future calls won't execute the actual [action].
- */
-class RestrictedSingleUseAction(private val canExecute: BooleanSupplier, private val action: Runnable) {
+class PacketAim(parent: ModeValueGroup<*>) : Aim("Packet", parent) {
 
-    private var isExecuted = false
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean) = view.rotationDeltaTo(goal.rotation)
 
-    operator fun invoke() {
-        if (!isExecuted && canExecute.asBoolean) {
-            action.run()
-            isExecuted = true
-        }
-    }
+    override fun ticksToReach(from: Rotation, goal: AimGoal) = 0
+
+    override fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int) = isDue(0)
 
 }

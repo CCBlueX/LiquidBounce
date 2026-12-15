@@ -20,7 +20,7 @@
 package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl
 
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.FactorAngleSmooth
 import net.ccbluex.liquidbounce.utils.kotlin.random
@@ -38,11 +38,11 @@ class LinearAngleSmooth(
         0.0f..180f)
 
     override fun calculateFactors(
-        rotationTarget: RotationTarget?,
+        goal: AimGoal?,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Vec2 {
-        return if (rotationTarget != null) {
+        return if (goal != null) {
             Vec2(horizontalTurnSpeed.random(), verticalTurnSpeed.random())
         } else {
             // Slowest turn speed, so we can calculate the slowest turn speed

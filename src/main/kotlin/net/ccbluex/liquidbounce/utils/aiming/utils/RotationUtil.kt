@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.utils.math.toDegrees
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
+import kotlin.math.abs
 import kotlin.math.acos
 
 fun LocalPlayer.setRotation(rotation: Rotation) {
@@ -102,6 +103,11 @@ object RotationUtil {
         return RotationDelta(deltaYaw, deltaPitch)
     }
 
+    fun turnByCounts(rotation: Rotation, yawCounts: Int, pitchCounts: Int): Rotation {
+        val factor = mouseSensitivityFactor()
+        return applyMouseTurnDelta(rotation, yawCounts * factor, pitchCounts * factor)
+    }
+
     fun applyMouseTurnDelta(rotation: Rotation, cursorDeltaX: Double, cursorDeltaY: Double): Rotation {
         val delta = mouseTurnDelta(cursorDeltaX, cursorDeltaY)
 
@@ -143,3 +149,12 @@ object RotationUtil {
      */
     fun angleDifference(a: Float, b: Float) = Mth.wrapDegrees(a - b)
 }
+
+internal operator fun Rotation.plus(delta: RotationDelta) = Rotation(
+    yaw = yaw + delta.deltaYaw,
+    pitch = (pitch + delta.deltaPitch).coerceIn(-90f, 90f),
+)
+
+internal fun Rotation.isWithin(other: Rotation, tolerance: Float) =
+    abs(RotationUtil.angleDifference(yaw, other.yaw)) <= tolerance &&
+        abs(pitch - other.pitch) <= tolerance
