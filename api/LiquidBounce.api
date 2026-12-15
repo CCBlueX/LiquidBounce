@@ -1050,6 +1050,7 @@ public final class net/ccbluex/liquidbounce/integration/backend/backends/externa
 
 public abstract interface class net/ccbluex/liquidbounce/integration/backend/browser/Browser : java/lang/AutoCloseable {
 	public abstract fun forceReload ()V
+	public fun getInputListener ()Lnet/ccbluex/liquidbounce/integration/backend/input/InputListener;
 	public abstract fun getPriority ()S
 	public abstract fun getState ()Lnet/ccbluex/liquidbounce/integration/backend/browser/BrowserState;
 	public abstract fun getTexture ()Lnet/ccbluex/liquidbounce/integration/backend/BrowserTexture;
@@ -1072,6 +1073,7 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/bro
 }
 
 public final class net/ccbluex/liquidbounce/integration/backend/browser/Browser$DefaultImpls {
+	public static fun getInputListener (Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;)Lnet/ccbluex/liquidbounce/integration/backend/input/InputListener;
 	public static synthetic fun update$default (Lnet/ccbluex/liquidbounce/integration/backend/browser/Browser;IIILjava/lang/Object;)V
 }
 
@@ -1125,6 +1127,7 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/inp
 
 public abstract interface class net/ccbluex/liquidbounce/integration/backend/input/InputHandler {
 	public abstract fun charTyped (I)V
+	public fun filesDropped (Ljava/util/List;DD)V
 	public abstract fun keyPressed (III)V
 	public abstract fun keyReleased (III)V
 	public abstract fun mouseClicked (DDI)V
@@ -1133,7 +1136,12 @@ public abstract interface class net/ccbluex/liquidbounce/integration/backend/inp
 	public abstract fun mouseScrolled (DDD)V
 }
 
+public final class net/ccbluex/liquidbounce/integration/backend/input/InputHandler$DefaultImpls {
+	public static fun filesDropped (Lnet/ccbluex/liquidbounce/integration/backend/input/InputHandler;Ljava/util/List;DD)V
+}
+
 public final class net/ccbluex/liquidbounce/integration/backend/input/InputListener : java/lang/AutoCloseable, net/ccbluex/liquidbounce/event/EventListener {
+	public final fun acceptsInputAt (DD)Z
 	public fun after (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun every (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun on (Ljava/lang/Class;Ljava/util/function/Consumer;)Ljava/lang/AutoCloseable;
