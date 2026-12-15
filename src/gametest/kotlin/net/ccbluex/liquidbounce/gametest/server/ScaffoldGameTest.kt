@@ -51,6 +51,7 @@ class ScaffoldGameTest : ServerGameTest(TestWorld.VOID, {
             CONSTANT_COURSES.forEach { course -> add(Row("Telly", "Linear", course)) }
             add(Row("Backward", "Linear", JUMPING))
             add(Row("GodBridge", "Linear", JUMPING))
+            CEILING_COURSES.forEach { course -> add(Row("Andromeda", "Linear", course)) }
         }
     }
 
@@ -104,6 +105,11 @@ private val JUMPING = Course("Jumping", BlockPos(-4, 64, -3), 90f, 12, { listOf(
 private val CONSTANT_COURSES = listOf(
     Course("Straight", BlockPos(-4, 64, 2), 90f, 14, { listOf(it.keyUp, it.keySprint) }),
     Course("Diagonal", BlockPos(-4, 64, -4), 135f, 14, { listOf(it.keyUp, it.keySprint) }),
+)
+
+private val CEILING_COURSES = listOf(
+    Course("Straight", BlockPos(0, 80, 0), -90f, 16, { listOf(it.keyUp, it.keySprint) }, hasFloor = true),
+    Course("Diagonal", BlockPos(0, 80, 4), -45f, 16, { listOf(it.keyUp, it.keySprint) }, hasFloor = true),
 )
 
 private class Row(val bridging: String, val aim: String, val course: Course, val action: String = "Jump")

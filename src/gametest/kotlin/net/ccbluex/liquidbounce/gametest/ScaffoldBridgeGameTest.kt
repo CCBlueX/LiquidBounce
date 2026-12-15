@@ -146,8 +146,16 @@ private object ScaffoldBridge {
         add(Run("Backward", "Linear", Course.STRAIGHT, holding))
         add(Run("Backward", "Linear", Course.TOWER, holding))
 
+        add(Run("Andromeda", "Linear", Course.STRAIGHT, hasCeiling = true))
+        add(Run("Andromeda", "Linear", Course.DIAGONAL, hasCeiling = true))
+        add(Run("Andromeda", "Linear", Course.STRAIGHT))
+        add(Run("Andromeda", "Linear", Course.DIAGONAL))
+        EFFECTS.mapTo(this) { Run("Andromeda", "Linear", Course.STRAIGHT, hasCeiling = true, effects = it) }
+
         add(Run("Telly", "Linear", Course.STRAIGHT, WAITING))
         add(Run("Telly", "Linear", Course.DIAGONAL, WAITING))
+        add(Run("Andromeda", "Linear", Course.DIAGONAL, WAITING, hasCeiling = true))
+        add(Run("Andromeda", "Linear", Course.DIAGONAL, WAITING))
         add(Run("Backward", "Linear", Course.DIAGONAL, WAITING))
         add(Run("GodBridge", "Linear", Course.STRAIGHT, WAITING))
     }
