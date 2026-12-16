@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.config.types.toTextureProperty
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderSetupAccessor
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderTypeAccessor
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines
 import net.ccbluex.liquidbounce.render.ClientUniformDefine
@@ -68,22 +69,6 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
 
-    private val supportedRenderTypes: Set<String> = hashSetOf(
-        "armor_cutout_no_cull",
-        "armor_decal_cutout_no_cull",
-        "armor_entity_glint",
-        "entity_translucent",
-        "entity_cutout",
-        "entity_cutout_cull",
-        "entity_cutout_no_cull",
-        "entity_solid",
-        "entity_glint",
-        "glint",
-        "glint_translucent",
-        "item_cutout",
-        "item_translucent"
-    )
-
     private val renderTargetHolder = LazyRenderTargetHolder(this.name, useDepth = true)
     private val blitSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
     @ValueClassCandidate
@@ -103,8 +88,10 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
     private var chamsDispatcher: FeatureRenderDispatcher? = null
     private var chamsFrame: FeatureRenderDispatcher.PreparedFrame? = null
 
+    @Suppress("CAST_NEVER_SUCCEEDS")
     private fun supports(renderType: RenderType): Boolean =
-        supportedRenderTypes.contains((renderType as MixinRenderTypeAccessor).name)
+        !renderType.isOutline && ((renderType as MixinRenderTypeAccessor).state as MixinRenderSetupAccessor)
+            .textures.containsKey("Sampler0")
 
     /** Tracks the current entity for subsequent captures within one render pass. */
     private fun track(entity: Entity) {
