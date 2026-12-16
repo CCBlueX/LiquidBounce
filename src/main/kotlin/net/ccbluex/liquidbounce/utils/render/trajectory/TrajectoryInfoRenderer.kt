@@ -36,7 +36,6 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.box
-import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.move
@@ -118,7 +117,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             val pitchRadians = rotation.pitch.toRadians()
 
             val interpolatedOffset =
-                simulationOwner.interpolateCurrentPosition(partialTicks) - simulationOwner.position()
+                simulationOwner.getPosition(partialTicks) - simulationOwner.position()
 
             val pos = Vec3(
                 simulationOwner.x,
@@ -173,6 +172,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
     private val hitbox = trajectoryInfo.hitbox()
     private val mutableBlockPos = BlockPos.MutableBlockPos()
+
+    fun displayPosition(pos: Vec3): Vec3 = pos.add(renderOffset)
 
     fun runSimulation(
         maxTicks: Int,
@@ -319,7 +320,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
         // Don't use LineStrip because in batch mode
         poseStack.pushPose()
-        poseStack.translate(origin.add(renderOffset).subtract(camera.position()))
+        poseStack.translate(displayPosition(origin).subtract(camera.position()))
         if (lineWidth == 1f) {
             drawLines(argb, lineVertices)
         } else {
@@ -361,7 +362,7 @@ private fun WorldRenderEnvironment.drawHitEntities(
             continue
         }
 
-        val pos = entity.interpolateCurrentPosition(partialTicks)
+        val pos = entity.getPosition(partialTicks)
 
         withPositionRelativeToCamera(pos) {
             drawBox(

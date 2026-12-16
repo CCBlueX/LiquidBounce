@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.entity.handItems
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.math.dot
+import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.render.trajectory.EntityTrajectoryResolver
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
@@ -42,7 +43,6 @@ import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
 import net.minecraft.world.entity.TraceableEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.FishingRodItem
-import net.minecraft.world.phys.Vec3
 
 /**
  * Trajectories module
@@ -118,7 +118,7 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
                     trajectoryInfo = trajectoryInfo,
                     trajectoryType = trajectoryType,
                     type = TrajectoryInfoRenderer.Type.REAL,
-                    renderOffset = Vec3.ZERO,
+                    renderOffset = entity.getPosition(event.partialTicks) - entity.position(),
                 )
 
                 val color = TrajectoryDisplayResolver.resolveTrajectoryColor(
