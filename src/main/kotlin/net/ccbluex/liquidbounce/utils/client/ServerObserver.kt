@@ -185,7 +185,8 @@ object ServerObserver : EventListener {
      * The commands the server sent, without the client-side commands Fabric adds to them.
      */
     private fun serverCommands(): List<String> {
-        val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children?.mapTo(HashSet()) { it.name }.orEmpty()
+        val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children
+            ?.mapTo(HashSet()) { it.name }.orEmpty()
         return network.commands.root.children.map { it.name }.filter { it !in clientCommands }
     }
 
