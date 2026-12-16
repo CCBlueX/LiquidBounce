@@ -77,7 +77,7 @@ lwjgl = "3.4.3"
 # Other plugins
 detekt = "2.0.0-alpha.8"
 gradleGitProperties = "4.0.2"
-dokka = "2.3.0"
+dokka = "2.3.1"
 nodeGradle = "7.1.0"
 
 [libraries]
