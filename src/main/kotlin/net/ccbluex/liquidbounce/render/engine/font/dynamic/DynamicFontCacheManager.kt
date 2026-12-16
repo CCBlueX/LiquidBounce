@@ -167,7 +167,8 @@ class DynamicFontCacheManager(
         val now = System.currentTimeMillis()
         val removed = buildList {
             for ((glyphId, charCacheData) in cacheData) {
-                if (charCacheData.cacheState.get() != CACHED || now - charCacheData.lastUsage.get() <= MAX_CACHE_TIME_MS) {
+                if (charCacheData.cacheState.get() != CACHED ||
+                        now - charCacheData.lastUsage.get() <= MAX_CACHE_TIME_MS) {
                     continue
                 }
 
