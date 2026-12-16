@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.gametest.countingPackets
 import net.minecraft.client.gui.screens.DisconnectedScreen
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.minecraft.world.level.block.Blocks
 
 private val POSITION = Regex("""\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d]""")
 private val SCORE = Regex("""has (\d+) """)
@@ -81,27 +82,44 @@ private fun GameTestScope.countJoinFlags(connect: () -> Unit): Int {
 }
 
 private fun GameTestScope.checkMovement() {
-    // An anticheat catches a jump five blocks up; Paper alone only a move too fast for anything but a teleport. Some
+    // An anticheat catches a jump five blocks up. Some
     // anticheats check only a player that moves, and one standing still sends no positions for a while.
-    val height = if (paperOnly) 100 else 5
+    if (paperOnly) {
+        checkCollision()
+        return
+    }
+
     input.holdKey { options -> options.keyUp }
     try {
         ticks(10)
-        if (paperOnly) {
-            countingPackets({ it is ClientboundPlayerPositionPacket }, TransferOrigin.INCOMING) { corrections ->
-                moveUp(height)
-                awaitClient("Paper to correct a move $height blocks up") { corrections.get() > 0 }
+        expectViolation("the server to catch a move 5 blocks up") {
+            client { minecraft ->
+                val player = checkNotNull(minecraft.player)
+                val up = ServerboundMovePlayerPacket.Pos(player.x, player.y + 5, player.z, true, false)
+                checkNotNull(minecraft.connection).send(up)
             }
-        } else {
-            expectViolation("the server to catch a move $height blocks up") { moveUp(height) }
         }
     } finally {
         input.releaseKey { options -> options.keyUp }
     }
 }
 
-private fun GameTestScope.moveUp(height: Int) = client { minecraft ->
-    val player = checkNotNull(minecraft.player)
-    val up = ServerboundMovePlayerPacket.Pos(player.x, player.y + height, player.z, true, false)
-    checkNotNull(minecraft.connection).send(up)
+private fun GameTestScope.checkCollision() {
+    val wall = origin.east()
+    run("gamemode survival $playerName")
+    setBlock(wall, "minecraft:stone")
+    awaitServer("block ${wall.x} ${wall.y} ${wall.z} minecraft:stone")
+    awaitClient("the stone beside the player") {
+        checkNotNull(it.level).getBlockState(wall).`is`(Blocks.STONE)
+    }
+    countingPackets({ it is ClientboundPlayerPositionPacket }, TransferOrigin.INCOMING) { corrections ->
+        client { minecraft ->
+            val inside = ServerboundMovePlayerPacket.Pos(wall.x + 0.5, wall.y.toDouble(), wall.z + 0.5, true, false)
+            checkNotNull(minecraft.connection).send(inside)
+        }
+        awaitClient("Paper to correct a move into stone") {
+            corrections.get() > 0 && checkNotNull(it.player).blockPosition() == origin
+        }
+    }
+    awaitServer("entity @a[name=$playerName,x=0.5,y=-60,z=0.5,distance=..0.1]")
 }
