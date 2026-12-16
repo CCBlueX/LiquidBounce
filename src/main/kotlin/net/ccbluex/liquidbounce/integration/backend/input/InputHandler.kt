@@ -26,6 +26,8 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 @AddonApi
 interface InputHandler {
 
+    fun filesDropped(paths: List<String>, localX: Double, localY: Double) = Unit
+
     /**
      * Handles mouse click events
      */
