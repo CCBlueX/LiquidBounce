@@ -34,6 +34,7 @@ export interface EventMap {
     gameModeChange: GameModeChangeEvent;
     targetChange: TargetChangeEvent;
     blockCountChange: BlockCountChangeEvent;
+    tpAuraStatus: TpAuraStatusEvent;
     bedStateChange: BedStateChangeEvent;
     clientChatStateChange: ClientChatStateChangeEvent;
     clientChatMessage: ClientChatMessageEvent;
@@ -166,6 +167,16 @@ export interface TargetChangeEvent {
 export interface BlockCountChangeEvent {
     nextBlock?: string;
     count?: number;
+}
+
+export interface TpAuraStatusEvent {
+    phase: string | null;
+    target: string | null;
+    distance: number;
+    lead: number;
+    hits: number;
+    total: number;
+    history: boolean[];
 }
 
 export interface BedStateChangeEvent {

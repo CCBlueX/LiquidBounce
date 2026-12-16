@@ -1,0 +1,12 @@
+{
+  "name": "TpAuraHud",
+  "description": "Shows TpAura phase, target, lead, and hit rate.",
+  "enabled": true,
+  "singleton": true,
+  "alignment": {
+    "horizontalAlignment": "Left",
+    "horizontalOffset": 10,
+    "verticalAlignment": "Top",
+    "verticalOffset": 10
+  }
+}

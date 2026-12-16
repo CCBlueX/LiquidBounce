@@ -135,6 +135,7 @@ import net.ccbluex.liquidbounce.event.events.TargetChangeEvent
 import net.ccbluex.liquidbounce.event.events.ThemeColorChangeEvent
 import net.ccbluex.liquidbounce.event.events.TickPacketProcessEvent
 import net.ccbluex.liquidbounce.event.events.TitleEvent
+import net.ccbluex.liquidbounce.event.events.TpAuraStatusEvent
 import net.ccbluex.liquidbounce.event.events.UseCooldownEvent
 import net.ccbluex.liquidbounce.event.events.UserLoggedInEvent
 import net.ccbluex.liquidbounce.event.events.UserLoggedOutEvent
@@ -254,6 +255,7 @@ internal val ALL_EVENT_CLASSES: Array<Class<out Event>> = arrayOf(
     ServerPingedEvent::class.java,
     TargetChangeEvent::class.java,
     BlockCountChangeEvent::class.java,
+    TpAuraStatusEvent::class.java,
     BedStateChangeEvent::class.java,
     GameModeChangeEvent::class.java,
     ComponentsUpdateEvent::class.java,
