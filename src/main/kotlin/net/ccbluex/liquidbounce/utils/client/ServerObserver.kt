@@ -193,6 +193,7 @@ object ServerObserver : EventListener {
         commands.mapNotNull { it.substringBefore(':', "").removePrefix("/").ifEmpty { null } }
 
     suspend fun measurePing(): Int? {
+        if (isOlderThan1_20_2) return null
         val startTime = Util.getMillis()
         network.send(ServerboundPingRequestPacket(startTime))
         waitMatchesWithTimeout<PacketEvent>(5.seconds, priority = FIRST_PRIORITY) {
