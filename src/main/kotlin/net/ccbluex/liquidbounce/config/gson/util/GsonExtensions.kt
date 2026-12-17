@@ -36,6 +36,8 @@ import java.io.File
 import java.io.InputStream
 import java.io.Reader
 import java.nio.charset.Charset
+import java.nio.file.Files
+import java.nio.file.Path
 
 @JvmField
 val GSON_DEFAULT = Gson()
@@ -51,6 +53,12 @@ inline fun <reified T> CharSequence.readJson(): T =
  */
 inline fun <reified T> File.readJson(charset: Charset = Charsets.UTF_8): T =
     inputStream().readJson(charset)
+
+/**
+ * Read JSON content from a [Path].
+ */
+inline fun <reified T> Path.readJson(charset: Charset = Charsets.UTF_8): T =
+    Files.newBufferedReader(this, charset).readJson()
 
 /**
  * Read JSON content from an [InputStream] and close it
