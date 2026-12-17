@@ -124,9 +124,20 @@ class PathExtTest {
     }
 
     @Test
-    fun `digest matches a streaming hash when the file spans several chunks`() {
+    fun `digest matches a streaming hash for a mapped file`() {
         val file = folder.resolve("payload.bin")
-        file.writeBytes(Random(7).nextBytes(64 * 1024))
+        file.writeBytes(Random(7).nextBytes(128 * 1024 + 123))
+
+        assertContentEquals(
+            file.streamDigest("SHA-256"),
+            file.digest("SHA-256"),
+        )
+    }
+
+    @Test
+    fun `digest matches a streaming hash when a mapped file spans several chunks`() {
+        val file = folder.resolve("payload.bin")
+        file.writeBytes(Random(7).nextBytes(128 * 1024 + 123))
 
         assertContentEquals(
             file.streamDigest("SHA-256"),
