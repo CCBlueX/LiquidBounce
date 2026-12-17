@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.proxymanager.Proxy.Companion.parse as parseLink
 import net.ccbluex.proxymanager.ProxyServer
-import net.ccbluex.proxymanager.Tls
 import net.ccbluex.proxymanager.minecraft.network.Use
 import net.ccbluex.proxymanager.minecraft.network.onlyFor
 
@@ -51,18 +50,13 @@ data class Proxy(
         (type ?: ProxyServer.Type.SOCKS5) == (other.type ?: ProxyServer.Type.SOCKS5) &&
         credentials?.username == other.credentials?.username
 
-    fun server(): ProxyServer {
-        val type = type ?: ProxyServer.Type.SOCKS5
-        val isHysteria2 = type == ProxyServer.Type.HYSTERIA2
-        val auth = credentials?.run { if (username.isEmpty()) password else "$username:$password" }
-        return ProxyServer(
-            type,
-            host,
-            port,
-            username = credentials?.username.takeUnless { isHysteria2 },
-            password = if (isHysteria2) auth else credentials?.password,
-        )
-    }
+    fun server() = ProxyServer(
+        type ?: ProxyServer.Type.SOCKS5,
+        host,
+        port,
+        username = credentials?.username,
+        password = credentials?.password,
+    )
 
     fun route() = server().onlyFor(
         setOfNotNull(
@@ -83,27 +77,20 @@ data class Proxy(
         @JvmField
         val NONE = Proxy("", 0, null, ProxyServer.Type.SOCKS5)
 
-        fun parse(text: String): Proxy {
-            val server = parseLink(text) as ProxyServer
-            require(server.tls == Tls()) { "Hysteria2 links with sni, insecure or pinSHA256 are not supported" }
-            return Proxy(
+        fun parse(text: String) = (parseLink(text) as ProxyServer).let { server ->
+            Proxy(
                 server.host,
                 server.port,
-                credentials(server.type, server.username.orEmpty(), server.password.orEmpty()),
+                credentials(server.username.orEmpty(), server.password.orEmpty()),
                 server.type,
             )
         }
 
         @JvmStatic
         @JvmOverloads
-        fun credentials(
-            type: ProxyServer.Type,
-            username: String,
-            password: String,
-            stored: Credentials? = null,
-        ): Credentials? {
+        fun credentials(username: String, password: String, stored: Credentials? = null): Credentials? {
             val password = password.ifEmpty { stored?.password.orEmpty() }
-            return if (password.isBlank() || username.isBlank() && type != ProxyServer.Type.HYSTERIA2) {
+            return if (username.isBlank() || password.isBlank()) {
                 null
             } else {
                 Credentials(username, password)

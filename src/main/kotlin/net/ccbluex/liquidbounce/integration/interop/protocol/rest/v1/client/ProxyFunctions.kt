@@ -107,7 +107,7 @@ private fun Route.postAddProxy() = post {
     }
 
     ProxyManager.validateProxy(Proxy(
-        host, port, Proxy.credentials(type, username, password), type, proxyLogin,
+        host, port, Proxy.credentials(username, password), type, proxyLogin,
         proxyResourcePacks, proxyDns
     ))
     call.respond(HttpStatusCode.NoContent)
@@ -170,7 +170,7 @@ private fun Route.postEditProxy() = post("/edit") {
 
     val original = onClient<Proxy?> { ProxyManager.proxies.getOrNull(id) } ?: call.forbidden("Invalid id")
     val proxy = Proxy(
-        host, port, Proxy.credentials(type, username, password, original.credentials), type, proxyLogin,
+        host, port, Proxy.credentials(username, password, original.credentials), type, proxyLogin,
         proxyResourcePacks, proxyDns
     )
     ProxyManager.validateProxy(proxy, original = original)
