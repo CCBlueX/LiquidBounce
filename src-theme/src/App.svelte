@@ -81,30 +81,39 @@
     }
 
     onMount(async () => {
-        let metadata = await getMetadata();
-        let defaultSurfaceColor = metadata.colors.Tint;
+        try {
+            const metadata = await getMetadata();
+            const defaultSurfaceColor = metadata.colors.Tint;
 
-        let theme = await getTheme(metadata.id);
-
-        applyAccentColor(theme.colors.accent);
-        applyTintColor(defaultSurfaceColor, theme.colors.tint);
-
-        await insertPersistentData();
-
-        listenAlways("themeColorChange", async (event: ThemeColorChangeEvent) => {
-            if (event.themeId !== metadata?.id) {
-                return;
+            const theme = await getTheme(metadata.id);
+            if (theme?.colors) {
+                applyAccentColor(theme.colors.accent);
+                applyTintColor(defaultSurfaceColor, theme.colors.tint);
             }
 
-            switch (event.name) {
-                case "Accent":
-                    applyAccentColor(event.value);
-                    break;
-                case "Tint":
-                    applyTintColor(defaultSurfaceColor, event.value);
-                    break;
-            }
-        });
+            listenAlways("themeColorChange", async (event: ThemeColorChangeEvent) => {
+                if (event.themeId !== metadata?.id) {
+                    return;
+                }
+
+                switch (event.name) {
+                    case "Accent":
+                        applyAccentColor(event.value);
+                        break;
+                    case "Tint":
+                        applyTintColor(defaultSurfaceColor, event.value);
+                        break;
+                }
+            });
+        } catch (error) {
+            console.error("[Theme] Failed to initialize theme colors", error);
+        }
+
+        try {
+            await insertPersistentData();
+        } catch (error) {
+            console.error("[Storage] Failed to load persistent data", error);
+        }
 
         if (isStatic) {
             return;
