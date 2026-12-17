@@ -2130,6 +2130,9 @@ public final class net/ccbluex/liquidbounce/utils/inventory/Slots : java/util/Li
 public final class net/ccbluex/liquidbounce/utils/io/PathExtKt {
 	public static final fun atomicMoveTo (Ljava/nio/file/Path;Ljava/nio/file/Path;)Ljava/nio/file/Path;
 	public static final fun atomicWrite (Ljava/nio/file/Path;Lorg/apache/commons/io/function/IOConsumer;)V
+	public static final fun digest (Ljava/nio/file/Path;Ljava/lang/String;)[B
+	public static final fun digest (Ljava/nio/file/Path;Ljava/lang/String;J)[B
+	public static synthetic fun digest$default (Ljava/nio/file/Path;Ljava/lang/String;JILjava/lang/Object;)[B
 }
 
 public final class net/ccbluex/liquidbounce/utils/kotlin/EventPriorityConvention {
