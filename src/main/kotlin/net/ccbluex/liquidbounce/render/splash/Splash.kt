@@ -71,6 +71,8 @@ object Splash {
     private class Active(val loaded: Loaded) : AutoCloseable {
         val textures: Map<String, SplashTexture>
         val renderer: LottieRenderer
+        val liquid: SplashLiquid
+        val progressBar: SplashProgressBar
         val playSound: (String) -> Unit = { name -> loaded.clips[name]?.play(name) }
 
         init {
@@ -83,12 +85,35 @@ object Splash {
             }
             textures = created
             renderer = LottieRenderer(loaded.bundle.animation, created.mapValues { (_, texture) -> texture.setup })
+            val settings = loaded.bundle.settings
+            val accent = settings?.accent ?: SplashSettings.DEFAULT_ACCENT
+            liquid = SplashLiquid(
+                settings?.background ?: SplashSettings.DEFAULT_BACKGROUND,
+                accent,
+            )
+            progressBar = SplashProgressBar(
+                loaded.bundle.animation.width,
+                loaded.bundle.animation.height,
+                accent,
+            )
             // The textures hold the images now
             loaded.bundle.close()
         }
 
         /** Draws [frame] contained in the screen and centered. */
-        fun draw(graphics: GuiGraphicsExtractor, frame: Float, progress: Float, alpha: Float) {
+        fun draw(
+            graphics: GuiGraphicsExtractor,
+            frame: Float,
+            progress: Float,
+            alpha: Float,
+            millis: Float,
+            elapsed: Float,
+            showProgress: Boolean,
+        ) {
+            if (alpha > 0f) {
+                liquid.draw(graphics, millis, alpha)
+            }
+
             val animation = loaded.bundle.animation
             val width = graphics.guiWidth().toFloat()
             val height = graphics.guiHeight().toFloat()
@@ -96,13 +121,17 @@ object Splash {
             graphics.pose().withPush {
                 translate((width - animation.width * scale) / 2f, (height - animation.height * scale) / 2f)
                 scale(scale)
-                renderer.progress = progress
                 renderer.render(graphics, frame, alpha)
+                if (showProgress) {
+                    progressBar.draw(graphics, progress, elapsed, alpha)
+                }
             }
         }
 
         /** Closes once the GPU is done with frames that may still draw it. */
         override fun close() = RenderSystem.queueFencedTask {
+            liquid.close()
+            progressBar.close()
             textures.values.forEach(SplashTexture::close)
             loaded.close()
         }
@@ -128,6 +157,7 @@ object Splash {
     private var smoothFrames = 0
 
     private var progress = 0f
+    private var elapsed = 0f
 
     private val settings get() = active?.loaded?.bundle?.settings
 
@@ -181,6 +211,7 @@ object Splash {
         requested = null
         hurried = false
         progress = 0f
+        elapsed = 0f
         SplashProgress.startup = LiquidBounce.taskManager?.isCompleted != true
     }
 
@@ -254,11 +285,20 @@ object Splash {
         if (progress != null) {
             this.progress = this.progress.approach(maxOf(progress, this.progress), millis, PROGRESS_RATE)
         }
+        elapsed += millis * 0.001f
 
         val started = System.nanoTime()
         try {
             timeline.advance(millis, active.playSound)
-            active.draw(graphics, timeline.drawFrame, this.progress, alpha)
+            active.draw(
+                graphics,
+                timeline.drawFrame,
+                this.progress,
+                alpha,
+                millis,
+                elapsed,
+                timeline.phase != SplashTimeline.Phase.ERROR,
+            )
         } catch (e: Exception) {
             fail("Failed to draw the splash screen", e)
             return

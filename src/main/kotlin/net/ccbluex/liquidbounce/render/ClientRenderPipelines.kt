@@ -647,6 +647,14 @@ object ClientRenderPipelines {
         withColorTargetState(ColorTargetState.DEFAULT)
     }
 
+    val SplashLiquid = newPipeline("splash/liquid") {
+        screenQuadSnippet()
+        withFragmentShader(ClientShaders.Fragment.SplashLiquid)
+        withUniformBuffer(ClientUniformDefine.SPLASH_LIQUID)
+        withColorTargetState(ColorTargetState.DEFAULT)
+        withDepthStencilState(optional())
+    }
+
     val ColorGrading = colorGrading("color_grading", hand = false)
 
     val ColorGradingHand = colorGrading("color_grading/hand", hand = true)
