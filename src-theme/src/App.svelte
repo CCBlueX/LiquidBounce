@@ -80,7 +80,7 @@
         setThemeColor("surface-color", mixColors(defaultSurfaceColor, themeColorToHex(color), SURFACE_TINT_MIX));
     }
 
-    onMount(async () => {
+    async function initThemeColors() {
         try {
             const metadata = await getMetadata();
             const defaultSurfaceColor = metadata.colors.Tint;
@@ -108,6 +108,10 @@
         } catch (error) {
             console.error("[Theme] Failed to initialize theme colors", error);
         }
+    }
+
+    onMount(async () => {
+        await initThemeColors();
 
         try {
             await insertPersistentData();

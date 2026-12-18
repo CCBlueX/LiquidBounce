@@ -43,6 +43,7 @@ import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.SimpleReloadListener
+import net.ccbluex.liquidbounce.utils.kotlin.handleUnrecoverable
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
 import java.io.File
@@ -54,17 +55,23 @@ object ThemeManager : Config("theme") {
 
     internal val themesFolder = File(ConfigSystem.rootFolder, "themes")
 
+    private data class LoadedThemes(
+        val themes: List<Theme> = emptyList(),
+        val marketplaceThemes: Map<Int, Theme> = emptyMap(),
+    )
+
     @Volatile
-    var themes: List<Theme> = emptyList()
-        private set
+    private var loaded = LoadedThemes()
+
+    val themes: List<Theme>
+        get() = loaded.themes
     val themeIds get() = themes.map { theme -> theme.metadata.id }
 
     /**
      * The loaded theme of each subscribed marketplace theme, by item id.
      */
-    @Volatile
-    internal var marketplaceThemes: Map<Int, Theme> = emptyMap()
-        private set
+    internal val marketplaceThemes: Map<Int, Theme>
+        get() = loaded.marketplaceThemes
 
     private val loadMutex = Mutex()
 
@@ -162,6 +169,20 @@ object ThemeManager : Config("theme") {
     }
 
     suspend fun load() = loadMutex.withLock {
+        loaded = loadThemes()
+        mc.execute(ThemeSounds::sync)
+        Splash.useTheme(theme)
+
+        ModuleHud.updateThemes()
+        if (LiquidBounce.isInitialized) {
+            FontManager.updateThemeFont()
+            ScreenManager.update()
+            ModuleHud.reopen()
+            ModuleClickGui.invalidate()
+        }
+    }
+
+    private suspend fun loadThemes(): LoadedThemes {
         val loadedThemes = mutableListOf<Theme>()
         val loadedMarketplaceThemes = HashMap<Int, Theme>()
 
@@ -185,7 +206,7 @@ object ThemeManager : Config("theme") {
                 runCatching {
                     Theme.load(Theme.Origin.LOCAL, file.relativeTo(themesFolder))
                         .addIfUnloaded()
-                }.onFailure { err ->
+                }.handleUnrecoverable().onFailure { err ->
                     logger.error("Failed to load theme '${file.name}'.", err)
                 }
             }
@@ -199,25 +220,14 @@ object ThemeManager : Config("theme") {
                 if (theme.addIfUnloaded()) {
                     loadedMarketplaceThemes[item.id] = theme
                 }
-            }.onFailure { err ->
+            }.handleUnrecoverable().onFailure { err ->
                 logger.error("Failed to load theme '${item.name}'.", err)
             }
         }
 
         includedTheme?.let { theme -> loadedThemes += theme }
 
-        themes = loadedThemes
-        marketplaceThemes = loadedMarketplaceThemes
-        mc.execute(ThemeSounds::sync)
-        Splash.useTheme(theme)
-
-        ModuleHud.updateThemes()
-        if (LiquidBounce.isInitialized) {
-            FontManager.updateThemeFont()
-            ScreenManager.update()
-            ModuleHud.reopen()
-            ModuleClickGui.invalidate()
-        }
+        return LoadedThemes(loadedThemes, loadedMarketplaceThemes)
     }
 
     /**
