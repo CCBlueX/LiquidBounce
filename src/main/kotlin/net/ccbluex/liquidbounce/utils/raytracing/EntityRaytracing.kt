@@ -20,41 +20,64 @@ package net.ccbluex.liquidbounce.utils.raytracing
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.liquidbounce.utils.entity.serverPosition
+import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySelector
 import net.minecraft.world.entity.projectile.ProjectileUtil
 import net.minecraft.world.phys.EntityHitResult
+import net.minecraft.world.phys.Vec3
 import java.util.function.Predicate
+import kotlin.math.min
 
 fun Entity.findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? {
     val cameraVec = eyePosition
-    val rotationVec = rotation.directionVector
+    val rotationVec = rotation.viewVector
 
-    val vec3d3 = cameraVec.add(rotationVec.x * range, rotationVec.y * range, rotationVec.z * range)
+    val end = cameraVec.fma(range, rotationVec)
     val box = boundingBox.expandTowards(rotationVec.scale(range)).inflate(1.0, 1.0, 1.0)
 
     val hitResult = ProjectileUtil.getEntityHitResult(
         this,
         cameraVec,
-        vec3d3,
+        end,
         box,
         if (predicate != null) EntitySelector.CAN_BE_PICKED.and(predicate) else EntitySelector.CAN_BE_PICKED,
         range.sq()
     )
 
-    return hitResult
+    return hitResult?.takeIf { entityHit ->
+        val distanceSqr = cameraVec.distanceToSqr(entityHit.location)
+
+        distanceSqr <= throughWallsRange.sq() ||
+            distanceSqr <= range.sq() && hasLineOfSight(cameraVec, entityHit.location, this)
+    }
 }
 
 fun findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
-): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, predicate)
+): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, throughWallsRange, predicate)
+
+fun Entity.isWithinServerBox(eyes: Vec3, rotation: Rotation, reach: Double): Boolean {
+    val lag = serverPosition.subtract(position())
+    val distance = lag.length()
+    if (distance <= 1.0E-4) {
+        return true
+    }
+    val maxShift = min(0.09, bbWidth * 0.15)
+    val shift = lag.scale(min(distance * 0.25, maxShift) / distance)
+    val box = boundingBox.move(shift).inflate(pickRadius.toDouble())
+    return box.contains(eyes) || box.clip(eyes, eyes.fma(reach, rotation.viewVector)).isPresent
+}
 
 /**
  * Ray-traces from the current camera entity and returns a hit result when the traced entity equals [toEntity].
@@ -68,7 +91,7 @@ fun isLookingAtEntity(
     range: Double,
     rotation: Rotation,
 ) = findEntityInCrosshair(range, rotation) { entity ->
-    !entity.isSpectator && entity.isPickable && entity == toEntity
+    entity === toEntity
 }
 
 /**
@@ -81,22 +104,11 @@ fun isLookingAtEntity(
  * @param throughWallsRange distance that is allowed without line-of-sight.
  */
 fun isLookingAtEntity(
-    fromEntity: Entity = mc.cameraEntity!!,
+    fromEntity: Entity? = mc.cameraEntity,
     toEntity: Entity,
     rotation: Rotation,
     range: Double,
-    throughWallsRange: Double,
-): EntityHitResult? {
-    val cameraVec = fromEntity.eyePosition
-    val entityHitResult = fromEntity.findEntityInCrosshair(range, rotation) { entity ->
-        entity === toEntity
-    } ?: return null
-
-    val distance = cameraVec.distanceToSqr(entityHitResult.location)
-
-    // Either within through-walls range, or within normal range and has line of sight
-    return entityHitResult.takeIf {
-        distance <= throughWallsRange.sq()
-            || distance <= range.sq() && hasLineOfSight(cameraVec, entityHitResult.location, fromEntity)
-    }
+    throughWallsRange: Double = range,
+): EntityHitResult? = fromEntity?.findEntityInCrosshair(range, rotation, throughWallsRange) { entity ->
+    entity === toEntity
 }

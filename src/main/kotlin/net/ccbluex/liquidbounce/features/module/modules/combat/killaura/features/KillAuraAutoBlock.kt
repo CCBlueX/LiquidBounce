@@ -69,6 +69,7 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.phys.HitResult
 import kotlin.jvm.optionals.getOrNull
@@ -247,10 +248,7 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
 
         when (blockMode) {
             BlockMode.INTERACT -> if (interactWithFacing(rotation, blockHand)) {
-                reblockTicks = reblockTicksRange.random()
-                wantsBlockPose = true
-                enforcedBlockingHand = blockHand
-                hasBlockedSinceAttack = true
+                markBlocked(blockHand)
                 return true
             }
             BlockMode.FAKE -> {
@@ -262,13 +260,18 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
 
         // Interact with the item in the block hand
         if (genericUseItem(rotation, blockHand)) {
-            reblockTicks = reblockTicksRange.random()
-            enforcedBlockingHand = blockHand
-            hasBlockedSinceAttack = true
+            markBlocked(blockHand)
         }
 
         wantsBlockPose = true
         return true
+    }
+
+    private fun markBlocked(blockHand: InteractionHand) {
+        reblockTicks = reblockTicksRange.random()
+        wantsBlockPose = true
+        enforcedBlockingHand = blockHand
+        hasBlockedSinceAttack = true
     }
 
     private var flushTicks = 0
@@ -349,7 +352,7 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             // Not working when blocking with offhand
             UnblockMode.CHANGE_SLOT -> {
                 val currentSlot = player.inventory.selectedSlot
-                val nextSlot = (currentSlot + 1) % 9
+                val nextSlot = (currentSlot + 1) % Inventory.SELECTION_SIZE
                 network.sendHeldItemChange(nextSlot)
                 network.sendHeldItemChange(currentSlot)
                 if (enforcedBlockingHand == InteractionHand.MAIN_HAND) {
@@ -400,14 +403,17 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
      * @return if successfully started blocking
      */
     private fun interactWithFacing(rotation: Rotation, blockHand: InteractionHand): Boolean {
-        val entityHitResult =
-            findEntityInCrosshair(range.interactionRange.toDouble(), rotation, predicate = {
-                when (raycast) {
-                    TRACE_NONE -> false
-                    TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
-                    TRACE_ALL -> true
-                }
-            })
+        val entityHitResult = findEntityInCrosshair(
+            range.interactionRange.toDouble(),
+            rotation,
+            range.interactionThroughWallsRange.toDouble(),
+        ) {
+            when (raycast) {
+                TRACE_NONE -> false
+                TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
+                TRACE_ALL -> true
+            }
+        }
         val entity = entityHitResult?.entity
 
         if (entity != null) {
