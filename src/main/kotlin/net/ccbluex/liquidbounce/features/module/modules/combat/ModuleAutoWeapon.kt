@@ -26,14 +26,17 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon.autoMace
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon.autoShieldBreak
+import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraAutoBlock
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ItemCategorization
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.WeaponItemFacet
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
+import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.entity.hasCooldown
 import net.ccbluex.liquidbounce.utils.entity.wouldBlockHit
+import net.ccbluex.liquidbounce.utils.entity.wouldFallIntoVoid
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.item.WeaponType
@@ -49,6 +52,9 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.MaceItem
 import net.minecraft.world.item.enchantment.Enchantments
+import net.minecraft.world.phys.Vec3
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * AutoWeapon module
@@ -77,6 +83,10 @@ object ModuleAutoWeapon : ClientModule("AutoWeapon", ModuleCategories.COMBAT) {
 
     private val autoShieldBreak by boolean("AutoShieldBreak", true)
     private val autoMace by boolean("AutoMace", true)
+
+    private val preferBlockingSword by boolean("PreferBlockingSword", true)
+
+    private val prioritizeVoidKnockback by boolean("PrioritizeVoidKnockback", true)
 
     private val switchBack by int("SwitchBack", 20, 1..300, "ticks")
 
@@ -180,6 +190,38 @@ object ModuleAutoWeapon : ClientModule("AutoWeapon", ModuleCategories.COMBAT) {
         SilentHotbar.resetSlot(this)
     }
 
+    private fun shouldPrioritizeKnockback(target: LivingEntity): Boolean {
+        val direction = Vec3(target.x - player.x, 0.0, target.z - player.z)
+        if (direction.lengthSqr() < 1.0E-4) {
+            return false
+        }
+
+        return isNearVoidInDirection(target, direction.normalize())
+    }
+
+    private fun isNearVoidInDirection(target: LivingEntity, direction: Vec3): Boolean {
+        for (angle in doubleArrayOf(0.0, 0.30, -0.30)) {
+            val cos = cos(angle)
+            val sin = sin(angle)
+            val dirX = direction.x * cos - direction.z * sin
+            val dirZ = direction.x * sin + direction.z * cos
+
+            if (isVoidAlongRay(target, dirX, dirZ)) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    private fun isVoidAlongRay(target: LivingEntity, dirX: Double, dirZ: Double): Boolean {
+        val voidLevel = player.level().minY.toDouble()
+        return doubleArrayOf(1.0, 1.5).any { distance ->
+            val check = Vec3(target.x + dirX * distance, target.y, target.z + dirZ * distance)
+            target.wouldFallIntoVoid(check, voidLevel)
+        }
+    }
+
     private fun getBestDamageItem(): ItemStack? {
         return Slots.Hotbar.stacks
             .filter { !it.isEmpty && preferredWeapon.matchesAny(it) }
@@ -200,49 +242,68 @@ object ModuleAutoWeapon : ClientModule("AutoWeapon", ModuleCategories.COMBAT) {
             }
     }
 
+    private fun getStrongestKnockbackItem(): ItemStack? {
+        return Slots.Hotbar.stacks
+            .filter { !it.isEmpty && it.getEnchantment(Enchantments.KNOCKBACK) > 0 }
+            .maxByOrNull { itemStack ->
+                itemStack.getEnchantment(Enchantments.KNOCKBACK)
+            }
+    }
+
     private fun determineWeaponSlot(target: LivingEntity?, enforceShield: Boolean = false): HotbarItemSlot? {
         val itemCategorization = ItemCategorization(Slots.Hotbar)
         val requiresShield = autoShieldBreak && (enforceShield || target?.wouldBlockHit == true)
         val requiresMace = autoMace && canMaceSmash
+        val requiresBlockingSword = preferBlockingSword && isBlocksAttacksExisting &&
+            KillAuraAutoBlock.running && KillAuraAutoBlock.isInDanger
 
-        val bestSlot = Slots.Hotbar
+        val weaponFacets = Slots.Hotbar
             .flatMap { slot -> itemCategorization.getItemFacets(slot).filterIsInstance<WeaponItemFacet>() }
+
+        val requiredType = when {
+            // A mace's smash attack cannot be blocked by a shield
+            requiresMace -> WeaponType.MACE
+            // An axe will stun the target if it is blocking with a shield
+            requiresShield -> WeaponType.AXE
+            requiresBlockingSword -> WeaponType.SWORD
+            else -> null
+        }
+        if (requiredType != null) {
+            return weaponFacets
+                .filter { requiredType.test(it.itemStack) }
+                .maxOrNull()
+                ?.itemSlot as HotbarItemSlot?
+        }
+
+        if (prioritizeVoidKnockback && target != null && shouldPrioritizeKnockback(target)) {
+            val voidKnockbackItem = getStrongestKnockbackItem()
+            if (voidKnockbackItem != null) {
+                return weaponFacets
+                    .firstOrNull { it.itemStack === voidKnockbackItem }
+                    ?.itemSlot as HotbarItemSlot?
+            }
+        }
+
+        return weaponFacets
             .filter { itemFacet ->
                 val itemStack = itemFacet.itemStack
 
-                
                 when {
-                    // A mace's smash attack cannot be blocked by a shield
-                    requiresMace -> WeaponType.MACE.test(itemStack)
-
-                    // An axe will stun the target if it is blocking with a shield
-                    requiresShield -> WeaponType.AXE.test(itemStack)
+                    // All items
+                    priorityChoice == Priorities.KNOCKBACK -> itemStack === getBestKnockbackItem()
 
                     // All items
-                    priorityChoice == Priorities.KNOCKBACK -> {
-                        val bestKnockbackItem = getBestKnockbackItem()
-                        itemStack == bestKnockbackItem
-                    }
+                    priorityChoice == Priorities.DAMAGE -> itemStack === getBestDamageItem()
 
                     // All items
-                    priorityChoice == Priorities.DAMAGE -> {
-                        val bestDamageItem = getBestDamageItem()
-                        itemStack == bestDamageItem
-                    }
-
-                    // All items
-                    priorityChoice == Priorities.ATTACK_SPEED -> {
-                        val bestSpeedItem = getBestAttackSpeedItem()
-                        itemStack == bestSpeedItem
-                    }
+                    priorityChoice == Priorities.ATTACK_SPEED -> itemStack === getBestAttackSpeedItem()
 
                     // Fall back to a preferred weapon when no special case applies
                     else -> preferredWeapon.matchesAny(itemStack)
                 }
             }
             .maxOrNull()
-
-        return bestSlot?.itemSlot as HotbarItemSlot?
+            ?.itemSlot as HotbarItemSlot?
     }
 
     /**
