@@ -23,14 +23,13 @@
         (item.members ? [item, ...item.members] : [item]).map(entry => [entry.value, item] as [string, NamedItem])));
     $: selectedRows = rowsOf(selected, rowByValue);
     $: sortableItems = sortable
-        ? [...selectedRows.keys()].filter((row): row is NamedItem => typeof row !== "string")
+        ? [...selectedRows.keys()].filter((row): row is NamedItem =>
+            typeof row !== "string" && matchesRow(row, queryParts))
         : [];
     $: matchingItems = items.flatMap(item =>
         matches(item, queryParts) ? item : (item.members ?? []).filter(member => matches(member, queryParts)));
-    $: renderedItems = [
-        ...(sortable ? [] : matchingItems.filter(item => isTicked(item, selected, rowByValue))),
-        ...matchingItems.filter(item => !isTicked(item, selected, rowByValue)),
-    ];
+    $: selectedItems = matchingItems.filter(item => isTicked(item, selected, rowByValue));
+    $: availableItems = matchingItems.filter(item => !isTicked(item, selected, rowByValue));
 
     const layer = escapeLayer(() => searchQuery = "");
     $: layer.setOpen(searchQuery !== "");
@@ -38,6 +37,10 @@
     function matches(item: NamedItem, queryParts: string[]) {
         const name = item.name.toLowerCase();
         return queryParts.every(part => name.includes(part));
+    }
+
+    function matchesRow(row: NamedItem, queryParts: string[]) {
+        return matches(row, queryParts) || (row.members ?? []).some(member => matches(member, queryParts));
     }
 
     function isTicked(item: NamedItem, selected: string[], rowByValue: Map<string, NamedItem>) {
@@ -109,51 +112,82 @@
 
 <div class="list-item-list">
     <input type="text" placeholder="Search" class="search-input" bind:value={searchQuery} spellcheck="false">
-    {#key sortableRenderKey}
-        <SortableList class="" forceFallback={true} fallbackOnBody={true} fallbackTolerance={3} animation={150}
-                      onUpdate={handleSort}>
-            {#each sortableItems as item (item.value)}
-                <DraggableItem>
-                    {#if item.members}
-                        <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
-                                   on:expand={() => toggleExpanded(item)}
-                                   on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
-                                   on:sort={e => handleGroupSort(item, e.detail)}/>
-                    {:else}
-                        <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
-                                  enabled={true} on:toggle={() => setTicked([item.value], false)}/>
-                    {/if}
-                </DraggableItem>
-            {/each}
-        </SortableList>
-    {/key}
-    <div class="results" class:sortable>
-        <VirtualList items={renderedItems} let:item>
+    {#if sortable}
+        <div class="list-heading">Selected</div>
+        {#key sortableRenderKey}
+            <SortableList class="selected-results" forceFallback={true} fallbackOnBody={true} fallbackTolerance={3}
+                          animation={150} onUpdate={handleSort}>
+                {#each sortableItems as item (item.value)}
+                    <DraggableItem>
+                        {#if item.members}
+                            <ListGroup group={item} {selected} {sortable} grayscale={false}
+                                       expanded={expanded.includes(item.value)}
+                                       on:expand={() => toggleExpanded(item)}
+                                       on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
+                                       on:sort={e => handleGroupSort(item, e.detail)}/>
+                        {:else}
+                            <ListItem value={item.value} name={item.name} icon={item.icon}
+                                      enabled={true} on:toggle={() => setTicked([item.value], false)}/>
+                        {/if}
+                    </DraggableItem>
+                {/each}
+            </SortableList>
+        {/key}
+    {/if}
+    {#if !sortable}
+        <div class="list-heading">Selected</div>
+        <div class="results selected-results">
+            <VirtualList items={selectedItems} let:item>
+                {#if item.members}
+                    <ListGroup group={item} {selected} {sortable} grayscale={false}
+                               expanded={expanded.includes(item.value)}
+                               on:expand={() => toggleExpanded(item)}
+                               on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
+                               on:sort={e => handleGroupSort(item, e.detail)}/>
+                {:else}
+                    <ListItem value={item.value} name={item.name} icon={item.icon}
+                              enabled={true} on:toggle={e => toggle(item, false)}/>
+                {/if}
+            </VirtualList>
+        </div>
+    {/if}
+    <div class="list-heading">Available</div>
+    <div class="results available-results">
+        <VirtualList items={availableItems} let:item>
             {#if item.members}
                 <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
                            on:expand={() => toggleExpanded(item)}
-                           on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}/>
+                           on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
+                           on:sort={e => handleGroupSort(item, e.detail)}/>
             {:else}
                 <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
-                          enabled={isTicked(item, selected, rowByValue)}
-                          on:toggle={e => toggle(item, e.detail.enabled)}/>
+                          enabled={false} on:toggle={e => toggle(item, true)}/>
             {/if}
         </VirtualList>
     </div>
 </div>
 
 <style lang="scss">
+  .list-heading {
+    margin: 8px 0 4px;
+    color: var(--clickgui-text-dimmed-color);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .selected-results,
+  .available-results {
+    &.results {
+      height: 150px;
+      min-height: 100px;
+      max-height: 300px;
+    }
+  }
+
   .results {
-    height: 200px;
     overflow-y: auto;
     overflow-x: hidden;
-    min-height: 100px;
-    max-height: 500px;
     position: relative;
-
-    &.sortable {
-      padding-left: 15px;
-    }
   }
 
   .search-input {
