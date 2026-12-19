@@ -38,6 +38,7 @@ import org.apache.commons.codec.digest.DigestUtils.sha256Hex
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.HexFormat
+import kotlin.io.path.createParentDirectories
 import kotlin.io.path.isReadable
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
@@ -142,7 +143,7 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
     }
 
     private fun write(file: Path, bytes: ByteArray) {
-        file.atomicWrite {
+        file.createParentDirectories().atomicWrite {
             it.writeBytes(bytes)
         }
     }
