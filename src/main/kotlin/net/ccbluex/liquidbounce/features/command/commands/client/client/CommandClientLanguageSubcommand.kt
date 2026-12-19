@@ -68,7 +68,7 @@ object CommandClientLanguageSubcommand {
             literal("unset") {
                 exec {
                     chat(regular("Unset override language..."))
-                    TranslationManager.clientLanguage = TranslationManager.ClientLanguage.AUTO
+                    TranslationManager.clientLanguage = TranslationManager.LanguageChoice.AUTO
                     ConfigSystem.store(GlobalManager)
                     1
                 }

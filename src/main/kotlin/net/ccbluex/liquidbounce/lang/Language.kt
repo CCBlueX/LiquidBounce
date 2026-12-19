@@ -52,7 +52,7 @@ fun translation(key: String, vararg args: Any?): MutableComponent =
 
 object TranslationManager : ValueGroup("Language") {
 
-    var clientLanguage by enumChoice("ClientLanguage", ClientLanguage.AUTO)
+    var clientLanguage by enumChoice("ClientLanguage", LanguageChoice.AUTO)
         .onChanged { _ -> withScope { select(currentLanguageCode()) } }
 
     @Suppress("unused")
@@ -62,7 +62,7 @@ object TranslationManager : ValueGroup("Language") {
 
     private const val COMMON_UNDERSTOOD_LANGUAGE = "en_us"
 
-    enum class ClientLanguage(override val tag: String, val code: String? = null) : Tagged {
+    enum class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
         AUTO("Auto"),
         EN_US("English (US)", "en_us"),
         EN_PT("English (Pirate)", "en_pt"),
@@ -79,9 +79,9 @@ object TranslationManager : ValueGroup("Language") {
     }
 
     val languageCodes: Set<String>
-        get() = ClientLanguage.entries.mapNotNull(ClientLanguage::code).toSet() + downloadedTranslations.codes
+        get() = LanguageChoice.entries.mapNotNull(LanguageChoice::code).toSet() + downloadedTranslations.codes
 
-    private val languageRegistry = ConcurrentHashMap<String, net.ccbluex.liquidbounce.lang.ClientLanguage>()
+    private val languageRegistry = ConcurrentHashMap<String, MergedLanguage>()
 
     fun interface TranslationSource {
         fun load(code: String): Map<String, String>?
@@ -114,10 +114,10 @@ object TranslationManager : ValueGroup("Language") {
 
     private fun loadLanguage(code: String) = languageRegistry.computeIfAbsent(code, ::createLanguage)
 
-    private fun createLanguage(code: String): net.ccbluex.liquidbounce.lang.ClientLanguage {
+    private fun createLanguage(code: String): MergedLanguage {
         val translations = mergedTranslations(code)
         logger.info("Loaded language $code (${translations.size} keys)")
-        return ClientLanguage(translations)
+        return MergedLanguage(translations)
     }
 
     private fun mergedTranslations(code: String): Map<String, String> {
@@ -151,12 +151,12 @@ object TranslationManager : ValueGroup("Language") {
         }
     }
 
-    fun languageChoiceFromCode(code: String): ClientLanguage? {
+    fun languageChoiceFromCode(code: String): LanguageChoice? {
         if (code.isBlank()) {
             return null
         }
 
-        return ClientLanguage.entries.firstOrNull { language ->
+        return LanguageChoice.entries.firstOrNull { language ->
             language.code.equals(code, true)
         }
     }
@@ -182,7 +182,7 @@ object TranslationManager : ValueGroup("Language") {
 
 }
 
-class ClientLanguage(private val translations: Map<String, String>) : Language() {
+class MergedLanguage(private val translations: Map<String, String>) : Language() {
 
     private fun getTranslation(key: String) = translations[key]
 
