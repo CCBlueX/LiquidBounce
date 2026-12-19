@@ -26,7 +26,9 @@ package net.ccbluex.liquidbounce.lang
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.core.withScope
+import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -77,7 +79,7 @@ object LanguageManager : ValueGroup("Language") {
     }
 
     val languageCodes: Set<String>
-        get() = ClientLanguage.entries.mapNotNull(ClientLanguage::code).toSet() + PublishedLanguages.codes
+        get() = ClientLanguage.entries.mapNotNull(ClientLanguage::code).toSet() + published.codes
 
     private val languageRegistry = ConcurrentHashMap<String, net.ccbluex.liquidbounce.lang.ClientLanguage>()
 
@@ -90,7 +92,12 @@ object LanguageManager : ValueGroup("Language") {
             ?.readJson<HashMap<String, String>>()
     }
 
-    private val sources = CopyOnWriteArrayList(listOf(PublishedLanguages, clientTranslations))
+    private val published = PublishedLanguages(
+        ConfigSystem.rootFolder.toPath().resolve("translations"),
+        LiquidBounce.clientVersion,
+    )
+
+    private val sources = CopyOnWriteArrayList(listOf(published, clientTranslations))
 
     private val selection = Mutex()
 
@@ -130,7 +137,7 @@ object LanguageManager : ValueGroup("Language") {
     }
 
     private suspend fun select(code: String) = selection.withLock {
-        val isUpdated = PublishedLanguages.download(code)
+        val isUpdated = published.download(code)
         if (isUpdated) {
             languageRegistry[code] = createLanguage(code)
             languageRegistry.keys.retainAll(setOf(COMMON_UNDERSTOOD_LANGUAGE, code))
@@ -158,7 +165,7 @@ object LanguageManager : ValueGroup("Language") {
         clientLanguage.code?.let { return it }
 
         val code = NullableBypass.mc()?.options?.languageCode ?: return COMMON_UNDERSTOOD_LANGUAGE
-        return code.takeIf { languageChoiceFromCode(it) != null || PublishedLanguages.has(it) }
+        return code.takeIf { languageChoiceFromCode(it) != null || published.has(it) }
             ?: COMMON_UNDERSTOOD_LANGUAGE
     }
 
