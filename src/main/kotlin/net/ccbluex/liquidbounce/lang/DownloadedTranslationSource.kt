@@ -38,17 +38,17 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
-internal class PublishedLanguages(
+internal class DownloadedTranslationSource(
     private val root: Path,
     private val version: String,
-    private val fetch: suspend (channel: String, file: String) -> ByteArray? = ::publishedFile,
+    private val fetch: suspend (channel: String, file: String) -> ByteArray? = ::hostedFile,
 ) : LanguageManager.TranslationSource {
 
-    private class PublishedLanguage(val minecraft: String, val file: String, val sha256: String)
+    private class Entry(val minecraft: String, val file: String, val sha256: String)
 
-    private class Index(val languages: List<PublishedLanguage>)
+    private class Index(val languages: List<Entry>)
 
-    private class Channel(val name: String, val languages: List<PublishedLanguage>)
+    private class Channel(val name: String, val languages: List<Entry>)
 
     @Volatile
     private var channel: Channel? = null
@@ -81,7 +81,7 @@ internal class PublishedLanguages(
 
     private fun find(code: String) = channel().languages.firstOrNull { it.minecraft.equals(code, true) }
 
-    val codes get() = channel().languages.map(PublishedLanguage::minecraft)
+    val codes get() = channel().languages.map(Entry::minecraft)
 
     fun has(code: String) = find(code) != null
 
@@ -136,7 +136,7 @@ internal class PublishedLanguages(
 private const val HOST = "https://i18n.liquidbounce.net/liquidbounce"
 private const val NEXT = "next"
 
-private suspend fun publishedFile(channel: String, file: String): ByteArray? = orNotFound {
+private suspend fun hostedFile(channel: String, file: String): ByteArray? = orNotFound {
     HttpClient.request("$HOST/$channel/$file", HttpMethod.GET).use { it.body.bytes() }
 }
 

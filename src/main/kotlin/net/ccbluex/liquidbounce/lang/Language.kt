@@ -79,7 +79,7 @@ object LanguageManager : ValueGroup("Language") {
     }
 
     val languageCodes: Set<String>
-        get() = ClientLanguage.entries.mapNotNull(ClientLanguage::code).toSet() + published.codes
+        get() = ClientLanguage.entries.mapNotNull(ClientLanguage::code).toSet() + downloadedTranslations.codes
 
     private val languageRegistry = ConcurrentHashMap<String, net.ccbluex.liquidbounce.lang.ClientLanguage>()
 
@@ -92,12 +92,12 @@ object LanguageManager : ValueGroup("Language") {
             ?.readJson<HashMap<String, String>>()
     }
 
-    private val published = PublishedLanguages(
+    private val downloadedTranslations = DownloadedTranslationSource(
         ConfigSystem.rootFolder.toPath().resolve("translations"),
         LiquidBounce.clientVersion,
     )
 
-    private val sources = CopyOnWriteArrayList(listOf(published, clientTranslations))
+    private val sources = CopyOnWriteArrayList(listOf(downloadedTranslations, clientTranslations))
 
     private val selection = Mutex()
 
@@ -105,7 +105,7 @@ object LanguageManager : ValueGroup("Language") {
     private var selectedCode: String? = null
 
     /**
-     * Earlier sources win, so an add-on cannot override a built-in or published key.
+     * Earlier sources win, so an add-on cannot override a built-in or downloaded key.
      */
     fun registerSource(source: TranslationSource) {
         sources += source
@@ -137,7 +137,7 @@ object LanguageManager : ValueGroup("Language") {
     }
 
     private suspend fun select(code: String) = selection.withLock {
-        val isUpdated = published.download(code)
+        val isUpdated = downloadedTranslations.download(code)
         if (isUpdated) {
             languageRegistry[code] = createLanguage(code)
             languageRegistry.keys.retainAll(setOf(COMMON_UNDERSTOOD_LANGUAGE, code))
@@ -165,7 +165,7 @@ object LanguageManager : ValueGroup("Language") {
         clientLanguage.code?.let { return it }
 
         val code = NullableBypass.mc()?.options?.languageCode ?: return COMMON_UNDERSTOOD_LANGUAGE
-        return code.takeIf { languageChoiceFromCode(it) != null || published.has(it) }
+        return code.takeIf { languageChoiceFromCode(it) != null || downloadedTranslations.has(it) }
             ?: COMMON_UNDERSTOOD_LANGUAGE
     }
 
