@@ -54,6 +54,8 @@ enum class ClientUniformDefine(val uboName: String, val size: Int) {
     BLEND("BlendData", std140Size { vec4 }),
     EFFECT_VIEW("EffectView", std140Size { repeat(4) { vec4 } }),
     THEME_BACKGROUND("ThemeBackgroundData", std140Size { float + vec2 + vec2 }),
+    SPLASH_LIQUID("SplashLiquidData", std140Size { float + float + vec4 + vec4 }),
+    SPLASH_PROGRESS("SplashProgressData", std140Size { vec4 + vec4 + vec4 + vec4 }),
     COLOR_GRADING("ColorGradingData", std140Size { repeat(4) { vec3 + float } + vec2 }),
     ;
 
