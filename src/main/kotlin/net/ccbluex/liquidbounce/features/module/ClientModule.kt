@@ -36,7 +36,7 @@ import net.ccbluex.liquidbounce.event.events.NotificationEvent
 import net.ccbluex.liquidbounce.event.events.RefreshArrayListEvent
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.features.module.modules.misc.antibot.ModuleAntiBot
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.notification
@@ -203,7 +203,7 @@ open class ClientModule @JvmOverloads constructor(
             return
         }
 
-        if (!LanguageManager.hasFallbackTranslation(descriptionKey!!)) {
+        if (!TranslationManager.hasFallbackTranslation(descriptionKey!!)) {
             logger.warn("$name is missing fallback description key $descriptionKey")
         }
     }

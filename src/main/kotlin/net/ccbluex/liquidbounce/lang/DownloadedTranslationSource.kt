@@ -42,7 +42,7 @@ internal class DownloadedTranslationSource(
     private val root: Path,
     private val version: String,
     private val fetch: suspend (channel: String, file: String) -> ByteArray? = ::hostedFile,
-) : LanguageManager.TranslationSource {
+) : TranslationManager.TranslationSource {
 
     private class Entry(val minecraft: String, val file: String, val sha256: String)
 

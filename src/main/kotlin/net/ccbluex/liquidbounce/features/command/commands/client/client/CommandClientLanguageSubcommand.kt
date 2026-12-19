@@ -25,7 +25,7 @@ import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
 import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.features.command.brigadier.suggestions
 import net.ccbluex.liquidbounce.features.global.GlobalManager
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.regular
 
@@ -35,7 +35,7 @@ object CommandClientLanguageSubcommand {
             literal("list") {
                 exec {
                     chat(regular("Available languages:"))
-                    chat(texts = LanguageManager.languageCodes.mapToArray { regular("-> $it") })
+                    chat(texts = TranslationManager.languageCodes.mapToArray { regular("-> $it") })
                     1
                 }
             }
@@ -43,14 +43,14 @@ object CommandClientLanguageSubcommand {
                 argument(
                     "language",
                     ClientStringArgumentType.word(),
-                    suggestions(strings = { LanguageManager.languageCodes }),
+                    suggestions(strings = { TranslationManager.languageCodes }),
                 ) { language ->
                     exec { ctx ->
                         val code = ctx.get(language)
-                        val choice = LanguageManager.languageChoiceFromCode(code)
+                        val choice = TranslationManager.languageChoiceFromCode(code)
                         if (choice == null) {
                             val message = when (code) {
-                                in LanguageManager.languageCodes -> "$code is used when Minecraft is set to it."
+                                in TranslationManager.languageCodes -> "$code is used when Minecraft is set to it."
                                 else -> "Language not found."
                             }
                             chat(regular(message))
@@ -58,7 +58,7 @@ object CommandClientLanguageSubcommand {
                         }
 
                         chat(regular("Setting language to ${choice.tag}..."))
-                        LanguageManager.clientLanguage = choice
+                        TranslationManager.clientLanguage = choice
 
                         ConfigSystem.store(GlobalManager)
                         1
@@ -68,7 +68,7 @@ object CommandClientLanguageSubcommand {
             literal("unset") {
                 exec {
                     chat(regular("Unset override language..."))
-                    LanguageManager.clientLanguage = LanguageManager.ClientLanguage.AUTO
+                    TranslationManager.clientLanguage = TranslationManager.ClientLanguage.AUTO
                     ConfigSystem.store(GlobalManager)
                     1
                 }

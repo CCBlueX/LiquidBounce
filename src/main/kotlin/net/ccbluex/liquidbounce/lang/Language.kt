@@ -50,7 +50,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 fun translation(key: String, vararg args: Any?): MutableComponent =
     MutableComponent.create(LanguageText(key, args))
 
-object LanguageManager : ValueGroup("Language") {
+object TranslationManager : ValueGroup("Language") {
 
     var clientLanguage by enumChoice("ClientLanguage", ClientLanguage.AUTO)
         .onChanged { _ -> withScope { select(currentLanguageCode()) } }
@@ -195,7 +195,7 @@ class ClientLanguage(private val translations: Map<String, String>) : Language()
      * Use [getTranslation] instead.
      */
     override fun getOrDefault(key: String, fallback: String) = getTranslation(key)
-        ?: LanguageManager.getCommonLanguage().getTranslation(key)
+        ?: TranslationManager.getCommonLanguage().getTranslation(key)
         ?: fallback
 
     override fun has(key: String) = translations.containsKey(key)
