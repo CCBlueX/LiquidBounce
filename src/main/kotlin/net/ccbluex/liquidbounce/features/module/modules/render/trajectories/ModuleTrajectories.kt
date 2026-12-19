@@ -31,6 +31,7 @@ import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.entity.handItems
+import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentRotation
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.math.dot
 import net.ccbluex.liquidbounce.utils.math.minus
@@ -57,6 +58,7 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
     private val showMultiShot by boolean("ShowMultiShot", true)
     private val lineWidth by float("LineWidth", 1f, 1f..16f)
     private val activeLineWidth by float("ActiveLineWidth", 2f, 1f..16f)
+    private val drawAreaEffect by boolean("AreaEffect", true)
 
     private val trajectoryTypes by multiEnumChoice("TrajectoryTypes", TrajectoryType.entries, canBeNone = false)
 
@@ -117,6 +119,7 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
                     pos = entity.position(),
                     trajectoryInfo = trajectoryInfo,
                     trajectoryType = trajectoryType,
+                    areaEffect = if (drawAreaEffect) EntityTrajectoryResolver.resolveEntityAreaEffect(entity) else null,
                     type = TrajectoryInfoRenderer.Type.REAL,
                     renderOffset = entity.getPosition(event.partialTicks) - entity.position(),
                 )
@@ -161,6 +164,19 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
         debugParameter("TrajectoryCount") { simulationResults.size }
     }
 
+    private fun playerRotation(entity: Player, partialTicks: Float) =
+        if (entity === player) {
+            if (ModuleFreeCam.running) {
+                RotationManager.serverRotation
+            } else {
+                RotationManager.activeRotationTarget?.rotation
+                    ?: RotationManager.currentRotation
+                    ?: entity.interpolateCurrentRotation(partialTicks)
+            }
+        } else {
+            entity.interpolateCurrentRotation(partialTicks)
+        }
+
     /**
      * Draws the trajectory for an item in the player's hand
      */
@@ -186,17 +202,9 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
                 it to stack
             }
         } ?: return
+        val areaEffect = if (drawAreaEffect) HeldItemTrajectoryResolver.resolveHeldItemAreaEffect(stack) else null
 
-        val rotation = if (otherPlayer === player) {
-            if (ModuleFreeCam.running) {
-                RotationManager.serverRotation
-            } else {
-                RotationManager.activeRotationTarget?.rotation
-                    ?: RotationManager.currentRotation ?: otherPlayer.rotation
-            }
-        } else {
-            otherPlayer.rotation
-        }
+        val rotation = playerRotation(otherPlayer, partialTicks)
 
         trajectoryShotDescriptors.forEach { shotDescriptor ->
             if (shotDescriptor.trajectoryType !in trajectoryTypes) {
@@ -215,6 +223,7 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
                 trajectoryInfo = shotDescriptor.trajectoryInfo,
                 trajectoryType = shotDescriptor.trajectoryType,
                 rotation = shotRotation,
+                areaEffect = areaEffect,
                 partialTicks = partialTicks
             )
 
