@@ -80,7 +80,7 @@ object CommandServerInfo : EventListener, CommandRegistrar {
             }
             argument(
                 "detect",
-                MultiTaggedArgumentType("detect", DetectionType.entries, DetectionType::tag),
+                MultiTaggedArgumentType<DetectionType>(),
             ) { detect ->
                 execSuspend { ctx ->
                     val detectionTypes = ctx.get<List<DetectionType>>(detect)

@@ -19,15 +19,24 @@
 package net.ccbluex.liquidbounce.features.command.arguments
 
 import com.mojang.brigadier.StringReader
-import com.mojang.brigadier.arguments.ArgumentType
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.features.command.brigadier.suggestChoices
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import java.util.concurrent.CompletableFuture
 import kotlin.enums.enumEntries
+
+private fun <T> Iterable<T>.findChoice(
+    text: String,
+    nameOf: (T) -> String,
+    predicate: (T) -> Boolean = { true },
+): T? = firstOrNull {
+    predicate(it) && (nameOf(it).equals(text, true) ||
+        (it as? Tagged)?.tagAliases?.any { alias -> alias.equals(text, true) } == true)
+}
 
 /**
  * Comma-separated multi-select argument, parsing to a [Set] of validated values.
@@ -36,27 +45,21 @@ import kotlin.enums.enumEntries
  * the whole comma-separated token is validated and every name is matched case-insensitively.
  */
 class MultiSelectArgumentType<T : Any>(
-    private val typeName: String,
     private val all: Iterable<T>,
-    private val predicate: (T) -> Boolean,
     private val nameOf: (T) -> String,
-) : ArgumentType<Set<T>> {
+    private val predicate: (T) -> Boolean = { true },
+) : ClientArgumentType<Set<T>> {
 
-    override fun parse(reader: StringReader): Set<T> {
+    override fun parse(reader: StringReader, parameterName: String): Set<T> {
         val sourceText = reader.readClientString()
 
-        val values = buildSet {
-            sourceText.split(',')
-                .mapNotNullTo(this) { token ->
-                    all.firstOrNull { nameOf(it).equals(token, true) && predicate(it) }
-                }
+        return buildSet {
+            sourceText.split(',').forEach { token ->
+                val value = all.findChoice(token, nameOf, predicate)
+                    ?: throw CommandErrors.invalidChoice(reader, token, parameterName)
+                add(value)
+            }
         }
-
-        if (values.isEmpty()) {
-            throw CommandErrors.INVALID_MULTI_SELECT.createWithContext(reader, listOf(sourceText, typeName))
-        }
-
-        return values
     }
 
     override fun getExamples(): Collection<String> = all.filter(predicate).map(nameOf)
@@ -70,50 +73,30 @@ class MultiSelectArgumentType<T : Any>(
         val prefix = begin.substring(0, splitAt)
         val choicePrefix = begin.substring(splitAt)
 
-        all.filter { predicate(it) && nameOf(it).startsWith(choicePrefix, true) }
-            .forEach { builder.suggest(prefix + nameOf(it)) }
-
-        return builder.buildFuture()
+        return builder.suggestChoices(
+            all,
+            nameOf,
+            include = predicate,
+            prefix = choicePrefix,
+            suggestionPrefix = prefix,
+        )
     }
 
-}
-
-/**
- * Fills this builder with the [nameOf] names of [values] that pass [include] and whose name
- * matches the typed prefix through [match], then completes the suggestion future.
- *
- * This is the shared skeleton of the suggestion providers of the argument factories in this
- * file (enum choices, modules, tagged values and registry entries), which all follow the
- * "filter candidates by case-insensitive prefix and suggest their name" pattern.
- */
-private fun <T> SuggestionsBuilder.suggestMatching(
-    values: Iterable<T>,
-    nameOf: (T) -> String,
-    match: (value: T, prefix: String) -> Boolean = { value, prefix -> nameOf(value).startsWith(prefix, true) },
-    include: (T) -> Boolean = { true },
-): CompletableFuture<Suggestions> {
-    val prefix = remaining
-    values.filter { include(it) && match(it, prefix) }
-        .forEach { suggest(nameOf(it)) }
-    return buildFuture()
 }
 
 /**
  * Single-choice argument over an enum-like set of tagged values: the tag is matched case-insensitively.
  */
 class TaggedArgumentType<T : Tagged>(
-    private val parameterName: String,
     private val values: Collection<T>,
     private val predicate: (T) -> Boolean = { true },
-) : ArgumentType<T> {
+) : ClientArgumentType<T> {
 
-    override fun parse(reader: StringReader): T {
+    override fun parse(reader: StringReader, parameterName: String): T {
         val sourceText = reader.readClientString()
 
-        val choice = values.firstOrNull { it.tag.equals(sourceText, true) && predicate(it) }
-            ?: throw CommandErrors.INVALID_CHOICE.createWithContext(reader, listOf(sourceText, parameterName))
-
-        return choice
+        return values.findChoice(sourceText, Tagged::tag, predicate)
+            ?: throw CommandErrors.invalidChoice(reader, sourceText, parameterName)
     }
 
     override fun getExamples(): Collection<String> = values.filter(predicate).map(Tagged::tag)
@@ -122,15 +105,14 @@ class TaggedArgumentType<T : Tagged>(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        return builder.suggestMatching(values, Tagged::tag, include = predicate)
+        return builder.suggestChoices(values, Tagged::tag, include = predicate)
     }
 
     companion {
         inline operator fun <reified T> invoke(
-            parameterName: String,
             noinline predicate: (T) -> Boolean = { true },
         ) where T : Enum<T>, T : Tagged =
-            TaggedArgumentType(parameterName, enumEntries<T>(), predicate)
+            TaggedArgumentType(enumEntries<T>(), predicate)
     }
 }
 
@@ -139,24 +121,28 @@ class TaggedArgumentType<T : Tagged>(
  * the module name is matched case-insensitively.
  */
 class ModuleArgumentType(
-    private val parameterName: String,
     private val predicate: (ClientModule) -> Boolean = { true },
-) : ArgumentType<ClientModule> {
+) : ClientArgumentType<ClientModule> {
 
-    override fun parse(reader: StringReader): ClientModule {
+    override fun parse(reader: StringReader, parameterName: String): ClientModule {
         val sourceText = reader.readClientString()
 
-        return ModuleManager.find { it.name.equals(sourceText, true) && predicate(it) }
-            ?: throw CommandErrors.NO_SUCH_MODULE.createWithContext(reader, sourceText)
+        return ModuleManager.findChoice(sourceText, ClientModule::name, predicate)
+            ?: throw CommandErrors.noSuchModule(reader, sourceText)
     }
 
-    override fun getExamples(): Collection<String> = ModuleManager.filter(predicate).map { it.name }
+    override fun getExamples(): Collection<String> = ModuleManager.filter(predicate).map(ClientModule::name)
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        return builder.suggestMatching(ModuleManager, ClientModule::name, include = predicate)
+        return builder.suggestChoices(ModuleManager, ClientModule::name, include = predicate)
+    }
+
+    companion {
+        fun multi(predicate: (ClientModule) -> Boolean = { true }): MultiSelectArgumentType<ClientModule> =
+            MultiSelectArgumentType(ModuleManager, ClientModule::name, predicate)
     }
 
 }
@@ -165,12 +151,8 @@ class ModuleArgumentType(
  * Reads every remaining whitespace-separated token of [reader], translating each one
  * through [parseToken]. The callback validates the token and throws a
  * [com.mojang.brigadier.exceptions.CommandSyntaxException] on invalid input.
- *
- * This is the shared parsing skeleton of the greedy multi-value argument types
- * ([MultiTaggedArgumentType] and the script multi-value validator), which all consume
- * one token per value and report errors per token.
  */
-inline fun <T> readGreedyTokens(reader: StringReader, parseToken: (String) -> T): List<T> = buildList {
+private inline fun <T> readGreedyTokens(reader: StringReader, parseToken: (String) -> T): List<T> = buildList {
     while (reader.canRead()) {
         if (reader.peek() == ' ') {
             reader.skip()
@@ -186,19 +168,21 @@ inline fun <T> readGreedyTokens(reader: StringReader, parseToken: (String) -> T)
  * mirroring the legacy `enumChoice(...).vararg()` parameter (one token per value).
  */
 class MultiTaggedArgumentType<T : Any>(
-    private val parameterName: String,
     private val values: Collection<T>,
     private val tagOf: (T) -> String,
-) : ArgumentType<List<T>> {
+) : ClientArgumentType<List<T>> {
 
-    override fun parse(reader: StringReader): List<T> {
+    override val isGreedy: Boolean
+        get() = true
+
+    override fun parse(reader: StringReader, parameterName: String): List<T> {
         val output = readGreedyTokens(reader) { sourceText ->
-            values.firstOrNull { tagOf(it).equals(sourceText, true) }
-                ?: throw CommandErrors.INVALID_CHOICE.createWithContext(reader, listOf(sourceText, parameterName))
+            values.findChoice(sourceText, tagOf)
+                ?: throw CommandErrors.invalidChoice(reader, sourceText, parameterName)
         }
 
         if (output.isEmpty()) {
-            throw CommandErrors.EMPTY_MULTI_SELECT.createWithContext(reader, parameterName)
+            throw CommandErrors.emptyMultiSelect(reader, parameterName)
         }
 
         return output
@@ -210,7 +194,12 @@ class MultiTaggedArgumentType<T : Any>(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        return builder.suggestMatching(values, tagOf)
+        return builder.suggestChoices(values, tagOf)
+    }
+
+    companion {
+        inline operator fun <reified T> invoke() where T : Enum<T>, T : Tagged =
+            MultiTaggedArgumentType(enumEntries<T>(), Tagged::tag)
     }
 
 }
@@ -219,29 +208,27 @@ class MultiTaggedArgumentType<T : Any>(
  * Boolean argument mirroring the legacy `boolean` parameter preset: accepts
  * `yes`/`on`/`true` and `no`/`off`/`false` (case-insensitive).
  */
-class BooleanArgumentType(
-    private val parameterName: String,
-) : ArgumentType<Boolean> {
+object BooleanArgumentType : ClientArgumentType<Boolean> {
 
-    override fun parse(reader: StringReader): Boolean {
+    private val EXAMPLES = listOf("true", "false")
+
+    override fun parse(reader: StringReader, parameterName: String): Boolean {
         val sourceText = reader.readClientString()
 
         return when (sourceText.lowercase()) {
             "yes", "on", "true" -> true
             "no", "off", "false" -> false
-            else -> throw CommandErrors.INVALID_BOOLEAN.createWithContext(reader, listOf(sourceText, parameterName))
+            else -> throw CommandErrors.invalidBoolean(reader, sourceText, parameterName)
         }
     }
 
-    override fun getExamples(): Collection<String> = listOf("true", "false")
+    override fun getExamples(): Collection<String> = EXAMPLES
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        builder.suggest("true")
-        builder.suggest("false")
-        return builder.buildFuture()
+        return builder.suggestChoices(EXAMPLES, { it })
     }
 
 }

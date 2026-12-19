@@ -192,11 +192,7 @@ class CommandDslTest {
 
     @Test
     fun `greedy multi tagged argument must be final`() {
-        val type = MultiTaggedArgumentType(
-            "modifiers",
-            InputBind.Modifier.entries,
-            InputBind.Modifier::tag,
-        )
+        val type = MultiTaggedArgumentType<InputBind.Modifier>()
         assertFailsWith<IllegalStateException> {
             literal("dslmultiinvalid") {
                 argument("modifiers", type) {

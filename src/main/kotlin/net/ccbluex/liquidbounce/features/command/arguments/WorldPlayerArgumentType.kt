@@ -24,6 +24,7 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
+import net.ccbluex.liquidbounce.features.command.brigadier.suggestChoices
 import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
 import net.minecraft.client.player.AbstractClientPlayer
 import java.util.concurrent.CompletableFuture
@@ -35,19 +36,14 @@ object WorldPlayerArgumentType : ArgumentType<AbstractClientPlayer> {
     override fun parse(reader: StringReader): AbstractClientPlayer {
         val name = reader.readClientString()
         return otherPlayers().firstOrNull { it.gameProfile.name.equals(name, true) }
-            ?: throw CommandErrors.NO_SUCH_PLAYER.createWithContext(reader, name)
+            ?: throw CommandErrors.noSuchPlayer(reader, name)
     }
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val prefix = builder.remaining
-        otherPlayers().map { it.gameProfile.name }
-            .filter { it.startsWith(prefix, true) }
-            .forEach(builder::suggest)
-
-        return builder.buildFuture()
+        return builder.suggestChoices(otherPlayers(), { it.gameProfile.name })
     }
 
     private fun otherPlayers(): List<AbstractClientPlayer> {

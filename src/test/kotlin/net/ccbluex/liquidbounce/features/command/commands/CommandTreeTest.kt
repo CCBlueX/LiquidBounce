@@ -52,7 +52,7 @@ class CommandTreeTest {
         CommandTargets.register(dispatcher)
         dispatcher.register("teleport") {
             argument("pos", Vec3ArgumentType()) {
-                optional("highTp", BooleanArgumentType("highTp"), default = false) {
+                optional("highTp", BooleanArgumentType, default = false) {
                     exec { 1 }
                 }
             }

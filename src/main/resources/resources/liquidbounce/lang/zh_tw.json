@@ -334,7 +334,6 @@
   "liquidbounce.commandManager.exceptionOccurred": "無法執行命令。%s: %s",
   "liquidbounce.commandManager.invalidBoolean": "\"%s\" is not a valid boolean for parameter \"%s\".",
   "liquidbounce.commandManager.invalidChoice": "\"%s\" is not a valid choice for parameter \"%s\".",
-  "liquidbounce.commandManager.invalidMultiSelect": "\"%s\" contains no valid %s.",
   "liquidbounce.commandManager.invalidUsage": "錯誤的命令用法 \"%s\"。",
   "liquidbounce.commandManager.noSuchModule": "Module \"%s\" was not found.",
   "liquidbounce.commandManager.noSuchPlayer": "Player \"%s\" was not found.",

@@ -36,7 +36,7 @@ import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.arguments.BooleanArgumentType
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
-import net.ccbluex.liquidbounce.features.command.arguments.MultiSelectArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.ModuleArgumentType
 import net.ccbluex.liquidbounce.features.command.arguments.MultiTaggedArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
@@ -46,7 +46,6 @@ import net.ccbluex.liquidbounce.features.command.brigadier.suggestions
 import net.ccbluex.liquidbounce.features.command.preset.pagedList
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.ConfigTracker
 import net.ccbluex.liquidbounce.features.module.ClientModule
-import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.clickablePath
 import net.ccbluex.liquidbounce.utils.client.highlight
@@ -94,12 +93,7 @@ object CommandLocalConfig : CommandRegistrar {
                 ) { name ->
                     optional(
                         "modules",
-                        MultiSelectArgumentType(
-                            "Module",
-                            ModuleManager,
-                            predicate = { true },
-                            nameOf = ClientModule::name
-                        ),
+                        ModuleArgumentType.multi(),
                         default = null,
                     ) { modules ->
                         exec { ctx ->
@@ -152,10 +146,10 @@ object CommandLocalConfig : CommandRegistrar {
                         ConfigSystem.userConfigsFolder.listFiles()?.map { it.nameWithoutExtension }
                     },
                 ) { name ->
-                    optional("overwrite", BooleanArgumentType("overwrite"), default = null) { overwrite ->
+                    optional("overwrite", BooleanArgumentType, default = null) { overwrite ->
                         optional(
                             "include",
-                            MultiTaggedArgumentType("include", listOf("binds", "hidden", "render", "fun")) { it },
+                            MultiTaggedArgumentType(listOf("binds", "hidden", "render", "fun")) { it },
                             default = null,
                         ) { include ->
                             exec { ctx ->

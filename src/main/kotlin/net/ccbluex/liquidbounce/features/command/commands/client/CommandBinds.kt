@@ -111,12 +111,7 @@ object CommandBinds : CommandRegistrar {
             literal("remove") {
                 argument(
                     "modules",
-                    MultiSelectArgumentType(
-                        "Module",
-                        ModuleManager,
-                        predicate = { !it.bind.isUnbound },
-                        nameOf = ClientModule::name,
-                    ),
+                    ModuleArgumentType.multi { !it.bind.isUnbound },
                 ) { modules ->
                     exec { ctx ->
                         handleRemoveBind(ctx.get(modules))
@@ -125,20 +120,18 @@ object CommandBinds : CommandRegistrar {
                 }
             }
             literal("add") {
-                argument("module", ModuleArgumentType("module")) { module ->
+                argument("module", ModuleArgumentType()) { module ->
                     argument("key", ClientStringArgumentType.word(), suggestions(availableInputKeys)) { key ->
                         optional(
                             "action",
-                            TaggedArgumentType<InputBind.BindAction>("action"),
+                            TaggedArgumentType<InputBind.BindAction>(),
                             default = null,
                         ) { action ->
                             optional(
                                 "modifiers",
                                 MultiSelectArgumentType(
-                                    "Modifier",
                                     InputBind.Modifier.entries,
-                                    predicate = { true },
-                                    nameOf = InputBind.Modifier::tag,
+                                    InputBind.Modifier::tag,
                                 ),
                                 default = null,
                             ) { modifiers ->

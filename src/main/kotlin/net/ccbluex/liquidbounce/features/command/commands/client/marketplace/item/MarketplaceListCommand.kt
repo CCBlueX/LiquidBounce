@@ -55,7 +55,7 @@ object MarketplaceListCommand {
         literal("list") {
             argument(
                 "type",
-                TaggedArgumentType<MarketplaceItemType>("type") { it.isListable },
+                TaggedArgumentType<MarketplaceItemType> { it.isListable },
             ) { type ->
                 optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
                     execSuspend { ctx ->

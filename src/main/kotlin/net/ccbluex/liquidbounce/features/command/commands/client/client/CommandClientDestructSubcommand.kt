@@ -30,8 +30,8 @@ import net.ccbluex.liquidbounce.utils.client.regular
 object CommandClientDestructSubcommand {
     fun CmdLiteralScope.destruct() {
         literal("destruct") {
-            optional("confirm", BooleanArgumentType("confirm"), default = false) { confirm ->
-                optional("wipe", BooleanArgumentType("wipe"), default = null) { wipe ->
+            optional("confirm", BooleanArgumentType, default = false) { confirm ->
+                optional("wipe", BooleanArgumentType, default = null) { wipe ->
                     exec { ctx ->
                         destruct(ctx.get(confirm), ctx.get(wipe) == true)
                     }

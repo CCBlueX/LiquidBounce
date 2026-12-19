@@ -25,7 +25,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import net.ccbluex.liquidbounce.features.command.CommandExecutor
 import net.ccbluex.liquidbounce.features.command.KAsyncCommand
-import net.ccbluex.liquidbounce.features.command.arguments.MultiTaggedArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.ClientArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.NamedArgumentType
 
 /** Internal command-tree node compiled into a Brigadier builder. */
 @CommandDsl
@@ -175,13 +176,12 @@ private fun leafExecutorOf(leaf: ChainElement): Command<ClientCommandSource> =
         ?: throw IllegalStateException("Argument chain must end with exec/execSuspend")
 
 /**
- * Heuristic greediness check for the chain-tail validation: only known greedy types are
- * recognized. A custom [ArgumentType] that consumes the whole remaining input is NOT
- * detected here - such types must be declared as the last argument of their chain
- * manually (documented on [CmdLiteralScope.argument]).
+ * Heuristic greediness check for the chain-tail validation: recognizes vanilla greedy strings and
+ * [ClientArgumentType] implementations declaring [ClientArgumentType.isGreedy].
  */
 private fun isGreedy(type: ArgumentType<*>): Boolean = when (type) {
     is StringArgumentType -> type.type == StringArgumentType.StringType.GREEDY_PHRASE
-    is MultiTaggedArgumentType<*> -> true
+    is NamedArgumentType<*> -> type.isGreedy
+    is ClientArgumentType<*> -> type.isGreedy
     else -> false
 }

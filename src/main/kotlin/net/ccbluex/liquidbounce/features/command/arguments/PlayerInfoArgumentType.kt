@@ -41,7 +41,7 @@ object PlayerInfoArgumentType : ArgumentType<PlayerInfo> {
     override fun parse(reader: StringReader): PlayerInfo {
         val name = reader.readClientString()
         return mc()?.connection?.onlinePlayers?.firstOrNull { it.profile.name.equals(name, true) }
-            ?: throw CommandErrors.NO_SUCH_PLAYER.createWithContext(reader, name)
+            ?: throw CommandErrors.noSuchPlayer(reader, name)
     }
 
     override fun <S> listSuggestions(

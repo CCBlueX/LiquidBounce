@@ -140,7 +140,7 @@ class CommandParseFailureTest {
     private object RejectingArgumentType : ArgumentType<String> {
         override fun parse(reader: StringReader): String {
             val token = reader.readString()
-            throw CommandErrors.INVALID_CHOICE.createWithContext(reader, listOf(token, "value"))
+            throw CommandErrors.invalidChoice(reader, token, "value")
         }
     }
 }

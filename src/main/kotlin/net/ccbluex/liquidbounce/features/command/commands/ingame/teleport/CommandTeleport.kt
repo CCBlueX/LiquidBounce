@@ -22,6 +22,7 @@ import com.mojang.brigadier.CommandDispatcher
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.arguments.BooleanArgumentType
 import net.ccbluex.liquidbounce.features.command.arguments.Vec3ArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.getPosition
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.features.command.brigadier.register
@@ -34,9 +35,9 @@ object CommandTeleport : CommandRegistrar {
         dispatcher.register("teleport", aliases = listOf("tp")) {
             requires { it.isIngame }
             argument("pos", Vec3ArgumentType(centerCorrect = false)) { pos ->
-                optional("highTp", BooleanArgumentType("highTp"), default = false) { highTp ->
+                optional("highTp", BooleanArgumentType, default = false) { highTp ->
                     exec { ctx ->
-                        val position = Vec3ArgumentType.getPosition(ctx, pos.name)
+                        val position = ctx.getPosition(pos)
                         val y = if (ctx.get(highTp)) GlobalSettingsTeleport.highTpAmount.toDouble() else position.y
 
                         GlobalSettingsTeleport.teleport(position.x, y, position.z)

@@ -26,6 +26,8 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
+import net.ccbluex.liquidbounce.features.command.brigadier.CmdArg
+import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.lang.translation
 import net.minecraft.commands.Commands
 import net.minecraft.commands.arguments.ResourceArgument
@@ -104,29 +106,29 @@ class Vec3ArgumentType(
 
     override fun getExamples(): Collection<String> = EXAMPLES
 
-    companion object {
+    companion {
         private val EXAMPLES = listOf("0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5")
+    }
+}
 
-        /**
-         * Reads the resolved position for the parsed [name] argument. Relative (`~`)
-         * coordinates resolve against the player, local (`^`) against the look direction.
-         *
-         * Defaults to the vanilla `Vec3Argument.vec3()` behavior (`centerCorrect = true`),
-         * which centers integer block positions on x/z.
-         */
-        fun getPosition(context: CommandContext<ClientCommandSource>, name: String): Vec3 {
-            val coordinates = context.getArgument(name, Coordinates::class.java)
-            val player = ClientCommandSource.playerOrNull
-                ?: throw CommandException(translation("liquidbounce.commandManager.notIngame"))
-            val origin = player.position()
-            val rotation = player.rotationVector
-            return when (coordinates) {
-                is WorldCoordinates ->
-                    Vec3(coordinates.x().get(origin.x), coordinates.y().get(origin.y), coordinates.z().get(origin.z))
-                is LocalCoordinates.XYZ -> coordinates.apply(origin, rotation)
-                is LocalCoordinates.XZ -> coordinates.apply(origin, rotation)
-                else -> error("Unexpected Coordinates implementation: ${coordinates::class}")
-            }
-        }
+/**
+ * Reads the resolved position for the parsed [argument]. Relative (`~`)
+ * coordinates resolve against the player, local (`^`) against the look direction.
+ *
+ * Defaults to the vanilla `Vec3Argument.vec3()` behavior (`centerCorrect = true`),
+ * which centers integer block positions on x/z.
+ */
+fun CommandContext<ClientCommandSource>.getPosition(argument: CmdArg<Coordinates>): Vec3 {
+    val coordinates = get(argument)
+    val player = source.playerOrNull
+        ?: throw CommandException(translation("liquidbounce.commandManager.notIngame"))
+    val origin = player.position()
+    val rotation = player.rotationVector
+    return when (coordinates) {
+        is WorldCoordinates ->
+            Vec3(coordinates.x().get(origin.x), coordinates.y().get(origin.y), coordinates.z().get(origin.z))
+        is LocalCoordinates.XYZ -> coordinates.apply(origin, rotation)
+        is LocalCoordinates.XZ -> coordinates.apply(origin, rotation)
+        else -> error("Unexpected Coordinates implementation: ${coordinates.javaClass}")
     }
 }

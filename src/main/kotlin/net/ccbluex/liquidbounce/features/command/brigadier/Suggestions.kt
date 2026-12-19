@@ -19,12 +19,38 @@
 package net.ccbluex.liquidbounce.features.command.brigadier
 
 import com.mojang.brigadier.suggestion.SuggestionProvider
+import com.mojang.brigadier.suggestion.Suggestions
+import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.commands.suggestions.SuggestionContext
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 import java.util.function.Supplier
+
+/**
+ * Fills this builder with the [nameOf] names of [values] that pass [include] and whose name
+ * starts with [prefix], ignoring case, then completes the suggestion future. Suggestions are
+ * prepended with [suggestionPrefix].
+ *
+ * This is the shared skeleton of the suggestion providers of the client argument types
+ * (enum choices, modules, tagged values and registry entries), which all follow the
+ * "filter candidates by case-insensitive prefix and suggest their name" pattern.
+ */
+internal fun <T> SuggestionsBuilder.suggestChoices(
+    values: Iterable<T>,
+    nameOf: (T) -> String,
+    include: (T) -> Boolean = { true },
+    prefix: String = remaining,
+    suggestionPrefix: String = "",
+): CompletableFuture<Suggestions> {
+    values.forEach {
+        if (include(it) && nameOf(it).startsWith(prefix, true)) {
+            suggest(suggestionPrefix + nameOf(it))
+        }
+    }
+    return buildFuture()
+}
 
 /** Suggests the names of the players currently online (tab list), vanilla-filtered. */
 fun <S> onlinePlayers() = suggestions<S> { ClientCommandSource.onlinePlayerNames() }
