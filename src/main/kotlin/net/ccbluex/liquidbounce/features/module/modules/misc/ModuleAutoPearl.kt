@@ -34,7 +34,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKi
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.SimulatedProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.CustomTargets
@@ -48,15 +48,12 @@ import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-
-private const val MAX_SIMULATED_TICKS = 240
 
 /**
  * Auto pearl module
@@ -91,7 +88,7 @@ object ModuleAutoPearl : ClientModule(
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..40, "ticks")
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
-    private val queue = ArrayDeque<Rotation>()
+    private var pendingRotation: Rotation? = null
 
     @Suppress("unused")
     private val pearlSpawnHandler = handler<PacketEvent> { event ->
@@ -105,17 +102,17 @@ object ModuleAutoPearl : ClientModule(
         val entity = data.type.create(world, EntitySpawnReason.SPAWN_ITEM_USE) as ThrownEnderpearl
         entity.recreateFromPacket(data)
 
-        proceedPearl(
-            pearl = entity,
-            // entity.velocity & entity.pos doesn't work, don't use it
-            velocity = with(data) { Vec3(movement.x, movement.y, movement.z) },
-            pearlPos = with(data) { Vec3(x, y, z) }
-        )
+        val velocity = with(data) { Vec3(movement.x, movement.y, movement.z) }
+        val pearlPos = with(data) { Vec3(x, y, z) }
+
+        mc.execute {
+            proceedPearl(pearl = entity, velocity = velocity, pearlPos = pearlPos)
+        }
     }
 
     @Suppress("unused")
     private val simulatedTickHandler = sequenceHandler<RotationUpdateEvent> {
-        val rotation = queue.firstOrNull() ?: return@sequenceHandler
+        val rotation = pendingRotation ?: return@sequenceHandler
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
         if (Rotate.enabled) {
@@ -129,7 +126,8 @@ object ModuleAutoPearl : ClientModule(
 
     @Suppress("unused")
     private val gameTickHandler = tickHandler {
-        val rotation = queue.removeFirstOrNull() ?: return@tickHandler
+        val rotation = pendingRotation ?: return@tickHandler
+        pendingRotation = null
 
         val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
 
@@ -176,18 +174,18 @@ object ModuleAutoPearl : ClientModule(
             return
         }
 
-        val rotation = SituationalProjectileAngleCalculator.calculateAngleForStaticTarget(
-            TrajectoryInfo.GENERIC,
-            destination,
-            EntityDimensions.fixed(1.0F, 0.0F)
+        val aim = SimulatedProjectileAngleCalculator.calculateLandingForStaticTarget(
+            projectileInfo = TrajectoryInfo.GENERIC,
+            target = destination,
+            trajectoryType = TrajectoryType.ENDER_PEARL,
         ) ?: return
 
-        if (!canThrow(rotation, destination)) {
+        if (Limits.enabled && aim.error > Limits.destDistance) {
             return
         }
 
-        if (queue.isEmpty()) {
-            queue.add(rotation)
+        if (pendingRotation == null) {
+            pendingRotation = aim.rotation
         }
     }
 
@@ -210,20 +208,6 @@ object ModuleAutoPearl : ClientModule(
         }
     }
 
-    private fun canThrow(
-        angles: Rotation,
-        destination: Vec3
-    ): Boolean {
-        val simulatedDestination = TrajectoryInfoRenderer.getHypotheticalTrajectory(
-            simulationOwner = player,
-            trajectoryInfo = TrajectoryInfo.GENERIC,
-            trajectoryType = TrajectoryType.ENDER_PEARL,
-            rotation = angles
-        ).runSimulation(MAX_SIMULATED_TICKS).hitResult?.location ?: return false
-
-        return !Limits.enabled || destination.closerThan(simulatedDestination, Limits.destDistance.toDouble())
-    }
-
     private fun runSimulation(
         owner: Entity,
         velocity: Vec3,
@@ -241,10 +225,10 @@ object ModuleAutoPearl : ClientModule(
             trajectoryType = TrajectoryType.ENDER_PEARL,
             type = TrajectoryInfoRenderer.Type.REAL,
             renderOffset = renderOffset
-        ).runSimulation(MAX_SIMULATED_TICKS).hitResult
+        ).runSimulation(SimulatedProjectileAngleCalculator.DEFAULT_MAX_TICKS).hitResult
 
     override fun onDisabled() {
-        queue.clear()
+        pendingRotation = null
     }
 
     private enum class Modes(override val tag: String) : Tagged {
