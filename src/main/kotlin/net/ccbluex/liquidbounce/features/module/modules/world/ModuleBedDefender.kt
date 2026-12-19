@@ -42,12 +42,10 @@ import net.ccbluex.liquidbounce.utils.item.isFullBlock
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.center
 import net.ccbluex.liquidbounce.utils.math.distanceToCenterSqr
-import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.level.block.BedBlock
-import net.minecraft.world.phys.AABB
 import kotlin.math.max
 
 object ModuleBedDefender : ClientModule("BedDefender", category = ModuleCategories.WORLD) {
@@ -104,7 +102,6 @@ object ModuleBedDefender : ClientModule("BedDefender", category = ModuleCategori
 
         val eyesPos = player.eyePosition
         val placementRange = max(placer.range, placer.wallRange)
-        val rangeSq = placementRange.toDouble().sq()
 
         // The bed that need to be defended may be already covered, so we search further
         val bedBlocks = eyesPos.searchBlocksInCuboid(placementRange + maxLayers + 1) { pos, state ->
@@ -124,10 +121,7 @@ object ModuleBedDefender : ClientModule("BedDefender", category = ModuleCategori
             return@handler
         }
 
-        val placementPositions = blockPos.searchBedLayer(state, maxLayers)
-            .filterTo(mutableListOf()) { (_, pos) ->
-                AABB(BlockPos.of(pos)).distanceToSqr(eyesPos) <= rangeSq
-            }
+        val placementPositions = blockPos.searchBedLayer(state, maxLayers).toMutableList()
 
         if (placementPositions.isEmpty()) {
             placer.clear()
