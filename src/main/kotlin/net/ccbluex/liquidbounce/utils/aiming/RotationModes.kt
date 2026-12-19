@@ -134,4 +134,24 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 
 }
 
+class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
+    : RotationMode("Crosshair", modeValueGroup, eventListener) {
+
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
+        fun task() {
+            if (isFinished.asBoolean) {
+                onFinished.run()
+            }
+        }
+
+        if (instant) {
+            task()
+            return
+        }
+
+        PostRotationExecutor.addTask(eventListener, postMove) { task() }
+    }
+
+}
+
 
