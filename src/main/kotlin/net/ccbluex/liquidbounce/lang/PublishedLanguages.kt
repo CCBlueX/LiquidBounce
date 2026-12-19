@@ -21,8 +21,8 @@ package net.ccbluex.liquidbounce.lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.HttpClient
-import net.ccbluex.liquidbounce.api.core.HttpException
 import net.ccbluex.liquidbounce.api.core.HttpMethod
+import net.ccbluex.liquidbounce.api.core.orNotFound
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.io.atomicWrite
@@ -136,10 +136,8 @@ internal class PublishedLanguages(
 private const val HOST = "https://i18n.liquidbounce.net/liquidbounce"
 private const val NEXT = "next"
 
-private suspend fun publishedFile(channel: String, file: String): ByteArray? = try {
+private suspend fun publishedFile(channel: String, file: String): ByteArray? = orNotFound {
     HttpClient.request("$HOST/$channel/$file", HttpMethod.GET).use { it.body.bytes() }
-} catch (e: HttpException) {
-    if (e.code == 404) null else throw e
 }
 
 internal fun isPlainFileName(name: String) = name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]*"))
