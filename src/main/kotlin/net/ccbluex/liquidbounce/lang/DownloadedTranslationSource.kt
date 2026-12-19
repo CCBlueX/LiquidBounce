@@ -94,15 +94,17 @@ internal class DownloadedTranslationSource(
             ?.readJson<HashMap<String, String>>()
     }
 
-    suspend fun download(code: String): Boolean = withContext(Dispatchers.IO) {
-        val isIndexChanged = !isFetched && runCatching { fetchIndex() }.handleUnrecoverable()
+    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+        !isFetched && runCatching { fetchIndex() }.handleUnrecoverable()
             .onFailure { logger.warn("Failed to fetch the translation index, using the cache", it) }
             .getOrDefault(false)
+    }
 
-        val language = find(code) ?: return@withContext isIndexChanged
+    suspend fun download(code: String): Boolean = withContext(Dispatchers.IO) {
+        val language = find(code) ?: return@withContext false
         val file = folder(channel().name).resolve(language.file)
         if (file.isReadableFile && HexFormat.of().formatHex(file.digest("SHA-256")) == language.sha256) {
-            return@withContext isIndexChanged
+            return@withContext false
         }
 
         runCatching {
@@ -111,7 +113,7 @@ internal class DownloadedTranslationSource(
             write(file, bytes)
         }.handleUnrecoverable().onFailure {
             logger.warn("Failed to download the $code translation", it)
-        }.isSuccess || isIndexChanged
+        }.isSuccess
     }
 
     private suspend fun fetchIndex(): Boolean {

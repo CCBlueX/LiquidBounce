@@ -49,11 +49,7 @@ object CommandClientLanguageSubcommand {
                         val code = ctx.get(language)
                         val choice = TranslationManager.languageChoiceFromCode(code)
                         if (choice == null) {
-                            val message = when (code) {
-                                in TranslationManager.languageCodes -> "$code is used when Minecraft is set to it."
-                                else -> "Language not found."
-                            }
-                            chat(regular(message))
+                            chat(regular("Language not found."))
                             return@exec 1
                         }
 

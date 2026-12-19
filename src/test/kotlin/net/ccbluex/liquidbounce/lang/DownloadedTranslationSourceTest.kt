@@ -52,6 +52,8 @@ class DownloadedTranslationSourceTest {
             host["$channel/$file"]
         }
 
+    private suspend fun DownloadedTranslationSource.sync(code: String) = refresh() or download(code)
+
     private fun publish(channel: String, vararg translations: Pair<String, String>) {
         val languages = translations.joinToString(",") { (code, json) ->
             host["$channel/$code.json"] = json.toByteArray()
@@ -65,7 +67,7 @@ class DownloadedTranslationSourceTest {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         val source = session()
 
-        assertTrue(source.download("de_de"))
+        assertTrue(source.sync("de_de"))
 
         assertEquals(mapOf("liquidbounce.test" to "Hallo"), source.load("de_de"))
         assertEquals(listOf("de_de"), source.codes)
@@ -79,7 +81,7 @@ class DownloadedTranslationSourceTest {
         publish("1.0.0", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         val source = session()
 
-        source.download("de_de")
+        source.sync("de_de")
 
         assertEquals(mapOf("liquidbounce.test" to "Hallo"), source.load("de_de"))
     }
@@ -88,7 +90,7 @@ class DownloadedTranslationSourceTest {
     fun `an unofficial build never asks for its version`() = runBlocking {
         publish("next", "de_de" to "{}")
 
-        session("unofficial").download("de_de")
+        session("unofficial").sync("de_de")
 
         assertEquals(listOf("next/index.json", "next/de_de.json"), requests)
     }
@@ -97,10 +99,10 @@ class DownloadedTranslationSourceTest {
     fun `a downloaded translation is not requested again`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         val source = session()
-        source.download("de_de")
+        source.sync("de_de")
         requests.clear()
 
-        assertFalse(source.download("de_de"))
+        assertFalse(source.sync("de_de"))
 
         assertEquals(emptyList(), requests)
     }
@@ -108,23 +110,41 @@ class DownloadedTranslationSourceTest {
     @Test
     fun `the next session reads the cache without connection`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
-        session().download("de_de")
-        val offline = DownloadedTranslationSource({ root }, { "1.0.0" }) { _, _ -> throw IOException("offline") }
+        session().sync("de_de")
+        var attempts = 0
+        val offline = DownloadedTranslationSource({ root }, { "1.0.0" }) { _, _ ->
+            attempts++
+            throw IOException("offline")
+        }
 
         assertEquals(mapOf("liquidbounce.test" to "Hallo"), offline.load("de_de"))
-        assertFalse(offline.download("de_de"))
+        assertFalse(offline.sync("de_de"))
+        assertEquals(1, attempts)
     }
 
     @Test
     fun `a changed translation is downloaded in the next session`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
-        session().download("de_de")
+        session().sync("de_de")
         publish("next", "de_de" to """{"liquidbounce.test":"Servus"}""")
         val source = session()
 
-        assertTrue(source.download("de_de"))
+        assertTrue(source.sync("de_de"))
 
         assertEquals(mapOf("liquidbounce.test" to "Servus"), source.load("de_de"))
+    }
+
+    @Test
+    fun `a language published since the last session is listed after a refresh`() = runBlocking {
+        publish("next", "de_de" to "{}")
+        session().sync("de_de")
+        publish("next", "de_de" to "{}", "fr_fr" to "{}")
+        val source = session()
+
+        assertEquals(listOf("de_de"), source.codes)
+        assertTrue(source.refresh())
+        assertEquals(listOf("de_de", "fr_fr"), source.codes)
+        assertFalse(source.refresh())
     }
 
     @Test
@@ -133,7 +153,7 @@ class DownloadedTranslationSourceTest {
         host["next/de_de.json"] = """{"liquidbounce.test":"Tampered"}""".toByteArray()
         val source = session()
 
-        source.download("de_de")
+        source.sync("de_de")
 
         assertNull(source.load("de_de"))
         assertFalse(root.resolve("next/de_de.json").exists())
@@ -145,7 +165,7 @@ class DownloadedTranslationSourceTest {
             """{"languages":[{"minecraft":"de_de","file":"../de_de.json","sha256":""}]}""".toByteArray()
         val source = session()
 
-        source.download("de_de")
+        source.sync("de_de")
 
         assertEquals(emptyList(), source.codes)
     }

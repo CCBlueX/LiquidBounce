@@ -43,6 +43,7 @@ import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.MutableComponent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 
 @AddonApi
 fun translation(key: String, vararg args: Any?): MutableComponent =
@@ -50,8 +51,36 @@ fun translation(key: String, vararg args: Any?): MutableComponent =
 
 object TranslationManager : ValueGroup("Language") {
 
-    var clientLanguage by enumChoice("ClientLanguage", LanguageChoice.AUTO)
-        .onChanged { _ -> withScope { select(currentLanguageCode()) } }
+    class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
+
+        override val tagAliases get() = listOfNotNull(code.takeIf { it != tag })
+
+        companion object {
+            val AUTO = LanguageChoice("Auto")
+        }
+
+    }
+
+    private val languageChoices = CopyOnWriteArraySet(
+        listOf(
+            LanguageChoice.AUTO,
+            LanguageChoice("English (US)", "en_us"),
+            LanguageChoice("English (Pirate)", "en_pt"),
+            LanguageChoice("German", "de_de"),
+            LanguageChoice("Japanese", "ja_jp"),
+            LanguageChoice("Chinese (Simplified)", "zh_cn"),
+            LanguageChoice("Chinese (Traditional)", "zh_tw"),
+            LanguageChoice("Russian", "ru_ru"),
+            LanguageChoice("Ukrainian", "uk_ua"),
+            LanguageChoice("Portuguese (Brazil)", "pt_br"),
+            LanguageChoice("Turkish", "tr_tr"),
+            LanguageChoice("Dutch (Netherlands)", "nl_nl"),
+            LanguageChoice("Dutch (Belgium)", "nl_be"),
+        )
+    )
+
+    var clientLanguage by enumChoice("ClientLanguage", LanguageChoice.AUTO, languageChoices)
+        .onChanged { _ -> withScope { select() } }
 
     @Suppress("unused")
     private val reloadListener = object : EventListener {
@@ -60,24 +89,8 @@ object TranslationManager : ValueGroup("Language") {
 
     private const val COMMON_UNDERSTOOD_LANGUAGE = "en_us"
 
-    enum class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
-        AUTO("Auto"),
-        EN_US("English (US)", "en_us"),
-        EN_PT("English (Pirate)", "en_pt"),
-        DE_DE("German", "de_de"),
-        JA_JP("Japanese", "ja_jp"),
-        ZH_CN("Chinese (Simplified)", "zh_cn"),
-        ZH_TW("Chinese (Traditional)", "zh_tw"),
-        RU_RU("Russian", "ru_ru"),
-        UK_UA("Ukrainian", "uk_ua"),
-        PT_BR("Portuguese (Brazil)", "pt_br"),
-        TR_TR("Turkish", "tr_tr"),
-        NL_NL("Dutch (Netherlands)", "nl_nl"),
-        NL_BE("Dutch (Belgium)", "nl_be"),
-    }
-
     val languageCodes: Set<String>
-        get() = LanguageChoice.entries.mapNotNull(LanguageChoice::code).toSet() + downloadedTranslations.codes
+        get() = languageChoices.mapNotNullTo(linkedSetOf(), LanguageChoice::code)
 
     private val languageRegistry = ConcurrentHashMap<String, MergedLanguage>()
 
@@ -131,8 +144,16 @@ object TranslationManager : ValueGroup("Language") {
         return merged
     }
 
-    private suspend fun select(code: String) = selection.withLock {
-        val isUpdated = downloadedTranslations.download(code)
+    private suspend fun select() = selection.withLock {
+        val isIndexChanged = downloadedTranslations.refresh()
+        for (code in downloadedTranslations.codes) {
+            if (languageChoiceFromCode(code) == null) {
+                languageChoices += LanguageChoice(code, code)
+            }
+        }
+
+        val code = currentLanguageCode()
+        val isUpdated = downloadedTranslations.download(code) || isIndexChanged
         if (isUpdated) {
             languageRegistry[code] = createLanguage(code)
             languageRegistry.keys.retainAll(setOf(COMMON_UNDERSTOOD_LANGUAGE, code))
@@ -151,7 +172,7 @@ object TranslationManager : ValueGroup("Language") {
             return null
         }
 
-        return LanguageChoice.entries.firstOrNull { language ->
+        return languageChoices.firstOrNull { language ->
             language.code.equals(code, true)
         }
     }
@@ -166,7 +187,7 @@ object TranslationManager : ValueGroup("Language") {
 
     suspend fun loadDefault() {
         loadLanguage(COMMON_UNDERSTOOD_LANGUAGE)
-        select(currentLanguageCode())
+        select()
     }
 
     fun getLanguage() = loadLanguage(currentLanguageCode())
