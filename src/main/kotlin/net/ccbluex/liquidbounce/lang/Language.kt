@@ -48,7 +48,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 @AddonApi
 fun translation(key: String, vararg args: Any?): MutableComponent =
-    MutableComponent.create(LanguageText(key, args))
+    MutableComponent.create(ClientTranslatableContents(key, args))
 
 object TranslationManager : ValueGroup("Language") {
 

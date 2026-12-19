@@ -20,8 +20,8 @@
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.text;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.ccbluex.liquidbounce.lang.ClientTranslatableContents;
 import net.ccbluex.liquidbounce.lang.TranslationManager;
-import net.ccbluex.liquidbounce.lang.LanguageText;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,7 +32,7 @@ public abstract class MixinTranslatableContents {
 
     @ModifyExpressionValue(method = "decompose", at = @At(value = "INVOKE", target = "Lnet/minecraft/locale/Language;getInstance()Lnet/minecraft/locale/Language;"))
     private Language hookClientTranslations(Language original) {
-        if ((Object) this instanceof LanguageText) {
+        if ((Object) this instanceof ClientTranslatableContents) {
             return TranslationManager.INSTANCE.getLanguage();
         } else {
             return original;
