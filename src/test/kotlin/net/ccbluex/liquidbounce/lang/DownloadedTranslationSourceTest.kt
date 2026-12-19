@@ -63,25 +63,25 @@ class DownloadedTranslationSourceTest {
     @Test
     fun `a version without published translations reads next`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
-        val languages = session()
+        val source = session()
 
-        assertTrue(languages.download("de_de"))
+        assertTrue(source.download("de_de"))
 
-        assertEquals(mapOf("liquidbounce.test" to "Hallo"), languages.load("de_de"))
-        assertEquals(listOf("de_de"), languages.codes)
-        assertTrue(languages.has("DE_DE"))
-        assertNull(languages.load("fr_fr"))
+        assertEquals(mapOf("liquidbounce.test" to "Hallo"), source.load("de_de"))
+        assertEquals(listOf("de_de"), source.codes)
+        assertTrue(source.has("DE_DE"))
+        assertNull(source.load("fr_fr"))
     }
 
     @Test
     fun `a version with published translations ignores next`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Servus"}""")
         publish("1.0.0", "de_de" to """{"liquidbounce.test":"Hallo"}""")
-        val languages = session()
+        val source = session()
 
-        languages.download("de_de")
+        source.download("de_de")
 
-        assertEquals(mapOf("liquidbounce.test" to "Hallo"), languages.load("de_de"))
+        assertEquals(mapOf("liquidbounce.test" to "Hallo"), source.load("de_de"))
     }
 
     @Test
@@ -96,11 +96,11 @@ class DownloadedTranslationSourceTest {
     @Test
     fun `a downloaded translation is not requested again`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
-        val languages = session()
-        languages.download("de_de")
+        val source = session()
+        source.download("de_de")
         requests.clear()
 
-        assertFalse(languages.download("de_de"))
+        assertFalse(source.download("de_de"))
 
         assertEquals(emptyList(), requests)
     }
@@ -120,22 +120,22 @@ class DownloadedTranslationSourceTest {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         session().download("de_de")
         publish("next", "de_de" to """{"liquidbounce.test":"Servus"}""")
-        val languages = session()
+        val source = session()
 
-        assertTrue(languages.download("de_de"))
+        assertTrue(source.download("de_de"))
 
-        assertEquals(mapOf("liquidbounce.test" to "Servus"), languages.load("de_de"))
+        assertEquals(mapOf("liquidbounce.test" to "Servus"), source.load("de_de"))
     }
 
     @Test
     fun `a translation that does not match its checksum is not stored`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         host["next/de_de.json"] = """{"liquidbounce.test":"Tampered"}""".toByteArray()
-        val languages = session()
+        val source = session()
 
-        languages.download("de_de")
+        source.download("de_de")
 
-        assertNull(languages.load("de_de"))
+        assertNull(source.load("de_de"))
         assertFalse(root.resolve("next/de_de.json").exists())
     }
 
@@ -143,11 +143,11 @@ class DownloadedTranslationSourceTest {
     fun `file names reaching outside the cache folder are not listed`() = runBlocking {
         host["next/index.json"] =
             """{"languages":[{"minecraft":"de_de","file":"../de_de.json","sha256":""}]}""".toByteArray()
-        val languages = session()
+        val source = session()
 
-        languages.download("de_de")
+        source.download("de_de")
 
-        assertEquals(emptyList(), languages.codes)
+        assertEquals(emptyList(), source.codes)
     }
 
     @Test
