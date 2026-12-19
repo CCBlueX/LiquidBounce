@@ -32,8 +32,15 @@ import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.io.atomicWrite
+import net.ccbluex.liquidbounce.utils.io.digest
+import net.ccbluex.liquidbounce.utils.kotlin.handleUnrecoverable
 import org.apache.commons.codec.digest.DigestUtils.sha256Hex
-import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.HexFormat
+import kotlin.io.path.isReadable
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
 internal object PublishedLanguages : LanguageManager.TranslationSource, EventListener {
@@ -58,16 +65,16 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
     @Volatile
     private var isFetched = false
 
-    private fun folder(channel: String) = ConfigSystem.rootFolder.resolve("translations/$channel")
+    private fun folder(channel: String) = ConfigSystem.rootFolder.toPath().resolve("translations/$channel")
 
-    private val File.isReadableFile: Boolean get() = isFile && canRead()
+    private val Path.isReadableFile: Boolean get() = isRegularFile() && isReadable()
 
     private fun channel() = channel ?: cachedChannel().also { channel = it }
 
     private fun cachedChannel(): Channel {
         val name = LiquidBounce.clientVersion.takeIf { folder(it).resolve("index.json").isReadableFile } ?: NEXT
         val languages = runCatching {
-            folder(name).resolve("index.json").takeIf { it.isReadableFile }?.let { parse(it.readText()) }
+            folder(name).resolve("index.json").takeIf { it.isReadableFile }?.let { parse(Files.readString(it)) }
         }.onFailure { logger.error("Failed to read the cached translation index", it) }.getOrNull()
 
         return Channel(name, languages.orEmpty())
@@ -95,13 +102,13 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
     }
 
     suspend fun download(code: String): Boolean = withContext(Dispatchers.IO) {
-        val isIndexChanged = !isFetched && runCatching { fetchIndex() }
+        val isIndexChanged = !isFetched && runCatching { fetchIndex() }.handleUnrecoverable()
             .onFailure { logger.warn("Failed to fetch the translation index, using the cache", it) }
             .getOrDefault(false)
 
         val language = find(code) ?: return@withContext isIndexChanged
         val file = folder(channel().name).resolve(language.file)
-        if (file.isReadableFile && file.inputStream().use(::sha256Hex) == language.sha256) {
+        if (file.isReadableFile && HexFormat.of().formatHex(file.digest("SHA-256")) == language.sha256) {
             return@withContext isIndexChanged
         }
 
@@ -109,7 +116,9 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
             val bytes = checkNotNull(fetch(channel().name, language.file)) { "${language.file} is not published" }
             check(sha256Hex(bytes) == language.sha256) { "${language.file} does not match its checksum" }
             write(file, bytes)
-        }.onFailure { logger.warn("Failed to download the $code translation", it) }.isSuccess || isIndexChanged
+        }.handleUnrecoverable().onFailure {
+            logger.warn("Failed to download the $code translation", it)
+        }.isSuccess || isIndexChanged
     }
 
     private suspend fun fetchIndex(): Boolean {
@@ -132,8 +141,8 @@ internal object PublishedLanguages : LanguageManager.TranslationSource, EventLis
         if (e.code == 404) null else throw e
     }
 
-    private fun write(file: File, bytes: ByteArray) {
-        file.toPath().atomicWrite {
+    private fun write(file: Path, bytes: ByteArray) {
+        file.atomicWrite {
             it.writeBytes(bytes)
         }
     }
