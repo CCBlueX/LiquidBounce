@@ -30,8 +30,11 @@ import net.ccbluex.liquidbounce.api.core.withScope
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.ClientLanguageChangedEvent
+import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
+import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.client.NullableBypass
 import net.ccbluex.liquidbounce.utils.client.logger
@@ -49,6 +52,11 @@ object LanguageManager : ValueGroup("Language") {
 
     var clientLanguage by enumChoice("ClientLanguage", ClientLanguage.AUTO)
         .onChanged { _ -> withScope { select(currentLanguageCode()) } }
+
+    @Suppress("unused")
+    private val reloadListener = object : EventListener {
+        private val resourceReloadHandler = handler<ResourceReloadEvent> { withScope { loadDefault() } }
+    }
 
     private const val COMMON_UNDERSTOOD_LANGUAGE = "en_us"
 

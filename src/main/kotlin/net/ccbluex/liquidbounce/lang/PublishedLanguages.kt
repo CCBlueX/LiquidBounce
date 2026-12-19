@@ -24,12 +24,8 @@ import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.core.HttpException
 import net.ccbluex.liquidbounce.api.core.HttpMethod
-import net.ccbluex.liquidbounce.api.core.withScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.util.readJson
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
-import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.io.atomicWrite
 import net.ccbluex.liquidbounce.utils.io.digest
@@ -44,15 +40,10 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
-internal object PublishedLanguages : LanguageManager.TranslationSource, EventListener {
+internal object PublishedLanguages : LanguageManager.TranslationSource {
 
     private const val HOST = "https://i18n.liquidbounce.net/liquidbounce"
     private const val NEXT = "next"
-
-    @Suppress("unused")
-    private val resourceReloadHandler = handler<ResourceReloadEvent> {
-        withScope { LanguageManager.loadDefault() }
-    }
 
     private class PublishedLanguage(val minecraft: String, val file: String, val sha256: String)
 
