@@ -26,9 +26,7 @@ package net.ccbluex.liquidbounce.lang
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.core.withScope
-import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -92,10 +90,7 @@ object TranslationManager : ValueGroup("Language") {
             ?.readJson<HashMap<String, String>>()
     }
 
-    private val downloadedTranslations = DownloadedTranslationSource(
-        ConfigSystem.rootFolder.toPath().resolve("translations"),
-        LiquidBounce.clientVersion,
-    )
+    private val downloadedTranslations = DownloadedTranslationSource()
 
     private val sources = CopyOnWriteArrayList(listOf(downloadedTranslations, clientTranslations))
 

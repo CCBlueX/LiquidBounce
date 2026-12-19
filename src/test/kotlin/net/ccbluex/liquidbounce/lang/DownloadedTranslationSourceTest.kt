@@ -46,10 +46,11 @@ class DownloadedTranslationSourceTest {
 
     private val requests = ArrayList<String>()
 
-    private fun session(version: String = "1.0.0") = DownloadedTranslationSource(root, version) { channel, file ->
-        requests += "$channel/$file"
-        host["$channel/$file"]
-    }
+    private fun session(version: String = "1.0.0") =
+        DownloadedTranslationSource({ root }, { version }) { channel, file ->
+            requests += "$channel/$file"
+            host["$channel/$file"]
+        }
 
     private fun publish(channel: String, vararg translations: Pair<String, String>) {
         val languages = translations.joinToString(",") { (code, json) ->
@@ -108,7 +109,7 @@ class DownloadedTranslationSourceTest {
     fun `the next session reads the cache without connection`() = runBlocking {
         publish("next", "de_de" to """{"liquidbounce.test":"Hallo"}""")
         session().download("de_de")
-        val offline = DownloadedTranslationSource(root, "1.0.0") { _, _ -> throw IOException("offline") }
+        val offline = DownloadedTranslationSource({ root }, { "1.0.0" }) { _, _ -> throw IOException("offline") }
 
         assertEquals(mapOf("liquidbounce.test" to "Hallo"), offline.load("de_de"))
         assertFalse(offline.download("de_de"))

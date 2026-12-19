@@ -20,9 +20,11 @@ package net.ccbluex.liquidbounce.lang
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.api.core.HttpClient
 import net.ccbluex.liquidbounce.api.core.HttpMethod
 import net.ccbluex.liquidbounce.api.core.orNotFound
+import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.io.atomicWrite
@@ -39,8 +41,8 @@ import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 
 internal class DownloadedTranslationSource(
-    private val root: Path,
-    private val version: String,
+    private val root: () -> Path = { ConfigSystem.rootFolder.toPath().resolve("translations") },
+    private val version: () -> String = { LiquidBounce.clientVersion },
     private val fetch: suspend (channel: String, file: String) -> ByteArray? = ::hostedFile,
 ) : TranslationManager.TranslationSource {
 
@@ -56,14 +58,14 @@ internal class DownloadedTranslationSource(
     @Volatile
     private var isFetched = false
 
-    private fun folder(channel: String) = root.resolve(channel)
+    private fun folder(channel: String) = root().resolve(channel)
 
     private val Path.isReadableFile: Boolean get() = isRegularFile() && isReadable()
 
     private fun channel() = channel ?: cachedChannel().also { channel = it }
 
     private fun cachedChannel(): Channel {
-        val name = version.takeIf { folder(it).resolve("index.json").isReadableFile } ?: NEXT
+        val name = version().takeIf { folder(it).resolve("index.json").isReadableFile } ?: NEXT
         val languages = runCatching {
             folder(name).resolve("index.json").takeIf { it.isReadableFile }?.let { parse(Files.readString(it)) }
         }.onFailure { logger.error("Failed to read the cached translation index", it) }.getOrNull()
@@ -113,6 +115,7 @@ internal class DownloadedTranslationSource(
     }
 
     private suspend fun fetchIndex(): Boolean {
+        val version = version()
         val published = if (version != "unofficial") fetch(version, "index.json") else null
         val name = if (published != null) version else NEXT
         val json = published ?: checkNotNull(fetch(NEXT, "index.json")) { "No translations are published" }
