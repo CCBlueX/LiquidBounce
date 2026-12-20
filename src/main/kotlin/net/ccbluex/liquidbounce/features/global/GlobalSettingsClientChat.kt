@@ -21,7 +21,7 @@
 package net.ccbluex.liquidbounce.features.global
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ccbluex.axochat.protocol.Channel
@@ -141,7 +141,7 @@ object GlobalSettingsClientChat : ToggleableValueGroup(
 
     private fun registerChatWriteCommand(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("chat") {
-            argument("message", StringArgumentType.greedyString()) { message ->
+            argument("message", StringArgument.greedyString()) { message ->
                 exec { ctx ->
                     send(Channel.Global, ctx.get(message))
                     1

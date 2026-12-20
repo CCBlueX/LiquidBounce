@@ -21,8 +21,8 @@ package net.ccbluex.liquidbounce.features.command
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.StringReader
 import com.mojang.brigadier.arguments.ArgumentType
-import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.arguments.CommandErrors
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.argument
@@ -79,7 +79,7 @@ class CommandParseFailureTest {
         dispatcher.register(
             literal("stack")
                 .then(
-                    argument("amount", IntegerArgumentType.integer(1))
+                    argument("amount", IntegerArgument.integer(1))
                         .executes { 1 }
                 )
         )

@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.commands.client.config
 
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.api.models.marketplace.MarketplaceItem
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
@@ -35,7 +35,7 @@ object ConfigListCommand {
 
     fun CmdLiteralScope.list() {
         literal("list") {
-            optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+            optional("page", IntegerArgument.integer(1), default = 1) { page ->
                 execSuspend { ctx ->
                     val response = request { MarketplaceConfigs.list(page = ctx.get(page)) }
                     if (ctx.get(page) == 1) {

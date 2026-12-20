@@ -20,8 +20,8 @@ package net.ccbluex.liquidbounce.features.command.brigadier
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.StringReader
-import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
 import com.mojang.brigadier.tree.LiteralCommandNode
 import net.ccbluex.liquidbounce.features.command.arguments.MultiTaggedArgumentType
 import net.ccbluex.liquidbounce.utils.input.InputBind
@@ -87,7 +87,7 @@ class CommandDslTest {
         var observed: Triple<String, Int, String?>? = null
         dispatcher.register("dsldefaults") {
             argument("base", StringArgumentType.word()) { base ->
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
                     optional("suffix", StringArgumentType.word(), default = null) { suffix ->
                         exec { ctx ->
                             observed = Triple(ctx.get(base), ctx.get(page), ctx.get(suffix))
@@ -109,7 +109,7 @@ class CommandDslTest {
     @Test
     fun `all-optional chain executes at the literal`() {
         dispatcher.register("dslpage") {
-            optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+            optional("page", IntegerArgument.integer(1), default = 1) { page ->
                 exec { ctx -> ctx.get(page) }
             }
         }
@@ -290,7 +290,7 @@ class CommandDslTest {
                 exec { 1 }
             }
             literal("list") {
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
                     exec { ctx -> ctx.get(page) }
                 }
             }

@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.commands.client.marketplace.item
 
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.api.models.marketplace.MarketplaceItem
 import net.ccbluex.liquidbounce.api.models.marketplace.MarketplaceItemType
 import net.ccbluex.liquidbounce.api.models.pagination.Pagination
@@ -57,7 +57,7 @@ object MarketplaceListCommand {
                 "type",
                 TaggedArgumentType<MarketplaceItemType> { it.isListable },
             ) { type ->
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
                     execSuspend { ctx ->
                         val itemType = ctx.get(type)
                         val response = request { MarketplaceApi.getMarketplaceItems(ctx.get(page), type = itemType) }
@@ -77,7 +77,7 @@ object MarketplaceListCommand {
     fun CmdLiteralScope.search() {
         literal("search") {
             argument("query", ClientStringArgumentType.string()) { query ->
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
                     execSuspend { ctx ->
                         val text = ctx.get(query)
                         val response = request { MarketplaceApi.getMarketplaceItems(ctx.get(page), query = text) }

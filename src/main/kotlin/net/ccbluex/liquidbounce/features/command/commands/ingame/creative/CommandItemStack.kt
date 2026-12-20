@@ -19,7 +19,7 @@
 package net.ccbluex.liquidbounce.features.command.commands.ingame.creative
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
@@ -40,7 +40,7 @@ object CommandItemStack : MinecraftShortcuts, CommandRegistrar {
             exec {
                 stack(64)
             }
-            argument("amount", IntegerArgumentType.integer(1, 64), suggestions("16", "32", "64")) { amount ->
+            argument("amount", IntegerArgument.integer(1, 64), suggestions("16", "32", "64")) { amount ->
                 exec { ctx ->
                     stack(ctx.get(amount))
                 }

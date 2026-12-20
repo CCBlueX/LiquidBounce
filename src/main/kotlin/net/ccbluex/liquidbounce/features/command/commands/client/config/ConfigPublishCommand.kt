@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.commands.client.config
 
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.api.models.marketplace.MarketplaceItem
 import net.ccbluex.liquidbounce.api.services.marketplace.MarketplaceApi
 import net.ccbluex.liquidbounce.features.command.CommandException
@@ -112,7 +112,7 @@ object ConfigPublishCommand {
                 default = null,
                 suggests = visibilitySuggestions
             ) { visibility ->
-                optional("description", StringArgumentType.greedyString(), default = "") { description ->
+                optional("description", StringArgument.greedyString(), default = "") { description ->
                     execSuspend { ctx ->
                         handler(ctx.get(name), ctx.get(visibility), ctx.get(description))
                     }

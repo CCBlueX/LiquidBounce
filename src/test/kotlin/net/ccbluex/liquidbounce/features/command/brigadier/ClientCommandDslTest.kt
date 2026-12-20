@@ -19,8 +19,8 @@ package net.ccbluex.liquidbounce.features.command.brigadier
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.StringReader
-import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -48,7 +48,7 @@ class ClientCommandDslTest {
         dispatcher.register(
             literal("dsltest1")
                 .then(
-                    argument("number", IntegerArgumentType.integer())
+                    argument("number", IntegerArgument.integer())
                         .executes { ctx -> ctx.arg<Int>("number") }
                 )
         )

@@ -21,7 +21,7 @@
 package net.ccbluex.liquidbounce.features.command.commands.client.liquidchat
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.axochat.AxochatSession
 import net.ccbluex.axochat.protocol.Channel
 import net.ccbluex.axochat.protocol.Serverbound
@@ -51,7 +51,7 @@ object CommandLiquidChat : CommandRegistrar {
         dispatcher.register("liquidchat", aliases = listOf("lc")) {
             literal("msg") {
                 argument("user", ClientStringArgumentType.word(), chatAccounts) { user ->
-                    argument("message", StringArgumentType.greedyString()) { message ->
+                    argument("message", StringArgument.greedyString()) { message ->
                         exec { ctx ->
                             GlobalSettingsClientChat.send(Channel.Direct(ctx.get(user)), ctx.get(message))
                             1
@@ -61,7 +61,7 @@ object CommandLiquidChat : CommandRegistrar {
             }
             literal("report") {
                 argument("user", ClientStringArgumentType.word(), chatUsers) { user ->
-                    argument("reason", StringArgumentType.greedyString()) { reason ->
+                    argument("reason", StringArgument.greedyString()) { reason ->
                         exec { ctx ->
                             val reference = ctx.get(user)
                             val target = ChatSession.findUser(reference)?.id
