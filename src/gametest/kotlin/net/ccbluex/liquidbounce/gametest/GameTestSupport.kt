@@ -82,11 +82,15 @@ fun ValueGroup.set(path: String, value: String) = when (val option = option(path
     else -> option.setByString(value)
 }
 
-fun countingPackets(predicate: (Packet<*>) -> Boolean, block: (AtomicInteger) -> Unit) {
+fun countingPackets(
+    predicate: (Packet<*>) -> Boolean,
+    origin: TransferOrigin = TransferOrigin.OUTGOING,
+    block: (AtomicInteger) -> Unit
+) {
     val count = AtomicInteger()
     val listener = object : EventListener {}
     listener.on(PacketEvent::class.java) { event ->
-        if (event.origin == TransferOrigin.OUTGOING && predicate(event.packet)) {
+        if (event.origin == origin && predicate(event.packet)) {
             count.incrementAndGet()
         }
     }.use { block(count) }

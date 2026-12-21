@@ -42,6 +42,8 @@ enum class TrajectoryType(
     EXP_BOTTLE("ExpBottle", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     FIREWORK_ROCKET("FireworkRocket", InitialTickBehavior.NONE),
     FIREBALL("Fireball", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
+    DRAGON_FIREBALL("DragonFireball", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
+    WITHER_SKULL("WitherSkull", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     WIND_CHARGE("WindCharge", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     ;
 
