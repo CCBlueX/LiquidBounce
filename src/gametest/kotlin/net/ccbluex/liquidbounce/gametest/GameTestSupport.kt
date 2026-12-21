@@ -18,9 +18,9 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
-import com.google.gson.Gson
-import com.google.gson.JsonArray
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
+import net.ccbluex.liquidbounce.config.gson.util.toJsonArray
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 fun ClientGameTestContext.onClient(
     block: FailableConsumer<Minecraft, RuntimeException>
-) = runOnClient<RuntimeException>(block)
+) = runOnClient(block)
 
 fun <T> ClientGameTestContext.fromClient(
     block: FailableFunction<Minecraft, T, RuntimeException>
@@ -54,10 +54,10 @@ fun ClientGameTestContext.suggest(input: String): List<String> = fromClient {
 }
 
 /** Runs [block], then turns [modules] off and puts their settings back. */
-inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: () -> Unit) {
+fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: Runnable) {
     val saved = fromClient { modules.map { ConfigSystem.serializeValueGroup(it) } }
     try {
-        block()
+        block.run()
     } finally {
         onClient {
             for ((module, config) in modules.zip(saved)) {
@@ -78,7 +78,7 @@ fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Val
 }
 
 fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
-    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
+    is MultiChoiceListValue<*> -> option.deserializeFrom(GSON_DEFAULT, value.split(',').toJsonArray())
     else -> option.setByString(value)
 }
 

@@ -49,7 +49,7 @@ fun InventoryBench.checkAutoBuff() {
 
 private fun InventoryBench.checkHeldTrigger() {
     command("item replace entity @a hotbar.0 with ${splash("slowness")}")
-    withModule(ModuleAutoBuff, { ModuleAutoBuff.set("Pot/Trigger", "Held") }) {
+    withModule(ModuleAutoBuff, { it.set("Pot/Trigger", "Held") }) {
         waitUntil(THROW_TICKS, { "the held slowness potion was not thrown" }) {
             onServer { it.hasEffect(MobEffects.SLOWNESS) }
         }
@@ -58,7 +58,7 @@ private fun InventoryBench.checkHeldTrigger() {
 
 private fun InventoryBench.checkPitch() {
     command("item replace entity @a hotbar.0 with ${splash("swiftness")}")
-    withModule(ModuleAutoBuff, { ModuleAutoBuff.set("Pot/Pitch", "0.0..0.0") }) {
+    withModule(ModuleAutoBuff, { it.set("Pot/Pitch", "0.0..0.0") }) {
         var horizontalSpeed = 0.0
         var yawTurned = 0f
         waitUntil(THROW_TICKS, { "no potion was thrown" }) {
@@ -80,9 +80,9 @@ private fun InventoryBench.checkPitch() {
 
 private fun InventoryBench.checkMidAir() {
     withModule(ModuleAutoBuff, {
-        ModuleAutoBuff.set("Pot/MidAir/Enabled", "true")
-        ModuleAutoBuff.set("Pot/MidAir/Delay", "1..1")
-        ModuleAutoBuff.set("Rotations/RotationTiming", "OnUse")
+        it.set("Pot/MidAir/Enabled", "true")
+        it.set("Pot/MidAir/Delay", "1..1")
+        it.set("Rotations/RotationTiming", "OnUse")
     }) {
         command("execute as @a at @s run tp @s ~ ~10 ~")
         command("item replace entity @a hotbar.0 with ${splash("swiftness")}")
@@ -100,7 +100,7 @@ private fun InventoryBench.checkDisableWhenBuffed() {
         command("effect give @a $effect 120 0 true")
     }
     command("item replace entity @a hotbar.0 with ${splash("swiftness")}")
-    withModule(ModuleAutoBuff, { ModuleAutoBuff.set("Pot/DisableWhenBuffed", "true") }) {
+    withModule(ModuleAutoBuff, { it.set("Pot/DisableWhenBuffed", "true") }) {
         waitUntil(THROW_TICKS, { "AutoBuff stayed enabled with every effect active" }) {
             onServer { it.hasEffect(MobEffects.SPEED) } && !context.fromClient { ModuleAutoBuff.enabled }
         }
@@ -110,7 +110,7 @@ private fun InventoryBench.checkDisableWhenBuffed() {
 private fun InventoryBench.checkHealingOnlyRefill() {
     command("item replace entity @a container.9 with ${splash("healing")}")
     command("item replace entity @a container.10 with ${splash("swiftness")}")
-    withModule(ModuleAutoBuff, { ModuleAutoBuff.set("Refill/HealingPotionsOnly", "true") }) {
+    withModule(ModuleAutoBuff, { it.set("Refill/HealingPotionsOnly", "true") }) {
         waitUntil(THROW_TICKS, { "the healing potion was not moved into the hotbar" }) {
             (0 until Inventory.SELECTION_SIZE).any { slot -> stackAt(slot).isPotion(Potions.HEALING) }
         }

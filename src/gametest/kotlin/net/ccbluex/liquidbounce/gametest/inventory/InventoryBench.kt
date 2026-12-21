@@ -83,11 +83,11 @@ class InventoryBench(val context: ClientGameTestContext, val server: TestServerC
         return ticks
     }
 
-    fun withModule(module: ClientModule, configure: () -> Unit, block: () -> Unit) {
+    fun withModule(module: ClientModule, configure: (ClientModule) -> Unit, block: () -> Unit) {
         try {
             context.restoring(module) {
                 context.onClient {
-                    configure()
+                    configure(module)
                     module.enabled = true
                 }
                 block()
