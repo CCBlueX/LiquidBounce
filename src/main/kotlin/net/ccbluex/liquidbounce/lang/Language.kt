@@ -37,6 +37,7 @@ import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.client.NullableBypass
+import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.FormattedText
@@ -79,7 +80,7 @@ object TranslationManager : ValueGroup("Language") {
         )
     )
 
-    var clientLanguage by enumChoice("ClientLanguage", LanguageChoice.AUTO, languageChoices)
+    var clientLanguage: LanguageChoice by enumChoice("ClientLanguage", LanguageChoice.AUTO, languageChoices)
         .onChanged { _ -> withScope { select() } }
 
     @Suppress("unused")
@@ -180,7 +181,7 @@ object TranslationManager : ValueGroup("Language") {
     private fun currentLanguageCode(): String {
         clientLanguage.code?.let { return it }
 
-        val code = NullableBypass.mc()?.options?.languageCode ?: return COMMON_UNDERSTOOD_LANGUAGE
+        val code = mc()?.options?.languageCode ?: return COMMON_UNDERSTOOD_LANGUAGE
         return code.takeIf { languageChoiceFromCode(it) != null || downloadedTranslations.has(it) }
             ?: COMMON_UNDERSTOOD_LANGUAGE
     }
