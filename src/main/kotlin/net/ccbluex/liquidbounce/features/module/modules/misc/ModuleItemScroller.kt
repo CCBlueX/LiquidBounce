@@ -20,6 +20,7 @@
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import com.mojang.blaze3d.platform.InputConstants
+import net.ccbluex.liquidbounce.additions.isLeftButtonPressed
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -57,7 +58,7 @@ object ModuleItemScroller : ClientModule("ItemScroller", ModuleCategories.MISC) 
         return (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
                         || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT))
                 && this.running
-                && mc.mouseHandler.isLeftPressed
+                && mc.mouseHandler.isLeftButtonPressed()
                 && chronometer.hasAtLeastElapsed(delay.random() * 50L)
     }
 }
