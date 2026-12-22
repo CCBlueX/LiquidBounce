@@ -20,15 +20,23 @@
 package net.ccbluex.liquidbounce.features.module.modules.player.autobuff.features
 
 import net.ccbluex.liquidbounce.event.requires
+import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
+import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.NORMAL
+import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_TICK
+import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_USE
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
+import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.yaw
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -87,17 +95,35 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
     private val allowLingering by boolean("AllowLingering", false)
 
     override suspend fun execute(slot: HotbarItemSlot) {
-        requires { isUsable(slot) }
-        val targetPitch = ThreadLocalRandom.current().nextFloat(85f, 90f)
-        val rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-            val aim = calculateSplashRotation(targetPitch)
-            ModuleAutoBuff.Rotations.toRotationTarget(
-                yaw = aim.yaw.takeIf { it != player.yRot },
-                pitch = aim.pitch,
-                considerInventory = true,
-                tolerance = 3f,
-            )
-        })
+        var rotation = calculateSplashRotation()
+
+        when (ModuleAutoBuff.Rotations.rotationTiming) {
+            NORMAL -> {
+                RotationManager.setRotationTarget(
+                    rotation,
+                    valueGroup = ModuleAutoBuff.Rotations,
+                    provider = ModuleAutoBuff,
+                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+                )
+
+                requires { isUsable(slot) }
+                tickUntil { (currentRotation ?: player.rotation).pitch >= rotation.pitch - 1 }
+
+                rotation = rotation.normalize()
+            }
+
+            ON_TICK -> {
+                rotation = rotation.normalize()
+                network.send(MovePacketType.FULL.generatePacket().apply {
+                    yRot = rotation.yaw
+                    xRot = rotation.pitch
+                })
+            }
+
+            ON_USE -> {
+                rotation = rotation.normalize()
+            }
+        }
 
         useHotbarSlotOrOffhand(
             slot,
@@ -105,6 +131,18 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
             xRot = rotation.pitch,
         )
 
+        when (ModuleAutoBuff.Rotations.rotationTiming) {
+            ON_TICK -> {
+                network.send(MovePacketType.FULL.generatePacket().apply {
+                    yRot = player.withFixedYaw(currentRotation ?: player.rotation)
+                    xRot = currentRotation?.pitch ?: player.xRot
+                })
+            }
+
+            else -> {}
+        }
+
+        // The next buff waits at least a tick, so we do not continue with something else too early
         ModuleAutoBuff.waitBeforeNextBuff(1)
     }
 
@@ -117,8 +155,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
      * ponytail: pitch stays near vertical and relies on the splash's large radius to cover the player;
      *   precise landing control / throwing against walls (see #2051) is deferred.
      */
-    private fun calculateSplashRotation(targetPitch: Float): Rotation {
-        var rotation = Rotation(player.yRot, targetPitch)
+    private fun calculateSplashRotation(): Rotation {
+        var rotation = Rotation(player.yRot, ThreadLocalRandom.current().nextFloat(85f, 90f))
 
         repeat(4) { _ ->
             val sim = TrajectoryInfoRenderer.getHypotheticalTrajectory(

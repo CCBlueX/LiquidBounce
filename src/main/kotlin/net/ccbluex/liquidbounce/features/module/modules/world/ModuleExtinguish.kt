@@ -30,12 +30,12 @@ import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.liquid.TimedPickupTracker
 import net.ccbluex.liquidbounce.utils.block.liquid.planPlacementAtPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlacementPlan
-import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -85,13 +85,10 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
 
         val target = findAction() ?: return@handler
         RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                target.placementTarget.rotation,
-                considerInventory = true,
-                surface = target.placementTarget.surface(),
-            ),
-            Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            ModuleExtinguish,
+            target.placementTarget.rotation,
+            valueGroup = rotations,
+            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            provider = ModuleExtinguish
         ) { going -> place(target, going) }
     }
 

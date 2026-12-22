@@ -18,7 +18,6 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
-import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
@@ -26,19 +25,18 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.isMetBy
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetSelector
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.ping
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
-import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.minecraft.SharedConstants
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -67,20 +65,17 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
         }
     }
 
-    private fun intercept(target: LivingEntity): Pair<Rotation, ProjectileSurface>? {
+    private fun intercept(target: LivingEntity): Pair<Rotation, Surface>? {
         if (target !is Player || !target.isFallFlying || !player.hasLineOfSight(target)) {
             return null
         }
 
         val lag = target.type.updateInterval() + 2 + player.ping / SharedConstants.MILLIS_PER_TICK
         val forecast = PlayerSimulationCache.getSimulationForOtherPlayers(target)
-        val motion = PositionExtrapolation { ticks -> forecast.getSnapshotAt(ticks.toInt() + lag).pos }
 
-        return SituationalProjectileAngleCalculator.calculateAngleFor(
-            TrajectoryInfo.WIND_CHARGE,
-            sourcePos = player.eyePosition,
-            targetPosFunction = motion,
-            targetShape = target.dimensions,
-        )?.let { it to ProjectileSurface(target, TrajectoryDescriptor.WIND_CHARGE, motion) }
+        return TrajectoryDescriptor.WIND_CHARGE.aimAt(
+            target,
+            motion = { ticks -> forecast.getSnapshotAt(ticks.toInt() + lag).pos },
+        )
     }
 }

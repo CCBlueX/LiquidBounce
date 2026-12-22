@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import net.ccbluex.agent.simulation.PositionExtrapolation
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerInteractItemEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
@@ -37,14 +38,15 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.markAsError
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
@@ -87,7 +89,6 @@ object ModuleEasyPearl :
 
     override fun onDisabled() {
         currentTargetRotation = null
-        targetPosition = null
         super.onDisabled()
     }
 
@@ -103,7 +104,8 @@ object ModuleEasyPearl :
         val hitResult = getPositionPlayerLookAt()
         // While reachable check is enabled, we will check if the player
         // is looking at a block father than pearl can reach
-        if (reachableCheck && getTargetRotation(hitResult.location) == null
+        val aim = aimAt(hitResult.location)
+        if (reachableCheck && aim == null
             && hitResult.type != HitResult.Type.MISS) {
             chat(markAsError(message("noInReachWarning")))
             event.cancelEvent()
@@ -111,32 +113,50 @@ object ModuleEasyPearl :
             return@handler
         }
 
-        if (getTargetRotation(hitResult.location) == null) {
-            return@handler
+        // check if we are rotating to the target position correctly
+        if (aim == null || aim.isMetByServer) {
+            targetPosition = null
+        } else {
+            targetPosition = hitResult.location
+            event.cancelEvent()
         }
-
-        targetPosition = hitResult.location
-        event.cancelEvent()
     }
 
     @Suppress("unused")
     private val rotationHandler = handler<RotationUpdateEvent> {
-        val position = targetPosition
-        val aim = position?.let(::getTargetRotation)
-        if (position == null || aim == null) {
+        /**
+         * handler for rotation update event,and rotate to the target rotation
+         */
+        val aim = aimAt(targetPosition ?: return@handler)
+        if (aim == null) {
             targetPosition = null
             return@handler
         }
 
-        currentTargetRotation = aim
-        val landing = ProjectileSurface(AABB.ofSize(position, 2.0, 2.0, 2.0), TrajectoryDescriptor.ENDER_PEARL)
-        val target = rotation.toRotationTarget(aim, surface = landing)
-        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, this) { going ->
-            if (target.isMetBy(going)) {
-                targetPosition = null
-                useHotbarSlotOrOffhand(enderPearlSlot ?: return@setRotationTarget, 0, going.yaw, going.pitch)
-                currentTargetRotation = null
-            }
+        RotationManager.setRotationTarget(
+            aim,
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            this@ModuleEasyPearl,
+        )
+    }
+
+    @Suppress("unused")
+    private val tickHandler = handler<GameTickEvent> {
+        /**
+         * handler for tick event,and check if we are rotating to the target rotation correctly,if yes,throw the pearl
+         */
+        val aim = targetPosition?.let(::aimAt)
+        currentTargetRotation = aim?.rotation(otherwise = player.rotation) ?: return@handler
+
+        if (aim.isMetByServer) {
+            useHotbarSlotOrOffhand(
+                enderPearlSlot ?: return@handler,
+                0,
+                currentTargetRotation!!.yaw,
+                currentTargetRotation!!.pitch,
+            )
+            targetPosition = null
+            currentTargetRotation = null
         }
     }
 
@@ -220,6 +240,12 @@ object ModuleEasyPearl :
         } else {
             Color4b(0xD7, 0x09, 0x09)
         }
+
+    private fun aimAt(targetPosition: Vec3): RotationTarget? {
+        val landing = ProjectileSurface(AABB.ofSize(targetPosition, 2.0, 2.0, 2.0), TrajectoryDescriptor.ENDER_PEARL)
+        val aim = getTargetRotation(targetPosition)?.takeIf { landing.isHitBy(player.eyePosition, it) } ?: return null
+        return rotation.toRotationTarget(aim, surface = landing)
+    }
 
     /**
      * get the position player look at

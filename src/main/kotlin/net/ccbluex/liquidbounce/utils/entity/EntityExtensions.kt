@@ -24,6 +24,7 @@ package net.ccbluex.liquidbounce.utils.entity
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.interfaces.ClientInputAddition
 import net.ccbluex.liquidbounce.interfaces.LocalPlayerAddition
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -382,6 +383,13 @@ fun Vec3.withStrafe(
 
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
+
+internal val Entity.throwVelocity: Vec3
+    get() = if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
+        Vec3.ZERO
+    } else {
+        position().subtract(lastPos).multiply(1.0, if (onGround()) 0.0 else 1.0, 1.0)
+    }
 
 val Entity.rotation: Rotation
     get() = Rotation(this.yRot, this.xRot, true)

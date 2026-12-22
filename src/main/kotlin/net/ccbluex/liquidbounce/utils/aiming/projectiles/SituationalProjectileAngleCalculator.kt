@@ -23,6 +23,7 @@ import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.box
+import net.ccbluex.liquidbounce.utils.entity.throwVelocity
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -53,34 +54,6 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
     }
 
     object VerifyHitResult : ProjectileAngleCalculator {
-        private fun resolveTrajectoryType(projectileInfo: TrajectoryInfo): TrajectoryType {
-            return when {
-                projectileInfo == TrajectoryInfo.POTION -> TrajectoryType.POTION
-                projectileInfo == TrajectoryInfo.EXP_BOTTLE -> TrajectoryType.EXP_BOTTLE
-                projectileInfo == TrajectoryInfo.FISHING_ROD -> TrajectoryType.FISHING_BOBBER
-                projectileInfo == TrajectoryInfo.TRIDENT -> TrajectoryType.TRIDENT
-                projectileInfo == TrajectoryInfo.FIREWORK_ROCKET -> TrajectoryType.FIREWORK_ROCKET
-                projectileInfo == TrajectoryInfo.GENERIC -> TrajectoryType.SNOWBALL
-                projectileInfo.hitboxRadius == TrajectoryInfo.BOW_FULL_PULL.hitboxRadius
-                    && projectileInfo.gravity == TrajectoryInfo.BOW_FULL_PULL.gravity
-                    && projectileInfo.drag == TrajectoryInfo.BOW_FULL_PULL.drag
-                    && projectileInfo.dragInWater == TrajectoryInfo.BOW_FULL_PULL.dragInWater
-                    && projectileInfo.copiesPlayerVelocity == TrajectoryInfo.BOW_FULL_PULL.copiesPlayerVelocity -> {
-                    TrajectoryType.ARROW
-                }
-
-                projectileInfo.gravity == 0.0 && projectileInfo.hitboxRadius >= 1.0 -> {
-                    if (projectileInfo.copiesPlayerVelocity) {
-                        TrajectoryType.FIREBALL
-                    } else {
-                        TrajectoryType.WIND_CHARGE
-                    }
-                }
-
-                else -> TrajectoryType.ARROW
-            }
-        }
-
         override fun calculateAngleFor(
             projectileInfo: TrajectoryInfo,
             sourcePos: Vec3,
@@ -94,7 +67,7 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
                 simulationOwner = player,
                 trajectoryInfo = projectileInfo,
                 rotation = rotation,
-                trajectoryType = resolveTrajectoryType(projectileInfo),
+                trajectoryType = projectileInfo.trajectoryType(),
             )
 
             val result = renderer.runSimulation(300)
@@ -110,5 +83,38 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
             }
         }
 
+    }
+}
+
+internal fun TrajectoryInfo.trajectoryType(): TrajectoryType = when {
+    this == TrajectoryInfo.POTION -> TrajectoryType.POTION
+    this == TrajectoryInfo.EXP_BOTTLE -> TrajectoryType.EXP_BOTTLE
+    this == TrajectoryInfo.FISHING_ROD -> TrajectoryType.FISHING_BOBBER
+    this == TrajectoryInfo.TRIDENT -> TrajectoryType.TRIDENT
+    this == TrajectoryInfo.FIREWORK_ROCKET -> TrajectoryType.FIREWORK_ROCKET
+    this == TrajectoryInfo.GENERIC -> TrajectoryType.SNOWBALL
+    hitboxRadius == TrajectoryInfo.BOW_FULL_PULL.hitboxRadius
+        && gravity == TrajectoryInfo.BOW_FULL_PULL.gravity
+        && drag == TrajectoryInfo.BOW_FULL_PULL.drag
+        && dragInWater == TrajectoryInfo.BOW_FULL_PULL.dragInWater
+        && copiesPlayerVelocity == TrajectoryInfo.BOW_FULL_PULL.copiesPlayerVelocity -> TrajectoryType.ARROW
+
+    gravity == 0.0 && hitboxRadius >= 1.0 -> {
+        if (copiesPlayerVelocity) {
+            TrajectoryType.FIREBALL
+        } else {
+            TrajectoryType.WIND_CHARGE
+        }
+    }
+
+    else -> TrajectoryType.ARROW
+}
+
+internal fun TrajectoryInfo.drift(): Vec3 {
+    val inherited = if (copiesPlayerVelocity) player.throwVelocity else Vec3.ZERO
+    return if (trajectoryType().requiresInitialTickCorrection) {
+        inherited.scale(drag).subtract(0.0, gravity, 0.0)
+    } else {
+        inherited
     }
 }

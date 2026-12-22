@@ -23,14 +23,16 @@ import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.features.module.modules.combat.elytratarget.ElytraRotations.ignoreKillAura
+import net.ccbluex.liquidbounce.features.module.modules.combat.elytratarget.ElytraRotationProcessor.ignoreKillAura
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.RotationProcessor
 import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.minus
@@ -45,7 +47,7 @@ private const val BASE_YAW_SPEED = 45.0f
 private const val BASE_PITCH_SPEED = 35.0f
 private const val IDEAL_DISTANCE = 10
 
-internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
+internal object ElytraRotationProcessor : ValueGroup("Rotations"), RotationProcessor, EventListener {
     private val sharpRotations by boolean("Sharp", false)
     internal val ignoreKillAura by boolean("IgnoreKillAuraRotation", true)
     internal val look by boolean("Look", false)
@@ -82,9 +84,12 @@ internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
     /**
      * Adaptively smooths the angle, but at the same time
      * Allows it to work well with [ModuleKillAura] and [ignoreKillAura].
+     *
+     * Please do not use this ANYWHERE ELSE
+     * This is only for [ModuleElytraTarget]
      */
-    private fun turn(currentRotation: Rotation, targetRotation: Rotation): Rotation {
-        val delta = currentRotation.rotationDeltaTo(targetRotation)
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
+        val delta = view.rotationDeltaTo(goal.rotation)
 
         val (deltaYaw, deltaPitch) = delta
         val difference = delta.length()
@@ -127,10 +132,7 @@ internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
             movePitch += microAdjustment * 0.8f
         }
 
-        return Rotation(
-            currentRotation.yaw + moveYaw,
-            Math.clamp(currentRotation.pitch + movePitch, -90.0f, 90.0f),
-        )
+        return RotationDelta(moveYaw, Math.clamp(view.pitch + movePitch, -90.0f, 90.0f) - view.pitch)
     }
 
     @Suppress("unused")
@@ -143,17 +145,26 @@ internal object ElytraRotations : ValueGroup("Rotations"), EventListener {
             MovementCorrection.STRICT
         }
 
-        val next = turn(RotationManager.currentRotation ?: player.rotation, calculateRotation(target))
-        RotationManager.setRotationTarget(
-            plan = RotationTarget(
-                rotation = next,
-                entity = target,
-                considerInventory = true,
-                movementCorrection = correction
-            ),
-            priority = Priority.IMPORTANT_FOR_USAGE_3,
-            provider = ModuleElytraTarget
-        )
+        calculateRotation(target).let { (yaw, pitch) ->
+            RotationManager.setRotationTarget(
+                /*
+                 * Don't use the [RotationsValueGroup] because I need to superfast rotations.
+                 * Without any setting and angle smoothing
+                 */
+                plan = RotationTarget(
+                    yaw = yaw,
+                    pitch = pitch,
+                    entity = target,
+                    aim = ElytraRotationProcessor,
+                    ticksUntilReset = 1,
+                    resetThreshold = 1f,
+                    considerInventory = true,
+                    movementCorrection = correction
+                ),
+                priority = Priority.IMPORTANT_FOR_USAGE_3,
+                provider = ModuleElytraTarget
+            )
+        }
     }
 
     @Suppress("NOTHING_TO_INLINE")

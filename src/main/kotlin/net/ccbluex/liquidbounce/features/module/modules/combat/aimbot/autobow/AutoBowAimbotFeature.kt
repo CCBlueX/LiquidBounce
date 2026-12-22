@@ -24,10 +24,10 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
 import net.ccbluex.liquidbounce.utils.entity.handItems
@@ -48,6 +48,9 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     private val rotations = RotationsValueGroup(this)
     private val throughWalls by boolean("ThroughWalls", true)
 
+    internal var shot: RotationTarget? = null
+        private set
+
     init {
         tree(targetTracker)
         tree(rotations)
@@ -57,6 +60,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     @Suppress("unused")
     private val tickRepeatable = handler<GameTickEvent> {
         targetTracker.reset()
+        shot = null
 
         // Should check if player is using bow
         val activeStack = player.usingItemOrNull ?: player.handItems.firstOrNull {
@@ -74,23 +78,19 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             true
         ) ?: return@handler
 
-        var rotation: Rotation? = null
         val calculator = if (throughWalls) {
             SituationalProjectileAngleCalculator
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult
         }
-        val target = targetTracker.selectFirst { enemy ->
-            rotation = calculator.calculateAngleForEntity(trajectoryDescriptor.trajectoryInfo, enemy)
-            rotation != null
+        val request = targetTracker.select { enemy ->
+            trajectoryDescriptor.aimAt(enemy, calculator = calculator)?.let { (rotation, surface) ->
+                rotations.toRotationTarget(rotation, enemy, considerInventory = true, surface = surface)
+            }
         } ?: return@handler
 
-        val planned = rotation ?: return@handler
-        val surface = ProjectileSurface(target, trajectoryDescriptor)
-        val request = rotations.toRotationTarget(planned, considerInventory = true, surface = surface)
-        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, ModuleAutoBow) { going ->
-            AutoBowAutoShootFeature.shootWithAim(request, going)
-        }
+        shot = request
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, ModuleAutoBow)
     }
 
 }

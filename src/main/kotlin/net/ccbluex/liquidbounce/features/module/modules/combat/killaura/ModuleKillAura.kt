@@ -90,7 +90,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     // Rotation
     private val rotations = tree(KillAuraRotationsValueGroup)
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { rotations.aim })
 
     private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 

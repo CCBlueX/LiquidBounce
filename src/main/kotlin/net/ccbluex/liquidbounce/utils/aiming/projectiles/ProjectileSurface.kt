@@ -22,36 +22,31 @@ import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.data.SurfaceInspection
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.math.fma
+import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.projectile.ProjectileUtil
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
-import kotlin.math.max
 
 @AddonApi
 class ProjectileSurface private constructor(
     box: AABB,
     private val projectile: TrajectoryDescriptor,
-    private val entity: Entity?,
-    private val motion: PositionExtrapolation?,
+    private val boxIn: (ticks: Double) -> AABB,
 ) : Surface(box, throughWalls = true) {
 
+    constructor(box: AABB, projectile: TrajectoryDescriptor) : this(box, projectile, { box })
+
+    @JvmOverloads
     constructor(
-        entity: Entity,
+        entity: LivingEntity,
         projectile: TrajectoryDescriptor,
         motion: PositionExtrapolation = PlayerSimulationCache.extrapolate(entity),
-    ) : this(entity.boundingBox, projectile, entity, motion)
-
-    constructor(box: AABB, projectile: TrajectoryDescriptor) : this(box, projectile, null, null)
-
-    private val start = entity?.position()
+    ) : this(entity.boundingBox, projectile, { entity.getBoundingBoxAt(motion.getPositionInTicks(it)) })
 
     override fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         val flight = TrajectoryInfoRenderer.getHypotheticalTrajectory(
@@ -59,33 +54,23 @@ class ProjectileSurface private constructor(
             projectile.trajectoryInfo,
             projectile.trajectoryType,
             rotation,
-        ).runSimulation(300)
-        if (entity != null && (flight.hitResult as? EntityHitResult)?.entity === entity) {
-            return true
-        }
+        ).runSimulation(300, hitsEntities = false)
 
-        val target = box.inflate(projectile.trajectoryInfo.hitboxRadius)
-        var from = player.eyePosition.subtract(0.0, 0.1f.toDouble(), 0.0)
-        return flight.positions.withIndex().any { (tick, to) ->
-            val moved = if (motion != null && start != null) {
-                target.move(motion.getPositionInTicks(tick + 1.0).subtract(start))
-            } else {
-                target
-            }
-            (moved.contains(to) || moved.clip(from, to).isPresent).also { from = to }
+        return (listOf(eyes) + flight.positions).zipWithNext().withIndex().any { (index, step) ->
+            val (from, to) = step
+            val ticks = index + 1
+            val target = boxIn(ticks.toDouble())
+            val margin = ((ticks - 2) / 20.0).coerceIn(0.0, ProjectileUtil.DEFAULT_ENTITY_HIT_RESULT_MARGIN.toDouble())
+            target.contains(from) || target.clip(from, to).isPresent || target.inflate(margin).clip(from, to).isPresent
         }
-    }
-
-    override fun inspect(eyes: Vec3, view: Rotation, goal: Rotation): SurfaceInspection {
-        val miss = "projectile misses".takeUnless { isHitBy(eyes, view) }
-        val distance = max(eyes.distanceTo(box.center), 1.0)
-        val aimed = eyes.fma(distance, goal.viewVector)
-        val landing = eyes.fma(eyes.distanceTo(aimed), view.viewVector)
-        return SurfaceInspection(describe("projectile target"), miss, landing, aimed)
     }
 
 }
 
-internal fun TrajectoryDescriptor.aimAt(entity: LivingEntity): Pair<Rotation, Surface>? =
-    SituationalProjectileAngleCalculator.calculateAngleForEntity(trajectoryInfo, entity)
-        ?.let { it to ProjectileSurface(entity, this) }
+internal fun TrajectoryDescriptor.aimAt(
+    entity: LivingEntity,
+    motion: PositionExtrapolation = PlayerSimulationCache.extrapolate(entity),
+    calculator: ProjectileAngleCalculator = SituationalProjectileAngleCalculator,
+): Pair<Rotation, Surface>? = calculator
+    .calculateAngleFor(trajectoryInfo, player.eyePosition, motion, entity.dimensions)
+    ?.let { it to ProjectileSurface(entity, this, motion) }

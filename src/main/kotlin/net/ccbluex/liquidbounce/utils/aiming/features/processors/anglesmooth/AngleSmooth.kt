@@ -24,6 +24,9 @@ import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 
+/**
+ * An [AngleSmooth]'er, but as choice
+ */
 abstract class AngleSmooth(
     name: String,
     parent: ModeValueGroup<*>,

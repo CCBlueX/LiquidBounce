@@ -19,7 +19,6 @@
 
 package net.ccbluex.liquidbounce.utils.render.trajectory
 
-import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawBoxSide
@@ -39,6 +38,7 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.box
+import net.ccbluex.liquidbounce.utils.entity.throwVelocity
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.move
@@ -136,13 +136,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 pitchWithRollRadians = (rotation.pitch + trajectoryInfo.roll).toRadians()
             ).withLength(trajectoryInfo.initialVelocity)
 
-            //In Freeze, this momentum is the residual value before freezing.
-            if (trajectoryInfo.copiesPlayerVelocity && !ModuleFreeze.running) {
-                velocity = velocity.add(
-                    simulationOwner.deltaMovement.x,
-                    if (simulationOwner.onGround()) 0.0 else simulationOwner.deltaMovement.y,
-                    simulationOwner.deltaMovement.z
-                )
+            if (trajectoryInfo.copiesPlayerVelocity) {
+                velocity = velocity.add(simulationOwner.throwVelocity)
             }
 
             return TrajectoryInfoRenderer(
@@ -181,8 +176,10 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
     fun displayPosition(pos: Vec3): Vec3 = pos.add(renderOffset)
 
+    @JvmOverloads
     fun runSimulation(
         maxTicks: Int,
+        hitsEntities: Boolean = true,
     ): SimulationResult {
         fun tickVelocity() {
             val blockState = world.getBlockState(mutableBlockPos.set(pos.x, pos.y, pos.z))
@@ -213,7 +210,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 break
             }
 
-            val hitResult = checkForHits(prevPos.set(pos), pos.move(velocity))
+            val hitResult = checkForHits(prevPos.set(pos), pos.move(velocity), hitsEntities)
 
             if (hitResult != null) {
                 hitResult.second?.let {
@@ -240,7 +237,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
     private fun checkForHits(
         posBefore: Vec3,
-        posAfter: Vec3
+        posAfter: Vec3,
+        hitsEntities: Boolean,
     ): Pair<HitResult, Vec3?>? {
         val blockHitResult = world.clip(
             ClipContext(
@@ -253,6 +251,9 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
         )
         if (blockHitResult.type != HitResult.Type.MISS) {
             return blockHitResult to blockHitResult.location
+        }
+        if (!hitsEntities) {
+            return null
         }
 
         val entityHitResult = ProjectileUtil.getEntityHitResult(

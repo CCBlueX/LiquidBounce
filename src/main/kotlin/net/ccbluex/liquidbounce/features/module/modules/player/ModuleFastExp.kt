@@ -213,9 +213,9 @@ object ModuleFastExp : ClientModule(
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
         val pitch = if (Rotate.enabled) {
-            lookAt(Priority.IMPORTANT_FOR_USAGE_3, {
+            lookAt(Priority.IMPORTANT_FOR_USAGE_3) {
                 Rotate.rotations.toRotationTarget(pitch = 90f, tolerance = 5f)
-            }).pitch
+            }.pitch
         } else {
             90f
         }

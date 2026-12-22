@@ -22,7 +22,7 @@ import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.RotationProcessor
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
@@ -32,13 +32,9 @@ abstract class Aim(
     name: String,
     override val parent: ModeValueGroup<*>,
     aliases: List<String> = emptyList(),
-) : Mode(name, aliases) {
-
-    abstract fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta
+) : Mode(name, aliases), RotationProcessor {
 
     abstract fun ticksToReach(from: Rotation, goal: AimGoal): Int
-
-    open fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int): Boolean = true
 
     open fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox = point
 
@@ -47,23 +43,21 @@ abstract class Aim(
 @AddonApi
 class AimGoal @JvmOverloads constructor(
     val rotation: Rotation,
-    val width: Float,
-    val height: Float,
-    val isReached: Boolean,
+    val width: Float = 0f,
+    val height: Float = 0f,
     val kind: Kind = Kind.BLOCK,
     val distance: Float = 0f,
     val entity: Entity? = null,
+    isReached: () -> Boolean = { false },
 ) {
+
+    val isReached by lazy(LazyThreadSafetyMode.NONE, isReached)
 
     @AddonApi
     enum class Kind {
         ENTITY,
-
         BLOCK,
-
         CAMERA,
-
-        FLICK,
     }
 
 }

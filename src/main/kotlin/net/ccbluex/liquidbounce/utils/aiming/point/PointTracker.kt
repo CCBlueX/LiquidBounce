@@ -18,18 +18,13 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.point
 
-import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.AngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBestHitVector
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBoxPart
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptContext
@@ -39,23 +34,38 @@ import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
 import net.ccbluex.liquidbounce.utils.aiming.utils.projectPointsOnBox
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
-import net.ccbluex.liquidbounce.utils.math.getFurthestPoint
 import net.ccbluex.liquidbounce.utils.math.getNearestPoint
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
 
-class PointTracker(
-    private val parent: EventListener,
-    group: ValueGroup,
-    private val aim: ModeValueGroup<Aim>,
-) {
+class PointTracker @JvmOverloads constructor(
+    val parent: EventListener,
+    private val aim: () -> Aim? = { null },
+) : ValueGroup("AimPoint"), EventListener {
 
-    private val predicateBoxParts by group.multiEnumChoice<ExemptBoxPart>("ExemptBoxParts")
-    private val predicateBestHitVector = group.tree(ExemptBestHitVector(parent))
-    private val gaussian = group.tree(PointProcessorGaussian(parent))
-    private val lazy = group.tree(PointProcessorLazy(parent))
-    private val delay = group.tree(PointProcessorDelay(parent))
+    override fun parent() = parent
+
+    private val predicateBoxParts by multiEnumChoice<ExemptBoxPart>("ExemptBoxParts")
+    private val predicateBestHitVector = tree(ExemptBestHitVector(this))
+
+    /**
+     * This introduces a layer of randomness to the point tracker. A gaussian distribution is being used to
+     * calculate the offset.
+     */
+    private val gaussian = tree(PointProcessorGaussian(this))
+
+    /**
+     * This will allow the point to stay at a certain position when the minimum threshold is not reached.
+     */
+    private val lazy = tree(PointProcessorLazy(this))
+
+    /**
+     * This will allow the point to be delayed until the ticks expire.
+     */
+    private val delay = tree(PointProcessorDelay(this))
+
     private val processors = arrayOf(delay, lazy, gaussian)
 
     /**
@@ -75,9 +85,9 @@ class PointTracker(
         val points = box.getPoints(eyes)
 
         val bestHitVector = points.minByOrNull { it.distanceToSqr(eyes) }
-            ?: box.getNearestPoint(eyes)
+            ?: box.getPseudoClosest(eyes)
         val worstHitVector = points.maxByOrNull { it.distanceToSqr(eyes) }
-            ?: box.getFurthestPoint(eyes)
+            ?: box.getPseudoFurthest(eyes)
 
         // Filter exempts
         val predicateContext = ExemptContext(box, bestHitVector, worstHitVector)
@@ -86,33 +96,58 @@ class PointTracker(
             predicates.none { predicate -> predicate.predicate(predicateContext, point) }
         }
 
-        val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
-        val isExempt = { point: Vec3 -> predicates.any { it.predicate(predicateContext, point) } }
-        var point = PointInsideBox(pos, box)
-        if (aim.activeMode is AngleSmooth) {
-            for (processor in processors) {
-                if (processor.enabled) {
-                    point = processor.process(point)
-                }
-            }
-        }
-        val chosen = aim.activeMode.adjust(point, eyes, isExempt)
-
-        parent.debugGeometry("Point") {
-            DebugCollection(buildList<DebuggedGeometry> {
-                add(DebuggedBox(box, Color4b.TRANSPARENT, DebugColors.GOAL))
-                points.filter(isExempt).mapTo(this) { DebuggedPoint(it, DebugColors.EXEMPT, 0.07) }
-                add(DebuggedPoint(chosen.pos, DebugColors.GOAL, 0.1))
+        parent.debugGeometry("Points") {
+            DebugCollection(points.map { point ->
+                val percentage = calculateDistancePercentage(point, eyes, bestHitVector, worstHitVector)
+                val color = if (point !in pointsWithExempts) {
+                    Color4b.MAGENTA
+                } else {
+                    Color4b.GREEN.interpolateTo(Color4b.RED, percentage)
+                }.fade(1.0f - percentage)
+                DebuggedPoint(point, color, 0.05)
             })
         }
 
-        return chosen
+        val pos = pointsWithExempts.minByOrNull { it.distanceToSqr(eyes) } ?: bestHitVector
+        var point = PointInsideBox(pos, box)
+        for (processor in processors) {
+            if (processor.enabled) {
+                point = processor.process(point)
+            }
+        }
+        return aim()?.adjust(point, eyes) { candidate ->
+            predicates.any { it.predicate(predicateContext, candidate) }
+        } ?: point
     }
 
     private fun AABB.getPoints(eyes: Vec3) = buildList {
         projectPointsOnBox(eyes, this@getPoints) { point ->
             add(point)
         }
+    }
+
+    private fun AABB.getPseudoClosest(eyes: Vec3) = getNearestPoint(eyes)
+
+    private fun AABB.getPseudoFurthest(eyes: Vec3) = Vec3(
+        farthestAxis(eyes.x, minX, maxX),
+        farthestAxis(eyes.y, minY, maxY),
+        farthestAxis(eyes.z, minZ, maxZ),
+    )
+
+    private fun farthestAxis(value: Double, min: Double, max: Double): Double {
+        val distToMin = abs(value - min)
+        val distToMax = abs(value - max)
+        return if (distToMin > distToMax) min else max
+    }
+
+    // For debug visuals
+    private fun calculateDistancePercentage(point: Vec3, eyes: Vec3, bestHitVector: Vec3,
+                                            worstHitVector: Vec3
+    ): Float {
+        val pointDistance = point.distanceTo(eyes)
+        val bestDistance = bestHitVector.distanceTo(eyes)
+        val worstDistance = worstHitVector.distanceTo(eyes)
+        return ((pointDistance - bestDistance) / (worstDistance - bestDistance)).toFloat().coerceIn(0.0F, 1.0F)
     }
 
 }
