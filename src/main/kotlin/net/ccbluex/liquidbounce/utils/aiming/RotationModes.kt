@@ -52,6 +52,15 @@ sealed class RotationMode(
 
     abstract fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable)
 
+    protected fun afterMovementPacket(task: Runnable) {
+        if (instant) {
+            task.run()
+            return
+        }
+
+        PostRotationExecutor.addTask(eventListener, postMove, task = task)
+    }
+
     override val parent: ModeValueGroup<*>
         get() = modeValueGroup
 
@@ -124,12 +133,7 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
             onFinished.run()
         }
 
-        if (instant) {
-            task()
-            return
-        }
-
-        PostRotationExecutor.addTask(eventListener, postMove) { task() }
+        afterMovementPacket(::task)
     }
 
 }
@@ -137,19 +141,10 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
     : RotationMode("Crosshair", modeValueGroup, eventListener) {
 
-    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
-        fun task() {
-            if (isFinished.asBoolean) {
-                onFinished.run()
-            }
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) = afterMovementPacket {
+        if (isFinished.asBoolean) {
+            onFinished.run()
         }
-
-        if (instant) {
-            task()
-            return
-        }
-
-        PostRotationExecutor.addTask(eventListener, postMove) { task() }
     }
 
 }
