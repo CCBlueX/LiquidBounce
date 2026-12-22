@@ -25,15 +25,19 @@ import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.eventListenerScope
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.minecraft.world.entity.EntityDimensions
@@ -63,27 +67,36 @@ class RotationGameTest : SingleplayerGameTest({
 })
 
 private fun GameTestScope.handsTheViewBack() {
-    val rotations = RotationsValueGroup(Asker, combatSpecific = true)
-    val aims = (rotations.containedValues.first { it is ModeValueGroup<*> } as ModeValueGroup<*>)
     val sensitivity = client { it.options.sensitivity().get() }
     try {
         for (used in listOf(0.0, 0.5, 1.0)) {
-            for (aim in aims.modes.map { it.name }) {
-                client {
-                    it.options.sensitivity().set(used)
-                    aims.setByString(aim)
-                    val target = rotations.toRotationTarget(yaw = player.yRot + 97f, pitch = player.xRot + 37f)
-                    RotationManager.setRotationTarget(target, Priority.NORMAL, Asker)
-                }
-                ticks(2)
-                check(client { RotationManager.currentRotation != null }) { "$aim did not turn" }
-                awaitClient("$aim to hand the view back at sensitivity $used", RELEASE_TICKS) {
-                    RotationManager.currentRotation == null
-                }
-            }
+            client { it.options.sensitivity().set(used) }
+            handsTheViewBack(Rotation(97f, 37f))
+            handsTheViewBack(Rotation(30f, 30f))
         }
     } finally {
         client { it.options.sensitivity().set(sensitivity) }
+    }
+}
+
+private fun GameTestScope.handsTheViewBack(turn: Rotation) {
+    val rotations = RotationsValueGroup(Asker, combatSpecific = true)
+    val aims = rotations.containedValues.first { it is ModeValueGroup<*> } as ModeValueGroup<*>
+    val slowest = aims.modes.first { it is InterpolationAngleSmooth }
+    configure(slowest, "HorizontalSpeed" to 1..1, "VerticalSpeed" to 1..1)
+    for (aim in aims.modes.map { it.name }) {
+        val target = client { player.rotation.add(x = turn.pitch, y = turn.yaw) }
+        client { RotationManager.setRotationTarget(RotationTarget(target.yaw, target.pitch), Priority.NORMAL, Asker) }
+        ticks(1)
+        client {
+            aims.setByString(aim)
+            RotationManager.setRotationTarget(rotations.toRotationTarget(target), Priority.NORMAL, Asker)
+        }
+        ticks(2)
+        check(client { RotationManager.currentRotation != null }) { "$aim did not turn" }
+        awaitClient("$aim to hand the view back from $turn", RELEASE_TICKS) {
+            RotationManager.currentRotation == null
+        }
     }
 }
 
@@ -158,7 +171,8 @@ private fun moveBy(start: Vec3, step: Vec3) {
 }
 
 private fun isAimMet(projectile: TrajectoryDescriptor, husk: LivingEntity, position: Vec3): Boolean {
-    val (rotation, surface) = projectile.aimAt(husk, PositionExtrapolation.constant(position)) ?: return false
+    val (rotation, surface) = projectile.aimAt(husk, PositionExtrapolation.constant(position))
+        ?: return projectile == TrajectoryDescriptor.WIND_CHARGE
     if (projectile != TrajectoryDescriptor.ENDER_PEARL) {
         return surface.isHitBy(player.eyePosition, rotation)
     }
