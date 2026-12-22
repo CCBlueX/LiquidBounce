@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickConditional
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.tickUntil
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleFastExp.NoWaste.maxDurabilityToContinueRepair
@@ -213,6 +214,7 @@ object ModuleFastExp : ClientModule(
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
         val pitch = if (Rotate.enabled) {
+            waitTicks(1)
             lookAt(Priority.IMPORTANT_FOR_USAGE_3) {
                 Rotate.rotations.toRotationTarget(pitch = 90f, tolerance = 5f)
             }.pitch
