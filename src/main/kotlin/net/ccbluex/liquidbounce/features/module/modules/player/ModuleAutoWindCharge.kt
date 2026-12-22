@@ -105,7 +105,7 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
 
         if (!player.onGround()) {
             // Face down before landing, so the throw does not wait for the turn
-            if (Rotate.enabled && isLandingWithin(rotations.calculateTicks(rotation) + 1)) {
+            if (Rotate.enabled && isLandingWithin(rotations.ticksToHold(rotation) + 1)) {
                 aim(rotation)
             }
             return@tickHandler

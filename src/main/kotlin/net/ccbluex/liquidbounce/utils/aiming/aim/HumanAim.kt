@@ -1,0 +1,72 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.utils.aiming.aim
+
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.minecraft.util.Mth
+import net.minecraft.world.phys.Vec3
+import java.util.Random
+import kotlin.math.abs
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val KNOWN_SIZE = 3f
+
+class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
+
+    private val precision by float("Precision", 0.5f, 0f..1f)
+
+    private var hand: Hand? = null
+
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
+        val hand = hand?.takeUnless { isFresh } ?: Hand(Random()).also { hand = it }
+        hand.precision = precision
+        if (goal.entity != null) {
+            return hand.turn(view, goal, isKnown = false)
+        }
+
+        val turn = hand.turn(view, AimGoal(goal.rotation, KNOWN_SIZE, KNOWN_SIZE), isKnown = true)
+        val left = view.rotationDeltaTo(goal.rotation)
+        val isNear = listOf(left, left - turn).any { max(abs(it.deltaYaw), abs(it.deltaPitch)) <= KNOWN_SIZE / 2 }
+        return if (isNear && min(goal.width, goal.height) < KNOWN_SIZE) left else turn
+    }
+
+    override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
+        val distance = from.rotationDeltaTo(goal.rotation).length()
+        val halfWidth = if (goal.entity == null) KNOWN_SIZE / 2 else goal.halfWidth
+        if (distance <= halfWidth) {
+            return 0
+        }
+
+        val slowest = if (goal.entity == null) 9f else 12f
+        return (slowest - 6f * precision + 1.8f * log2(distance / halfWidth + 1f)).roundToInt()
+    }
+
+    override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {
+        val box = point.box
+        val center = Vec3(box.center.x, Mth.lerp(0.7, box.minY, box.maxY), box.center.z)
+        return if (isExempt(center)) point else PointInsideBox(center, box)
+    }
+
+}

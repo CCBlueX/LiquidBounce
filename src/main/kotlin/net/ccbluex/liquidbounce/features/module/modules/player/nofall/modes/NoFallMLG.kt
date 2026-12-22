@@ -141,7 +141,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
             val currentGoal = this.getCurrentGoal()
             if (currentGoal == null || !shouldPrepareMlgAction(
                     currentGoal.collisionTick,
-                    rotations.calculateTicks(currentGoal.plan.placementTarget.rotation),
+                    rotations.ticksToHold(currentGoal.plan.placementTarget.rotation),
                     currentGoal.requiresSneak,
                     player.isShiftKeyDown,
                 )
