@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.network.clickBlockWithSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
+import net.ccbluex.liquidbounce.utils.raytracing.findHitInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.minecraft.core.BlockPos
@@ -90,7 +91,7 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
     // this is shit, but I can't think of a better way right now.
     // the problem with only one rotation is
     // that when the ca switches between two players very fast and one place is invalid it would fail
-    private var previousRotations = ArrayDeque<Rotation>(2)
+    private var previousRotations = ArrayDeque<Pair<Rotation, Rotation>>(2)
 
     fun tick(excludeIds: IntCollection? = null) {
         if (!enabled || !chronometer.hasAtLeastElapsed(delay.toLong())) {
@@ -100,23 +101,19 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         // if we don't have crystals, we don't need to run the method
         getSlot() ?: return
 
-        val crosshair = if (ModuleCrystalAura.isCrosshairOnly) {
-            (mc.hitResult as? BlockHitResult)?.takeIf { it.type == HitResult.Type.BLOCK } ?: return
-        } else {
-            null
-        }
-
-        CrystalAuraPlaceTargetFactory.updateTarget(excludeIds, crosshair?.blockPos)
+        CrystalAuraPlaceTargetFactory.updateTarget(excludeIds)
 
         removeFromRenderer()
 
         val targetPos = CrystalAuraPlaceTargetFactory.placementTarget ?: return
 
-        val (rotation, side) = if (crosshair != null) {
-            RotationWithVector(RotationManager.serverRotation, crosshair.location) to crosshair.direction
-        } else {
-            findRotation(targetPos) ?: return
+        if (ModuleCrystalAura.isCrosshairOnly) {
+            addToRenderer()
+            queuePlacing(RotationManager.serverRotation, targetPos, ::findBlockInCrosshair)
+            return
         }
+
+        val (rotation, side) = findRotation(targetPos) ?: return
 
         if (ModuleCrystalAura.rotationMode.activeMode is NoRotationMode) {
             blockHitResult = raytraceBlock(
@@ -124,18 +121,25 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
                 rotation.rotation,
                 targetPos,
                 targetPos.stateOrEmpty
-            ) ?: return
+            )?.withDirection(side) ?: return
         }
 
         addToRenderer()
         updatePrevious(rotation)
-        queuePlacing(rotation, targetPos, side)
+        queuePlacing(rotation.rotation, targetPos) {
+            raytraceBlock(
+                getMaxRange().toDouble(),
+                RotationManager.serverRotation,
+                targetPos,
+                targetPos.stateOrEmpty
+            )?.withDirection(side)
+        }
     }
 
     private fun findRotation(targetPos: BlockPos): Pair<RotationWithVector, Direction>? {
-        val notSameRotation = RotationManager.serverRotation != previousRotations.lastOrNull()
+        val notSameRotation = RotationManager.serverRotation != previousRotations.lastOrNull()?.first
         val rotationsNotToMatch = if (notSameRotation && jitter) {
-            previousRotations.toList()
+            previousRotations.map { it.second }
         } else {
             null
         }
@@ -162,14 +166,12 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         )
     }
 
-    private fun queuePlacing(rotation: RotationWithVector, targetPos: BlockPos, side: Direction) {
-        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation.rotation, isFinished = {
-            blockHitResult = raytraceBlock(
-                getMaxRange().toDouble(),
-                RotationManager.serverRotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            ) ?: return@rotate false
+    fun findBlockInCrosshair() = (findHitInCrosshair(range.toDouble()) as? BlockHitResult)
+        ?.takeIf { it.type == HitResult.Type.BLOCK && (!onlyAbove || it.direction == Direction.UP) }
+
+    private fun queuePlacing(rotation: Rotation, targetPos: BlockPos, findHit: () -> BlockHitResult?) {
+        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation, isFinished = {
+            blockHitResult = findHit() ?: return@rotate false
 
             return@rotate blockHitResult!!.type == HitResult.Type.BLOCK && blockHitResult!!.blockPos == targetPos
         }, onFinished = {
@@ -178,7 +180,7 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
             }
 
             player.clickBlockWithSlot(
-                blockHitResult?.withDirection(side) ?: return@rotate,
+                blockHitResult ?: return@rotate,
                 getSlot() ?: return@rotate,
                 swingMode,
                 switchMode,
@@ -196,7 +198,8 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
             previousRotations.removeFirst()
         }
 
-        previousRotations.addLast(rotation.rotation)
+        // stores the mutable rotation and a copy to compare with the produced rotations
+        previousRotations.addLast(rotation.rotation to rotation.rotation.copy())
     }
 
     private fun addToRenderer() = with(CrystalAuraPlaceTargetFactory) {

@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
 import net.ccbluex.liquidbounce.utils.math.isHitByLine
+import net.ccbluex.liquidbounce.utils.raytracing.findHitInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.phys.AABB
@@ -59,7 +60,7 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
         }
 
         val crystal = if (ModuleCrystalAura.isCrosshairOnly) {
-            (mc.hitResult as? EntityHitResult)?.entity as? EndCrystal ?: return
+            findCrystalInCrosshair() ?: return
         } else {
             providedCrystal
         }
@@ -99,6 +100,10 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
         // create the action chain to execute
         val action = {
             ModuleCrystalAura.rotationMode.activeMode.rotate(rotation, isFinished = {
+                if (ModuleCrystalAura.isCrosshairOnly) {
+                    return@rotate findCrystalInCrosshair() === target
+                }
+
                 isLookingAtEntity(
                     toEntity = target,
                     rotation = RotationManager.serverRotation,
@@ -125,6 +130,9 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
             action()
         }
     }
+
+    private fun findCrystalInCrosshair() =
+        (findHitInCrosshair(range.toDouble()) as? EntityHitResult)?.entity as? EndCrystal
 
     fun getMaxRange() = max(range, wallsRange)
 
