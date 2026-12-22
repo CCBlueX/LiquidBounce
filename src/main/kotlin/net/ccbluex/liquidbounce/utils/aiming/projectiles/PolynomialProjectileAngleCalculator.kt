@@ -46,7 +46,9 @@ object PolynomialProjectileAngleCalculator: ProjectileAngleCalculator {
         val basePos = targetPosFunction.getPositionInTicks(0.0)
         val estimatedTicksUntilImpact = basePos.distanceTo(sourcePos) / projectileInfo.initialVelocity
 
-        val diff: Vec3 = targetPosFunction.getPositionInTicks(estimatedTicksUntilImpact).subtract(sourcePos)
+        val diff: Vec3 = targetPosFunction.getPositionInTicks(estimatedTicksUntilImpact)
+            .add(0.0, targetShape.height * 0.5, 0.0)
+            .subtract(sourcePos)
 
         val horizontalDistance = diff.horizontalDistance()
         val pearlInfo = TrajectoryInfo.GENERIC
