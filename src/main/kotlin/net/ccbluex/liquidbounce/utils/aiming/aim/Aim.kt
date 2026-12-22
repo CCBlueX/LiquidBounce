@@ -45,18 +45,5 @@ class AimGoal @JvmOverloads constructor(
     val rotation: Rotation,
     val width: Float = 0f,
     val height: Float = 0f,
-    val kind: Kind = Kind.BLOCK,
     val entity: Entity? = null,
-    isReached: () -> Boolean = { false },
-) {
-
-    val isReached by lazy(LazyThreadSafetyMode.NONE, isReached)
-
-    @AddonApi
-    enum class Kind {
-        ENTITY,
-        BLOCK,
-        CAMERA,
-    }
-
-}
+)

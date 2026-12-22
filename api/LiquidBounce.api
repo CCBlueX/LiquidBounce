@@ -1564,25 +1564,12 @@ public final class net/ccbluex/liquidbounce/utils/aiming/aim/AimGoal {
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)V
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;F)V
 	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FF)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;Lnet/minecraft/world/entity/Entity;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;Lnet/minecraft/world/entity/Entity;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;Lnet/minecraft/world/entity/Entity;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/minecraft/world/entity/Entity;)V
+	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/minecraft/world/entity/Entity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getEntity ()Lnet/minecraft/world/entity/Entity;
 	public final fun getHeight ()F
-	public final fun getKind ()Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
 	public final fun getRotation ()Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
 	public final fun getWidth ()F
-	public final fun isReached ()Z
-}
-
-public final class net/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind : java/lang/Enum {
-	public static final field BLOCK Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
-	public static final field CAMERA Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
-	public static final field ENTITY Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
-	public static fun values ()[Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal$Kind;
 }
 
 public final class net/ccbluex/liquidbounce/utils/aiming/data/Rotation : java/lang/Record {
