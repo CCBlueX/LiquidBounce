@@ -55,7 +55,7 @@ sealed interface AutoFarmTrackedState {
             override fun findPlantableNeighbors0(pos: BlockPos, state: BlockState): Collection<Direction> {
                 val result = enumSetOf<Direction>()
                 val mutable = BlockPos.MutableBlockPos()
-                for (dir in Direction.BY_2D_DATA) {
+                for (dir in Direction.Plane.HORIZONTAL) {
                     mutable.setWithOffset(pos, dir)
                     if (world.getBlockState(mutable).isAir) {
                         result.add(dir)
