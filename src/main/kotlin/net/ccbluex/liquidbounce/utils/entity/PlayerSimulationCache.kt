@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.CRITICAL_MO
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.MODEL_STATE
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.minecraft.SharedConstants
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 
@@ -110,6 +111,13 @@ object PlayerSimulationCache: EventListener {
 
     /** Where [target] will be: by its forecast for players, else in a straight line. */
     fun extrapolate(target: Entity): PositionExtrapolation = PositionExtrapolation.of(target, otherPlayers)
+
+    fun extrapolate(target: Entity, delay: Int): PositionExtrapolation {
+        val motion = extrapolate(target)
+        val lag = target.type.updateInterval() + delay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+
+        return PositionExtrapolation { ticks -> motion.getPositionInTicks(ticks + lag) }
+    }
 
     fun getSimulationForLocalPlayer(): Forecast =
         localPlayerCache ?: localForecast(DirectionalInput(player.input)).also { localPlayerCache = it }
