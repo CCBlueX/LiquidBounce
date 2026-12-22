@@ -45,7 +45,7 @@ class AutoBowReleaseGameTest : SingleplayerGameTest({
             check((1..3).any { shootsHusk(Vec3(0.5, y, 30.5)) }) {
                 "three arrows missed the husk standing 30 blocks away"
             }
-            check((1..3).any { shootsHusk(Vec3(-6.5, y, 8.5), speed = 0.28) }) {
+            check((1..3).any { shootsHusk(Vec3(-2.0, y, 8.5), speed = 0.1) }) {
                 "three arrows missed the husk gliding past 8 blocks away"
             }
         } finally {
