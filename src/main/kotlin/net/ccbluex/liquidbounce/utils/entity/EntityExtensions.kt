@@ -24,6 +24,7 @@ package net.ccbluex.liquidbounce.utils.entity
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.interfaces.ClientInputAddition
 import net.ccbluex.liquidbounce.interfaces.LocalPlayerAddition
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -32,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.block.isBlastResistant
 import net.ccbluex.liquidbounce.utils.block.raycast
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
@@ -384,7 +386,15 @@ val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
 
 val Entity.throwMomentum: Vec3
-    get() = position().subtract(lastPos).multiply(1.0, if (onGround()) 0.0 else 1.0, 1.0)
+    get() {
+        //In Freeze, this momentum is the residual value before freezing.
+        if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
+            return Vec3.ZERO
+        }
+
+        val horizontal = if (isOlderThan1_21) 0.0 else 1.0
+        return position().subtract(lastPos).multiply(horizontal, if (onGround()) 0.0 else 1.0, horizontal)
+    }
 
 val Entity.rotation: Rotation
     get() = Rotation(this.yRot, this.xRot, true)

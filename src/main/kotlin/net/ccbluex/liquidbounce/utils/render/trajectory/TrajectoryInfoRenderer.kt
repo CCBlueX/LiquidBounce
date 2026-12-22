@@ -19,7 +19,6 @@
 
 package net.ccbluex.liquidbounce.utils.render.trajectory
 
-import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawBoxSide
@@ -137,8 +136,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 pitchWithRollRadians = (rotation.pitch + trajectoryInfo.roll).toRadians()
             ).withLength(trajectoryInfo.initialVelocity)
 
-            //In Freeze, this momentum is the residual value before freezing.
-            if (trajectoryInfo.copiesPlayerVelocity && !ModuleFreeze.running) {
+            if (trajectoryInfo.copiesPlayerVelocity) {
                 velocity = velocity.add(simulationOwner.throwMomentum)
             }
 
