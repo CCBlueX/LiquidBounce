@@ -1,8 +1,9 @@
 <script lang="ts">
     export let text: string;
+    export let variant: "default" | "error" = "default";
 </script>
 
-<div class="tag">
+<div class="tag" class:error={variant === "error"}>
     {text}
 </div>
 
@@ -17,5 +18,9 @@
     margin-left: 10px;
     transition: ease color .2s, ease background-color .2s;
     transform: translateY(-3px);
+
+    &.error {
+      border: 1px solid var(--menu-error-color);
+    }
   }
 </style>

@@ -38,8 +38,9 @@ public abstract class MixinOptions {
      */
     @Inject(method = "guiScale", at = @At("RETURN"))
     private void injectGuiScale(CallbackInfoReturnable<OptionInstance<Integer>> cir) {
-        if (cir.getReturnValue().get() == 0) {
-            cir.getReturnValue().set(2);
+        var guiScale = cir.getReturnValue();
+        if (guiScale.get() == 0) {
+            guiScale.value = 2;
         }
     }
 

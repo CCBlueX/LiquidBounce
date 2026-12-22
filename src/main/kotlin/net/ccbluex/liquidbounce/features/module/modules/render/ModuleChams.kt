@@ -27,19 +27,27 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.toTextureProperty
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderSetupAccessor
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderTypeAccessor
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines
 import net.ccbluex.liquidbounce.render.ClientUniformDefine
+import net.ccbluex.liquidbounce.render.bindDynamicTransformsUniform
 import net.ccbluex.liquidbounce.render.bindGlobalsUniform
 import net.ccbluex.liquidbounce.render.buffers.CachedUniform
 import net.ccbluex.liquidbounce.render.createRenderPass
+import net.ccbluex.liquidbounce.render.effect.StyleChain
+import net.ccbluex.liquidbounce.render.effect.postStyles
 import net.ccbluex.liquidbounce.render.engine.LazyRenderTargetHolder
+import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.render.getDynamicTransformsUniform
 import net.ccbluex.liquidbounce.render.setPipeline
-import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.io.PNG_AND_JPG
 import net.minecraft.client.model.Model
+import net.minecraft.client.renderer.PostChain
 import net.minecraft.client.renderer.RenderBuffers
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
@@ -57,23 +65,9 @@ import java.util.OptionalDouble
 @Suppress("TooManyFunctions")
 object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
-    private val modes = choices("Mode", Normal, arrayOf(Normal, Image))
+    private val modes = choices("Mode", Normal, arrayOf(Normal, Image, Shader))
 
-    private val supportedRenderTypes: Set<String> = hashSetOf(
-        "armor_cutout_no_cull",
-        "armor_decal_cutout_no_cull",
-        "armor_entity_glint",
-        "entity_translucent",
-        "entity_cutout",
-        "entity_cutout_cull",
-        "entity_cutout_no_cull",
-        "entity_solid",
-        "entity_glint",
-        "glint",
-        "glint_translucent",
-        "item_cutout",
-        "item_translucent"
-    )
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
 
     private val renderTargetHolder = LazyRenderTargetHolder(this.name, useDepth = true)
     private val blitSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
@@ -88,14 +82,17 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
     private val heldItemEntityContext = ScopedValue.newInstance<Entity>()
     private var entityContext: Entity? = null
+    private var capturing = false
     private var captureDepth = 0
     private var chamsStorage = SubmitNodeStorage()
     private var chamsRenderBuffers: RenderBuffers? = null
     private var chamsDispatcher: FeatureRenderDispatcher? = null
     private var chamsFrame: FeatureRenderDispatcher.PreparedFrame? = null
 
+    @Suppress("CAST_NEVER_SUCCEEDS")
     private fun supports(renderType: RenderType): Boolean =
-        supportedRenderTypes.contains((renderType as MixinRenderTypeAccessor).name)
+        !renderType.isOutline && ((renderType as MixinRenderTypeAccessor).state as MixinRenderSetupAccessor)
+            .textures.containsKey("Sampler0")
 
     /** Tracks the current entity for subsequent captures within one render pass. */
     private fun track(entity: Entity) {
@@ -110,7 +107,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
      */
     fun trackIfNeeded(renderType: RenderType, entity: Entity?): RenderType {
         entityContext = null
-        if (running && entity != null && entity.shouldBeShown() && supports(renderType)) {
+        if (capturing && running && entity != null && customTargets.shouldShow(entity) && supports(renderType)) {
             track(entity)
         }
         return renderType
@@ -121,6 +118,12 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
         chamsFrame = null
         resetStorage()
         entityContext = null
+        capturing = true
+    }
+
+    fun endCapture() {
+        capturing = false
+        entityContext = null
     }
 
     private fun resetStorage() {
@@ -130,13 +133,12 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
     }
 
     /**
-     * Clears the tracked entity context around each entity submission and once all level
-     * submissions are done.
+     * Clears the tracked entity context around each entity submission.
      *
      * [entityContext] is set during an entity submission to a chams target and must not leak into
-     * later submissions that are unrelated to any chams target (e.g. other entities, block entities
-     * such as chests, or first-person held items rendered after the level), otherwise they would be
-     * mistaken for chams targets and removed from the main render target.
+     * later submissions that are unrelated to any chams target (e.g. other entities or block
+     * entities such as chests), otherwise they would be mistaken for chams targets and removed
+     * from the main render target.
      *
      * [heldItemEntityContext] needs no clearing: it is a [ScopedValue] that is only bound inside
      * [withHeldItemContext] and restored automatically when that block ends.
@@ -210,14 +212,14 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
     }
 
     private fun captureTargeted(renderType: RenderType? = null): Boolean {
-        if (captureDepth > 0) return false
+        if (captureDepth > 0 || !capturing) return false
         if (!running || (entityContext == null && !heldItemEntityContext.isBound)) return false
         return renderType == null || supports(renderType)
     }
 
     /** Runs a third-person held-item submission with the current entity bound. */
     fun withHeldItemContext(entity: Entity?, block: Runnable) {
-        if (running && entity.shouldBeShown()) {
+        if (capturing && running && entity != null && customTargets.shouldShow(entity)) {
             ScopedValue.where(heldItemEntityContext, entity).run(block)
         } else {
             block.run()
@@ -279,6 +281,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
         chamsRenderBuffers = null
         renderTargetHolder.close()
         resetStorage()
+        endCapture()
     }
 
     private object Normal : ChamsMode("Normal") {
@@ -334,6 +337,50 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
                 pass.setUniform(ClientUniformDefine.CHAMS.uboName, ubo)
                 pass.draw(3, 1, 0, 0)
             }
+        }
+    }
+
+    private object Shader : ChamsMode("Shader") {
+        private val color by color("Color", Color4b.LIQUID_BOUNCE)
+        private val styles = modes(this, "Style", { 2 }) { postStyles(it, fill = 0.35f) }
+        private val chain = StyleChain(styles, PostChain.MAIN_TARGET_ID)
+        private val silhouettes = LazyRenderTargetHolder("Chams silhouettes", useDepth = false)
+
+        override fun render(target: RenderTarget, chamsTarget: RenderTarget) {
+            val colorTexture = chamsTarget.colorTextureView
+            val chamsDepth = chamsTarget.depthTextureView
+            val sceneColor = target.colorTextureView
+            val sceneDepth = target.depthTextureView
+            if (colorTexture == null || chamsDepth == null || sceneColor == null || sceneDepth == null) {
+                Normal.render(target, chamsTarget)
+                return
+            }
+
+            target.createRenderPass({ "Chams visible blit pass" }, useDepthAttachment = false).use { pass ->
+                pass.setPipeline(ClientRenderPipelines.ChamsVisible)
+                pass.setUniform("entityColor", colorTexture, blitSampler)
+                pass.setUniform("entityDepth", chamsDepth, blitSampler)
+                pass.setUniform("sceneDepth", sceneDepth, blitSampler)
+                pass.draw(3, 1, 0, 0)
+            }
+
+            val silhouette = silhouettes.initAndGet()
+            silhouette.createRenderPass({ "Chams hidden silhouette pass" }).use { pass ->
+                pass.setPipeline(ClientRenderPipelines.ChamsHidden)
+                pass.setUniform("entityColor", colorTexture, blitSampler)
+                pass.setUniform("entityDepth", chamsDepth, blitSampler)
+                pass.setUniform("sceneDepth", sceneDepth, blitSampler)
+                pass.bindDynamicTransformsUniform(getDynamicTransformsUniform(colorModulator = color))
+                pass.draw(3, 1, 0, 0)
+            }
+            chain.get()?.process(silhouette, mc.gameRenderer.resourcePool)
+            silhouette.blitAndBlendToTexture(sceneColor, sceneDepth)
+        }
+
+        override fun disable() {
+            chain.close()
+            silhouettes.close()
+            super.disable()
         }
     }
 

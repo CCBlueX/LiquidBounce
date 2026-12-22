@@ -35,13 +35,13 @@ import net.ccbluex.liquidbounce.features.blink.esp.BlinkEspData
 import net.ccbluex.liquidbounce.features.blink.esp.BlinkEspModel
 import net.ccbluex.liquidbounce.features.blink.esp.BlinkEspNone
 import net.ccbluex.liquidbounce.features.blink.esp.BlinkEspWireframe
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
 import net.ccbluex.liquidbounce.features.module.modules.combat.velocity.mode.VelocityReduce
 import net.ccbluex.liquidbounce.utils.client.Chronometer
-import net.ccbluex.liquidbounce.utils.combat.findEnemy
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.entity.boxedDistanceTo
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squareBoxedDistanceTo
@@ -92,6 +92,8 @@ object ModuleBacktrack : ClientModule("Backtrack", ModuleCategories.COMBAT) {
     }.apply {
         doNotIncludeAlways()
     }
+
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
     private val chronometer = Chronometer()
     private val trackingBufferChronometer = Chronometer()
@@ -236,7 +238,7 @@ object ModuleBacktrack : ClientModule("Backtrack", ModuleCategories.COMBAT) {
     private val rangeTargetHandler = handler<GameTickEvent> {
         if (targetMode != Mode.RANGE) return@handler
 
-        val enemy = world.findEnemy(range)
+        val enemy = customTargets.findEnemy(range)
 
         if (enemy == null) {
             clear()
@@ -295,7 +297,7 @@ object ModuleBacktrack : ClientModule("Backtrack", ModuleCategories.COMBAT) {
         }
 
         return (inRange || !trackingBufferChronometer.hasElapsed(trackingBuffer.toLong())) &&
-            target.shouldBeAttacked() &&
+            customTargets.shouldAttack(target) &&
             player.tickCount > 10 &&
             chancePassed &&
             requires.all { it.asBoolean } &&

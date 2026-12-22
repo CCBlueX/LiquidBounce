@@ -36,6 +36,7 @@ import net.ccbluex.liquidbounce.render.effect.OutlineGlow
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
+import net.ccbluex.liquidbounce.render.utils.DistanceFadeUniformValueGroup
 import net.ccbluex.liquidbounce.utils.render.drawLegacy2DMarker
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.collection.Filter
@@ -87,7 +88,6 @@ object ModuleItemESP : ClientModule("ItemESP", ModuleCategories.RENDER) {
     private val modes = choices("Mode", 0) {
         arrayOf(
             GlowMode,
-//            OutlineMode,
             BoxMode,
             Legacy2DMode,
         )
@@ -235,11 +235,8 @@ object ModuleItemESP : ClientModule("ItemESP", ModuleCategories.RENDER) {
         init {
             OutlineGlow.styles(this)
         }
-    }
 
-    object OutlineMode : Mode("Outline") {
-        override val parent: ModeValueGroup<Mode>
-            get() = modes
+        val distanceFade = tree(DistanceFadeUniformValueGroup())
     }
 
     fun shouldRender(entity: Entity?) : Boolean {

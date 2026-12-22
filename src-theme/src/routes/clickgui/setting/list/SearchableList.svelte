@@ -1,31 +1,143 @@
 <script lang="ts">
+    import {createEventDispatcher} from "svelte";
+    import {SortableList} from "@jhubbardsf/svelte-sortablejs";
     import VirtualList from "./VirtualList.svelte";
+    import ListGroup from "./ListGroup.svelte";
+    import ListItem from "./ListItem.svelte";
+    import DraggableItem from "../common/DraggableItem.svelte";
     import type {NamedItem} from "../../../../integration/types.ts";
     import {escapeLayer} from "../../../../integration/escape";
 
     export let items: NamedItem[];
+    export let selected: string[] = [];
+    export let sortable = false;
+
+    const dispatch = createEventDispatcher<{ change: string[] }>();
 
     let searchQuery = "";
-    let renderedItems: NamedItem[] = items;
+    let sortableRenderKey = 0;
+    let expanded: string[] = [];
 
-    $: {
-        const queryParts = searchQuery.toLowerCase().match(/\S+/g) ?? [];
-
-        renderedItems = items.filter(item => {
-            const name = item.name.toLowerCase();
-            return queryParts.every(part => name.includes(part));
-        });
-    }
+    $: queryParts = searchQuery.toLowerCase().match(/\S+/g) ?? [];
+    $: rowByValue = new Map(items.flatMap(item =>
+        (item.members ? [item, ...item.members] : [item]).map(entry => [entry.value, item] as [string, NamedItem])));
+    $: selectedRows = rowsOf(selected, rowByValue);
+    $: sortableItems = sortable
+        ? [...selectedRows.keys()].filter((row): row is NamedItem => typeof row !== "string")
+        : [];
+    $: matchingItems = items.flatMap(item =>
+        matches(item, queryParts) ? item : (item.members ?? []).filter(member => matches(member, queryParts)));
+    $: renderedItems = [
+        ...(sortable ? [] : matchingItems.filter(item => isTicked(item, selected, rowByValue))),
+        ...matchingItems.filter(item => !isTicked(item, selected, rowByValue)),
+    ];
 
     const layer = escapeLayer(() => searchQuery = "");
     $: layer.setOpen(searchQuery !== "");
+
+    function matches(item: NamedItem, queryParts: string[]) {
+        const name = item.name.toLowerCase();
+        return queryParts.every(part => name.includes(part));
+    }
+
+    function isTicked(item: NamedItem, selected: string[], rowByValue: Map<string, NamedItem>) {
+        const row = rowByValue.get(item.value);
+        const entries = [item, ...(item.members ?? []), ...(row?.declared ? [row] : [])];
+        return entries.some(entry => selected.includes(entry.value));
+    }
+
+    function rowsOf(values: string[], rowByValue: Map<string, NamedItem>) {
+        const rows = new Map<NamedItem | string, string[]>();
+
+        for (const value of values) {
+            const row = rowByValue.get(value) ?? value;
+            rows.set(row, [...(rows.get(row) ?? []), value]);
+        }
+
+        return rows;
+    }
+
+    function change(values: string[]) {
+        dispatch("change", sortable ? [...rowsOf(values, rowByValue).values()].flat() : values);
+    }
+
+    function setTicked(values: string[], enabled: boolean) {
+        change(enabled
+            ? [...selected, ...values.filter(value => !selected.includes(value))]
+            : selected.filter(value => !values.includes(value)));
+    }
+
+    function toggle(item: NamedItem, enabled: boolean) {
+        const row = rowByValue.get(item.value);
+        if (row && row !== item) {
+            toggleMembers(row, [item.value], enabled);
+        } else {
+            setTicked([item.value], enabled);
+        }
+    }
+
+    function toggleMembers(group: NamedItem, values: string[], enabled: boolean) {
+        if (!group.declared) {
+            setTicked(values, enabled);
+            return;
+        }
+
+        const members = (group.members ?? []).map(member => member.value);
+        const ticked = selected.includes(group.value) ? members : members.filter(value => selected.includes(value));
+        const next = enabled ? [...new Set([...ticked, ...values])] : ticked.filter(value => !values.includes(value));
+        const kept = selected.filter(value => value !== group.value && !members.includes(value));
+        change([...kept, ...(next.length === members.length ? [group.value] : next)]);
+    }
+
+    function toggleExpanded(group: NamedItem) {
+        expanded = expanded.includes(group.value)
+            ? expanded.filter(value => value !== group.value)
+            : [...expanded, group.value];
+    }
+
+    function handleSort(e: { oldIndex: number, newIndex: number }) {
+        const sorted: (NamedItem | string)[] = [...sortableItems];
+        sorted.splice(e.newIndex, 0, ...sorted.splice(e.oldIndex, 1));
+        sortableRenderKey++;
+        change([...new Set([...sorted, ...selectedRows.keys()])].flatMap(row => selectedRows.get(row) ?? []));
+    }
+
+    function handleGroupSort(group: NamedItem, values: string[]) {
+        change([...selectedRows].flatMap(([row, rowValues]) => row === group ? values : rowValues));
+    }
 </script>
 
 <div class="list-item-list">
     <input type="text" placeholder="Search" class="search-input" bind:value={searchQuery} spellcheck="false">
-    <div class="results">
+    {#key sortableRenderKey}
+        <SortableList class="" forceFallback={true} fallbackOnBody={true} fallbackTolerance={3} animation={150}
+                      onUpdate={handleSort}>
+            {#each sortableItems as item (item.value)}
+                <DraggableItem>
+                    {#if item.members}
+                        <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
+                                   on:expand={() => toggleExpanded(item)}
+                                   on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}
+                                   on:sort={e => handleGroupSort(item, e.detail)}/>
+                    {:else}
+                        <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
+                                  enabled={true} on:toggle={() => setTicked([item.value], false)}/>
+                    {/if}
+                </DraggableItem>
+            {/each}
+        </SortableList>
+    {/key}
+    <div class="results" class:sortable>
         <VirtualList items={renderedItems} let:item>
-            <slot item={item} />
+            {#if item.members}
+                <ListGroup group={item} {selected} {sortable} expanded={expanded.includes(item.value)}
+                           on:expand={() => toggleExpanded(item)}
+                           on:toggle={e => toggleMembers(item, e.detail.values, e.detail.enabled)}/>
+            {:else}
+                <ListItem value={item.value} name={item.name} icon={item.icon} grayscale={item.group}
+                          enabled={isTicked(item, selected, rowByValue)}
+                          on:toggle={e => toggle(item, e.detail.enabled)}/>
+            {/if}
         </VirtualList>
     </div>
 </div>
@@ -38,6 +150,10 @@
     min-height: 100px;
     max-height: 500px;
     position: relative;
+
+    &.sortable {
+      padding-left: 15px;
+    }
   }
 
   .search-input {

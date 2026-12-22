@@ -66,6 +66,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         @JvmField
         val ScreenQuad = "screenquad"("shaders/screenquad.vert")
 
+        @JvmField
+        val Torus = "torus"("shaders/torus/torus.vsh")
+
     }
 
     object Fragment : ClientShaders(ShaderType.FRAGMENT) {
@@ -86,13 +89,22 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
         val Chams = "chams"("shaders/chams.frag")
 
         @JvmField
+        val ChamsSplit = "chams_split"("shaders/chams_split.frag")
+
+        @JvmField
         val Blend = "blend"("shaders/blend.frag")
+
+        @JvmField
+        val ColorGrading = "color_grading"("shaders/color_grading.frag")
 
         @JvmField
         val GuiBlurH = "blur_h"("shaders/blur/ui_blur_h.frag")
 
         @JvmField
         val GuiBlurV = "blur_v"("shaders/blur/ui_blur_v.frag")
+
+        @JvmField
+        val DistanceBlur = "distance_blur"("shaders/blur/distance_blur.frag")
 
         @JvmField
         val Glow = "glow"("shaders/glow/glow.frag")
@@ -123,6 +135,9 @@ sealed class ClientShaders(val type: ShaderType) : ShaderSource {
 
         @JvmField
         val HeartSDF = "heart_sdf"("shaders/heart/heart.fsh")
+
+        @JvmField
+        val Torus = "torus"("shaders/torus/torus.fsh")
 
         @JvmField
         val EffectRows = "effect/rows"("shaders/effect/field_rows.frag")

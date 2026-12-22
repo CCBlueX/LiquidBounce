@@ -5,12 +5,12 @@
     import {convertToSpacedString, spaceSeperatedNames} from "../../../../theme/theme_config";
     import ExpandArrow from "../common/ExpandArrow.svelte";
     import {setItem} from "../../../../integration/persistent_storage";
-    import ListItem from "./ListItem.svelte";
     import SearchableList from "./SearchableList.svelte";
 
     export let setting: ModuleSetting;
     export let path: string;
     export let items: NamedItem[];
+    export let sortable = false;
 
     const cSetting = setting as ListSetting;
     const thisPath = `${path}.${cSetting.name}`;
@@ -20,13 +20,8 @@
 
     $: setItem(thisPath, expanded.toString());
 
-    function handleItemToggle(e: CustomEvent<{ value: string, enabled: boolean }>) {
-        if (e.detail.enabled) {
-            cSetting.value = [...cSetting.value, e.detail.value];
-        } else {
-            cSetting.value = cSetting.value.filter(b => b !== e.detail.value);
-        }
-
+    function handleChange(e: CustomEvent<string[]>) {
+        cSetting.value = e.detail;
         setting = {...cSetting};
         dispatch("change");
     }
@@ -40,10 +35,7 @@
     </div>
     {#if expanded}
         <div in:slide|global={{duration: 150, axis: "y"}} out:slide|global={{duration: 120, axis: "y"}}>
-            <SearchableList {items} let:item>
-                <ListItem value={item.value} name={item.name} icon={item.icon}
-                          enabled={cSetting.value.includes(item.value)} on:toggle={handleItemToggle} />
-            </SearchableList>
+            <SearchableList {items} selected={cSetting.value} {sortable} on:change={handleChange}/>
         </div>
     {/if}
 </div>

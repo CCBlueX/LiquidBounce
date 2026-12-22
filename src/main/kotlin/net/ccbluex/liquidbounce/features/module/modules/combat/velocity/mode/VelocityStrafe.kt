@@ -25,8 +25,8 @@ import net.ccbluex.liquidbounce.event.events.PlayerMoveEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.sequenceHandler
 import net.ccbluex.liquidbounce.event.waitTicks
+import net.ccbluex.liquidbounce.features.module.modules.combat.velocity.ModuleVelocity
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.combat.findEnemy
 import net.ccbluex.liquidbounce.utils.entity.horizontalSpeed
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.withStrafe
@@ -57,7 +57,7 @@ internal object VelocityStrafe : VelocityMode("Strafe") {
     @Suppress("unused")
     private val tickHandler = handler<GameTickEvent> {
         if (!OnlyFacing.enabled) return@handler
-        val target = world.findEnemy(0f, OnlyFacing.range) ?: return@handler
+        val target = ModuleVelocity.customTargets.findEnemy(0f..OnlyFacing.range) ?: return@handler
 
         shouldStrafe = isLookingAtEntity(
             target,

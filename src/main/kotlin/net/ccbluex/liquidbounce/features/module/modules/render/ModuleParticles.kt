@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.BuiltinParticle
@@ -36,7 +37,7 @@ import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.block.collisionShape
 import net.ccbluex.liquidbounce.utils.client.Chronometer
-import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.copy
@@ -74,6 +75,7 @@ object ModuleParticles : ClientModule("Particles", category = ModuleCategories.R
 
     private val color by color("Color", Color4b.LIQUID_BOUNCE)
     private val builtinParticles by multiEnumChoice("Particle", enumSetOf(BuiltinParticle.STAR), canBeNone = false)
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
     private val particles = mutableListOf<Particle>()
     private val chronometer = Chronometer()
 
@@ -105,7 +107,7 @@ object ModuleParticles : ClientModule("Particles", category = ModuleCategories.R
 
     @Suppress("unused")
     private val attackEvent = handler<AttackEntityEvent> { event ->
-        if (!event.entity.shouldBeShown() || !chronometer.hasElapsed(230)) {
+        if (!customTargets.shouldShow(event.entity) || !chronometer.hasElapsed(230)) {
             return@handler
         }
 

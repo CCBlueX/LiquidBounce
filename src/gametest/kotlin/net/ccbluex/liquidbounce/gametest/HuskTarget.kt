@@ -1,0 +1,49 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package net.ccbluex.liquidbounce.gametest
+
+import net.ccbluex.gametest.harness.GameTestScope
+import net.ccbluex.gametest.harness.action.give
+import net.ccbluex.liquidbounce.utils.client.world
+import net.minecraft.world.entity.EntityTypes
+import net.minecraft.world.phys.Vec3
+
+fun GameTestScope.shootsHusk(pos: Vec3, weapon: String = "bow", speed: Double = 0.0): Boolean {
+    fun seesHusk() = world.entitiesForRendering().any { it.type == EntityTypes.HUSK && it.isAlive }
+
+    run("clear $playerName")
+    run("kill @e[type=husk]")
+    awaitClient("the last husk to be gone") { !seesHusk() }
+
+    val gliding = listOf("movement_speed", "follow_range", "air_drag_modifier", "friction_modifier")
+        .joinToString { "{id:$it,base:0}" }
+    run(
+        "summon husk ${pos.x} ${pos.y} ${pos.z} " +
+            "{Silent:1b,PersistenceRequired:1b,Health:1f,Motion:[${speed}d,0d,0d],attributes:[$gliding]}"
+    )
+    awaitClient("the husk") { seesHusk() }
+    give("minecraft:$weapon")
+    give("minecraft:arrow")
+
+    return (1..80).any {
+        ticks(1)
+        client { !seesHusk() }
+    }
+}

@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
 import net.ccbluex.fastutil.enumMapOf
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ArmorItemFacet
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.items.ArrowItemFacet
@@ -49,16 +48,12 @@ import net.ccbluex.liquidbounce.utils.item.armor.ArmorComparatorMode
 import net.ccbluex.liquidbounce.utils.item.armor.ArmorEvaluation
 import net.ccbluex.liquidbounce.utils.item.armor.ArmorKitParameters
 import net.ccbluex.liquidbounce.utils.item.armor.ArmorPiece
-import net.ccbluex.liquidbounce.utils.item.foodComponent
 import net.ccbluex.liquidbounce.utils.item.getEnchantment
 import net.ccbluex.liquidbounce.utils.item.getPotionEffects
 import net.ccbluex.liquidbounce.utils.item.isAxe
 import net.ccbluex.liquidbounce.utils.item.isFood
-import net.ccbluex.liquidbounce.utils.item.isHoe
 import net.ccbluex.liquidbounce.utils.item.isMiningTool
-import net.ccbluex.liquidbounce.utils.item.isPickaxe
 import net.ccbluex.liquidbounce.utils.item.isPlayerArmor
-import net.ccbluex.liquidbounce.utils.item.isShovel
 import net.ccbluex.liquidbounce.utils.item.isSpear
 import net.ccbluex.liquidbounce.utils.item.isSword
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -73,7 +68,6 @@ import net.minecraft.world.item.EggItem
 import net.minecraft.world.item.EnderpearlItem
 import net.minecraft.world.item.FishingRodItem
 import net.minecraft.world.item.Item
-import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.LingeringPotionItem
 import net.minecraft.world.item.MaceItem
@@ -83,13 +77,25 @@ import net.minecraft.world.item.SnowballItem
 import net.minecraft.world.item.SplashPotionItem
 import net.minecraft.world.item.WindChargeItem
 import net.minecraft.world.item.enchantment.Enchantments
-import net.minecraft.world.level.material.LavaFluid
-import net.minecraft.world.level.material.WaterFluid
-import java.util.function.Predicate
+import net.minecraft.world.level.material.Fluid
 
 @JvmRecord
-data class ItemCategory(val type: ItemType, val subtype: Int) {
-    fun isEmpty(): Boolean = type == ItemType.NONE
+data class ItemCategory(val type: ItemType, val subtype: ItemSubtype = ItemSubtype.None)
+
+sealed interface ItemSubtype {
+    data object None : ItemSubtype
+
+    data class SpecificItem(val item: Item) : ItemSubtype
+
+    data class ToolTypes(val mask: Int) : ItemSubtype
+
+    data class ArmorSlot(val entitySlotId: Int) : ItemSubtype
+
+    data class BucketFluid(val fluid: Fluid) : ItemSubtype
+
+    data object MilkBucket : ItemSubtype
+
+    data object CustomName : ItemSubtype
 }
 
 enum class ItemType(
@@ -134,56 +140,12 @@ enum class ItemType(
     JUNK(false),
     NONE(false);
 
-    val defaultCategory = ItemCategory(this, 0)
+    val defaultCategory = ItemCategory(this)
 }
 
 enum class ItemFunction {
     WEAPON_LIKE,
     FOOD,
-}
-
-enum class ItemSortChoice(
-    override val tag: String,
-    val category: ItemCategory,
-    /**
-     * This is the function that is used for the greedy check.
-     *
-     * IF IT WAS IMPLEMENTED
-     */
-    val satisfactionCheck: Predicate<ItemStack>? = null,
-) : Tagged {
-    SWORD("Sword", ItemType.SWORD.defaultCategory, { it.isSword }),
-    WEAPON("Weapon", ItemType.WEAPON.defaultCategory),
-    SPEAR("Spear", ItemType.SPEAR.defaultCategory, { it.isSpear }),
-    MACE("Mace", ItemType.MACE.defaultCategory, { it.item is MaceItem }),
-    BEST_KNOCKBACK(
-        "BestKnockback",
-        ItemType.KNOCKBACK.defaultCategory,
-        { it.getEnchantment(Enchantments.KNOCKBACK) > 0 },
-    ),
-    BOW("Bow", ItemType.BOW.defaultCategory),
-    CROSSBOW("Crossbow", ItemType.CROSSBOW.defaultCategory),
-    AXE("Axe", ItemCategory(ItemType.TOOL, MiningToolItemFacet.MASK_AXE), { it.isAxe }),
-    PICKAXE("Pickaxe", ItemCategory(ItemType.TOOL, MiningToolItemFacet.MASK_PICKAXE), { it.isPickaxe }),
-    SHOVEL("Shovel", ItemCategory(ItemType.TOOL, MiningToolItemFacet.MASK_SHOVEL), { it.isShovel }),
-    HOE("Hoe", ItemCategory(ItemType.TOOL, MiningToolItemFacet.MASK_HOE), { it.isHoe }),
-    ROD("Rod", ItemType.ROD.defaultCategory),
-    SHIELD("Shield", ItemType.SHIELD.defaultCategory),
-    WATER("Water", ItemType.BUCKET.defaultCategory),
-    LAVA("Lava", ItemCategory(ItemType.BUCKET, 1)),
-    MILK("Milk", ItemCategory(ItemType.BUCKET, 2)),
-    PEARL("Pearl", ItemType.PEARL.defaultCategory, { it.item == Items.ENDER_PEARL }),
-    GAPPLE(
-        "Gapple",
-        ItemType.GAPPLE.defaultCategory,
-        Predicate { it.item == Items.GOLDEN_APPLE || it.item == Items.ENCHANTED_GOLDEN_APPLE },
-    ),
-    FOOD("Food", ItemType.FOOD.defaultCategory, { it.foodComponent != null }),
-    POTION("Potion", ItemType.POTION.defaultCategory),
-    BLOCK("Block", ItemType.BLOCK.defaultCategory, { it.item is BlockItem }),
-    THROWABLES("Throwables", ItemType.THROWABLE.defaultCategory),
-    IGNORE("Ignore", ItemType.NONE.defaultCategory),
-    NONE("None", ItemType.NONE.defaultCategory),
 }
 
 /**
@@ -226,15 +188,10 @@ class ItemCategorization(
      * knock back harder than it.
      */
     private val mainWeaponKnockback: Int =
-        availableItems.asSequence()
-            .filter { slot ->
-                val stack = slot.itemStack
-                stack.isSword || stack.isSpear || stack.item is MaceItem || stack.isAxe
-            }
-            .map(::WeaponItemFacet)
-            .maxOrNull()
-            ?.itemStack?.getEnchantment(Enchantments.KNOCKBACK)
-            ?: 0
+        availableItems.filter { slot ->
+            val stack = slot.itemStack
+            stack.isSword || stack.isSpear || stack.item is MaceItem || stack.isAxe
+        }.maxOfOrNull(::WeaponItemFacet)?.itemStack?.getEnchantment(Enchantments.KNOCKBACK) ?: 0
 
     init {
         val armorSlots = availableItems.filter(ModuleAutoArmor::isAllowedByCurseFilter)
@@ -288,6 +245,7 @@ class ItemCategorization(
 
         return buildList {
             WeaponItemFacet.createIfUsefulAsWeapon(slot)?.let(::add)
+            add(PrimitiveItemFacet(slot, ItemCategory(ItemType.NONE, ItemSubtype.SpecificItem(itemStack.item))))
 
             if (itemStack.getEnchantment(Enchantments.KNOCKBACK) > mainWeaponKnockback) {
                 add(KnockbackItemFacet(slot))
@@ -309,15 +267,11 @@ class ItemCategorization(
                     }
                 }
 
-                Items.MILK_BUCKET -> add(PrimitiveItemFacet(slot, ItemSortChoice.MILK.category))
-                is BucketItem -> {
-                    val category = when (item.content) {
-                        is WaterFluid -> ItemSortChoice.WATER.category
-                        is LavaFluid -> ItemSortChoice.LAVA.category
-                        else -> ItemCategory(ItemType.BUCKET, item.content.javaClass.hashCode())
-                    }
-                    add(PrimitiveItemFacet(slot, category))
-                }
+                Items.MILK_BUCKET ->
+                    add(PrimitiveItemFacet(slot, ItemCategory(ItemType.BUCKET, ItemSubtype.MilkBucket)))
+
+                is BucketItem ->
+                    add(PrimitiveItemFacet(slot, ItemCategory(ItemType.BUCKET, ItemSubtype.BucketFluid(item.content))))
 
                 is PotionItem -> {
                     val effects = itemStack.getPotionEffects().toList()
@@ -387,7 +341,7 @@ class ItemCategorization(
                     // A custom name marks what the server handed out, such as a lobby menu item or a tracker.
                     // Its own category keeps it out of ThrowUnknownItems.
                     itemStack.has(DataComponents.CUSTOM_NAME) ->
-                        add(PrimitiveItemFacet(slot, ItemCategory(ItemType.NONE, 1)))
+                        add(PrimitiveItemFacet(slot, ItemCategory(ItemType.NONE, ItemSubtype.CustomName)))
 
                     else -> add(ItemFacet(slot))
                 }

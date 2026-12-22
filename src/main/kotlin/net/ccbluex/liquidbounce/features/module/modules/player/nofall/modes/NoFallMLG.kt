@@ -332,11 +332,9 @@ internal object NoFallMLG : NoFallMode("MLG") {
             return false
         }
 
-        return player.fallingPlayer(RotationManager.movementYaw).canReachBeforeLanding(
-            targetPos,
-            ticks = 20,
-            forceDescending = true,
-        )
+        // The fall is caught as the player passes through the scaffolding, so placing it is only worth it while the
+        // player is still above it
+        return player.y >= targetPos.y
     }
 
     private fun maintainScaffoldingAttempt(): Boolean {

@@ -85,6 +85,10 @@ class ErrorHandler private constructor(
     }
 
     private fun exitWithMessage(): Nothing {
+        if (LiquidBounce.hasStartedLate) {
+            throw error
+        }
+
         if (buildAndShowMessage()) {
             browseUrl(ISSUE_URL)
         }

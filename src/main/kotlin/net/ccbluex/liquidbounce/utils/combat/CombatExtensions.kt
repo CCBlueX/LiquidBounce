@@ -24,7 +24,7 @@ import it.unimi.dsi.fastutil.objects.ObjectDoubleImmutablePair
 import it.unimi.dsi.fastutil.objects.ObjectDoublePair
 import net.ccbluex.fastutil.component1
 import net.ccbluex.fastutil.component2
-import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.config.types.list.ElementGroup
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
 import net.ccbluex.liquidbounce.features.addon.AddonApi
@@ -41,10 +41,12 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.isWithinWorldBorder
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
+import net.ccbluex.liquidbounce.utils.world.createLocalEntity
 import net.ccbluex.liquidbounce.utils.world.getEntitiesInCube
 import net.minecraft.client.CameraType
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
@@ -53,17 +55,20 @@ import net.minecraft.world.entity.Attackable
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.ExperienceOrb
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes
 import net.minecraft.world.entity.ambient.Bat
 import net.minecraft.world.entity.animal.allay.Allay
 import net.minecraft.world.entity.animal.fish.WaterAnimal
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.monster.Enemy
-import net.minecraft.world.entity.monster.Monster
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
 
@@ -93,22 +98,27 @@ enum class EntityTargetClassification {
 /**
  * Configurable to configure which entities and their state (like being dead) should be considered as a target
  */
-enum class Targets(override val tag: String) : Tagged {
-    SELF("Self"),
-    PLAYERS("Players"),
-    HOSTILE("Hostile"),
-    ANGERABLE("Angerable"),
-    WATER_CREATURE("WaterCreature"),
-    PASSIVE("Passive"),
-    ARMOR_STAND("ArmorStand"),
-    INVISIBLE("Invisible"),
-    DEAD("Dead"),
-    SLEEPING("Sleeping"),
-    FRIENDS("Friends");
+enum class Targets(
+    override val tag: String,
+    override val icon: Item,
+    val isCategory: Boolean = true,
+) : ElementGroup {
+    SELF("Self", Items.SPYGLASS, isCategory = false),
+    PLAYERS("Players", Items.PLAYER_HEAD),
+    HOSTILE("Hostile", Items.ZOMBIE_SPAWN_EGG),
+    ANGERABLE("Angerable", Items.IRON_GOLEM_SPAWN_EGG),
+    WATER_CREATURE("WaterCreature", Items.COD_SPAWN_EGG),
+    PASSIVE("Passive", Items.COW_SPAWN_EGG),
+    ARMOR_STAND("ArmorStand", Items.ARMOR_STAND),
+    INVISIBLE("Invisible", Items.GLASS, isCategory = false),
+    DEAD("Dead", Items.SKELETON_SKULL, isCategory = false),
+    SLEEPING("Sleeping", Items.BED.red(), isCategory = false),
+    FRIENDS("Friends", Items.POPPY, isCategory = false),
+    TEAMMATES("Teammates", Items.LEATHER_CHESTPLATE, isCategory = false);
 }
 
-private fun Set<Targets>.shouldAttack(entity: Entity): Boolean {
-    if (entity === player || entity.hasPassenger(player)) {
+internal fun Set<Targets>.shouldAttack(entity: Entity, criteria: TargetCriteria? = null): Boolean {
+    if (entity !is Attackable || entity === player || entity.hasPassenger(player)) {
         return false
     }
 
@@ -116,12 +126,13 @@ private fun Set<Targets>.shouldAttack(entity: Entity): Boolean {
 
     return when {
         info.isFriend && Targets.FRIENDS !in this -> false
-        info.classification === EntityTargetClassification.TARGET -> isInteresting(entity, info)
+        info.classification === EntityTargetClassification.TARGET ->
+            isInteresting(entity, info, criteria) && entity.isWithinWorldBorder
         else -> false
     }
 }
 
-private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
+internal fun Set<Targets>.shouldShow(entity: Entity, criteria: TargetCriteria? = null): Boolean {
     if (entity === player || entity.hasPassenger(player)) {
         return Targets.SELF in this &&
             (mc.options.cameraType !== CameraType.FIRST_PERSON || ModuleFreeCam.enabled || ModuleFreeLook.enabled)
@@ -131,7 +142,7 @@ private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
 
     return when {
         info.isFriend && Targets.FRIENDS !in this -> false
-        info.classification !== EntityTargetClassification.IGNORED -> isInteresting(entity, info)
+        info.classification !== EntityTargetClassification.IGNORED -> isInteresting(entity, info, criteria)
         else -> false
     }
 }
@@ -140,7 +151,7 @@ private fun Set<Targets>.shouldShow(entity: Entity): Boolean {
  * Check if an entity is considered a target
  */
 @Suppress("CyclomaticComplexMethod", "ReturnCount")
-private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInfo): Boolean {
+private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInfo, criteria: TargetCriteria?): Boolean {
     // Check if the enemy is living and not dead (or ignore being dead)
     if (suspect !is LivingEntity || !(Targets.DEAD in this || suspect.isAlive)) {
         return false
@@ -151,35 +162,56 @@ private fun Set<Targets>.isInteresting(suspect: Entity, info: EntityTargetingInf
         return false
     }
 
-    // Check if enemy is a player and should be considered as a target
-    return when (suspect) {
-        is Player -> when {
-            suspect === mc.player -> false
-            // Check if enemy is sleeping (or ignore being sleeping)
-            suspect.isSleeping && Targets.SLEEPING !in this -> false
-            // Allow targeting friends even when Players is disabled, as long as Friends is enabled
-            else -> Targets.PLAYERS in this || (info.isFriend && Targets.FRIENDS in this)
-        }
-        is WaterAnimal -> Targets.WATER_CREATURE in this
-        is AgeableMob, is Bat, is Allay -> Targets.PASSIVE in this
-        is ArmorStand -> Targets.ARMOR_STAND in this
-        is Monster, is Enemy -> Targets.HOSTILE in this
-        is NeutralMob -> Targets.ANGERABLE in this
-
-        else -> false
+    // Check if enemy is sleeping (or ignore being sleeping)
+    if (suspect is Player && (suspect === mc.player || suspect.isSleeping && Targets.SLEEPING !in this)) {
+        return false
     }
+
+    // Check if enemy is a player and should be considered as a target
+    val category = suspect.targetCategory
+
+    return category != null && category in this ||
+        criteria?.lists(suspect.type) == true ||
+        // Allow targeting friends even when Players is disabled, as long as Friends is enabled
+        suspect is Player && info.isFriend && Targets.FRIENDS in this
 }
+
+internal val Entity.targetCategory
+    get() = when (type.category) {
+        MobCategory.MONSTER -> Targets.HOSTILE
+        MobCategory.WATER_CREATURE, MobCategory.UNDERGROUND_WATER_CREATURE,
+        MobCategory.WATER_AMBIENT, MobCategory.AXOLOTLS -> Targets.WATER_CREATURE
+        else -> when (this) {
+            is Player -> Targets.PLAYERS
+            is ArmorStand -> Targets.ARMOR_STAND
+            is Enemy -> Targets.HOSTILE
+            is WaterAnimal -> Targets.WATER_CREATURE
+            is AgeableMob, is Bat, is Allay -> Targets.PASSIVE
+            is NeutralMob -> Targets.ANGERABLE
+            else -> null
+        }
+    }
+
+internal fun ClientLevel.targetCategories() = BuiltInRegistries.ENTITY_TYPE
+    .filter(DefaultAttributes::hasSupplier)
+    .mapNotNull { type -> runCatching { createLocalEntity(type) }.getOrNull()?.targetCategory?.let { type to it } }
 
 // Extensions
 @AddonApi
 @JvmOverloads
-fun Entity?.shouldBeShown(enemyConf: Set<Targets> = GlobalSettingsTarget.visual) =
-    this?.let { enemyConf.shouldShow(it) } ?: false
+fun Entity?.shouldBeShown(enemyConf: Set<Targets>? = null) = when {
+    this == null -> false
+    enemyConf == null -> GlobalSettingsTarget.visual.criteria.shouldShow(this)
+    else -> enemyConf.shouldShow(this)
+}
 
 @AddonApi
 @JvmOverloads
-fun Entity?.shouldBeAttacked(enemyConf: Set<Targets> = GlobalSettingsTarget.combat) =
-    this is Attackable && enemyConf.shouldAttack(this) && this.isWithinWorldBorder
+fun Entity?.shouldBeAttacked(enemyConf: Set<Targets>? = null) = when {
+    this == null -> false
+    enemyConf == null -> GlobalSettingsTarget.combat.criteria.shouldAttack(this)
+    else -> enemyConf.shouldAttack(this)
+}
 
 /**
  * Mirrors the vanilla server-side invalid attack disconnect checks
@@ -199,7 +231,7 @@ private fun Entity.canBeAttackedWithVanillaPacket() =
 @JvmOverloads
 fun ClientLevel.findEnemy(
     range: ClosedFloatingPointRange<Float>,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
 ) = findEnemy(range.start, range.endInclusive, enemyConf)
 
 /**
@@ -210,7 +242,7 @@ fun ClientLevel.findEnemy(
 fun ClientLevel.findEnemy(
     minRange: Float,
     maxRange: Float,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
 ) = findEnemies(minRange, maxRange, enemyConf)
     .minByOrNull { (_, distSqr) -> distSqr }?.key()
 
@@ -219,14 +251,20 @@ fun ClientLevel.findEnemy(
 fun ClientLevel.findEnemies(
     minRange: Float,
     maxRange: Float,
-    enemyConf: Set<Targets> = GlobalSettingsTarget.combat
+    enemyConf: Set<Targets>? = null
+): List<ObjectDoublePair<Entity>> = findEnemies(minRange, maxRange) { it.shouldBeAttacked(enemyConf) }
+
+internal fun ClientLevel.findEnemies(
+    minRange: Float,
+    maxRange: Float,
+    shouldAttack: (Entity) -> Boolean,
 ): List<ObjectDoublePair<Entity>> {
     val minRangeSqr = minRange * minRange
     val maxRangeSqr = maxRange * maxRange
     val result = ArrayList<ObjectDoubleImmutablePair<Entity>>()
 
     getEntitiesInCube(player.eyePosition, maxRange.toDouble()) {
-        it.shouldBeAttacked(enemyConf)
+        shouldAttack(it)
     }.forEach { entity ->
         val distSqr = entity.squaredBoxedDistanceTo(player)
         if (distSqr in minRangeSqr..maxRangeSqr) {

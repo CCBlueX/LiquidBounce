@@ -54,11 +54,20 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     private double ypos;
 
     @Unique
+    private boolean liquidbounce$leftButtonPressed;
+
+    @Unique
     @Override
     public void liquidbounce$setPosition(double x, double y) {
         this.xpos = x;
         this.ypos = y;
         InputConstants.releaseMouse(this.minecraft.getWindow(), this.xpos, this.ypos);
+    }
+
+    @Unique
+    @Override
+    public boolean liquidbounce$isLeftButtonPressed() {
+        return this.liquidbounce$leftButtonPressed;
     }
 
     /**
@@ -67,6 +76,9 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
     @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;", shift = At.Shift.BEFORE, ordinal = 0))
     private void hookMouseButton(long window, MouseButtonInfo input, int action, CallbackInfo ci) {
         final var button = input.button();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            this.liquidbounce$leftButtonPressed = action == InputConstants.PRESS;
+        }
         EventManager.INSTANCE.callEvent(new MouseButtonEvent(
                 InputConstants.Type.MOUSE.getOrCreate(button),
                 button,

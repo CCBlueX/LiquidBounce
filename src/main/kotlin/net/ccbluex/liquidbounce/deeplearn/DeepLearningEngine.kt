@@ -92,7 +92,14 @@ object DeepLearningEngine {
 
         logger.info("Initializing engine...")
         val engine = withContext(Dispatchers.IO) {
-            Engine.getInstance()
+            val thread = Thread.currentThread()
+            val contextClassLoader = thread.contextClassLoader
+            thread.contextClassLoader = DeepLearningEngine::class.java.classLoader
+            try {
+                Engine.getInstance()
+            } finally {
+                thread.contextClassLoader = contextClassLoader
+            }
         }
         val name = engine.engineName
         val version = engine.version

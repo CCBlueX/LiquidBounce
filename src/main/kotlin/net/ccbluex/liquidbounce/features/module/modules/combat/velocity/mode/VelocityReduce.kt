@@ -44,7 +44,6 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.notification
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.math.multiply
@@ -186,7 +185,7 @@ object VelocityReduce : VelocityMode("Reduce") {
                 ModuleKillAura.range.interactionRange.toDouble()
             }),
             RotationManager.currentRotation ?: player.rotation
-        ) { !it.isRemoved && it.shouldBeAttacked() }?.entity
+        ) { !it.isRemoved && ModuleVelocity.customTargets.shouldAttack(it) }?.entity
 
         if (lagTicks == -1) {
             renderTarget = target
@@ -195,7 +194,7 @@ object VelocityReduce : VelocityMode("Reduce") {
         if (target != null || lagTicks >= 0) return
 
         renderTarget = world.entitiesForRendering().filterIsInstance<LivingEntity> { entity ->
-            !entity.isRemoved && entity.shouldBeAttacked()
+            !entity.isRemoved && ModuleVelocity.customTargets.shouldAttack(entity)
         }.weightedMinByOrNullAtMost(lagTargetRange.endInclusive.sq().toDouble()) { entity ->
             entity.squaredBoxedDistanceTo(player)
         }

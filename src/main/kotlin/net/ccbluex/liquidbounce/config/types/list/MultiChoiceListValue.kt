@@ -27,7 +27,10 @@ import net.ccbluex.liquidbounce.config.gson.stategies.ProtocolExclude
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.ValueType
 import net.ccbluex.liquidbounce.config.types.list.Tagged.Companion.makeLookupTable
+import java.util.EnumSet
 import java.util.SequencedSet
+import java.util.SortedSet
+import java.util.TreeSet
 
 class MultiChoiceListValue<T : Tagged>(
     name: String,
@@ -80,8 +83,17 @@ class MultiChoiceListValue<T : Tagged>(
     @Exclude @ProtocolExclude
     private val choiceByName = choices.makeLookupTable()
 
+    @Exclude @ProtocolExclude
+    private val defaultSelection = value.copy()
+
+    override fun restore() {
+        if (get().toList() != defaultSelection.toList()) {
+            set(defaultSelection.copy()) { inner = it }
+        }
+    }
+
     override fun deserializeFrom(gson: Gson, element: JsonElement) {
-        val active = get()
+        val active = get().copy()
         active.clear()
 
         when (element) {
@@ -93,11 +105,18 @@ class MultiChoiceListValue<T : Tagged>(
             active.addAll(choices)
         }
 
-        set(active) { /** Trigger listener callbacks */ }
+        set(active) { inner = it }
     }
 
     private fun MutableSet<T>.tryToEnable(name: String) {
         choiceByName[name]?.let { add(it) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun MutableSet<T>.copy(): MutableSet<T> = when (this) {
+        is EnumSet<*> -> clone() as MutableSet<T>
+        is SortedSet<T> -> TreeSet(this)
+        else -> LinkedHashSet(this)
     }
 
     fun toggle(value: T): Boolean {
@@ -105,7 +124,7 @@ class MultiChoiceListValue<T : Tagged>(
             "Provided value is not in the choices: $value"
         }
 
-        val current = get()
+        val current = get().copy()
 
         val isActive = value in current
 
@@ -120,9 +139,9 @@ class MultiChoiceListValue<T : Tagged>(
         }
 
         // Trigger listeners
-        set(current) { }
+        set(current) { inner = it }
 
-        return !isActive
+        return value in get()
     }
 
     operator fun contains(choice: T) = get().contains(choice)
