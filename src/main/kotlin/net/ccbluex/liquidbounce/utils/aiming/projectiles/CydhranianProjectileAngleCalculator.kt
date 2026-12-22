@@ -146,11 +146,7 @@ object CydhranianProjectileAngleCalculator: ProjectileAngleCalculator {
         targetDimensions: EntityDimensions,
         positionFunction: PositionExtrapolation,
     ): Vec3? {
-        val defaultBoxOffset = Vec3(
-            targetDimensions.width * 0.5,
-            targetDimensions.height * 0.5,
-            targetDimensions.width * 0.5
-        )
+        val defaultBoxOffset = Vec3(0.0, targetDimensions.height * 0.5, 0.0)
 
         val ticksUntilImpact = calculatePossibleTravelTimeToTarget(
             trajectoryInfo,
