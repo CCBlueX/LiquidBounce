@@ -132,7 +132,6 @@ private fun GameTestScope.meetsTheSolversOwnAim() {
 }
 
 private fun missedAims(husk: LivingEntity, start: Vec3): List<String> {
-    val misses = ArrayList<String>()
     val projectiles = listOf(
         TrajectoryDescriptor.BOW_ARROW,
         TrajectoryDescriptor.CROSSBOW_ARROW,
@@ -141,36 +140,37 @@ private fun missedAims(husk: LivingEntity, start: Vec3): List<String> {
         TrajectoryDescriptor.ENDER_PEARL,
         TrajectoryDescriptor.WIND_CHARGE,
     )
-    var aims = 0
-    for (projectile in projectiles) {
+    return projectiles.flatMap { projectile ->
         val reach = if (projectile.trajectoryType.requiresInitialTickCorrection) 14.0 else 28.0
-        for (distance in listOf(3.0, 5.0, 8.0, 14.0, 20.0, 28.0).filter { it <= reach }) {
-            for (step in steps()) {
-                player.setPos(start.add(0.0, 0.5, 0.0))
-                player.setOldPosAndRot(player.position().subtract(step), player.yRotO, player.xRotO)
-                player.setOnGround(false)
-                val position = start.add(0.0, 0.0, distance)
-                val (rotation, surface) = projectile.aimAt(husk, PositionExtrapolation.constant(position)) ?: continue
-                aims++
-                if (!surface.isHitBy(player.eyePosition, rotation)) {
-                    misses += "${projectile.trajectoryType} $distance blocks away, moving $step"
-                }
-                if (projectile == TrajectoryDescriptor.ENDER_PEARL) {
-                    val landing = ProjectileSurface(AABB.ofSize(position, 2.0, 2.0, 2.0), projectile)
-                    val throwing = SituationalProjectileAngleCalculator.calculateAngleForStaticTarget(
-                        projectile.trajectoryInfo,
-                        position,
-                        EntityDimensions.fixed(1f, 0f),
-                    )
-                    if (throwing == null || !landing.isHitBy(player.eyePosition, throwing)) {
-                        misses += "pearl to the floor $distance blocks away, moving $step"
-                    }
-                }
-            }
+        listOf(3.0, 5.0, 8.0, 14.0, 20.0, 28.0).filter { it <= reach }.flatMap { distance ->
+            steps().filterNot { step ->
+                moveBy(start, step)
+                isAimMet(projectile, husk, start.add(0.0, 0.0, distance))
+            }.map { "${projectile.trajectoryType} $distance blocks away, moving $it" }
         }
     }
-    check(aims > 1000) { "the solvers gave only $aims aims" }
-    return misses
+}
+
+private fun moveBy(start: Vec3, step: Vec3) {
+    player.setPos(start.add(0.0, 0.5, 0.0))
+    player.setOldPosAndRot(player.position().subtract(step), player.yRotO, player.xRotO)
+    player.setOnGround(false)
+}
+
+private fun isAimMet(projectile: TrajectoryDescriptor, husk: LivingEntity, position: Vec3): Boolean {
+    val (rotation, surface) = projectile.aimAt(husk, PositionExtrapolation.constant(position)) ?: return false
+    if (projectile != TrajectoryDescriptor.ENDER_PEARL) {
+        return surface.isHitBy(player.eyePosition, rotation)
+    }
+
+    val landing = ProjectileSurface(AABB.ofSize(position, 2.0, 2.0, 2.0), projectile)
+    val throwing = SituationalProjectileAngleCalculator.calculateAngleForStaticTarget(
+        projectile.trajectoryInfo,
+        position,
+        EntityDimensions.fixed(1f, 0f),
+    )
+    return surface.isHitBy(player.eyePosition, rotation) &&
+        throwing != null && landing.isHitBy(player.eyePosition, throwing)
 }
 
 private fun steps() = listOf(0.0, 0.3, 0.6).flatMap { speed ->
