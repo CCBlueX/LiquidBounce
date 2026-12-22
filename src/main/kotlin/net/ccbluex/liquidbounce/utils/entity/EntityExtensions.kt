@@ -392,7 +392,8 @@ val Entity.throwMomentum: Vec3
             return Vec3.ZERO
         }
 
-        val horizontal = if (isOlderThan1_21) 0.0 else 1.0
+        val isGliding = this is LivingEntity && isFallFlying
+        val horizontal = if (isOlderThan1_21 && !isGliding) 0.0 else 1.0
         return position().subtract(lastPos).multiply(horizontal, if (onGround()) 0.0 else 1.0, horizontal)
     }
 
