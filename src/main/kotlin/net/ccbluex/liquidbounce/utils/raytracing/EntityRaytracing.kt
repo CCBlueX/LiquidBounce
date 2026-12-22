@@ -20,7 +20,6 @@ package net.ccbluex.liquidbounce.utils.raytracing
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySelector
@@ -35,25 +34,26 @@ fun Entity.findEntityInCrosshair(
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? {
     val cameraVec = eyePosition
-    val rotationVec = rotation.viewVector
+    val rotationVec = rotation.directionVector
 
-    val end = cameraVec.fma(range, rotationVec)
+    val vec3d3 = cameraVec.add(rotationVec.x * range, rotationVec.y * range, rotationVec.z * range)
     val box = boundingBox.expandTowards(rotationVec.scale(range)).inflate(1.0, 1.0, 1.0)
 
     val hitResult = ProjectileUtil.getEntityHitResult(
         this,
         cameraVec,
-        end,
+        vec3d3,
         box,
         if (predicate != null) EntitySelector.CAN_BE_PICKED.and(predicate) else EntitySelector.CAN_BE_PICKED,
         range.sq()
-    )
+    ) ?: return null
 
-    return hitResult?.takeIf { entityHit ->
-        val distanceSqr = cameraVec.distanceToSqr(entityHit.location)
+    val distance = cameraVec.distanceToSqr(hitResult.location)
 
-        distanceSqr <= throughWallsRange.sq() ||
-            distanceSqr <= range.sq() && hasLineOfSight(cameraVec, entityHit.location, this)
+    // Either within through-walls range, or within normal range and has line of sight
+    return hitResult.takeIf {
+        distance <= throughWallsRange.sq()
+            || distance <= range.sq() && hasLineOfSight(cameraVec, hitResult.location, this)
     }
 }
 
@@ -63,21 +63,6 @@ fun findEntityInCrosshair(
     throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, throughWallsRange, predicate)
-
-/**
- * Ray-traces from the current camera entity and returns a hit result when the traced entity equals [toEntity].
- *
- * @param toEntity target entity that must be hit by the ray.
- * @param range maximum ray-trace distance.
- * @param rotation yaw/pitch used to build the ray direction.
- */
-fun isLookingAtEntity(
-    toEntity: Entity,
-    range: Double,
-    rotation: Rotation,
-) = findEntityInCrosshair(range, rotation) { entity ->
-    entity === toEntity
-}
 
 /**
  * Ray-traces from [fromEntity] and validates whether [toEntity] is hit with the given [rotation].
