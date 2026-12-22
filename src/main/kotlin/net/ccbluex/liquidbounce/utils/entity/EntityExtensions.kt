@@ -33,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.block.isBlastResistant
 import net.ccbluex.liquidbounce.utils.block.raycast
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
@@ -384,11 +385,16 @@ fun Vec3.withStrafe(
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
 
-internal val Entity.throwMomentum: Vec3
-    get() = if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
-        Vec3.ZERO
-    } else {
-        position().subtract(lastPos).multiply(1.0, if (onGround()) 0.0 else 1.0, 1.0)
+val Entity.throwMomentum: Vec3
+    get() {
+        //In Freeze, this momentum is the residual value before freezing.
+        if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
+            return Vec3.ZERO
+        }
+
+        val isGliding = this is LivingEntity && isFallFlying
+        val horizontal = if (isOlderThan1_21 && !isGliding) 0.0 else 1.0
+        return position().subtract(lastPos).multiply(horizontal, if (onGround()) 0.0 else 1.0, horizontal)
     }
 
 val Entity.rotation: Rotation
