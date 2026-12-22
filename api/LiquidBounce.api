@@ -689,6 +689,7 @@ public final class net/ccbluex/liquidbounce/features/command/CommandManager : ne
 public final class net/ccbluex/liquidbounce/features/command/CommandManager$GlobalSettings : net/ccbluex/liquidbounce/config/types/group/ValueGroup {
 	public static final field INSTANCE Lnet/ccbluex/liquidbounce/features/command/CommandManager$GlobalSettings;
 	public final fun getHintCount ()I
+	public final fun getHistory ()Lnet/ccbluex/liquidbounce/config/types/FileValue;
 	public final fun getPrefix ()Ljava/lang/String;
 	public final fun setPrefix (Ljava/lang/String;)V
 }
