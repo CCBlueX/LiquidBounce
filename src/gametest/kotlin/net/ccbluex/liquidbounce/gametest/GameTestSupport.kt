@@ -20,12 +20,6 @@ package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
-import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
-import net.ccbluex.liquidbounce.config.gson.util.toJsonArray
-import net.ccbluex.liquidbounce.config.types.Value
-import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
@@ -59,10 +53,10 @@ fun ClientGameTestContext.suggest(input: String): List<String> = fromClient {
 }
 
 /** Runs [block], then turns [modules] off and puts their settings back. */
-fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: Runnable) {
+inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: () -> Unit) {
     val saved = fromClient { modules.map { ConfigSystem.serializeValueGroup(it) } }
     try {
-        block.run()
+        block()
     } finally {
         onClient {
             for ((module, config) in modules.zip(saved)) {
@@ -74,18 +68,6 @@ fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: Runnabl
 }
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
-
-fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
-    val group = current as? ValueGroup ?: error("${current.name} has no option $name")
-    group.containedValues.firstOrNull { it.name == name }
-        ?: (group as? ModeValueGroup<*>)?.modes?.firstOrNull { it.name == name }
-        ?: error("${group.name} has no option $name")
-}
-
-fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
-    is MultiChoiceListValue<*> -> option.deserializeFrom(GSON_DEFAULT, value.split(',').toJsonArray())
-    else -> option.setByString(value)
-}
 
 fun GameTestScope.stock(item: Item, count: Int = 64) {
     run("clear $playerName")
