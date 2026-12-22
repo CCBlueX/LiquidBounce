@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -89,7 +90,10 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
             valueGroup = rotations,
             priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
             provider = ModuleExtinguish
-        ) { going -> place(target, going) }
+        ) { going ->
+            PostRotationExecutor.useItem(ModuleExtinguish) { place(target, going) }
+            true
+        }
     }
 
     private fun findAction(): PlacementPlan? {

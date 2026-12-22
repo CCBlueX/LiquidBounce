@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.ModuleNoWeb
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.NoWebMode
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -134,7 +135,10 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
             valueGroup = rotations,
             priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
             provider = ModuleNoWeb,
-        ) { going -> use(action, going) }
+        ) { going ->
+            PostRotationExecutor.useItem(ModuleNoWeb) { use(action, going) }
+            true
+        }
     }
 
     private fun use(action: UseAction, rotation: Rotation) {

@@ -44,7 +44,7 @@ open class RotationsValueGroup(
     combatSpecific: Boolean = false
 ) : ValueGroup("Rotations") {
 
-    private val angleSmooth = modes<Aim>(owner, "AngleSmooth", 0) {
+    internal val angleSmooth = modes<Aim>(owner, "AngleSmooth", 0) {
         val linearAngleSmooth = LinearAngleSmooth(it)
         val interpolationAngleSmooth = if (combatSpecific) InterpolationAngleSmooth(it) else null
 

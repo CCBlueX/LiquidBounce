@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -60,8 +61,11 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
         val request = rotations.toRotationTarget(rotation, considerInventory = considerInventory, surface = surface)
         RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_2, this) { going ->
             if (!player.cooldowns.isOnCooldown(slot.itemStack) && request.isMetBy(going)) {
-                useHotbarSlotOrOffhand(slot, slotResetDelay.random(), going.yaw, going.pitch)
+                PostRotationExecutor.useItem(this) {
+                    useHotbarSlotOrOffhand(slot, slotResetDelay.random(), going.yaw, going.pitch)
+                }
             }
+            true
         }
     }
 

@@ -18,7 +18,6 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
@@ -48,7 +47,6 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
 import net.ccbluex.liquidbounce.utils.client.inGame
-import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -83,7 +81,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     private val rotationTarget
         get() = rotationTargetHandler.getActiveRequestValue()
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
-    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, (Rotation) -> Unit>()
 
     @Suppress("unused")
     private val lifecycleListener = object : EventListener {
@@ -150,7 +147,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     private fun reset() {
         rotationTargetHandler.clear()
-        watchers.clear()
         previousRotationTarget = null
         currentRotation = null
         lastRotation = null
@@ -197,7 +193,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         valueGroup: RotationsValueGroup,
         priority: Priority,
         provider: EventListener,
-        onGoing: ((going: Rotation) -> Unit)? = null,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
     ) {
         setRotationTarget(
             valueGroup.toRotationTarget(rotation, considerInventory = considerInventory),
@@ -213,7 +209,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         plan: RotationTarget,
         priority: Priority,
         provider: EventListener,
-        onGoing: ((going: Rotation) -> Unit)? = null,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
     ) = setRotationTarget(plan, priority.priority, provider, onGoing)
 
     @AddonApi
@@ -222,7 +218,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         plan: RotationTarget,
         priority: Int,
         provider: EventListener,
-        onGoing: ((going: Rotation) -> Unit)? = null,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
     ) {
         if (!mc.isSameThread) {
             mc.execute { setRotationTarget(plan, priority, provider, onGoing) }
@@ -233,16 +229,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             return
         }
 
-        if (onGoing != null) {
-            watchers[plan] = { going ->
-                if (isOlderThan1_21) {
-                    PostRotationExecutor.addTask(provider, postMove = true, priority = true) { onGoing(going) }
-                } else {
-                    onGoing(going)
-                }
-            }
-        }
-
+        plan.onGoing = onGoing
         rotationTargetHandler.request(
             RequestHandler.Request(
                 if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
@@ -386,10 +373,8 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val target = rotationTarget
         update()
 
-        val watcher = watchers.remove(target)
-        watchers.clear()
         if (target != null && isRotatingAllowed(target)) {
-            currentRotation?.let { watcher?.invoke(it) }
+            currentRotation?.let(target::going)
         }
     }
 

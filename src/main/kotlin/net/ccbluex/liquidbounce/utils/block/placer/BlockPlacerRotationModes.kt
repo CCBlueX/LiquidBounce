@@ -78,7 +78,7 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
             )
 
             if (raytraceResult?.type != HitResult.Type.BLOCK || raytraceResult.blockPos != interactedBlockPos) {
-                return@setRotationTarget
+                return@setRotationTarget false
             }
 
             PostRotationExecutor.addTask(placer.parent, postMove, priority = true) {
@@ -89,6 +89,7 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
                 placer.doPlacement(isSupport, pos, placementTarget)
                 placer.ranAction = true
             }
+            true
         }
 
         return true

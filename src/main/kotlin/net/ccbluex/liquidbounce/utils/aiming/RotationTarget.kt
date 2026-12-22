@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.minecraft.world.entity.Entity
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /**
  * An aim plan is a plan to aim at a certain rotation.
@@ -66,6 +65,8 @@ class RotationTarget @JvmOverloads constructor(
 
     val surface: Surface? = surface ?: entity?.let(Surface::of)
 
+    internal var onGoing: ((going: Rotation) -> Boolean)? = null
+
     @AddonApi
     val isMetByServer: Boolean
         get() = isMetBy(RotationManager.serverRotation)
@@ -79,6 +80,12 @@ class RotationTarget @JvmOverloads constructor(
         val margin = max(tolerance, RotationUtil.gcd.toFloat() / 2)
         val delta = rotation.rotationDeltaTo(rotation(otherwise = rotation))
         return abs(delta.deltaYaw) <= margin && abs(delta.deltaPitch) <= margin
+    }
+
+    internal fun going(rotation: Rotation) {
+        if (onGoing?.invoke(rotation) == true) {
+            onGoing = null
+        }
     }
 
     /**
@@ -103,7 +110,6 @@ class RotationTarget @JvmOverloads constructor(
             width = size?.deltaYaw ?: (tolerance * 2),
             height = size?.deltaPitch ?: (tolerance * 2),
             kind = kind,
-            distance = surface?.box?.distanceToSqr(eyes)?.let(::sqrt)?.toFloat() ?: 0f,
             entity = entity,
         ) { isMetBy(view) }
     }

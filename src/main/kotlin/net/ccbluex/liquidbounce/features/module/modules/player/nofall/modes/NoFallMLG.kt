@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.ModuleNoFall
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -158,8 +159,9 @@ internal object NoFallMLG : NoFallMode("MLG") {
                 provider = ModuleNoFall,
             ) { going ->
                 if (canPlace) {
-                    executePlacement(currentGoal, going)
+                    PostRotationExecutor.useItem(ModuleNoFall) { executePlacement(currentGoal, going) }
                 }
+                true
             }
         }
 

@@ -92,9 +92,11 @@ class NormalRotationMode(
             provider = eventListener,
             priority = priority,
         ) {
-            if (isFinished.asBoolean) {
+            val isReached = isFinished.asBoolean
+            if (isReached) {
                 PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)
             }
+            isReached
         }
     }
 

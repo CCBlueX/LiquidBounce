@@ -46,7 +46,6 @@ class AimGoal @JvmOverloads constructor(
     val width: Float = 0f,
     val height: Float = 0f,
     val kind: Kind = Kind.BLOCK,
-    val distance: Float = 0f,
     val entity: Entity? = null,
     isReached: () -> Boolean = { false },
 ) {
