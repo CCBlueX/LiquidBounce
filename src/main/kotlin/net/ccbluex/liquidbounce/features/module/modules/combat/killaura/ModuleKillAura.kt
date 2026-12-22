@@ -432,10 +432,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         target: Entity? = null,
         itemStack: ItemStack = player.mainHandItem,
     ): Boolean {
-        if (waitTicks > 0) {
-            return false
-        }
-
         if (!itemStack.isItemEnabled(world.enabledFeatures())) {
             return false
         }
