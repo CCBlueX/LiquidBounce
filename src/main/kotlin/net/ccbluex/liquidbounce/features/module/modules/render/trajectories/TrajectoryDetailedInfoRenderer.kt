@@ -66,7 +66,7 @@ object TrajectoryDetailedInfoRenderer : ToggleableValueGroup(ModuleTrajectories,
         ): Vec3 = when (this) {
             OWNER -> renderer.simulationOwner.getPosition(tickDelta)
             ENTITY -> result.positions.firstOrNull()?.let(renderer::displayPosition)
-            LANDING -> result.positions.lastOrNull()?.let(renderer::displayPosition)
+            LANDING -> result.positions.lastOrNull()
         } ?: renderer.simulationOwner.getPosition(tickDelta)
     }
 

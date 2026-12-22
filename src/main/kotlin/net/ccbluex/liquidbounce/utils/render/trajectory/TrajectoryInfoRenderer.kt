@@ -23,12 +23,15 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawBoxSide
+import net.ccbluex.liquidbounce.render.drawCircleOutline
+import net.ccbluex.liquidbounce.render.drawGradientCircle
 import net.ccbluex.liquidbounce.render.drawLines
 import net.ccbluex.liquidbounce.render.drawLinesWithWidth
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.utils.MutableVertexList
 import net.ccbluex.liquidbounce.render.utils.lineStripAsLines
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.ccbluex.liquidbounce.render.withPush
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -79,6 +82,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
     pos: Vec3,
     val trajectoryInfo: TrajectoryInfo,
     val trajectoryType: TrajectoryType,
+    val areaEffect: TrajectoryAreaEffect?,
     /**
      * Only used for rendering. No effect on simulation.
      */
@@ -110,6 +114,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             trajectoryInfo: TrajectoryInfo,
             trajectoryType: TrajectoryType,
             rotation: Rotation,
+            areaEffect: TrajectoryAreaEffect? = null,
             icon: ItemStack = ItemStack.EMPTY,
             partialTicks: Float = mc.deltaTracker.getGameTimeDeltaPartialTick(true),
         ): TrajectoryInfoRenderer {
@@ -148,6 +153,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 pos = pos,
                 trajectoryInfo = trajectoryInfo,
                 trajectoryType = trajectoryType,
+                areaEffect = areaEffect,
                 type = Type.HYPOTHETICAL,
                 renderOffset = interpolatedOffset.add(-cos(yawRadians) * 0.16, 0.0, -sin(yawRadians) * 0.16)
             )
@@ -295,15 +301,21 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 env.renderHitBlockFace(landingPosition, blockHitColor)
             }
             is EntityHitResult -> if (entityHitColor != null) {
-                val entities = listOf(landingPosition.entity)
-
-                env.drawHitEntities(entityHitColor, entities, partialTicks)
+                landingPosition.entity.takeIf { it !== mc.cameraEntity }?.let {
+                    env.drawHitEntities(entityHitColor, [it], partialTicks)
+                }
             }
-            else -> error("Unexpected HitResult type: ${landingPosition::class.java.name}")
+            else -> error("Unexpected HitResult type: ${landingPosition.javaClass.name}")
         }
 
-        if (trajectoryInfo == TrajectoryInfo.POTION && entityHitColor != null) {
-            env.drawSplashPotionTargets(landingPosition.location, trajectoryInfo, partialTicks, entityHitColor)
+        if (areaEffect != null) {
+            env.drawTrajectoryAreaEffect(
+                landingPosition.location,
+                areaEffect,
+                trajectoryColor = trajectoryColor,
+                entityHitColor = entityHitColor,
+                partialTicks = partialTicks,
+            )
         }
 
         return simulationResult
@@ -336,20 +348,42 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
     )
 }
 
-private fun WorldRenderEnvironment.drawSplashPotionTargets(
+private fun WorldRenderEnvironment.drawTrajectoryAreaEffect(
     landingPosition: Vec3,
-    trajectoryInfo: TrajectoryInfo,
+    effect: TrajectoryAreaEffect,
+    trajectoryColor: Color4b,
+    entityHitColor: Color4b?,
     partialTicks: Float,
-    entityHitColor: Color4b,
 ) {
-    val box: AABB = trajectoryInfo.hitbox(landingPosition).inflate(4.0, 2.0, 4.0)
-
-    val hitTargets =
-        world.getEntitiesOfClass(LivingEntity::class.java, box) {
-            it.distanceToSqr(landingPosition) <= 16.0 && it.isAffectedByPotions
+    withPositionRelativeToCamera(landingPosition) {
+        if (!effect.isKnockbackOnly) {
+            drawGradientCircle(
+                outerRadius = effect.radius,
+                innerRadius = 0f,
+                outerColor = trajectoryColor.alpha(60),
+                innerColor = Color4b.TRANSPARENT,
+                noDepthTest = false,
+            )
         }
+        poseStack.withPush {
+            translate(0.0, 0.001, 0.0)
+            drawCircleOutline(effect.radius, trajectoryColor, noDepthTest = false)
+        }
+    }
 
-    drawHitEntities(entityHitColor, hitTargets, partialTicks)
+    if (entityHitColor == null || effect.targetFilter == TrajectoryAreaEffect.TargetFilter.NONE) {
+        return
+    }
+
+    val radius = effect.radius.toDouble()
+    val box = AABB(landingPosition, landingPosition).inflate(radius)
+    val rangeSq = radius * radius
+    val targets = world.getEntitiesOfClass(LivingEntity::class.java, box) { entity ->
+        entity.distanceToSqr(landingPosition) <= rangeSq && entity !== player &&
+            (effect.targetFilter != TrajectoryAreaEffect.TargetFilter.POTION_AFFECTED || entity.isAffectedByPotions)
+    }
+
+    drawHitEntities(entityHitColor, targets, partialTicks)
 }
 
 private fun WorldRenderEnvironment.drawHitEntities(
@@ -358,10 +392,6 @@ private fun WorldRenderEnvironment.drawHitEntities(
     partialTicks: Float
 ) {
     for (entity in entities) {
-        if (entity === player) {
-            continue
-        }
-
         val pos = entity.getPosition(partialTicks)
 
         withPositionRelativeToCamera(pos) {

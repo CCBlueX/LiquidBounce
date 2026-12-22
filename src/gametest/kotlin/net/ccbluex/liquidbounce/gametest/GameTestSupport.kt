@@ -16,37 +16,32 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-@file:Suppress("TooManyFunctions")
-
 package net.ccbluex.liquidbounce.gametest
 
-import com.google.gson.Gson
-import com.google.gson.JsonArray
+import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
-import net.ccbluex.liquidbounce.config.types.Value
-import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext
 import net.minecraft.client.Minecraft
+import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.Packet
-import net.minecraft.server.MinecraftServer
+import net.minecraft.world.item.Item
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
 import java.util.concurrent.atomic.AtomicInteger
 
-fun ClientGameTestContext.onClient(
+inline fun ClientGameTestContext.onClient(
     block: FailableConsumer<Minecraft, RuntimeException>
 ) = runOnClient(block)
 
-fun <T> ClientGameTestContext.fromClient(
+inline fun <T> ClientGameTestContext.fromClient(
     block: FailableFunction<Minecraft, T, RuntimeException>
 ): T = computeOnClient(block)
 
@@ -74,20 +69,42 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
 
-fun ValueGroup.option(path: String): Value<*> = path.split('/').fold<String, Value<*>>(this) { current, name ->
-    val group = current as? ValueGroup ?: error("${current.name} has no option $name")
-    group.containedValues.firstOrNull { it.name == name }
-        ?: (group as? ModeValueGroup<*>)?.modes?.firstOrNull { it.name == name }
-        ?: error("${group.name} has no option $name")
+fun GameTestScope.stock(item: Item, count: Int = 64) {
+    run("clear $playerName")
+    val id = BuiltInRegistries.ITEM.getKey(item)
+    run("give $playerName $id $count")
+    awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
 }
 
-fun ValueGroup.set(path: String, value: String) = when (val option = option(path)) {
-    is MultiChoiceListValue<*> -> option.deserializeFrom(Gson(), JsonArray().apply { value.split(',').forEach(::add) })
-    else -> option.setByString(value)
+fun GameTestScope.awaitBlocks(
+    what: String,
+    positions: Collection<BlockPos>,
+    block: Block,
+    timeout: Int = 400,
+) {
+    try {
+        awaitClient(what, timeout) { mc ->
+            val level = checkNotNull(mc.level)
+            positions.all { level.getBlockState(it).block == block }
+        }
+    } catch (error: AssertionError) {
+        val actual = client { mc -> positions.associateWith { mc.level?.getBlockState(it) } }
+        throw AssertionError("$what: $actual", error)
+    }
 }
 
-fun <T> TestServerContext.query(block: FailableFunction<MinecraftServer, T, RuntimeException>) =
-    computeOnServer(block)
+fun GameTestScope.checkAir(what: String, positions: Collection<BlockPos>) {
+    val occupied = client { mc ->
+        val level = checkNotNull(mc.level)
+        positions.filter { !level.getBlockState(it).isAir }.associateWith { level.getBlockState(it) }
+    }
+    check(occupied.isEmpty()) { "$what: $occupied" }
+}
+
+fun GameTestScope.checkBlock(what: String, pos: BlockPos, block: Block) {
+    val actual = client { mc -> checkNotNull(mc.level).getBlockState(pos) }
+    check(actual.block == block) { "$what: $pos is $actual" }
+}
 
 fun countingPackets(
     predicate: (Packet<*>) -> Boolean,
