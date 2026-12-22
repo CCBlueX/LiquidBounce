@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
+import net.ccbluex.agent.simulation.SimulatedInput
+import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.PacketEvent
@@ -34,14 +36,16 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKi
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.SimulatedProjectileAngleCalculator
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.pearlRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.CustomTargets
+import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toRadians
+import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -54,6 +58,9 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnder
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
+import kotlin.math.min
+
+private const val MAX_SIMULATED_TICKS = 240
 
 /**
  * Auto pearl module
@@ -88,7 +95,7 @@ object ModuleAutoPearl : ClientModule(
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..40, "ticks")
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
-    private var pendingRotation: Rotation? = null
+    private val queue = ArrayDeque<Rotation>()
 
     @Suppress("unused")
     private val pearlSpawnHandler = handler<PacketEvent> { event ->
@@ -102,17 +109,19 @@ object ModuleAutoPearl : ClientModule(
         val entity = data.type.create(world, EntitySpawnReason.SPAWN_ITEM_USE) as ThrownEnderpearl
         entity.recreateFromPacket(data)
 
-        val velocity = with(data) { Vec3(movement.x, movement.y, movement.z) }
-        val pearlPos = with(data) { Vec3(x, y, z) }
-
         mc.execute {
-            proceedPearl(pearl = entity, velocity = velocity, pearlPos = pearlPos)
+            proceedPearl(
+                pearl = entity,
+                // entity.velocity & entity.pos doesn't work, don't use it
+                velocity = with(data) { Vec3(movement.x, movement.y, movement.z) },
+                pearlPos = with(data) { Vec3(x, y, z) }
+            )
         }
     }
 
     @Suppress("unused")
     private val simulatedTickHandler = sequenceHandler<RotationUpdateEvent> {
-        val rotation = pendingRotation ?: return@sequenceHandler
+        val rotation = queue.firstOrNull() ?: return@sequenceHandler
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
         if (Rotate.enabled) {
@@ -126,8 +135,7 @@ object ModuleAutoPearl : ClientModule(
 
     @Suppress("unused")
     private val gameTickHandler = tickHandler {
-        val rotation = pendingRotation ?: return@tickHandler
-        pendingRotation = null
+        val rotation = queue.removeFirstOrNull() ?: return@tickHandler
 
         val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
 
@@ -160,33 +168,32 @@ object ModuleAutoPearl : ClientModule(
         velocity: Vec3,
         pearlPos: Vec3
     ) {
-        if (!canTrigger(pearl)) {
+        if (queue.isNotEmpty() || !canTrigger(pearl)) {
             return
         }
 
-        val destination = runSimulation(
+        val landing = runSimulation(
             owner = pearl.owner ?: player,
             velocity = velocity,
             pos = pearlPos
-        )?.location ?: return
-
-        if (Limits.enabled && destination.closerThan(player.position(), Limits.activationDistance.toDouble())) {
-            return
-        }
-
-        val aim = SimulatedProjectileAngleCalculator.calculateLandingForStaticTarget(
-            projectileInfo = TrajectoryInfo.GENERIC,
-            target = destination,
-            trajectoryType = TrajectoryType.ENDER_PEARL,
         ) ?: return
 
-        if (Limits.enabled && aim.error > Limits.destDistance) {
+        if (Limits.enabled && landing.location.closerThan(player.position(), Limits.activationDistance.toDouble())) {
             return
         }
 
-        if (pendingRotation == null) {
-            pendingRotation = aim.rotation
+        val maxMiss = if (Limits.enabled) min(3.0, Limits.destDistance.toDouble()) else 3.0
+        val rotation = pearlRotation(throwerAfterTurn(landing.location), landing, maxMiss) ?: return
+        queue.add(rotation)
+    }
+
+    private fun throwerAfterTurn(destination: Vec3): SimulatedPlayer {
+        val thrower = SimulatedPlayer.fromClientPlayer(SimulatedInput.fromClientPlayer(DirectionalInput(player.input)))
+        if (Rotate.enabled) {
+            val turnTicks = Rotate.rotations.calculateTicks(Rotation.lookingAt(destination, player.eyePosition))
+            repeat(turnTicks + 1) { thrower.tick() }
         }
+        return thrower
     }
 
     private fun canTrigger(pearl: ThrownEnderpearl): Boolean {
@@ -226,10 +233,10 @@ object ModuleAutoPearl : ClientModule(
             areaEffect = null,
             type = TrajectoryInfoRenderer.Type.REAL,
             renderOffset = renderOffset
-        ).runSimulation(SimulatedProjectileAngleCalculator.DEFAULT_MAX_TICKS).hitResult
+        ).runSimulation(MAX_SIMULATED_TICKS).hitResult
 
     override fun onDisabled() {
-        pendingRotation = null
+        queue.clear()
     }
 
     private enum class Modes(override val tag: String) : Tagged {

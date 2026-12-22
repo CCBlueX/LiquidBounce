@@ -39,6 +39,7 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.box
+import net.ccbluex.liquidbounce.utils.entity.throwMomentum
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.move
@@ -138,11 +139,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
             //In Freeze, this momentum is the residual value before freezing.
             if (trajectoryInfo.copiesPlayerVelocity && !ModuleFreeze.running) {
-                velocity = velocity.add(
-                    simulationOwner.deltaMovement.x,
-                    if (simulationOwner.onGround()) 0.0 else simulationOwner.deltaMovement.y,
-                    simulationOwner.deltaMovement.z
-                )
+                velocity = velocity.add(simulationOwner.throwMomentum)
             }
 
             return TrajectoryInfoRenderer(
@@ -172,6 +169,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             cos(yawRadians) * cos(pitchRadians).toDouble()
         )
     }
+
+    val initialVelocity: Vec3 = velocity
 
     private val velocity = velocity.copy() // Used as mutable
     private val pos = pos.copy() // Used as mutable
@@ -262,7 +261,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             posAfter,
             hitbox.move(posBefore).expandTowards(posAfter - posBefore).inflate(1.0),
             {
-                val canCollide = !it.isSpectator && it.isAlive
+                val canCollide = !it.isSpectator && it.isAlive && it.uuid != simulationOwner.uuid
                 val shouldCollide = it.isPickable || simulationOwner !== player && it === player
 
                 return@getEntityHitResult canCollide && shouldCollide &&

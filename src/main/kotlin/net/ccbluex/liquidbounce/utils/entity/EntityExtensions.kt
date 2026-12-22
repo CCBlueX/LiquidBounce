@@ -383,6 +383,9 @@ fun Vec3.withStrafe(
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
 
+val Entity.throwMomentum: Vec3
+    get() = position().subtract(lastPos).multiply(1.0, if (onGround()) 0.0 else 1.0, 1.0)
+
 val Entity.rotation: Rotation
     get() = Rotation(this.yRot, this.xRot, true)
 

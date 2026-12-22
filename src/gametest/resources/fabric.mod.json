@@ -12,6 +12,7 @@
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
       "net.ccbluex.liquidbounce.gametest.BedDefenderGameTest",
       "net.ccbluex.liquidbounce.gametest.BlockInGameTest",
@@ -53,7 +54,6 @@
       "net.ccbluex.liquidbounce.gametest.server.NoFallMlgServerGameTest",
       "net.ccbluex.liquidbounce.gametest.server.NoRotateSetGameTest",
       "net.ccbluex.liquidbounce.gametest.navigation.NavigationGameTests",
-      "net.ccbluex.liquidbounce.gametest.combat.AutoPearlSimulatedPitchGameTest",
       "net.ccbluex.gametest.harness.ResultsGameTest"
     ]
   },
