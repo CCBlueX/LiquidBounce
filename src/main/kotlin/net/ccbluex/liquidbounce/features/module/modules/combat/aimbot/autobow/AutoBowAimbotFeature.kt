@@ -72,8 +72,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             return@handler
         }
 
-        val delay = if (activeItem is CrossbowItem) 1 else 2
-        val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, delay) } ?: return@handler
+        val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, 2) } ?: return@handler
 
         RotationManager.setRotationTarget(
             rotation,
@@ -93,7 +92,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
         }
-        val ownPos = PlayerSimulationCache.extrapolate(player).getPositionInTicks(delay.toDouble())
+        val ownPos = PlayerSimulationCache.extrapolate(player, delay).getPositionInTicks(0.0)
 
         return calculator.calculateAngleFor(
             trajectoryInfo,

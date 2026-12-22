@@ -131,13 +131,8 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         } else if (AutoBowAimbotFeature.enabled) {
             val target = AutoBowAimbotFeature.targetTracker.target ?: return@handler
             val hittingRotation = AutoBowAimbotFeature.rotationTo(target, usingItemStack, 0) ?: return@handler
-            val shotRotation = if (usingItemStack.item is CrossbowItem) {
-                RotationManager.currentRotation ?: player.rotation
-            } else {
-                RotationManager.serverRotation
-            }
 
-            if (shotRotation.directionAngleTo(hittingRotation) > aimThreshold) {
+            if (RotationManager.serverRotation.directionAngleTo(hittingRotation) > aimThreshold) {
                 return@handler
             }
         }

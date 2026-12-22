@@ -30,7 +30,7 @@ import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetSelector
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.entity.ping
+import net.ccbluex.liquidbounce.utils.entity.lag
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
@@ -38,7 +38,6 @@ import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
-import net.minecraft.SharedConstants
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
@@ -84,7 +83,7 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
             return null
         }
 
-        val lag = target.type.updateInterval() + 2 + player.ping / SharedConstants.MILLIS_PER_TICK
+        val lag = target.lag.toInt() + 2
         val forecast = PlayerSimulationCache.getSimulationForOtherPlayers(target)
 
         return SituationalProjectileAngleCalculator.calculateAngleFor(
