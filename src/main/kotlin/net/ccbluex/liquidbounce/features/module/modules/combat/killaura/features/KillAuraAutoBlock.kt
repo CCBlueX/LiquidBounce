@@ -69,7 +69,6 @@ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemUseAnimation
 import net.minecraft.world.phys.HitResult
 import kotlin.jvm.optionals.getOrNull
@@ -248,7 +247,10 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
 
         when (blockMode) {
             BlockMode.INTERACT -> if (interactWithFacing(rotation, blockHand)) {
-                markBlocked(blockHand)
+                reblockTicks = reblockTicksRange.random()
+                wantsBlockPose = true
+                enforcedBlockingHand = blockHand
+                hasBlockedSinceAttack = true
                 return true
             }
             BlockMode.FAKE -> {
@@ -260,18 +262,13 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
 
         // Interact with the item in the block hand
         if (genericUseItem(rotation, blockHand)) {
-            markBlocked(blockHand)
+            reblockTicks = reblockTicksRange.random()
+            enforcedBlockingHand = blockHand
+            hasBlockedSinceAttack = true
         }
 
         wantsBlockPose = true
         return true
-    }
-
-    private fun markBlocked(blockHand: InteractionHand) {
-        reblockTicks = reblockTicksRange.random()
-        wantsBlockPose = true
-        enforcedBlockingHand = blockHand
-        hasBlockedSinceAttack = true
     }
 
     private var flushTicks = 0
@@ -352,7 +349,7 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
             // Not working when blocking with offhand
             UnblockMode.CHANGE_SLOT -> {
                 val currentSlot = player.inventory.selectedSlot
-                val nextSlot = (currentSlot + 1) % Inventory.SELECTION_SIZE
+                val nextSlot = (currentSlot + 1) % 9
                 network.sendHeldItemChange(nextSlot)
                 network.sendHeldItemChange(currentSlot)
                 if (enforcedBlockingHand == InteractionHand.MAIN_HAND) {

@@ -47,12 +47,17 @@ import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.renderer.state.OptionsRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -80,6 +85,16 @@ public abstract class MixinGameRenderer {
     @Final
     private Lightmap lightmap;
 
+    @Shadow
+    @Final
+    private GameRenderState gameRenderState;
+
+    @Invoker("bobHurt")
+    protected abstract void invokeBobHurt(CameraRenderState cameraState, PoseStack poseStack);
+
+    @Invoker("bobView")
+    protected abstract void invokeBobView(CameraRenderState cameraState, PoseStack poseStack);
+
     /**
      * Hook game render event
      */
@@ -101,17 +116,43 @@ public abstract class MixinGameRenderer {
      * multiplied into this copy, so overlays projected with cameraState's own matrix would float.
      */
     @Inject(
-        method = "renderLevel",
+        method = "extract",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"
+            target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;extract(Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/Camera;F)V",
+            shift = At.Shift.AFTER
         )
     )
-    private void hookWorldToScreenMatrices(
-        CallbackInfo ci,
-        @Local(name = "cameraState") CameraRenderState cameraState,
-        @Local(name = "projectionMatrix") Matrix4f projectionMatrix
-    ) {
+    private void hookWorldToScreenMatrices(CallbackInfo ci) {
+        CameraRenderState cameraState = this.gameRenderState.levelRenderState.cameraRenderState;
+        PlayerRenderState playerState = this.gameRenderState.levelRenderState.playerRenderState;
+        OptionsRenderState optionsState = this.gameRenderState.optionsRenderState;
+
+        Matrix4f projectionMatrix = new Matrix4f(cameraState.projectionMatrix);
+        PoseStack bobStack = new PoseStack();
+        this.invokeBobHurt(cameraState, bobStack);
+        if (optionsState.bobView) {
+            this.invokeBobView(cameraState, bobStack);
+        }
+        projectionMatrix.mul(bobStack.last().pose());
+
+        float screenEffectScale = optionsState.screenEffectScale;
+        float spinningEffectIntensity = Math.max(playerState.portalEffectIntensity, playerState.nauseaEffectIntensity)
+            * (screenEffectScale * screenEffectScale);
+        if (!ModuleAntiBlind.canRender(DoRender.NAUSEA)) {
+            spinningEffectIntensity = 0.0F;
+        }
+        if (spinningEffectIntensity > 0.0F) {
+            float skew = 5.0F / (spinningEffectIntensity * spinningEffectIntensity + 5.0F)
+                - spinningEffectIntensity * 0.04F;
+            skew *= skew;
+            Vector3f axis = new Vector3f(0.0F, Mth.SQRT_OF_TWO / 2.0F, Mth.SQRT_OF_TWO / 2.0F);
+            float angle = playerState.spinningEffectAngle * Mth.DEG_TO_RAD;
+            projectionMatrix.rotate(angle, axis);
+            projectionMatrix.scale(1.0F / skew, 1.0F, 1.0F);
+            projectionMatrix.rotate(-angle, axis);
+        }
+
         WorldToScreen.setMatrices(projectionMatrix, cameraState.viewRotationMatrix, cameraState.pos);
     }
 
