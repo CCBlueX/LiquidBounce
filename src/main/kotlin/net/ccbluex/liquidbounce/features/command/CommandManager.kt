@@ -28,6 +28,8 @@ import com.mojang.brigadier.tree.CommandNode
 import com.mojang.brigadier.tree.LiteralCommandNode
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.ints.IntList
+import kotlinx.coroutines.launch
+import net.ccbluex.liquidbounce.api.core.ioScope
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
@@ -94,6 +96,7 @@ import net.ccbluex.liquidbounce.utils.text.textOf
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentUtils
+import java.io.File
 import java.util.Locale
 import java.util.TreeMap
 import java.util.concurrent.CompletableFuture
@@ -130,6 +133,12 @@ object CommandManager : EventListener {
          * How many hints should we give for unknown commands?
          */
         val hintCount by int("HintCount", 5, 0..10)
+
+        val history = file(
+            "History",
+            File("command_history.txt"),
+            supportedExtensions = ["txt", "log"],
+        )
     }
 
     init {
