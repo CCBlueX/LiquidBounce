@@ -20,11 +20,11 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
 import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.config.types.list.Tagged
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.SprintEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
@@ -161,9 +161,9 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     }
 
     @Suppress("unused")
-    private val gameHandler = handler<GameTickEvent> {
+    private val gameHandler = tickHandler {
         if (player.isDeadOrDying || player.isSpectator) {
-            return@handler
+            return@tickHandler
         }
 
         // Check if there is target to attack
@@ -171,7 +171,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
         if (CombatManager.shouldPauseCombat) {
             KillAuraAutoBlock.stopBlocking()
-            return@handler
+            return@tickHandler
         }
 
         if (target == null) {
@@ -185,12 +185,12 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                     dealWithFakeSwing(null)
                 }
             }
-            return@handler
+            return@tickHandler
         }
 
         // Check if the module should (not) continue after the blocking state is updated
         if (!requirementsMet) {
-            return@handler
+            return@tickHandler
         }
 
         val rotation = (if (rotations.rotationTiming == ON_TICK) {
@@ -199,14 +199,16 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             null
         } ?: RotationManager.currentRotation ?: player.rotation).normalize()
 
-        val hit = attackHit(target, rotation)
-        val attacked = hit?.entity ?: target
+        val hitResult = attackHit(target, rotation)
+        val crosshairTarget = hitResult?.entity ?: target
 
-        if (attacked is LivingEntity && targetTracker.customTargets.shouldAttack(attacked) && attacked !== target) {
-            targetTracker.target = attacked
+        if (crosshairTarget is LivingEntity && targetTracker.customTargets.shouldAttack(crosshairTarget) &&
+            crosshairTarget != target
+        ) {
+            targetTracker.target = crosshairTarget
         }
 
-        attackTarget(attacked, rotation, hit)
+        attackTarget(crosshairTarget, rotation, hitResult)
     }
 
     val shouldBlockSprinting
@@ -221,12 +223,14 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
     }
 
+    @Suppress("CognitiveComplexMethod", "CyclomaticComplexMethod")
     private fun attackTarget(target: Entity, rotation: Rotation, attackHitResult: EntityHitResult?) {
         // Make it seem like we are blocking
         KillAuraAutoBlock.makeSeemBlock()
 
         debugParameter("Rotation") { rotation }
         debugParameter("Target") { target }
+
         debugParameter("Target Hit Result") { attackHitResult?.location }
 
         val isInRange = ModuleElytraTarget.canIgnoreKillAuraRotations ||
@@ -235,7 +239,22 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
         // Check if our target is in range, otherwise deal with auto block
         if (!isInRange) {
-            handleOutOfRange(target, rotation)
+            if (KillAuraAutoBlock.enabled && KillAuraAutoBlock.onScanRange &&
+                player.squaredBoxedDistanceTo(target) <= range.scanRange.sq()) {
+                if (KillAuraClicker.ticksSinceLastClick >= KillAuraAutoBlock.reblockTicks) {
+                    KillAuraAutoBlock.startBlocking()
+                }
+
+                return
+            }
+
+            // Make sure we are not blocking
+            val hasUnblocked = KillAuraAutoBlock.stopBlocking()
+            if (hasUnblocked && KillAuraAutoBlock.pauseOnUnblockTicks > 0) {
+                waitTicks = KillAuraAutoBlock.pauseOnUnblockTicks
+            }else if (KillAuraFailSwing.enabled) {
+                dealWithFakeSwing(target)
+            }
             return
         }
 
@@ -267,23 +286,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
         } else if (KillAuraClicker.ticksSinceLastClick >= KillAuraAutoBlock.reblockTicks) {
             KillAuraAutoBlock.startBlocking()
-        }
-    }
-
-    private fun handleOutOfRange(target: Entity, rotation: Rotation) {
-        if (KillAuraAutoBlock.enabled && KillAuraAutoBlock.onScanRange &&
-            player.squaredBoxedDistanceTo(target) <= range.scanRange.sq()) {
-            if (KillAuraClicker.ticksSinceLastClick >= KillAuraAutoBlock.reblockTicks) {
-                KillAuraAutoBlock.startBlocking()
-            }
-            return
-        }
-
-        val hasUnblocked = KillAuraAutoBlock.stopBlocking()
-        if (hasUnblocked && KillAuraAutoBlock.pauseOnUnblockTicks > 0) {
-            waitTicks = KillAuraAutoBlock.pauseOnUnblockTicks
-        } else if (KillAuraFailSwing.enabled) {
-            dealWithFakeSwing(target, rotation)
         }
     }
 
@@ -411,18 +413,29 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
         val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
 
-        val reach = range.toDouble()
-        val trace = { throughWalls: Double ->
-            raytraceBox(
+        // raytrace to the point
+        val rotation = raytraceBox(
+            eyes = eyes,
+            box = point.box,
+            range = range.toDouble(),
+            wallsRange = wallsRange.toDouble(),
+            rotationPreference = rotationPreference
+        )
+
+        return if (rotation == null && rotations.aimThroughWalls) {
+            val rotationThroughWalls = raytraceBox(
                 eyes = eyes,
                 box = point.box,
-                range = reach,
-                wallsRange = throughWalls,
+                // Since [range] is squared, we need to square root
+                range = range.toDouble(),
+                wallsRange = range.toDouble(),
                 rotationPreference = rotationPreference
             )
-        }
 
-        return trace(wallsRange.toDouble()) ?: if (rotations.aimThroughWalls) trace(reach) else null
+            rotationThroughWalls
+        } else {
+            rotation
+        }
     }
 
     /**
