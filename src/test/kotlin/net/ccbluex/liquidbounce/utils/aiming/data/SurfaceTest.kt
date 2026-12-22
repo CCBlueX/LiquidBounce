@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.data
 
+import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.atan
@@ -27,6 +28,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SurfaceTest {
+
+    companion object {
+        init {
+            MinecraftBootstrap.ensureInitialized()
+        }
+    }
 
     private val surface = Surface(AABB(-0.5, 0.0, 4.0, 0.5, 2.0, 5.0), throughWalls = true)
     private val eyes = Vec3(0.0, 1.0, 0.0)

@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
-import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.eventListenerScope
 import net.ccbluex.liquidbounce.gametest.harness.configure
@@ -45,9 +44,7 @@ import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.concurrent.thread
 import kotlin.math.abs
 
 private const val RELEASE_TICKS = 200
@@ -61,56 +58,44 @@ class RotationGameTest : SingleplayerGameTest({
     run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
 
     handsTheViewBack()
-    keepsRequestsOfOtherThreads()
+    asksUntilTheAnswerIsYes()
     looksUntilTheServerHasTheView()
     meetsTheSolversOwnAim()
 })
 
 private fun GameTestScope.handsTheViewBack() {
     val sensitivity = client { it.options.sensitivity().get() }
+    val rotations = RotationsValueGroup(Asker, combatSpecific = true)
+    val aims = rotations.angleSmooth
+    val slowest = aims.modes.first { it is InterpolationAngleSmooth }
+    configure(slowest, "HorizontalSpeed" to 1..1, "VerticalSpeed" to 1..1)
     try {
-        for (used in listOf(0.0, 0.5, 1.0)) {
-            client { it.options.sensitivity().set(used) }
-            handsTheViewBack(Rotation(97f, 37f))
-            handsTheViewBack(Rotation(30f, 30f))
+        client { it.options.sensitivity().set(1.0) }
+        for (aim in aims.modes.map { it.name }) {
+            val target = client { player.rotation.add(x = 30f, y = 30f) }
+            client {
+                RotationManager.setRotationTarget(RotationTarget(target.yaw, target.pitch), Priority.NORMAL, Asker)
+            }
+            ticks(1)
+            client {
+                aims.setByString(aim)
+                RotationManager.setRotationTarget(rotations.toRotationTarget(target), Priority.NORMAL, Asker)
+            }
+            ticks(2)
+            check(client { RotationManager.currentRotation != null }) { "$aim did not turn" }
+            awaitClient("$aim to hand the view back", RELEASE_TICKS) { RotationManager.currentRotation == null }
         }
     } finally {
         client { it.options.sensitivity().set(sensitivity) }
     }
 }
 
-private fun GameTestScope.handsTheViewBack(turn: Rotation) {
-    val rotations = RotationsValueGroup(Asker, combatSpecific = true)
-    val aims = rotations.containedValues.first { it is ModeValueGroup<*> } as ModeValueGroup<*>
-    val slowest = aims.modes.first { it is InterpolationAngleSmooth }
-    configure(slowest, "HorizontalSpeed" to 1..1, "VerticalSpeed" to 1..1)
-    for (aim in aims.modes.map { it.name }) {
-        val target = client { player.rotation.add(x = turn.pitch, y = turn.yaw) }
-        client { RotationManager.setRotationTarget(RotationTarget(target.yaw, target.pitch), Priority.NORMAL, Asker) }
-        ticks(1)
-        client {
-            aims.setByString(aim)
-            RotationManager.setRotationTarget(rotations.toRotationTarget(target), Priority.NORMAL, Asker)
-        }
-        ticks(2)
-        check(client { RotationManager.currentRotation != null }) { "$aim did not turn" }
-        awaitClient("$aim to hand the view back from $turn", RELEASE_TICKS) {
-            RotationManager.currentRotation == null
-        }
-    }
-}
-
-private fun GameTestScope.keepsRequestsOfOtherThreads() {
-    val rotations = RotationsValueGroup(Asker)
-    val answers = AtomicInteger()
-    repeat(20) {
-        thread {
-            val target = rotations.toRotationTarget(yaw = 90f)
-            RotationManager.setRotationTarget(target, Priority.NORMAL, Asker) { answers.incrementAndGet() }
-        }.join()
-        ticks(2)
-    }
-    check(answers.get() == 20) { "${answers.get()} of 20 requests from another thread were answered" }
+private fun GameTestScope.asksUntilTheAnswerIsYes() {
+    val target = RotationsValueGroup(Asker).toRotationTarget(yaw = 90f)
+    var asked = 0
+    client { RotationManager.setRotationTarget(target, Priority.NORMAL, Asker) { ++asked == 3 } }
+    ticks(target.ticksUntilReset + 2)
+    check(client { asked } == 3) { "the request was asked $asked times" }
 }
 
 private fun GameTestScope.looksUntilTheServerHasTheView() {

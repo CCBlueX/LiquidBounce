@@ -21,9 +21,9 @@ package net.ccbluex.liquidbounce.gametest.server
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.SingleplayerGameTest
-import net.ccbluex.gametest.harness.TestWorld
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleSurround
 import net.ccbluex.liquidbounce.gametest.awaitBlocks
+import net.ccbluex.liquidbounce.gametest.checkBlock
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.gametest.stock
@@ -33,9 +33,9 @@ import net.minecraft.world.level.block.Blocks
 
 private const val SETTLE_TICKS = 10
 
-class SurroundGameTest : SingleplayerGameTest(TestWorld.VOID, surround)
+class SurroundGameTest : SingleplayerGameTest(surround)
 
-class SurroundServerGameTest : ServerGameTest(TestWorld.VOID, surround)
+class SurroundServerGameTest : ServerGameTest(surround)
 
 private val surround: GameTestScope.() -> Unit = {
     run("gamemode survival $playerName")
@@ -47,6 +47,6 @@ private val surround: GameTestScope.() -> Unit = {
         val sides = Direction.Plane.HORIZONTAL.map { feet.relative(it) }
         awaitBlocks("the four blocks around the player", sides, Blocks.OBSIDIAN)
         ticks(SETTLE_TICKS)
-        awaitBlocks("the four blocks to stay", sides, Blocks.OBSIDIAN)
+        sides.forEach { checkBlock("the block beside the player", it, Blocks.OBSIDIAN) }
     }
 }
