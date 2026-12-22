@@ -21,6 +21,7 @@
       "net.ccbluex.liquidbounce.gametest.FileValueGameTest",
       "net.ccbluex.liquidbounce.gametest.MarketplaceCommandGameTest",
       "net.ccbluex.liquidbounce.gametest.PortalPositionGameTest",
+      "net.ccbluex.liquidbounce.gametest.ProjectileAimPointGameTest",
       "net.ccbluex.liquidbounce.gametest.LocalConfigTrackingGameTest",
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
