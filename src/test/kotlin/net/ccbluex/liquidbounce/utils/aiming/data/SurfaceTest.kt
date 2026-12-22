@@ -53,10 +53,20 @@ class SurfaceTest {
     }
 
     @Test
-    fun `the size is the angle the box covers`() {
-        val size = surface.sizeFrom(eyes)
+    fun `the size is how far the view may turn to both sides`() {
+        val half = Math.toDegrees(atan(0.5 / 4.0)).toFloat()
 
-        assertEquals(2 * Math.toDegrees(atan(0.5 / 4.0)).toFloat(), size.deltaYaw, 1e-3f)
-        assertTrue(size.deltaPitch > 25f && size.deltaPitch < 30f)
+        assertEquals(2 * half, surface.sizeAround(Rotation(0f, 0f), eyes).deltaYaw, 0.5f)
+        assertEquals(4f, surface.sizeAround(Rotation(half - 2f, 0f), eyes).deltaYaw, 0.5f)
+        assertEquals(0f, surface.sizeAround(Rotation(half + 2f, 0f), eyes).deltaYaw)
+    }
+
+    @Test
+    fun `the block below leaves room in every direction`() {
+        val floor = Surface(AABB(-0.5, -1.0, -0.5, 0.5, -1.0, 0.5), throughWalls = true)
+        val size = floor.sizeAround(Rotation(0f, 90f), eyes)
+
+        assertEquals(2 * Math.toDegrees(atan(0.5 / 2.0)).toFloat(), size.deltaPitch, 0.5f)
+        assertTrue(size.deltaYaw > 300f)
     }
 }

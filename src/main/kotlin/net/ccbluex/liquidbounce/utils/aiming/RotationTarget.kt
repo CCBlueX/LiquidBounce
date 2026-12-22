@@ -101,9 +101,10 @@ class RotationTarget @JvmOverloads constructor(
     }
 
     private fun goal(camera: Rotation): AimGoal {
-        val size = surface?.sizeFrom(player.eyePosition)
+        val rotation = rotation(otherwise = camera)
+        val size = surface?.sizeAround(rotation, player.eyePosition)
         return AimGoal(
-            rotation(otherwise = camera),
+            rotation,
             width = size?.deltaYaw ?: (tolerance * 2),
             height = size?.deltaPitch ?: (tolerance * 2),
             entity = entity,

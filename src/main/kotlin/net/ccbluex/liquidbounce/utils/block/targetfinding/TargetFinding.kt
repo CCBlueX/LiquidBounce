@@ -22,6 +22,7 @@ import net.ccbluex.fastutil.enumMapOf
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.block.outlineShape
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.player
@@ -327,7 +328,7 @@ fun findBestBlockPlacementTarget(pos: BlockPos, options: BlockPlacementTargetFin
             posToInvestigate,
             targetPlan.direction,
             targetPlan.interactionPoint,
-            targetPlan.pointOnFace.face.from.y + targetPlan.clickedBlockPos.y,
+            targetPlan.pointOnFace.face.offset(targetPlan.clickedBlockPos),
             Rotation.lookingAt(
                 point = targetPlan.interactionPoint,
                 from = options.playerLocationOnPlacement.eyePos,
@@ -381,8 +382,8 @@ private fun findTargetPointOnFace(
 
 
 /**
- * Tolerance for [BlockPlacementTarget.minPlacementY]: the hit position is reconstructed by interpolating the ray,
- * so a hit exactly on the face plane can land a few ulps below the box boundary.
+ * Tolerance for the lower edge of [BlockPlacementTarget.face]: the hit position is reconstructed by interpolating the
+ * ray, so a hit exactly on the face plane can land a few ulps below the box boundary.
  */
 private const val FACE_HIT_EPSILON = 1.0E-7
 
@@ -401,11 +402,11 @@ data class BlockPlacementTarget(
      */
     val interactionPoint: Vec3,
     /**
-     * Lower bound (world y) of the shape box [interactionPoint] was sampled from. One block face can consist of
+     * The side of the shape box [interactionPoint] was sampled from. One block face can consist of
      * several boxes lying in the same plane (a stair's north face is a lower slab box plus an upper step box), which
      * [direction] alone cannot tell apart.
      */
-    val minPlacementY: Double,
+    val face: AlignedFace,
     /**
      * The rotation aiming at [interactionPoint]. It is derived from the (possibly predicted)
      * [PlayerLocationOnPlacement.eyePos], so a click has to be verified from the eye the server will use.
@@ -421,12 +422,15 @@ data class BlockPlacementTarget(
             false
         )
 
+    val surface: Surface
+        get() = Surface(face.asBox(), throughWalls = true)
+
     fun doesCrosshairTargetMatchRequirements(crosshairTarget: BlockHitResult): Boolean {
         return when {
             crosshairTarget.type != HitResult.Type.BLOCK -> false
             crosshairTarget.blockPos != this.interactedBlockPos -> false
             crosshairTarget.direction != this.direction -> false
-            crosshairTarget.location.y < this.minPlacementY - FACE_HIT_EPSILON -> false
+            crosshairTarget.location.y < this.face.from.y - FACE_HIT_EPSILON -> false
             else -> true
         }
     }

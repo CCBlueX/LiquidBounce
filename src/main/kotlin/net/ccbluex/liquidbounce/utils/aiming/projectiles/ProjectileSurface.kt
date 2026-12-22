@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.projectiles
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
@@ -47,6 +48,8 @@ class ProjectileSurface private constructor(
         projectile: TrajectoryDescriptor,
         motion: PositionExtrapolation = PlayerSimulationCache.extrapolate(entity),
     ) : this(entity.boundingBox, projectile, { entity.getBoundingBoxAt(motion.getPositionInTicks(it)) })
+
+    override fun sizeAround(rotation: Rotation, eyes: Vec3) = RotationDelta(0f, 0f)
 
     override fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         val flight = TrajectoryInfoRenderer.getHypotheticalTrajectory(

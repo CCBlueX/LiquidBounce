@@ -84,14 +84,14 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
             return@handler
         }
 
-        val target = findAction() ?: return@handler
-        RotationManager.setRotationTarget(
-            target.placementTarget.rotation,
-            valueGroup = rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleExtinguish
-        ) { going ->
-            PostRotationExecutor.useItem(ModuleExtinguish) { place(target, going) }
+        val plan = findAction() ?: return@handler
+        val target = rotations.toRotationTarget(
+            plan.placementTarget.rotation,
+            considerInventory = true,
+            surface = plan.placementTarget.surface,
+        )
+        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, ModuleExtinguish) { going ->
+            PostRotationExecutor.useItem(ModuleExtinguish) { place(plan, going) }
             true
         }
     }
