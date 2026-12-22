@@ -206,9 +206,11 @@ internal object XLegit : Mode("Legit") {
   something else changes the inventory under ends, and the next tick plans again.
 - Network and disk work runs on `ioScope` / `withScope { }` (`api/core/HttpClient.kt`). `Dispatchers.Main` is the game
   thread; game state is only touched there.
-- Rotations go through `RotationManager.setRotationTarget(...)`; an action that needs the rotation applied first goes
-  in its trailing lambda, a sequence waits for it with `lookAt`. Block lookups over loaded chunks subscribe to
-  `ChunkScanner`.
+- Rotations go through `RotationManager.setRotationTarget(...)`. Its trailing lambda is asked every tick until it
+  returns `true`, with the rotation of this tick's movement packet, which the server does not have yet. A block or
+  entity click goes from there through `PostRotationExecutor.addTask`, an item use through
+  `PostRotationExecutor.useItem`. What needs the server to have the rotation checks `RotationTarget.isMetByServer`; a
+  sequence waits with `lookAt`. Block lookups over loaded chunks subscribe to `ChunkScanner`.
 - Output: `logger` or `clientLogger("Name")` for logs, `chat(...)` and `notification(...)` for the player.
   `print`/`println` are forbidden by detekt. `ErrorHandler.fatal` is for errors the client cannot continue from.
 
@@ -329,8 +331,9 @@ internal object XLegit : Mode("Legit") {
 - The game test client starts without browser, theme, deep learning, chat, API requests and Discord; `-PgameTestFull`
   starts them. `-PgameTestServerOnly=Harness,Sprint` limits the run to those tests. The task stops after 30 minutes;
   logs and screenshots land in `build/run/clientGameTest/`.
-- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla` and `grim`. Navigation
-  game tests only run when the pull request touches navigation code. Pushes to `main` build without tests and detekt.
+- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla`, `grim` and
+  `intave,mx`. Navigation game tests only run when the pull request touches navigation code. Pushes to `main` build
+  without tests and detekt.
 - No coverage tooling and no coverage threshold.
 - Verify with the real thing before calling a change done: `./gradlew build`, its test, the game. Say what was not run.
 - A new CI job gets `timeout-minutes`, a task that starts the game a Gradle `timeout`.

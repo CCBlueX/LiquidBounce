@@ -23,6 +23,10 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.requires
+import net.ccbluex.liquidbounce.event.sequenceHandler
+import net.ccbluex.liquidbounce.event.tickConditional
+import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -30,7 +34,6 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKi
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.isMetBy
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
@@ -88,8 +91,7 @@ object ModuleAutoPearl : ClientModule(
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..40, "ticks")
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
 
-    private var pendingRotation: Rotation? = null
-    private var aimTicksLeft = 0
+    private val queue = ArrayDeque<Rotation>()
 
     @Suppress("unused")
     private val pearlSpawnHandler = handler<PacketEvent> { event ->
@@ -112,26 +114,47 @@ object ModuleAutoPearl : ClientModule(
     }
 
     @Suppress("unused")
-    private val rotationHandler = handler<RotationUpdateEvent> {
-        val rotation = pendingRotation ?: return@handler
-        CombatManager.pauseCombatForAtLeast(combatPauseTime)
+    private val simulatedTickHandler = sequenceHandler<RotationUpdateEvent> {
+        val rotation = queue.firstOrNull() ?: return@sequenceHandler
 
-        val itemSlot = Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL)
-        if (itemSlot == null || aimTicksLeft-- < 0) {
-            pendingRotation = null
-        } else if (!Rotate.enabled) {
-            pendingRotation = null
-            val (yaw, pitch) = rotation.normalize()
-            useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), yaw, pitch)
-        } else {
-            val target = Rotate.rotations.toRotationTarget(rotation, tolerance = 1f)
-            RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_3, this) { going ->
-                if (target.isMetBy(going)) {
-                    pendingRotation = null
-                    useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), going.yaw, going.pitch)
-                }
+        CombatManager.pauseCombatForAtLeast(combatPauseTime)
+        if (Rotate.enabled) {
+            RotationManager.setRotationTarget(
+                Rotate.rotations.toRotationTarget(rotation),
+                Priority.IMPORTANT_FOR_USAGE_3,
+                this@ModuleAutoPearl
+            )
+        }
+    }
+
+    @Suppress("unused")
+    private val gameTickHandler = tickHandler {
+        val rotation = queue.removeFirstOrNull() ?: return@tickHandler
+
+        val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
+
+        if (Rotate.enabled) {
+            fun isRotationSufficient(): Boolean {
+                return RotationManager.serverRotation.directionAngleTo(rotation) <= 1.0f
+            }
+
+            tickConditional(20) {
+                RotationManager.setRotationTarget(
+                    Rotate.rotations.toRotationTarget(rotation),
+                    Priority.IMPORTANT_FOR_USAGE_3,
+                    this@ModuleAutoPearl
+                )
+
+                isRotationSufficient()
+            }
+
+            if (!isRotationSufficient()) {
+                return@tickHandler
             }
         }
+
+        val (yaw, pitch) = rotation.normalize()
+        useHotbarSlotOrOffhand(itemSlot, slotResetDelay.random(), yaw, pitch)
     }
 
     private fun proceedPearl(
@@ -163,9 +186,8 @@ object ModuleAutoPearl : ClientModule(
             return
         }
 
-        if (pendingRotation == null) {
-            pendingRotation = rotation
-            aimTicksLeft = 20
+        if (queue.isEmpty()) {
+            queue.add(rotation)
         }
     }
 
@@ -217,12 +239,13 @@ object ModuleAutoPearl : ClientModule(
             pos = pos,
             trajectoryInfo = trajectoryInfo,
             trajectoryType = TrajectoryType.ENDER_PEARL,
+            areaEffect = null,
             type = TrajectoryInfoRenderer.Type.REAL,
             renderOffset = renderOffset
         ).runSimulation(MAX_SIMULATED_TICKS).hitResult
 
     override fun onDisabled() {
-        pendingRotation = null
+        queue.clear()
     }
 
     private enum class Modes(override val tag: String) : Tagged {

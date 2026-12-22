@@ -24,15 +24,15 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.isMetBy
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
+import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -48,7 +48,6 @@ import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.entity.useItem
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
-import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.EggItem
@@ -81,12 +80,18 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
      * The target tracker to find the best enemy to attack.
      */
     internal val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE, floatRange("Range", 3.0f..6f, 1f..256f)))
+    private val pointTracker = tree(
+        PointTracker(
+            this
+        ) { rotations.aim }
+    )
 
     /**
      * So far, I have never seen an anti-cheat which detects high turning speed for actions such as
      * shooting.
      */
-    private val rotations = tree(RotationsValueGroup(this, hasPoint = true))
+    private val rotations = tree(RotationsValueGroup(this))
+    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
 
     private val swingMode by enumChoice("SwingMode", SwingMode.DO_NOT_HIDE, SwingMode.INTERACT_CHOICES)
 
@@ -136,9 +141,8 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
         }
     }
 
-    private fun getRotation(target: LivingEntity, slot: HotbarItemSlot): Pair<Rotation, Surface>? {
-        val item = slot.itemStack.item
-        return GravityType.from(item).rotationFor(target, item)
+    private fun getRotation(target: LivingEntity, slot: HotbarItemSlot): Rotation? {
+        return GravityType.from(slot).rotationFor(target)
     }
 
     /**
@@ -159,37 +163,56 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
 
         // Check if we have a throwable, if not we can't shoot.
         val slot = getThrowableSlot() ?: return@handler
-        val (rotation, surface) = getRotation(target, slot) ?: return@handler
+        val rotation = getRotation(target, slot)
 
         // Set the rotation with the usage priority of 2.
-        val request = rotations.toRotationTarget(
-            rotation,
-            entity = target,
-            considerInventory = considerInventory,
-            surface = surface,
+        RotationManager.setRotationTarget(
+            rotations.toRotationTarget(rotation ?: return@handler, considerInventory = considerInventory),
+            Priority.IMPORTANT_FOR_USAGE_2, this
         )
-        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_2, this) { going ->
-            // Check if we are not aiming at the target yet
-            if (!request.isMetBy(going)) {
-                return@setRotationTarget
-            }
-
-            clicker.click {
-                if (player.isUsingItem || (considerInventory && InventoryManager.isInventoryOpen)) {
-                    return@click false
-                }
-
-                useItem(
-                    slot.useHand,
-                    swingMode = swingMode,
-                ).consumesAction()
-            }
-        }
     }
 
     override fun onDisabled() {
         targetTracker.reset()
         SilentHotbar.resetSlot(ModuleAutoShoot)
+    }
+
+    /**
+     * Handles the auto shoot logic.
+     */
+    @Suppress("unused")
+    private val handleAutoShoot = tickHandler {
+        if (shouldPauseForKillAura()) return@tickHandler
+
+        val target = targetTracker.target ?: return@tickHandler
+
+        if (notDuringCombat && CombatManager.isInCombat) {
+            return@tickHandler
+        }
+
+        // Check if we have a throwable, if not we can't shoot.
+        val slot = getThrowableSlot() ?: return@tickHandler
+        val rotation = getRotation(target, slot)
+
+        // Check the difference between server and client rotation
+        val rotationDifference = RotationManager.serverRotation.directionAngleTo(rotation ?: return@tickHandler)
+
+        // Check if we are not aiming at the target yet
+        if (rotationDifference > aimOffThreshold) {
+            return@tickHandler
+        }
+
+        // Check if we are still aiming at the target
+        clicker.click {
+            if (player.isUsingItem || (considerInventory && InventoryManager.isInventoryOpen)) {
+                return@click false
+            }
+
+            useItem(
+                slot.useHand,
+                swingMode = swingMode,
+            ).consumesAction()
+        }
     }
 
     private sealed class ThrowableTypeMode(
@@ -219,23 +242,27 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
 
     private enum class GravityType(override val tag: String) : Tagged {
         AUTO("Auto") {
-            override fun rotationFor(target: LivingEntity, item: Item): Pair<Rotation, Surface>? = null
+            override fun rotationFor(target: LivingEntity): Rotation? = null
         },
         LINEAR("Linear") {
-            override fun rotationFor(target: LivingEntity, item: Item): Pair<Rotation, Surface> {
+            override fun rotationFor(target: LivingEntity): Rotation {
                 // On linear we likely don't need to care about gravity,
                 // but instead aim exactly at the hitbox of the target.
                 val eyes = player.eyePosition
-                val point = rotations.findPoint(eyes, target, 1)
-                return Rotation.lookingAt(point.pos, eyes) to Surface(point.box)
+                val point = pointTracker.findPoint(eyes, target, 1)
+                return Rotation.lookingAt(point.pos, eyes)
             }
         },
         PROJECTILE("Projectile") {
-            override fun rotationFor(target: LivingEntity, item: Item): Pair<Rotation, Surface>? =
-                (if (item is EggItem) TrajectoryDescriptor.EGG else TrajectoryDescriptor.SNOWBALL).aimAt(target)
+            override fun rotationFor(target: LivingEntity): Rotation? {
+                return SituationalProjectileAngleCalculator.calculateAngleForEntity(
+                    TrajectoryInfo.GENERIC,
+                    target
+                )
+            }
         };
 
-        abstract fun rotationFor(target: LivingEntity, item: Item): Pair<Rotation, Surface>?
+        abstract fun rotationFor(target: LivingEntity): Rotation?
 
         companion {
             fun from(slot: HotbarItemSlot): GravityType =

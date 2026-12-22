@@ -18,23 +18,19 @@
  */
 package net.ccbluex.liquidbounce.utils.block.placer
 
-import kotlinx.coroutines.Job
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.event.EventState
-import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.waitMatches
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.sendRotationPacket
-import net.ccbluex.liquidbounce.utils.aiming.waitAfterMovementPacket
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
-import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
-import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.minecraft.core.BlockPos
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 sealed class BlockPlacerRotationMode(
@@ -47,12 +43,12 @@ sealed class BlockPlacerRotationMode(
 
     abstract operator fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean
 
+    open fun getVerificationRotation(targetedRotation: Rotation) = targetedRotation
+
     open fun onTickStart() {}
 
     override val parent: ModeValueGroup<*>
         get() = modeValueGroup
-
-    protected class Placement(val isSupport: Boolean, val pos: BlockPos, val target: BlockPlacementTarget)
 
 }
 
@@ -64,36 +60,42 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
     : BlockPlacerRotationMode("Normal", modeValueGroup, placer) {
 
     private val rotations = tree(RotationsValueGroup(this))
-    private var placing: Job? = null
 
     override fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean {
+        val interactedBlockPos = placementTarget.interactedBlockPos
         RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                placementTarget.rotation,
-                considerInventory = !placer.ignoreOpenInventory,
-                surface = placementTarget.surface(throughWalls = placer.wallRange > 0f || placer.constructFailResult),
-            ),
-            placer.priority,
-            placer.parent,
+            placementTarget.rotation,
+            considerInventory = !placer.ignoreOpenInventory,
+            valueGroup = rotations,
+            provider = placer.parent,
+            priority = placer.priority,
         ) { going ->
-            val range = max(placer.range, placer.wallRange).toDouble()
-            if (raytraceBlockHit(range, going, placementTarget.interactedBlockPos) != null) {
-                placing = placer.launchSequence(placing) {
-                    if (postMove) {
-                        placer.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) {
-                            it.state == EventState.POST
-                        }
-                    }
+            val raytraceResult = raytraceBlock(
+                max(placer.range, placer.wallRange).toDouble(),
+                going,
+                interactedBlockPos,
+                interactedBlockPos.stateOrEmpty
+            )
 
-                    if (placer.ticksToWait <= 0) {
-                        placer.doPlacement(isSupport, pos, placementTarget, going)
-                        placer.ranAction = true
-                    }
-                }
+            if (raytraceResult?.type != HitResult.Type.BLOCK || raytraceResult.blockPos != interactedBlockPos) {
+                return@setRotationTarget false
             }
+
+            PostRotationExecutor.addTask(placer.parent, postMove, priority = true) {
+                if (placer.ticksToWait > 0) {
+                    return@addTask
+                }
+
+                placer.doPlacement(isSupport, pos, placementTarget)
+                placer.ranAction = true
+            }
+            true
         }
+
         return true
     }
+
+    override fun getVerificationRotation(targetedRotation: Rotation): Rotation = RotationManager.serverRotation
 
 }
 
@@ -112,12 +114,23 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
 
     private var placementsDone = 0
 
-    private val pending = ArrayList<Placement>()
-    private var placing: Job? = null
-
     override fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean {
-        pending += Placement(isSupport, pos, placementTarget)
-        placing = placer.launchSequence(placing) { placeAfterMovementPacket() }
+        PostRotationExecutor.addTask(placer.parent, postMove, task = {
+            if (placer.ticksToWait > 0) {
+                return@addTask
+            }
+
+            if (send) {
+                val rotation = placementTarget.rotation.normalize()
+                network.send(
+                    ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(),
+                        player.horizontalCollision)
+                )
+            }
+
+            placer.doPlacement(isSupport, pos, placementTarget)
+            placer.ranAction = true
+        })
 
         placementsDone++
         return placementsDone == placements
@@ -125,27 +138,6 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
 
     override fun onTickStart() {
         placementsDone = 0
-    }
-
-    private suspend fun placeAfterMovementPacket() {
-        try {
-            waitAfterMovementPacket(placer, postMove)
-
-            if (placer.ticksToWait > 0) {
-                return
-            }
-
-            for (placement in pending) {
-                if (send) {
-                    sendRotationPacket(placement.target.rotation.normalize())
-                }
-
-                placer.doPlacement(placement.isSupport, placement.pos, placement.target)
-                placer.ranAction = true
-            }
-        } finally {
-            pending.clear()
-        }
     }
 
 }

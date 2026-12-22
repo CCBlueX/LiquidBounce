@@ -80,21 +80,21 @@ class ClutchGameTest : ServerGameTest(TestWorld.VOID, {
     var blocks = BLOCKS
     fun placed() = carried(BLOCK).let { left -> (left < blocks).also { blocks = left } }
 
-    travel(BlockPos(4, 64, 0))
+    travelBeside(BlockPos(4, 64, 0), Direction.EAST)
     hit(Direction.EAST)
     val thrown = awaitStop()
     check(thrown.x >= OFF_PLATFORM && thrown.y == PLATFORM_Y) { "thrown off the platform, the player is at $thrown" }
     check(placed()) { "the server placed no block under the player that was thrown off" }
 
     // Only a row of blocks that keeps up with the player gets under where this comes down
-    travel(BlockPos(0, 64, -4))
+    travelBeside(BlockPos(0, 64, -4), Direction.NORTH)
     shoot(Direction.NORTH)
     val shot = awaitStop()
     check(shot.z <= OPPOSITE_EDGE - FAR && shot.y == PLATFORM_Y) { "shot off the platform, the player is at $shot" }
     check(placed()) { "the server placed no block under the player that was shot off" }
 
     // From the second hit on the player is thrown from the blocks it was caught with
-    travel(BlockPos(-4, 64, 0))
+    travelBeside(BlockPos(-4, 64, 0), Direction.WEST)
     repeat(COMBO) {
         hit(Direction.WEST)
         awaitClient("the player to come down") { checkNotNull(it.player).onGround() }
@@ -108,7 +108,7 @@ class ClutchGameTest : ServerGameTest(TestWorld.VOID, {
     // Here the same hit only throws the player up to the edge, but on ice it slides on and over it
     fill(BlockPos(0, 63, -3), BlockPos(4, 63, -3), ICE)
     awaitServer("block 4 63 -3 $ICE")
-    travel(BlockPos(1, 64, -3))
+    travelBeside(BlockPos(1, 64, -3), Direction.EAST)
     hit(Direction.EAST)
     val slid = awaitStop()
     check(slid.x > EDGE && slid.y == PLATFORM_Y) { "sliding off the platform, the player is at $slid" }
@@ -117,7 +117,7 @@ class ClutchGameTest : ServerGameTest(TestWorld.VOID, {
     // A wall of three blocks goes down from the south edge, and that far a block can still go against it
     fill(BlockPos(-4, 60, 4), BlockPos(4, 62, 4), STONE)
     awaitServer("block 0 60 4 $STONE")
-    travel(BlockPos(0, 64, 3))
+    travelBeside(BlockPos(0, 64, 3), Direction.SOUTH)
     input.holdKey { it.keyUp }
     awaitClient("the step off the platform") { !checkNotNull(it.player).onGround() }
     input.releaseKey { it.keyUp }
@@ -127,6 +127,16 @@ class ClutchGameTest : ServerGameTest(TestWorld.VOID, {
     }
     check(placed()) { "the server placed no block under the player that stepped off" }
 })
+
+private fun GameTestScope.travelBeside(middle: BlockPos, towards: Direction) {
+    travel(middle)
+    val beside = Vec3.atBottomCenterOf(middle).relative(towards.clockWise, 0.3)
+    run("tp $playerName ${beside.x} ${beside.y} ${beside.z}")
+    awaitClient("the player to stand beside the middle") {
+        checkNotNull(it.player).position().distanceTo(beside) < 0.01
+    }
+    awaitServerAt(beside, 0.01)
+}
 
 /** A hit like a player's that throws the player [towards]. */
 private fun GameTestScope.hit(towards: Direction) {

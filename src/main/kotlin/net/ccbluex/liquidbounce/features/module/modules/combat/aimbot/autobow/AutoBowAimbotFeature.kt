@@ -26,17 +26,21 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAuto
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.getEyePositionAt
 import net.ccbluex.liquidbounce.utils.entity.handItems
 import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TridentItem
 
 /**
@@ -68,29 +72,34 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             return@handler
         }
 
-        val trajectoryDescriptor = HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(
-            player,
-            activeStack,
-            true
-        ) ?: return@handler
+        val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, 2) } ?: return@handler
 
-        var rotation: Rotation? = null
+        RotationManager.setRotationTarget(
+            rotation,
+            priority = Priority.IMPORTANT_FOR_USAGE_1,
+            provider = ModuleAutoBow,
+            valueGroup = rotations
+        )
+    }
+
+    fun rotationTo(enemy: LivingEntity, stack: ItemStack, delay: Int): Rotation? {
+        val trajectoryInfo = when (stack.item) {
+            is BowItem -> TrajectoryInfo.bowWithUsageDuration(player.ticksUsingItem + delay)
+            else -> HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, stack, true)?.trajectoryInfo
+        } ?: return null
         val calculator = if (throughWalls) {
             SituationalProjectileAngleCalculator
         } else {
-            SituationalProjectileAngleCalculator.VerifyHitResult
+            SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
         }
-        val target = targetTracker.selectFirst { enemy ->
-            rotation = calculator.calculateAngleForEntity(trajectoryDescriptor.trajectoryInfo, enemy)
-            rotation != null
-        } ?: return@handler
+        val ownPos = PlayerSimulationCache.extrapolate(player, delay).getPositionInTicks(0.0)
 
-        val planned = rotation ?: return@handler
-        val surface = ProjectileSurface(target, trajectoryDescriptor)
-        val request = rotations.toRotationTarget(planned, considerInventory = true, surface = surface)
-        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_1, ModuleAutoBow) { going ->
-            AutoBowAutoShootFeature.shootWithAim(request, going)
-        }
+        return calculator.calculateAngleFor(
+            trajectoryInfo,
+            sourcePos = player.getEyePositionAt(ownPos),
+            targetPosFunction = PlayerSimulationCache.extrapolate(enemy, delay),
+            targetShape = enemy.dimensions
+        )
     }
 
 }

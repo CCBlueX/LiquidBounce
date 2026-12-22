@@ -79,6 +79,15 @@ data class TrajectoryDescriptor(
         val FIREBALL = TrajectoryDescriptor(TrajectoryInfo.FIREBALL, TrajectoryType.FIREBALL)
 
         @JvmField
+        val DRAGON_FIREBALL = TrajectoryDescriptor(TrajectoryInfo.FIREBALL, TrajectoryType.DRAGON_FIREBALL)
+
+        @JvmField
+        val WITHER_SKULL = TrajectoryDescriptor(
+            TrajectoryInfo.FIREBALL.copy(hitboxRadius = 0.3125),
+            TrajectoryType.WITHER_SKULL
+        )
+
+        @JvmField
         val WIND_CHARGE = TrajectoryDescriptor(TrajectoryInfo.WIND_CHARGE, TrajectoryType.WIND_CHARGE)
     }
 }

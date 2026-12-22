@@ -29,7 +29,6 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraNotifyWhenFail.Box
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraNotifyWhenFail.Sound
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
@@ -66,18 +65,19 @@ internal object KillAuraFailSwing : ToggleableValueGroup(ModuleKillAura, "FailSw
         currentAdditionalRange = this.additionalRange.random()
     }
 
-    fun dealWithFakeSwing(target: Entity?, rotation: Rotation = RotationManager.currentRotation ?: player.rotation) {
+    fun dealWithFakeSwing(target: Entity?) {
         if (!enabled || !canAttackNow()) {
             return
         }
 
         val range = ModuleKillAura.range.interactionRange + currentAdditionalRange
         val entity = target ?: ModuleKillAura.targetTracker.customTargets.findEnemy(0f..range) ?: return
+        val rotation = RotationManager.currentRotation ?: player.rotation
         val hitResult = findEntityInCrosshair(
             ModuleKillAura.range.interactionRange.toDouble(),
             rotation,
             ModuleKillAura.range.interactionThroughWallsRange.toDouble(),
-        ) ?: traceFromPlayer(rotation = rotation)
+        ) ?: traceFromPlayer(rotation)
         val block = (hitResult as? BlockHitResult)?.takeIf { !world.getBlockState(it.blockPos).isAir }
 
         if (entity.isRemoved || entity.squaredBoxedDistanceTo(player) > range.pow(2)

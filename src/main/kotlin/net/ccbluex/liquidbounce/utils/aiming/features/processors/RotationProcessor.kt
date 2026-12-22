@@ -16,7 +16,20 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.features.module.modules.render.esp.modes
+package net.ccbluex.liquidbounce.utils.aiming.features.processors
 
-@Suppress("unused")
-object EspOutlineMode : EspMode("Outline", requiresTrueSight = true)
+import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+
+/**
+ * Processes the rotation from the current to the target rotation.
+ * This can be used to apply additional features to the rotation calculation.
+ */
+@AddonApi
+fun interface RotationProcessor {
+
+    fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta
+
+}

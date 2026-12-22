@@ -40,7 +40,7 @@ object ModuleElytraTarget : ClientModule("ElytraTarget", ModuleCategories.COMBAT
     private val targetTracker = tree(TargetTracker())
 
     init {
-        tree(ElytraRotations)
+        tree(ElytraRotationProcessor)
         tree(AutoFirework)
     }
 
@@ -58,7 +58,7 @@ object ModuleElytraTarget : ClientModule("ElytraTarget", ModuleCategories.COMBAT
 
     val canIgnoreKillAuraRotations get() =
         running
-        && ElytraRotations.ignoreKillAura
+        && ElytraRotationProcessor.ignoreKillAura
 
     fun isSameTargetRendering(target: LivingEntity) =
         running

@@ -25,7 +25,7 @@ import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.utils.aiming.NoRotationMode
 import net.ccbluex.liquidbounce.utils.aiming.NormalRotationMode
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.Chronometer
@@ -104,18 +104,19 @@ class CrystalDestroyFeature(private val eventListener: EventListener) :
                 wallsRange = wallRange.toDouble(),
             ) ?: return@handler
 
-        val surface = Surface(target.boundingBox, throughWalls = wallRange > 0f)
-        rotationMode.activeMode.rotate(rotation, surface, hit = { view ->
+        rotationMode.activeMode.rotate(rotation, isFinished = {
             isLookingAtEntity(
                 toEntity = target,
-                rotation = view,
+                rotation = RotationManager.serverRotation,
                 range = range.toDouble(),
                 throughWallsRange = wallRange.toDouble()
-            )
-        }, onHit = {
-            if (currentTarget !== target || !chronometer.hasElapsed(delay.toLong())) {
+            ) != null
+        }, onFinished = {
+            if (!chronometer.hasElapsed(delay.toLong())) {
                 return@rotate
             }
+
+            val target = currentTarget ?: return@rotate
 
             if (wouldKill(target)) {
                 clearTarget()

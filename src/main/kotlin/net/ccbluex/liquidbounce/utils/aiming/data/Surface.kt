@@ -19,150 +19,54 @@
 package net.ccbluex.liquidbounce.utils.aiming.data
 
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
-import net.ccbluex.liquidbounce.utils.client.world
-import net.ccbluex.liquidbounce.utils.math.centerOnSide
+import net.ccbluex.liquidbounce.utils.math.firstHit
 import net.ccbluex.liquidbounce.utils.math.fma
+import net.ccbluex.liquidbounce.utils.math.vertices
 import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
-import java.util.Locale
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sqrt
-
-internal class SurfaceInspection(
-    val description: String,
-    val miss: String?,
-    val landing: Vec3,
-    val aimed: Vec3,
-)
 
 @AddonApi
 open class Surface @JvmOverloads constructor(
     val box: AABB,
-    val face: Direction? = null,
     val throughWalls: Boolean = false,
-    val reach: Double = Double.MAX_VALUE,
 ) {
 
+    @AddonApi
     open fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         if (box.contains(eyes)) {
-            return face == null
+            return true
         }
 
-        val direction = rotation.viewVector
-        val hit = clip(eyes, rotation, min(reach, clipLength(eyes))) ?: return false
-        if (face != null && hit.direction != face) {
-            return false
-        }
-        return throughWalls || hasLineOfSight(eyes, hit.location.fma(-1e-3, direction))
+        val end = eyes.fma(eyes.distanceTo(box.center) + box.size * 3, rotation.viewVector)
+        val hit = box.firstHit(eyes, end) ?: return false
+        return throughWalls || hasLineOfSight(eyes, hit.fma(-1e-3, rotation.viewVector))
     }
 
-    internal open fun inspect(eyes: Vec3, view: Rotation, goal: Rotation): SurfaceInspection {
-        val isOutside = !box.contains(eyes)
-        val hit = if (isOutside) clip(eyes, view, clipLength(eyes)) else null
-        val miss = when {
-            !isOutside -> "eyes inside the box".takeIf { face != null }
-            hit == null -> "beside the surface"
-            eyes.distanceTo(hit.location) > reach ->
-                "out of reach, %.2f of %.2f blocks".format(Locale.ROOT, eyes.distanceTo(hit.location), reach)
-            face != null && hit.direction != face -> "on face ${hit.direction}, not $face"
-            !throughWalls && !hasLineOfSight(eyes, hit.location.fma(-1e-3, view.viewVector)) -> "behind a wall"
-            else -> null
-        }
-        val aimed = (if (isOutside) clip(eyes, goal, clipLength(eyes))?.location else null)
-            ?: eyes.fma(max(eyes.distanceTo(box.center), 1.0), goal.viewVector)
-        val landing = hit?.location ?: eyes.fma(eyes.distanceTo(aimed), view.viewVector)
-        return SurfaceInspection(describe("box"), miss, landing, aimed)
-    }
-
-    protected fun describe(kind: String) = buildString {
-        append(kind)
-        face?.let { append(", face ").append(it) }
-        if (reach < Double.MAX_VALUE) {
-            append(", reach %.2f".format(Locale.ROOT, reach))
-        }
-        append(if (throughWalls) ", through walls" else ", line of sight")
-    }
-
-    internal fun aimGoal(
-        goal: Rotation,
-        eyes: Vec3,
-        reached: Boolean,
-        kind: AimGoal.Kind,
-        entity: Entity?,
-    ): AimGoal {
+    internal fun sizeFrom(eyes: Vec3): RotationDelta {
         if (box.contains(eyes)) {
-            return AimGoal(goal, 180f, 180f, reached, kind, entity = entity)
+            return RotationDelta(180f, 180f)
         }
 
-        val corners = corners
-        val center = Rotation.lookingAt(face?.let(box::centerOnSide) ?: box.center, eyes)
-        var minYaw = Float.POSITIVE_INFINITY
-        var maxYaw = Float.NEGATIVE_INFINITY
-        var minPitch = Float.POSITIVE_INFINITY
-        var maxPitch = Float.NEGATIVE_INFINITY
-        for (corner in corners) {
-            val rotation = Rotation.lookingAt(corner, eyes)
-            val yaw = angleDifference(rotation.yaw, center.yaw)
-            minYaw = min(minYaw, yaw)
-            maxYaw = max(maxYaw, yaw)
-            minPitch = min(minPitch, rotation.pitch)
-            maxPitch = max(maxPitch, rotation.pitch)
-        }
-        val distance = sqrt(box.distanceToSqr(eyes)).toFloat()
-        val isOverEyes = eyes.x in corners.minOf { it.x }..corners.maxOf { it.x } &&
-            eyes.z in corners.minOf { it.z }..corners.maxOf { it.z }
-        if (isOverEyes) {
-            val height = if (corners[0].y < eyes.y) 90f - minPitch else maxPitch + 90f
-            return AimGoal(goal, 360f, height, reached, kind, distance, entity)
-        }
-        return AimGoal(goal, maxYaw - minYaw, maxPitch - minPitch, reached, kind, distance, entity)
-    }
-
-    private fun clipLength(eyes: Vec3) = eyes.distanceTo(box.center) + box.xsize + box.ysize + box.zsize
-
-    private fun clip(eyes: Vec3, rotation: Rotation, length: Double): BlockHitResult? =
-        AABB.clip(listOf(box), eyes, eyes.fma(length, rotation.viewVector), BlockPos.ZERO)
-
-    val corners: List<Vec3>
-        get() = buildList {
-            for (x in sides(Direction.Axis.X, box.minX, box.maxX)) {
-                for (y in sides(Direction.Axis.Y, box.minY, box.maxY)) {
-                    for (z in sides(Direction.Axis.Z, box.minZ, box.maxZ)) {
-                        add(Vec3(x, y, z))
-                    }
-                }
-            }
+        val center = Rotation.lookingAt(box.center, eyes)
+        val corners = box.vertices.map { Rotation.lookingAt(it, eyes) }
+        val height = corners.maxOf { it.pitch } - corners.minOf { it.pitch }
+        if (eyes.x in box.minX..box.maxX && eyes.z in box.minZ..box.maxZ) {
+            val pole = if (box.minY > eyes.y) corners.maxOf { it.pitch } + 90f else 90f - corners.minOf { it.pitch }
+            return RotationDelta(360f, pole)
         }
 
-    private fun sides(axis: Direction.Axis, min: Double, max: Double) = when {
-        face?.axis != axis -> doubleArrayOf(min, max)
-        face.axisDirection == Direction.AxisDirection.POSITIVE -> doubleArrayOf(max)
-        else -> doubleArrayOf(min)
+        val yaws = corners.map { angleDifference(it.yaw, center.yaw) }
+        return RotationDelta(yaws.max() - yaws.min(), height)
     }
 
     @AddonApi
     companion object {
 
         @JvmStatic
-        @JvmOverloads
-        fun of(entity: Entity, throughWalls: Boolean = false) =
-            Surface(entity.boundingBox.inflate(entity.pickRadius.toDouble()), throughWalls = throughWalls)
-
-        @JvmStatic
-        @JvmOverloads
-        fun of(pos: BlockPos, face: Direction? = null, throughWalls: Boolean = false): Surface {
-            val shape = world.getBlockState(pos).getShape(world, pos)
-            val box = if (shape.isEmpty) AABB(pos) else shape.bounds().move(pos)
-            return Surface(box, face, throughWalls)
-        }
+        fun of(entity: Entity) = Surface(entity.boundingBox.inflate(entity.pickRadius.toDouble()))
 
     }
 

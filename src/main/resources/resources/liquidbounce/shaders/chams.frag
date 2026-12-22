@@ -27,5 +27,6 @@ void main() {
         return;
     }
 
-    fragColor = textureLod(image, (gl_FragCoord.xy - imageOffset) / imageScale, 0.0);
+    vec2 imageUv = (gl_FragCoord.xy - imageOffset) / imageScale;
+    fragColor = textureLod(image, vec2(imageUv.x, 1.0 - imageUv.y), 0.0);
 }

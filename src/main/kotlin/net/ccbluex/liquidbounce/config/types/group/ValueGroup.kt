@@ -634,16 +634,8 @@ open class ValueGroup @JvmOverloads constructor(
         name: String,
         activeCallback: ToIntFunction<List<T>>,
         modesCallback: (ModeValueGroup<T>) -> Array<T>,
-    ): ModeValueGroup<T> = modes(eventListener, name, emptyList(), activeCallback, modesCallback)
-
-    fun <T : Mode> modes(
-        eventListener: EventListener?,
-        name: String,
-        aliases: List<String>,
-        activeCallback: ToIntFunction<List<T>>,
-        modesCallback: (ModeValueGroup<T>) -> Array<T>,
     ): ModeValueGroup<T> {
-        return value(ModeValueGroup(eventListener, name, activeCallback, modesCallback, aliases).apply {
+        return value(ModeValueGroup(eventListener, name, activeCallback, modesCallback).apply {
             this.base = this@ValueGroup
         })
     }

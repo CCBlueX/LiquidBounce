@@ -16,17 +16,25 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.utils.aiming.aim
+package net.ccbluex.liquidbounce.utils.aiming
 
-import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
+import net.ccbluex.liquidbounce.event.waitMatches
+import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
 
-class PacketAim(parent: ModeValueGroup<*>) : Aim("Packet", parent) {
+@AddonApi
+suspend fun EventListener.lookAt(priority: Priority, target: () -> RotationTarget): Rotation {
+    val isSent = {
+        val request = target()
+        RotationManager.setRotationTarget(request, priority, this)
+        request.isMetByServer
+    }
 
-    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean) = view.rotationDeltaTo(goal.rotation)
-
-    override fun ticksToReach(from: Rotation, goal: AimGoal) = 0
-
-    override fun shouldTurn(isDue: (ticks: Int) -> Boolean, ticks: Int) = isDue(0)
-
+    if (!isSent()) {
+        waitMatches<RotationUpdateEvent> { isSent() }
+    }
+    return RotationManager.serverRotation
 }
