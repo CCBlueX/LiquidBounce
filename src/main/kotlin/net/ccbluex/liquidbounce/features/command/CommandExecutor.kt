@@ -48,6 +48,7 @@ import net.ccbluex.liquidbounce.utils.text.DelegatedComponent
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.HoverEvent
+import net.minecraft.util.Util
 
 /**
  * Links minecraft with the command engine
@@ -142,7 +143,12 @@ object CommandExecutor : EventListener {
             it.cancelEvent()
         }
 
-        CommandManager.GlobalSettings.history.absoluteFile
-            .takeIf { f -> f.isFile && f.canWrite() }?.appendText("$commandBody\n")
+        Util.nonCriticalIoPool().execute {
+            val history = CommandManager.GlobalSettings.history.absoluteFile
+            if (!history.exists() || (history.isFile && history.canWrite())) {
+                history.parentFile?.mkdirs()
+                history.appendText("$commandBody\n")
+            }
+        }
     }
 }
