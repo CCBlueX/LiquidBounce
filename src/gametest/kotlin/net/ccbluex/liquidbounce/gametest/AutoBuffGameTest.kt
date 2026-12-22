@@ -1,0 +1,110 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.gametest
+
+import net.ccbluex.fastutil.enumSetAllOf
+import net.ccbluex.fastutil.enumSetOf
+import net.ccbluex.gametest.harness.GameTestScope
+import net.ccbluex.gametest.harness.SingleplayerGameTest
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
+import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.features.Pot
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion
+import net.minecraft.world.item.Items
+
+private const val SPLASH_POTION = "minecraft:splash_potion"
+
+class AutoBuffGameTest : SingleplayerGameTest({
+    context.restoring(ModuleAutoBuff) {
+        run("gamemode survival $playerName")
+        run("gamerule minecraft:natural_health_regeneration false")
+        configure(Pot, "Trigger" to enumSetOf(Pot.Trigger.USE_KEY))
+        val angleSmooth = ModuleAutoBuff.Rotations.setting<Any>("AngleSmooth") as ModeValueGroup<*>
+        configure(angleSmooth.activeMode, "VerticalTurnSpeed" to 10f..10f)
+        enable(ModuleAutoBuff)
+
+        throwsHeldPotionOnUse()
+        keepsPotionOfLeftSlot()
+        leavesHarmfulPotionToPlayer()
+        throwsOnceWithBothTriggers()
+    }
+})
+
+private fun GameTestScope.throwsHeldPotionOnUse() {
+    hold("strong_healing", 40)
+    run("item replace entity $playerName weapon.offhand with minecraft:snowball")
+    run("damage $playerName 10")
+    ticks(40)
+    check(carried(SPLASH_POTION) == 40) { "a potion was thrown without the use key" }
+
+    input.holdKeyFor({ it.keyUse }, 9)
+    ticks(40)
+    check(carried(SPLASH_POTION) == 39) { "one press used ${40 - carried(SPLASH_POTION)} potions" }
+    check(carried(SPLASH_POTION, "hotbar.0") == 2) { "Refill did not restock the slot" }
+    check(health() > 15f) { "the thrown potion left the player at ${health()} health" }
+    check(carried("minecraft:snowball", "weapon.offhand") == 1) { "the offhand was used too" }
+    check(client { RotationManager.currentRotation == null && checkNotNull(it.player).xRot == 0f }) {
+        "the view did not come back"
+    }
+}
+
+private fun GameTestScope.keepsPotionOfLeftSlot() {
+    hold("swiftness", 16)
+    input.pressKey { it.keyUse }
+    ticks(2)
+    check(client { RotationManager.currentRotation } != null) { "AutoBuff did not turn for the throw" }
+    input.pressKey { it.keyHotbarSlots[1] }
+    ticks(40)
+    check(carried(SPLASH_POTION) == 16) { "a potion was thrown after the player left its slot" }
+}
+
+private fun GameTestScope.leavesHarmfulPotionToPlayer() {
+    hold("slowness", 16)
+    input.pressKey { it.keyUse }
+    awaitClient("the slowness potion to fly ahead") { mc ->
+        checkNotNull(mc.level).entitiesForRendering().any {
+            it is AbstractThrownPotion && it.deltaMovement.horizontalDistance() > 0.35
+        }
+    }
+    check(carried(SPLASH_POTION) == 15) { "one press used ${16 - carried(SPLASH_POTION)} potions" }
+}
+
+private fun GameTestScope.throwsOnceWithBothTriggers() {
+    hold("strong_healing", 16)
+    run("damage $playerName 12")
+    awaitClient("low health") { checkNotNull(it.player).health < 8f }
+    input.pressKey { it.keyUse }
+    configure(Pot, "Trigger" to enumSetAllOf<Pot.Trigger>())
+    ticks(40)
+    check(carried(SPLASH_POTION) == 15) { "one press used ${16 - carried(SPLASH_POTION)} potions" }
+}
+
+private fun GameTestScope.hold(potion: String, count: Int) {
+    run("clear $playerName")
+    run("give $playerName $SPLASH_POTION[potion_contents={potion:\"minecraft:$potion\"},max_stack_size=2] $count")
+    input.pressKey { it.keyHotbarSlots[0] }
+    awaitClient("$count $potion potions in hand") { mc ->
+        val inventory = checkNotNull(mc.player).inventory
+        inventory.selectedSlot == 0 && inventory.countItem(Items.SPLASH_POTION) == count
+    }
+}
