@@ -235,7 +235,7 @@ object ModuleEasyPearl :
         player.mainHandItem.item == Items.ENDER_PEARL || player.offhandItem.item == Items.ENDER_PEARL
 
     private fun targetColor(pos: Vec3) =
-        if (getTargetRotation(pos) != null) {
+        if (aimAt(pos) != null) {
             Color4b(0x20, 0xC2, 0x06)
         } else {
             Color4b(0xD7, 0x09, 0x09)
@@ -252,7 +252,7 @@ object ModuleEasyPearl :
      * @return the position player look at
      */
     private fun getPositionPlayerLookAt(partialTicks: Float = 0f) =
-        player.pick(1000.0, partialTicks, false)
+        player.pick(1000.0, partialTicks, !player.isUnderWater)
 
     /**
      * get the target rotation for the target position

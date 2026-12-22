@@ -44,7 +44,7 @@ class EasyPearlGameTest : SingleplayerGameTest({
         }
 
         val y = origin.y
-        run("fill -2 ${y + 2} -2 2 ${y + 2} 40 stone")
+        run("fill -2 ${y + 2} -2 2 ${y + 2} 20 stone")
         lookAtFloor(pitch = 2.4f)
         usePearl()
         val isStuck = client {
