@@ -70,7 +70,6 @@ class ProjectileSurface private constructor(
 internal fun TrajectoryDescriptor.aimAt(
     entity: LivingEntity,
     motion: PositionExtrapolation = PlayerSimulationCache.extrapolate(entity),
-    calculator: ProjectileAngleCalculator = SituationalProjectileAngleCalculator,
-): Pair<Rotation, Surface>? = calculator
+): Pair<Rotation, Surface>? = SituationalProjectileAngleCalculator
     .calculateAngleFor(trajectoryInfo, player.eyePosition, motion, entity.dimensions)
     ?.let { it to ProjectileSurface(entity, this, motion) }

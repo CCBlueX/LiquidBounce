@@ -48,7 +48,9 @@ object PolynomialProjectileAngleCalculator: ProjectileAngleCalculator {
         var diff: Vec3 = basePos.subtract(sourcePos)
         repeat(4) {
             val estimatedTicksUntilImpact = diff.length() / projectileInfo.initialVelocity
-            diff = targetPosFunction.getPositionInTicks(estimatedTicksUntilImpact).subtract(sourcePos)
+            diff = targetPosFunction.getPositionInTicks(estimatedTicksUntilImpact)
+                .add(0.0, targetShape.height * 0.5, 0.0)
+                .subtract(sourcePos)
                 .subtract(drift.scale(estimatedTicksUntilImpact))
         }
 
