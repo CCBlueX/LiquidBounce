@@ -45,6 +45,7 @@ import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.findEdgeCollision
 import net.ccbluex.liquidbounce.utils.world.anyMatched
+import net.minecraft.SharedConstants
 import net.minecraft.client.player.ClientInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -191,6 +192,16 @@ val ClientInput.initial: Input
 
 val Player.ping: Int
     get() = mc.connection?.getPlayerInfo(uuid)?.latency ?: 0
+
+val Entity.lag: Double
+    get() {
+        if (this === player) {
+            return 0.0
+        }
+
+        val sendDelay = if (this is Player) 0 else 1
+        return type.updateInterval() + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+    }
 
 /**
  * @see Entity.getDisplayName

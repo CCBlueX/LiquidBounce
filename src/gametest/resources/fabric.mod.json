@@ -7,6 +7,7 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "net.ccbluex.liquidbounce.gametest.AsyncCommandProgressGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoBowReleaseGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuildSchematicGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
