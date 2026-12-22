@@ -191,7 +191,7 @@ object ModuleAutoPearl : ClientModule(
         val thrower = SimulatedPlayer.fromClientPlayer(SimulatedInput.fromClientPlayer(DirectionalInput(player.input)))
         if (Rotate.enabled) {
             val turnTicks = Rotate.rotations.calculateTicks(Rotation.lookingAt(destination, player.eyePosition))
-            repeat(turnTicks + 1) { thrower.tick() }
+            repeat(min(turnTicks, 20) + 1) { thrower.tick() }
         }
         return thrower
     }
