@@ -68,7 +68,6 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
-import net.ccbluex.liquidbounce.utils.raytracing.isWithinServerBox
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.world.entity.Entity
@@ -288,20 +287,15 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         }
     }
 
-    private fun attackHit(target: Entity, rotation: Rotation): EntityHitResult? {
-        val reach = range.interactionRange.toDouble()
-        return findEntityInCrosshair(
-            range = reach,
-            rotation = rotation,
-            throughWallsRange = range.interactionThroughWallsRange.toDouble(),
-        ) { entity ->
-            when (raycast) {
-                TRACE_NONE -> entity === target
-                TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(entity)
-                TRACE_ALL -> true
-            }
-        }?.takeIf { hit ->
-            hit.entity.isWithinServerBox(player.eyePosition, rotation, reach)
+    private fun attackHit(target: Entity, rotation: Rotation) = findEntityInCrosshair(
+        range.interactionRange.toDouble(),
+        rotation,
+        range.interactionThroughWallsRange.toDouble(),
+    ) {
+        when (raycast) {
+            TRACE_NONE -> it === target
+            TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
+            TRACE_ALL -> true
         }
     }
 

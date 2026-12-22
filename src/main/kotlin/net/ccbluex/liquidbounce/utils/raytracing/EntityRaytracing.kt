@@ -20,16 +20,13 @@ package net.ccbluex.liquidbounce.utils.raytracing
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.ccbluex.liquidbounce.utils.entity.serverPosition
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntitySelector
 import net.minecraft.world.entity.projectile.ProjectileUtil
 import net.minecraft.world.phys.EntityHitResult
-import net.minecraft.world.phys.Vec3
 import java.util.function.Predicate
-import kotlin.math.min
 
 fun Entity.findEntityInCrosshair(
     range: Double,
@@ -66,18 +63,6 @@ fun findEntityInCrosshair(
     throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, throughWallsRange, predicate)
-
-fun Entity.isWithinServerBox(eyes: Vec3, rotation: Rotation, reach: Double): Boolean {
-    val lag = serverPosition.subtract(position())
-    val distance = lag.length()
-    if (distance <= 1.0E-4) {
-        return true
-    }
-    val maxShift = min(0.09, bbWidth * 0.15)
-    val shift = lag.scale(min(distance * 0.25, maxShift) / distance)
-    val box = boundingBox.move(shift).inflate(pickRadius.toDouble())
-    return box.contains(eyes) || box.clip(eyes, eyes.fma(reach, rotation.viewVector)).isPresent
-}
 
 /**
  * Ray-traces from the current camera entity and returns a hit result when the traced entity equals [toEntity].
