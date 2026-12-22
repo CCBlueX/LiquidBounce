@@ -19,17 +19,20 @@
 package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
+import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
+import net.ccbluex.liquidbounce.utils.client.world
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.Packet
+import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.Vec3
@@ -74,6 +77,29 @@ fun GameTestScope.stock(item: Item, count: Int = 64) {
     val id = BuiltInRegistries.ITEM.getKey(item)
     run("give $playerName $id $count")
     awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
+}
+
+fun GameTestScope.shootsHusk(pos: Vec3, weapon: String = "bow", speed: Double = 0.0): Boolean {
+    fun seesHusk() = world.entitiesForRendering().any { it.type == EntityTypes.HUSK && it.isAlive }
+
+    run("clear $playerName")
+    run("kill @e[type=husk]")
+    awaitClient("the last husk to be gone") { !seesHusk() }
+
+    val gliding = listOf("movement_speed", "follow_range", "air_drag_modifier", "friction_modifier")
+        .joinToString { "{id:$it,base:0}" }
+    run(
+        "summon husk ${pos.x} ${pos.y} ${pos.z} " +
+            "{Silent:1b,PersistenceRequired:1b,Health:1f,Motion:[${speed}d,0d,0d],attributes:[$gliding]}"
+    )
+    awaitClient("the husk") { seesHusk() }
+    give("minecraft:$weapon")
+    give("minecraft:arrow")
+
+    return (1..80).any {
+        ticks(1)
+        client { !seesHusk() }
+    }
 }
 
 fun GameTestScope.awaitBlocks(

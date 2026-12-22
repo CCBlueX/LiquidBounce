@@ -19,15 +19,11 @@
 
 package net.ccbluex.liquidbounce.gametest
 
-import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
-import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.gametest.harness.enable
-import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.math.toRadians
-import net.minecraft.world.entity.EntityTypes
-import net.minecraft.world.item.Items
+import net.minecraft.world.phys.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -36,36 +32,19 @@ class ProjectileAimPointGameTest : SingleplayerGameTest({
         run("difficulty easy")
         run("gamemode survival $playerName")
         run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+        run("fill 0 ${origin.y} 7 0 ${origin.y + 6} 7 stone")
         enable(ModuleAutoBow)
 
-        val missed = listOf(30.0, 45.0).filterNot { shootsHusk(it.toRadians()) }
-        check(missed.isEmpty()) { "the arrow missed the husk $missed degrees off the axis" }
+        val y = origin.y.toDouble()
+        input.holdKey { it.keyUse }
+        try {
+            val missed = listOf(30.0, 45.0).filterNot {
+                shootsHusk(Vec3(0.5 + 7.0 * sin(it.toRadians()), y, 0.5 + 7.0 * cos(it.toRadians())))
+            }
+            check(missed.isEmpty()) { "the arrow missed the husk $missed degrees off the axis" }
+            check(shootsHusk(Vec3(0.5, y + 7.0, 7.5), "crossbow")) { "the bolt missed the husk on the pillar" }
+        } finally {
+            input.releaseKey { it.keyUse }
+        }
     }
 })
-
-private fun GameTestScope.shootsHusk(angle: Double): Boolean {
-    run("kill @e[type=husk]")
-    awaitClient("the last husk to be gone") { !seesHusk() }
-    stock(Items.BOW, 1)
-    give("minecraft:arrow")
-    run(
-        "summon husk ${0.5 + 7.0 * sin(angle)} ${origin.y} ${0.5 + 7.0 * cos(angle)} " +
-            "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1f}"
-    )
-    awaitClient("the husk and the arrow") { it.player?.inventory?.countItem(Items.ARROW) == 1 && seesHusk() }
-
-    input.holdKey { it.keyUse }
-    try {
-        repeat(100) {
-            ticks(1)
-            if (!client { seesHusk() }) {
-                return true
-            }
-        }
-        return false
-    } finally {
-        input.releaseKey { it.keyUse }
-    }
-}
-
-private fun seesHusk() = world.entitiesForRendering().any { it.type == EntityTypes.HUSK && it.isAlive }
