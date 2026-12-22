@@ -20,12 +20,16 @@
 package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
+import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.entity.ping
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.item.Items
 
@@ -48,6 +52,51 @@ class AutoBowReleaseGameTest : SingleplayerGameTest({
         setBlock(mover, "air")
     }
 })
+
+class AutoBowReleaseServerGameTest : ServerGameTest({
+    context.restoring(ModuleAutoBow) {
+        run("difficulty easy")
+        run("gamemode survival $playerName")
+        run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+        enable(ModuleAutoBow)
+
+        countHits()
+        awaitClient("the ping in the tab list", 1400) { player.ping > 0 }
+        countHits()
+    }
+})
+
+private fun GameTestScope.countHits() {
+    for (speed in listOf(0.0, 0.1, 0.2, 0.28)) {
+        val hits = (1..5).count { hitsMovingHusk(speed) }
+        client { logger.info("AutoBow hits at $speed blocks per tick: $hits of 5, ping ${player.ping} ms") }
+    }
+}
+
+private fun GameTestScope.hitsMovingHusk(speed: Double): Boolean {
+    run("kill @e[type=husk]")
+    awaitClient("the last husk to be gone") { !seesHusk() }
+    stock(Items.BOW, 1)
+    give("minecraft:arrow")
+    run(
+        "summon husk ${0.5 - speed * 25} ${origin.y} 8.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Health:1f}"
+    )
+    awaitClient("the husk and the arrow") { it.player?.inventory?.countItem(Items.ARROW) == 1 && seesHusk() }
+
+    input.holdKey { it.keyUse }
+    try {
+        repeat(60) {
+            run("execute as @e[type=husk] at @s run tp @s ~$speed ~ ~")
+            ticks(1)
+            if (!client { seesHusk() }) {
+                return true
+            }
+        }
+        return false
+    } finally {
+        input.releaseKey { it.keyUse }
+    }
+}
 
 private fun GameTestScope.shootsHusk(x: Double, z: Double, move: () -> Unit = {}): Boolean {
     run("kill @e[type=husk]")
