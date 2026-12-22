@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.config.types.toTextureProperty
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderSetupAccessor
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinRenderTypeAccessor
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines
 import net.ccbluex.liquidbounce.render.ClientUniformDefine
@@ -68,22 +69,6 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
     private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.visual))
 
-    private val supportedRenderTypes: Set<String> = hashSetOf(
-        "armor_cutout_no_cull",
-        "armor_decal_cutout_no_cull",
-        "armor_entity_glint",
-        "entity_translucent",
-        "entity_cutout",
-        "entity_cutout_cull",
-        "entity_cutout_no_cull",
-        "entity_solid",
-        "entity_glint",
-        "glint",
-        "glint_translucent",
-        "item_cutout",
-        "item_translucent"
-    )
-
     private val renderTargetHolder = LazyRenderTargetHolder(this.name, useDepth = true)
     private val blitSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
     @ValueClassCandidate
@@ -97,14 +82,17 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
 
     private val heldItemEntityContext = ScopedValue.newInstance<Entity>()
     private var entityContext: Entity? = null
+    private var capturing = false
     private var captureDepth = 0
     private var chamsStorage = SubmitNodeStorage()
     private var chamsRenderBuffers: RenderBuffers? = null
     private var chamsDispatcher: FeatureRenderDispatcher? = null
     private var chamsFrame: FeatureRenderDispatcher.PreparedFrame? = null
 
+    @Suppress("CAST_NEVER_SUCCEEDS")
     private fun supports(renderType: RenderType): Boolean =
-        supportedRenderTypes.contains((renderType as MixinRenderTypeAccessor).name)
+        !renderType.isOutline && ((renderType as MixinRenderTypeAccessor).state as MixinRenderSetupAccessor)
+            .textures.containsKey("Sampler0")
 
     /** Tracks the current entity for subsequent captures within one render pass. */
     private fun track(entity: Entity) {
@@ -119,7 +107,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
      */
     fun trackIfNeeded(renderType: RenderType, entity: Entity?): RenderType {
         entityContext = null
-        if (running && entity != null && customTargets.shouldShow(entity) && supports(renderType)) {
+        if (capturing && running && entity != null && customTargets.shouldShow(entity) && supports(renderType)) {
             track(entity)
         }
         return renderType
@@ -130,6 +118,12 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
         chamsFrame = null
         resetStorage()
         entityContext = null
+        capturing = true
+    }
+
+    fun endCapture() {
+        capturing = false
+        entityContext = null
     }
 
     private fun resetStorage() {
@@ -139,13 +133,12 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
     }
 
     /**
-     * Clears the tracked entity context around each entity submission and once all level
-     * submissions are done.
+     * Clears the tracked entity context around each entity submission.
      *
      * [entityContext] is set during an entity submission to a chams target and must not leak into
-     * later submissions that are unrelated to any chams target (e.g. other entities, block entities
-     * such as chests, or first-person held items rendered after the level), otherwise they would be
-     * mistaken for chams targets and removed from the main render target.
+     * later submissions that are unrelated to any chams target (e.g. other entities or block
+     * entities such as chests), otherwise they would be mistaken for chams targets and removed
+     * from the main render target.
      *
      * [heldItemEntityContext] needs no clearing: it is a [ScopedValue] that is only bound inside
      * [withHeldItemContext] and restored automatically when that block ends.
@@ -219,14 +212,14 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
     }
 
     private fun captureTargeted(renderType: RenderType? = null): Boolean {
-        if (captureDepth > 0) return false
+        if (captureDepth > 0 || !capturing) return false
         if (!running || (entityContext == null && !heldItemEntityContext.isBound)) return false
         return renderType == null || supports(renderType)
     }
 
     /** Runs a third-person held-item submission with the current entity bound. */
     fun withHeldItemContext(entity: Entity?, block: Runnable) {
-        if (running && entity != null && customTargets.shouldShow(entity)) {
+        if (capturing && running && entity != null && customTargets.shouldShow(entity)) {
             ScopedValue.where(heldItemEntityContext, entity).run(block)
         } else {
             block.run()
@@ -288,6 +281,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
         chamsRenderBuffers = null
         renderTargetHolder.close()
         resetStorage()
+        endCapture()
     }
 
     private object Normal : ChamsMode("Normal") {

@@ -315,6 +315,9 @@ class BlockPlacer(
             // sneak when placing on interactable block to not trigger their action
             if (placementTarget.interactedBlockPos.state.isInteractable) {
                 sneakTimes = sneak.random()
+                if (sneakTimes > 0 && !player.isShiftKeyDown) {
+                    return true
+                }
             }
 
             if (rotationMode.activeMode(entry.booleanValue, pos.immutable(), placementTarget)) {

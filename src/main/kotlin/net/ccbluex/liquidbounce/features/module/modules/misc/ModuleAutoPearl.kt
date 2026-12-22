@@ -223,6 +223,7 @@ object ModuleAutoPearl : ClientModule(
             pos = pos,
             trajectoryInfo = trajectoryInfo,
             trajectoryType = TrajectoryType.ENDER_PEARL,
+            areaEffect = null,
             type = TrajectoryInfoRenderer.Type.REAL,
             renderOffset = renderOffset
         ).runSimulation(SimulatedProjectileAngleCalculator.DEFAULT_MAX_TICKS).hitResult
