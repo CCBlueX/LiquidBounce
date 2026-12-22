@@ -85,7 +85,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         }
         val request = targetTracker.select { enemy ->
             trajectoryDescriptor.aimAt(enemy, calculator = calculator)?.let { (rotation, surface) ->
-                rotations.toRotationTarget(rotation, enemy, considerInventory = true, surface = surface)
+                rotations.toRotationTarget(rotation, considerInventory = true, surface = surface)
             }
         } ?: return@handler
 
