@@ -384,7 +384,7 @@ fun Vec3.withStrafe(
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
 
-internal val Entity.throwVelocity: Vec3
+internal val Entity.throwMomentum: Vec3
     get() = if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
         Vec3.ZERO
     } else {

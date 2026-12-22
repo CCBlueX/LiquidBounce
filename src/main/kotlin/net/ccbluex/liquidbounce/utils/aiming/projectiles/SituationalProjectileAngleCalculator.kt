@@ -23,7 +23,7 @@ import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.box
-import net.ccbluex.liquidbounce.utils.entity.throwVelocity
+import net.ccbluex.liquidbounce.utils.entity.throwMomentum
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
@@ -111,7 +111,7 @@ internal fun TrajectoryInfo.trajectoryType(): TrajectoryType = when {
 }
 
 internal fun TrajectoryInfo.drift(): Vec3 {
-    val inherited = if (copiesPlayerVelocity) player.throwVelocity else Vec3.ZERO
+    val inherited = if (copiesPlayerVelocity) player.throwMomentum else Vec3.ZERO
     return if (trajectoryType().requiresInitialTickCorrection) {
         inherited.scale(drag).subtract(0.0, gravity, 0.0)
     } else {

@@ -38,7 +38,7 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.entity.box
-import net.ccbluex.liquidbounce.utils.entity.throwVelocity
+import net.ccbluex.liquidbounce.utils.entity.throwMomentum
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.move
@@ -137,7 +137,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             ).withLength(trajectoryInfo.initialVelocity)
 
             if (trajectoryInfo.copiesPlayerVelocity) {
-                velocity = velocity.add(simulationOwner.throwVelocity)
+                velocity = velocity.add(simulationOwner.throwMomentum)
             }
 
             return TrajectoryInfoRenderer(
