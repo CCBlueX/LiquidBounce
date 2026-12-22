@@ -22,6 +22,7 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.GameTestScope.Companion.DEFAULT_TIMEOUT
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.ServerGameTest
+import net.ccbluex.gametest.harness.action.aim
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
@@ -40,14 +41,11 @@ import net.ccbluex.liquidbounce.utils.collection.Filter
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.Vec3
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val JUNK_CHEST =
@@ -168,10 +166,10 @@ private fun GameTestScope.cleansSelectedStacks() {
 }
 
 private fun GameTestScope.openChest(pos: BlockPos) {
-    client { mc ->
-        val hit = BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)
-        checkNotNull(mc.gameMode).useItemOn(checkNotNull(mc.player), InteractionHand.MAIN_HAND, hit)
-    }
+    client { it.mouseHandler.grabMouse() }
+    aim(pos)
+    awaitClient("the chest under the crosshair") { (it.hitResult as? BlockHitResult)?.blockPos == pos }
+    input.holdKeyFor({ it.keyUse }, 1)
     awaitClient("chest screen open") { it.gui.screen() is AbstractContainerScreen<*> }
 }
 
@@ -224,7 +222,7 @@ private fun GameTestScope.useFastConstraints(module: ClientModule) {
     client {
         val constraints = module.settings.getValue("Constraints") as ValueGroup
         constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("50..50")
+        constraints.inner.first { it.name == "ClickDelay" }.setByString("250..250")
         constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
     }
 }

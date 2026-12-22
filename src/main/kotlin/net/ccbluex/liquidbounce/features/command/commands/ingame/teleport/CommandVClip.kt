@@ -61,7 +61,7 @@ object CommandVClip : CommandRegistrar {
                 }
             }
             literal("smart") {
-                for (direction in arrayOf(Direction.UP, Direction.DOWN)) {
+                for (direction in Direction.Plane.VERTICAL) {
                     literal(direction.serializedName) {
                         optional("max", IntegerArgumentType.integer(), default = 10) { max ->
                             exec { ctx ->

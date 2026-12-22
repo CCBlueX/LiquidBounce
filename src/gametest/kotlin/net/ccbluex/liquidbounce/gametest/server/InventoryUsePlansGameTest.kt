@@ -68,7 +68,7 @@ private val usePlans: GameTestScope.() -> Unit = {
 
 private fun GameTestScope.elytraSwapSwapsOncePerEnabling() {
     resetInventory()
-    useFastConstraints(constraintsOf(ModuleElytraSwap))
+    useFastConstraints(constraintsOf(ModuleElytraSwap), clickDelay = 200)
     setSlot("armor.chest", "minecraft:diamond_chestplate")
     setSlot("inventory.0", "minecraft:elytra")
     awaitClient("chestplate and elytra") { it.wears(Items.DIAMOND_CHESTPLATE) && it.holdsInFirstSlot(Items.ELYTRA) }
@@ -88,7 +88,6 @@ private fun GameTestScope.elytraSwapSwapsOncePerEnabling() {
     }
 
     // Three clicks 200 ms apart, so the stick arrives between them
-    useFastConstraints(constraintsOf(ModuleElytraSwap), clickDelay = 200)
     enable(ModuleElytraSwap)
     setSlot("inventory.5", "minecraft:stick")
     awaitServer("items entity $playerName armor.chest minecraft:elytra")
