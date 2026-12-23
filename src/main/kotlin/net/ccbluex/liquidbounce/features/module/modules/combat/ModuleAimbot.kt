@@ -132,6 +132,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     @Suppress("unused", "ComplexCondition")
     private val tickHandler = handler<RotationUpdateEvent> { _ ->
+        lookAt(1f)
         playerRotation = player.rotation
 
         if (!requirementsMet) {
@@ -160,18 +161,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     @Suppress("unused")
     private val renderHandler = handler<WorldRenderEvent> { event ->
-        val partialTicks = event.partialTicks
-
-        if (IgnoreOpened.SCREEN !in ignores && mc.gui.screen() != null) {
-            return@handler
-        }
-
-        if (IgnoreOpened.CONTAINER !in ignores && (InventoryManager.isInventoryOpen ||
-                mc.gui.screen() is AbstractContainerScreen<*>)) {
-            return@handler
-        }
-
-        lookAt(partialTicks)
+        lookAt(Timer.timerSpeed * event.partialTicks)
     }
 
     @Suppress("unused")
@@ -189,13 +179,22 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     }
 
     /**
-     * Looks at the target rotation, with interpolation based on the timer speed and partial ticks to make it smooth.
+     * Looks at the target rotation, with [share] of the way done to make it smooth.
      */
-    private fun lookAt(partialTicks: Float) {
+    private fun lookAt(share: Float) {
         val playerRotation = playerRotation ?: return
         val targetRotation = targetRotation ?: return
-        val timerSpeed = Timer.timerSpeed
-        val interpolatedRotation = playerRotation.interpolateTo(targetRotation, timerSpeed * partialTicks)
+
+        if (IgnoreOpened.SCREEN !in ignores && mc.gui.screen() != null) {
+            return
+        }
+
+        if (IgnoreOpened.CONTAINER !in ignores && (InventoryManager.isInventoryOpen ||
+                mc.gui.screen() is AbstractContainerScreen<*>)) {
+            return
+        }
+
+        val interpolatedRotation = playerRotation.interpolateTo(targetRotation, share)
 
         player.setRotation(
             Rotation(
