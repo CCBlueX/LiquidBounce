@@ -111,22 +111,20 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
     @Suppress("unused")
     private val useHandler = sequenceHandler<PlayerInteractItemEvent> { event ->
-        val buffMutex = ModuleAutoBuff.buffMutex
-        val isThrowing = buffMutex.holdsLock(Pot)
-
-        if (Trigger.USE_KEY !in trigger || buffMutex.isLocked && !isThrowing
-            || !isBeneficial(event.player.getItemInHand(event.hand))) {
+        if (Trigger.USE_KEY !in trigger || !isBeneficial(event.player.getItemInHand(event.hand))) {
             return@sequenceHandler
         }
 
-        event.cancelResult = InteractionResult.CONSUME
         event.cancelEvent()
+        if (ModuleAutoBuff.activeFeatures.none { it.forceUseKey }) {
+            event.cancelResult = InteractionResult.CONSUME
+        }
 
-        if (isThrowing) {
+        if (ModuleAutoBuff.buffMutex.isLocked) {
             return@sequenceHandler
         }
 
-        buffMutex.withLock(Pot) {
+        ModuleAutoBuff.buffMutex.withLock {
             val slot = Slots.OffhandWithHotbar.first { it.useHand == event.hand && it.isSelected }
             requires { mc.gui.screen() == null && slot.isSelected && isBeneficial(slot.itemStack) }
 

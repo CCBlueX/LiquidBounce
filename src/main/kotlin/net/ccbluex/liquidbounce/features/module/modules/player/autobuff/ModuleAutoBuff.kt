@@ -154,7 +154,7 @@ object ModuleAutoBuff : ClientModule(
         }
 
         for (feature in activeFeatures) {
-            if (buffMutex.withLock(feature) { feature.runIfPossible() }) {
+            if (buffMutex.withLock { feature.runIfPossible() }) {
                 return@tickHandler
             }
         }

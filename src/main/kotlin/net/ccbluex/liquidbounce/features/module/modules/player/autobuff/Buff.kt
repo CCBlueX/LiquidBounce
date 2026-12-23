@@ -39,7 +39,8 @@ abstract class Buff(
     internal open val passesRequirements: Boolean
         get() = enabled && !ModuleAutoBuff.isInventoryBlocking
 
-    private var forceUseKey = false
+    internal var forceUseKey = false
+        private set
 
     @Suppress("unused")
     private val keyBindIsPressedHandler = handler<KeybindIsPressedEvent> { event ->

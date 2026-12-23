@@ -49,6 +49,7 @@ class AutoBuffGameTest : SingleplayerGameTest({
         leavesHarmfulPotionToPlayer()
         throwsOnceWithBothTriggers()
         keepsLingeringPotion()
+        keepsPotionWhileEating()
     }
 })
 
@@ -107,6 +108,14 @@ private fun GameTestScope.keepsLingeringPotion() {
     run("damage $playerName 8")
     ticks(40)
     check(carried("minecraft:lingering_potion") == 1) { "AutoBuff used the lingering potion as a drink" }
+}
+
+private fun GameTestScope.keepsPotionWhileEating() {
+    configure(Pot, "Trigger" to enumSetOf(Pot.Trigger.USE_KEY))
+    hold("strong_healing", 16)
+    run("item replace entity $playerName weapon.offhand with minecraft:golden_apple")
+    awaitClient("AutoBuff to eat the golden apple") { checkNotNull(it.player).absorptionAmount > 0f }
+    check(carried(SPLASH_POTION) == 16) { "eating used ${16 - carried(SPLASH_POTION)} potions" }
 }
 
 private fun GameTestScope.hold(potion: String, count: Int, item: Item = Items.SPLASH_POTION) {
