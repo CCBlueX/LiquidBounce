@@ -49,7 +49,6 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ChestBlock
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.phys.HitResult
 import java.util.function.BooleanSupplier
 
 /**
@@ -185,20 +184,9 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
         }
 
         val targetBlockPos = currentTargetBlock ?: return@tickHandler
-        val currentPlayerRotation = RotationManager.serverRotation
-
         // Trace a ray from the player to the target block position
-        val rayTraceResult = raytraceBlock(
-            interactionRange.toDouble(),
-            currentPlayerRotation,
-            targetBlockPos,
-            targetBlockPos.state ?: return@tickHandler
-        )
-
-        // Verify if the block is hit and is the correct target
-        if (rayTraceResult?.type != HitResult.Type.BLOCK || rayTraceResult.blockPos != targetBlockPos) {
-            return@tickHandler
-        }
+        val rayTraceResult = raytraceBlock(interactionRange.toDouble(), RotationManager.serverRotation, targetBlockPos)
+            ?: return@tickHandler
 
         // Attempt to interact with the block
         val useItemOnResult = interaction.useItemOn(player, InteractionHand.MAIN_HAND, rayTraceResult)

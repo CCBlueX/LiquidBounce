@@ -32,7 +32,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.preference.RotationPreference
 import net.ccbluex.liquidbounce.utils.block.state
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
@@ -700,16 +699,8 @@ private fun checkCurrentRotation(
     predictedCrystal: AABB,
     eyes: Vec3
 ): Pair<RotationWithVector, Direction>? {
-    val currentHit = raytraceBlock(
-        max(range, wallsRange),
-        RotationManager.serverRotation,
-        expectedTarget,
-        expectedTarget.stateOrEmpty,
-    )
-
-    if (currentHit == null || currentHit.type != HitResult.Type.BLOCK || currentHit.blockPos != expectedTarget) {
-        return null
-    }
+    val currentHit = raytraceBlock(max(range, wallsRange), RotationManager.serverRotation, expectedTarget)
+        ?: return null
 
     val pos = currentHit.location
     val intersects = predictedCrystal.isHitByLine(eyes, pos)

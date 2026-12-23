@@ -31,7 +31,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.utils.findClosestPointOnBlockInLineWithCrystal
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceUpperBlockSide
 import net.ccbluex.liquidbounce.utils.block.SwingMode
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.network.clickBlockWithSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
@@ -42,7 +41,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place", true) {
@@ -138,12 +136,7 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         } ?: return
 
         if (ModuleCrystalAura.rotationMode.activeMode is NoRotationMode) {
-            blockHitResult = raytraceBlock(
-                getMaxRange().toDouble(),
-                rotation.rotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            ) ?: return
+            blockHitResult = raytraceBlock(getMaxRange().toDouble(), rotation.rotation, targetPos) ?: return
         }
 
         addToRenderer()
@@ -153,14 +146,9 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
 
     private fun queuePlacing(rotation: RotationWithVector, targetPos: BlockPos, side: Direction) {
         ModuleCrystalAura.rotationMode.activeMode.rotate(rotation.rotation, isFinished = {
-            blockHitResult = raytraceBlock(
-                getMaxRange().toDouble(),
-                RotationManager.serverRotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            ) ?: return@rotate false
-
-            return@rotate blockHitResult!!.type == HitResult.Type.BLOCK && blockHitResult!!.blockPos == targetPos
+            blockHitResult = raytraceBlock(getMaxRange().toDouble(), RotationManager.serverRotation, targetPos)
+                ?: return@rotate false
+            true
         }, onFinished = {
             if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
                 return@rotate

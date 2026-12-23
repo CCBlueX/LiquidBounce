@@ -45,6 +45,7 @@ import net.ccbluex.liquidbounce.utils.block.bed.isSelfBedChoices
 import net.ccbluex.liquidbounce.utils.block.doBreak
 import net.ccbluex.liquidbounce.utils.block.getBlock
 import net.ccbluex.liquidbounce.utils.block.isAnyChest
+import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.math.distanceToSqr
 import net.ccbluex.liquidbounce.utils.block.isNotBreakable
 import net.ccbluex.liquidbounce.utils.block.outlineBox
@@ -234,19 +235,9 @@ object ModuleFucker : ClientModule(
         }
 
         // Check if we are already looking at the block
-        val rayTraceResult = raytraceBlock(
-            max(range, wallRange).toDouble(),
-            currentRotation,
-            destroyerTarget.pos,
-            destroyerTarget.pos.state ?: return@tickHandler
-        ) ?: return@tickHandler
-
-        val raytracePos = rayTraceResult.blockPos
-
-        // Check if the raytrace result includes a block, if not we don't want to deal with it.
-        val raytraceState = raytracePos.state
-        if (rayTraceResult.type != HitResult.Type.BLOCK || raytracePos != destroyerTarget.pos ||
-            raytraceState == null || raytraceState.isNotBreakable(raytracePos)) {
+        val rayTraceResult = raytraceBlock(max(range, wallRange).toDouble(), currentRotation, destroyerTarget.pos)
+            ?: return@tickHandler
+        if (destroyerTarget.pos.stateOrEmpty.isNotBreakable(destroyerTarget.pos)) {
             return@tickHandler
         }
 

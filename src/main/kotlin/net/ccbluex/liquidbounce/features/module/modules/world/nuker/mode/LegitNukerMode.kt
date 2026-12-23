@@ -43,7 +43,6 @@ import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 object LegitNukerMode : Mode("Legit") {
@@ -103,7 +102,6 @@ object LegitNukerMode : Mode("Legit") {
     @Suppress("unused")
     private val tickHandler = tickHandler {
         val currentTarget = currentTarget ?: return@tickHandler
-        val state = currentTarget.state ?: return@tickHandler
 
         if (ModulePacketMine.running) {
             return@tickHandler
@@ -114,15 +112,8 @@ object LegitNukerMode : Mode("Legit") {
             waitTicks(switchDelay)
         }
 
-        val rayTraceResult = raytraceBlock(
-            max(range, wallRange).toDouble() + 1.0,
-            pos = currentTarget,
-            state = state
-        ) ?: return@tickHandler
-
-        if (rayTraceResult.type != HitResult.Type.BLOCK || rayTraceResult.blockPos != currentTarget) {
-            return@tickHandler
-        }
+        val rayTraceResult = raytraceBlock(max(range, wallRange).toDouble() + 1.0, pos = currentTarget)
+            ?: return@tickHandler
 
         doBreak(rayTraceResult, forceImmediateBreak)
         wasTarget = currentTarget

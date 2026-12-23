@@ -41,7 +41,6 @@ import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import java.util.function.BooleanSupplier
 
 /**
@@ -127,19 +126,8 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
         val rayTraceResult = if (rotateToTarget) {
             val targetBlockPos = currentTargetBlock ?: return@tickHandler
-            val currentPlayerRotation = RotationManager.serverRotation
-
-            val hit = raytraceBlock(
-                interactionRange.toDouble(),
-                currentPlayerRotation,
-                targetBlockPos,
-                targetBlockPos.state ?: return@tickHandler
-            )
-
-            if (hit?.type != HitResult.Type.BLOCK || hit.blockPos != targetBlockPos) {
-                return@tickHandler
-            }
-            hit
+            raytraceBlock(interactionRange.toDouble(), RotationManager.serverRotation, targetBlockPos)
+                ?: return@tickHandler
         } else {
             val hit = mc.hitResult as? BlockHitResult ?: return@tickHandler
             val state = hit.blockPos.state ?: return@tickHandler

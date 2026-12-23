@@ -25,12 +25,10 @@ import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 sealed class BlockPlacerRotationMode(
@@ -66,14 +64,7 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
         rotations.rotateTo(
             placementTarget.rotation, placer.priority, considerInventory = !placer.ignoreOpenInventory
         ) { going ->
-            val raytraceResult = raytraceBlock(
-                max(placer.range, placer.wallRange).toDouble(),
-                going,
-                interactedBlockPos,
-                interactedBlockPos.stateOrEmpty
-            )
-
-            if (raytraceResult?.type != HitResult.Type.BLOCK || raytraceResult.blockPos != interactedBlockPos) {
+            if (raytraceBlock(max(placer.range, placer.wallRange).toDouble(), going, interactedBlockPos) == null) {
                 return@rotateTo false
             }
 
