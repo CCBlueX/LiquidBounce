@@ -23,6 +23,7 @@ import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleEasyPearl
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.features.Pot
 import net.ccbluex.liquidbounce.gametest.harness.configure
@@ -36,7 +37,7 @@ import net.minecraft.world.item.Items
 private const val SPLASH_POTION = "minecraft:splash_potion"
 
 class AutoBuffGameTest : SingleplayerGameTest({
-    context.restoring(ModuleAutoBuff) {
+    context.restoring(ModuleAutoBuff, ModuleEasyPearl) {
         run("gamemode survival $playerName")
         run("gamerule minecraft:natural_health_regeneration false")
         configure(Pot, "Trigger" to enumSetOf(Pot.Trigger.USE_KEY))
@@ -50,6 +51,7 @@ class AutoBuffGameTest : SingleplayerGameTest({
         throwsOnceWithBothTriggers()
         keepsLingeringPotion()
         keepsPotionWhileEating()
+        leavesOffhandPotionWithEasyPearl()
     }
 })
 
@@ -116,6 +118,19 @@ private fun GameTestScope.keepsPotionWhileEating() {
     run("item replace entity $playerName weapon.offhand with minecraft:golden_apple")
     awaitClient("AutoBuff to eat the golden apple") { checkNotNull(it.player).absorptionAmount > 0f }
     check(carried(SPLASH_POTION) == 16) { "eating used ${16 - carried(SPLASH_POTION)} potions" }
+}
+
+private fun GameTestScope.leavesOffhandPotionWithEasyPearl() {
+    hold("strong_healing", 1)
+    run("item replace entity $playerName weapon.offhand from entity $playerName hotbar.0")
+    run("item replace entity $playerName hotbar.0 with minecraft:ender_pearl")
+    awaitClient("the pearl in hand") { checkNotNull(it.player).mainHandItem.`is`(Items.ENDER_PEARL) }
+    enable(ModuleEasyPearl)
+    input.lookAt(0f, 5f)
+    input.holdKeyFor({ it.keyUse }, 3)
+    awaitClient("EasyPearl to throw") { checkNotNull(it.player).mainHandItem.isEmpty }
+    ticks(20)
+    check(carried(SPLASH_POTION, "weapon.offhand") == 1) { "AutoBuff threw the potion in the offhand too" }
 }
 
 private fun GameTestScope.hold(potion: String, count: Int, item: Item = Items.SPLASH_POTION) {

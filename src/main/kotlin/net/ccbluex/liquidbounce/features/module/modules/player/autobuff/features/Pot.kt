@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.item.getPotionEffects
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.MODEL_STATE
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.yaw
 import net.ccbluex.liquidbounce.utils.network.MovePacketType
@@ -110,8 +111,9 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
     }
 
     @Suppress("unused")
-    private val useHandler = sequenceHandler<PlayerInteractItemEvent> { event ->
-        if (Trigger.USE_KEY !in trigger || !isBeneficial(event.player.getItemInHand(event.hand))) {
+    private val useHandler = sequenceHandler<PlayerInteractItemEvent>(priority = MODEL_STATE) { event ->
+        if (event.isCancelled || Trigger.USE_KEY !in trigger
+            || !isBeneficial(event.player.getItemInHand(event.hand))) {
             return@sequenceHandler
         }
 
