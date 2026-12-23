@@ -52,7 +52,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 fun translation(key: String, vararg args: Any?): MutableComponent =
     MutableComponent.create(ClientTranslatableContents(key, args))
 
-object TranslationManager : ValueGroup("Language"), EventListener {
+object TranslationManager : ValueGroup("Language") {
 
     data class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
 
@@ -86,7 +86,9 @@ object TranslationManager : ValueGroup("Language"), EventListener {
         .onChanged { _ -> select() }
 
     @Suppress("unused")
-    private val resourceReloadHandler = handler<ResourceReloadEvent> { select() }
+    private val reloadListener = object : EventListener {
+        private val resourceReloadHandler = handler<ResourceReloadEvent> { select() }
+    }
 
     override fun prepareDeserialize(jsonObject: JsonObject) {
         for (value in jsonObject.getAsJsonArray("value").map { it.asJsonObject }) {
