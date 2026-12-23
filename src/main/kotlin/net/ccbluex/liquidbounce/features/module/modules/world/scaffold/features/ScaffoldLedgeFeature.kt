@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.isCloseToEdge
-import kotlin.math.max
 
 @JvmRecord
 data class LedgeAction(
@@ -54,7 +53,7 @@ fun ledge(
         val isNotReady = ticks >= 1
 
         if (isLowOnBlocks || isNotReady) {
-            return LedgeAction(jump = false, sneakTime = max(1, ticks))
+            return LedgeAction(sneakTime = 1)
         }
     }
 
