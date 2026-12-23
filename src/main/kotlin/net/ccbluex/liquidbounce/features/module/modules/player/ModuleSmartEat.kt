@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerInteractedItemEvent
+import net.ccbluex.liquidbounce.event.events.UseItemHandsEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.tickUntil
@@ -215,7 +216,7 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
     private object AutoEat : ToggleableValueGroup(this, "AutoEat", true) {
 
         private val minHunger by int("MinHunger", 15, 0..20)
-        private var forceUseKey = false
+        private var usedSlot: HotbarItemSlot? = null
 
         @Suppress("unused")
         private val tickHandler = tickHandler {
@@ -230,16 +231,21 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
                     player.foodData.foodLevel > minHunger
                 }
 
-                forceUseKey = false
+                usedSlot = null
             }
         }
 
         @Suppress("unused")
         private val keyBindIsPressedHandler = handler<KeybindIsPressedEvent> { event ->
-            if (event.keyBinding == mc.options.keyUse && forceUseKey) {
+            if (event.keyBinding == mc.options.keyUse && usedSlot != null) {
                 CombatManager.pauseCombatForAtLeast(combatPauseTime)
                 event.isPressed = true
             }
+        }
+
+        @Suppress("unused")
+        private val useItemHandsHandler = handler<UseItemHandsEvent> { event ->
+            usedSlot?.let { event.hands = arrayOf(it.useHand) }
         }
 
         override fun onDisabled() {
@@ -247,10 +253,10 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
         }
 
         fun eat() {
-            val currentBestFood = Estimator.findBestFood() ?: return
+            val currentBestFood = Estimator.findBestFood()
+            usedSlot = currentBestFood
 
-            SilentHotbar.selectSlotSilently(AutoEat, currentBestFood, swapBackDelay)
-            forceUseKey = true
+            SilentHotbar.selectSlotSilently(AutoEat, currentBestFood ?: return, swapBackDelay)
         }
 
     }

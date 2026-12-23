@@ -51,6 +51,8 @@ class AutoBuffGameTest : SingleplayerGameTest({
         throwsOnceWithBothTriggers()
         keepsLingeringPotion()
         keepsPotionWhileEating()
+        eatsFromOffhand(Items.SNOWBALL, "minecraft:snowball")
+        eatsFromOffhand(Items.COBBLESTONE, "minecraft:cobblestone")
         leavesOffhandPotionWithEasyPearl()
     }
 })
@@ -118,6 +120,20 @@ private fun GameTestScope.keepsPotionWhileEating() {
     run("item replace entity $playerName weapon.offhand with minecraft:golden_apple")
     awaitClient("AutoBuff to eat the golden apple") { checkNotNull(it.player).absorptionAmount > 0f }
     check(carried(SPLASH_POTION) == 16) { "eating used ${16 - carried(SPLASH_POTION)} potions" }
+}
+
+private fun GameTestScope.eatsFromOffhand(item: Item, id: String) {
+    run("effect clear $playerName")
+    run("effect give $playerName instant_health 1 10")
+    stock(item, 16)
+    input.pressKey { it.keyHotbarSlots[0] }
+    input.lookAt(0f, 60f)
+    awaitClient("full health") { mc -> checkNotNull(mc.player).let { it.health == it.maxHealth } }
+    run("item replace entity $playerName weapon.offhand with minecraft:golden_apple")
+    run("damage $playerName 14")
+    awaitClient("AutoBuff to eat the golden apple") { checkNotNull(it.player).absorptionAmount > 0f }
+    check(carried(id) == 16) { "eating used ${16 - carried(id)} of $id" }
+    input.lookAt(0f, 0f)
 }
 
 private fun GameTestScope.leavesOffhandPotionWithEasyPearl() {

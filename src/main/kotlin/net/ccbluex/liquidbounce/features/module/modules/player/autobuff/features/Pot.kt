@@ -118,9 +118,7 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
         }
 
         event.cancelEvent()
-        if (ModuleAutoBuff.activeFeatures.none { it.forceUseKey }) {
-            event.cancelResult = InteractionResult.CONSUME
-        }
+        event.cancelResult = InteractionResult.CONSUME
 
         if (ModuleAutoBuff.buffMutex.isLocked) {
             return@sequenceHandler

@@ -137,6 +137,7 @@ import net.ccbluex.liquidbounce.event.events.ThemeColorChangeEvent
 import net.ccbluex.liquidbounce.event.events.TickPacketProcessEvent
 import net.ccbluex.liquidbounce.event.events.TitleEvent
 import net.ccbluex.liquidbounce.event.events.UseCooldownEvent
+import net.ccbluex.liquidbounce.event.events.UseItemHandsEvent
 import net.ccbluex.liquidbounce.event.events.UserLoggedInEvent
 import net.ccbluex.liquidbounce.event.events.UserLoggedOutEvent
 import net.ccbluex.liquidbounce.event.events.ValueChangedEvent
@@ -194,6 +195,7 @@ internal val ALL_EVENT_CLASSES: Array<Class<out Event>> = arrayOf(
     ScreenEvent::class.java,
     ChatSendEvent::class.java,
     ChatReceiveEvent::class.java,
+    UseItemHandsEvent::class.java,
     UseCooldownEvent::class.java,
     BlockShapeEvent::class.java,
     BlockBreakingProgressEvent::class.java,

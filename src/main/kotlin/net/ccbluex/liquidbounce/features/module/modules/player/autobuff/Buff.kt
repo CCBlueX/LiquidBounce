@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.module.modules.player.autobuff
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
+import net.ccbluex.liquidbounce.event.events.UseItemHandsEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.event.waitTicks
@@ -39,14 +40,18 @@ abstract class Buff(
     internal open val passesRequirements: Boolean
         get() = enabled && !ModuleAutoBuff.isInventoryBlocking
 
-    internal var forceUseKey = false
-        private set
+    private var usedSlot: HotbarItemSlot? = null
 
     @Suppress("unused")
     private val keyBindIsPressedHandler = handler<KeybindIsPressedEvent> { event ->
-        if (event.keyBinding == mc.options.keyUse && forceUseKey) {
+        if (event.keyBinding == mc.options.keyUse && usedSlot != null) {
             event.isPressed = true
         }
+    }
+
+    @Suppress("unused")
+    private val useItemHandsHandler = handler<UseItemHandsEvent> { event ->
+        usedSlot?.let { event.hands = arrayOf(it.useHand) }
     }
 
     /**
@@ -54,16 +59,16 @@ abstract class Buff(
      * so the loop cannot hang forever when neither condition changes (e.g. after a potion is consumed).
      */
     protected suspend fun holdUse(slot: HotbarItemSlot) {
-        forceUseKey = true
+        usedSlot = slot
         try {
             tickUntil { !passesRequirements || !isValidItem(slot.itemStack, true) }
         } finally {
-            forceUseKey = false
+            usedSlot = null
         }
     }
 
     override fun onDisabled() {
-        forceUseKey = false
+        usedSlot = null
         super.onDisabled()
     }
 
