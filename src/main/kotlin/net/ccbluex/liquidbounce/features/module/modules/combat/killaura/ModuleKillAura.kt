@@ -324,13 +324,10 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         } else if (KillAuraFightBot.enabled) {
             KillAuraFightBot.updateTarget()
 
-            RotationManager.setRotationTarget(
-                rotations.toRotationTarget(
-                    KillAuraFightBot.getMovementRotation(),
-                    considerInventory = !ignoreOpenInventory
-                ),
-                priority = Priority.IMPORTANT_FOR_USAGE_2,
-                provider = ModuleKillAura
+            rotations.rotateTo(
+                KillAuraFightBot.getMovementRotation(),
+                Priority.IMPORTANT_FOR_USAGE_2,
+                considerInventory = !ignoreOpenInventory
             )
         } else {
             targetTracker.reset()
@@ -367,15 +364,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
         }
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                entity,
-                considerInventory = !ignoreOpenInventory
-            ),
-            priority = Priority.IMPORTANT_FOR_USAGE_2,
-            provider = this@ModuleKillAura
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_2, entity, considerInventory = !ignoreOpenInventory)
         return true
     }
 

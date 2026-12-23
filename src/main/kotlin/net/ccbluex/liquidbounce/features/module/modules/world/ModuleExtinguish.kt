@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
@@ -85,11 +84,8 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         }
 
         val target = findAction() ?: return@handler
-        RotationManager.setRotationTarget(
-            target.placementTarget.rotation,
-            valueGroup = rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleExtinguish
+        rotations.rotateTo(
+            target.placementTarget.rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true
         ) { going ->
             PostRotationExecutor.useItem(ModuleExtinguish) { place(target, going) }
             true

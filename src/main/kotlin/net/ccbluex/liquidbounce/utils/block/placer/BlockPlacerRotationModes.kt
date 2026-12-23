@@ -63,12 +63,8 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
 
     override fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean {
         val interactedBlockPos = placementTarget.interactedBlockPos
-        RotationManager.setRotationTarget(
-            placementTarget.rotation,
-            considerInventory = !placer.ignoreOpenInventory,
-            valueGroup = rotations,
-            provider = placer.parent,
-            priority = placer.priority,
+        rotations.rotateTo(
+            placementTarget.rotation, placer.priority, considerInventory = !placer.ignoreOpenInventory
         ) { going ->
             val raytraceResult = raytraceBlock(
                 max(placer.range, placer.wallRange).toDouble(),
@@ -78,7 +74,7 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
             )
 
             if (raytraceResult?.type != HitResult.Type.BLOCK || raytraceResult.blockPos != interactedBlockPos) {
-                return@setRotationTarget false
+                return@rotateTo false
             }
 
             PostRotationExecutor.addTask(placer.parent, postMove, priority = true) {

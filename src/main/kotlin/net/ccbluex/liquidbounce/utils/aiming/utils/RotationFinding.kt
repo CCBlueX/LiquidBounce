@@ -20,7 +20,6 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.utils
 
-import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
@@ -108,19 +107,16 @@ fun raytraceBlockRotation(
  * returns its position, or null if none is reachable. Skips setting the rotation target when
  * [rotate] is false, e.g. when another module owns the rotation.
  */
-fun selectBlockTarget(
-    eyePosition: Vec3,
+fun RotationsValueGroup.selectBlockTarget(
     range: Float,
     wallsRange: Float,
     candidates: Iterable<Pair<BlockPos, BlockState>>,
-    valueGroup: RotationsValueGroup,
-    provider: ClientModule,
     considerInventory: Boolean = true,
     rotate: Boolean = true,
 ): BlockPos? {
     for ((blockPos, state) in candidates) {
         val (rotation, _) = raytraceBlockRotation(
-            eyePosition,
+            player.eyePosition,
             blockPos,
             state,
             range = range.toDouble(),
@@ -128,13 +124,7 @@ fun selectBlockTarget(
         ) ?: continue
 
         if (rotate) {
-            RotationManager.setRotationTarget(
-                rotation,
-                considerInventory = considerInventory,
-                valueGroup = valueGroup,
-                priority = Priority.IMPORTANT_FOR_USAGE_1,
-                provider
-            )
+            rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = considerInventory)
         }
 
         return blockPos

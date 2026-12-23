@@ -32,7 +32,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.mode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.wasTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
@@ -160,12 +159,8 @@ object LegitNukerMode : Mode("Legit") {
             ) ?: return@let
 
             if (!packetMine) {
-                RotationManager.setRotationTarget(
-                    raytraceResult.rotation,
-                    considerInventory = !ignoreOpenInventory,
-                    valueGroup = rotations,
-                    priority = Priority.IMPORTANT_FOR_USAGE_1,
-                    ModuleNuker
+                rotations.rotateTo(
+                    raytraceResult.rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = !ignoreOpenInventory
                 )
             }
 
@@ -173,13 +168,10 @@ object LegitNukerMode : Mode("Legit") {
             return pos
         }
 
-        return selectBlockTarget(
-            eyes,
+        return rotations.selectBlockTarget(
             range,
             wallRange,
             areaMode.activeMode.lookupTargets(range),
-            rotations,
-            ModuleNuker,
             considerInventory = !ignoreOpenInventory,
             rotate = !packetMine
         )

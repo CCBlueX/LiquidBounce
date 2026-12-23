@@ -110,16 +110,10 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
             return@handler
         }
 
-        currentTargetBlock = selectBlockTarget(
-            player.eyePosition,
-            interactionRange,
-            wallInteractionRange,
-            player.eyePosition.searchBlocksInRangeSorted(interactionRange) { pos, state ->
-                state.block in validStorageBlocks
-            },
-            rotations,
-            ModuleAutoDeposit
-        )
+        val storages = player.eyePosition.searchBlocksInRangeSorted(interactionRange) { _, state ->
+            state.block in validStorageBlocks
+        }
+        currentTargetBlock = rotations.selectBlockTarget(interactionRange, wallInteractionRange, storages)
     }
 
     @Suppress("unused")

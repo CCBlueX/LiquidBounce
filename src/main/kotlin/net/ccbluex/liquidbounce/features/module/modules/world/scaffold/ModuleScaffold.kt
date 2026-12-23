@@ -426,14 +426,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         // Do not aim yet in SKIP mode, since we want to aim at the block only when we are about to place it
         if (rotationTiming == NORMAL) {
-            val rotation = technique.getRotations(target)
-
-            RotationManager.setRotationTarget(
-                rotation ?: return@handler,
-                considerInventory = considerInventory,
-                valueGroup = ScaffoldRotationValueGroup,
-                provider = this@ModuleScaffold,
-                priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+            ScaffoldRotationValueGroup.rotateTo(
+                technique.getRotations(target) ?: return@handler,
+                Priority.IMPORTANT_FOR_PLAYER_LIFE,
+                considerInventory = considerInventory
             )
         }
     }
@@ -612,12 +608,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             }
 
             if (rotationTiming == ON_TICK_SNAP) {
-                RotationManager.setRotationTarget(
-                    currentRotation,
-                    considerInventory = considerInventory,
-                    valueGroup = ScaffoldRotationValueGroup,
-                    provider = this@ModuleScaffold,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+                ScaffoldRotationValueGroup.rotateTo(
+                    currentRotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = considerInventory
                 )
             }
         }

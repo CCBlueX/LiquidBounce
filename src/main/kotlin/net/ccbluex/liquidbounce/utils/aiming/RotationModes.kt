@@ -73,25 +73,13 @@ class NormalRotationMode(
         if (instant && isFinished.asBoolean) {
             onFinished.run()
             if (aimAfterInstantAction) {
-                RotationManager.setRotationTarget(
-                    rotation,
-                    !ignoreOpenInventory,
-                    rotations,
-                    priority,
-                    eventListener
-                )
+                rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory)
             }
 
             return
         }
 
-        RotationManager.setRotationTarget(
-            rotation,
-            considerInventory = !ignoreOpenInventory,
-            valueGroup = rotations,
-            provider = eventListener,
-            priority = priority,
-        ) {
+        rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory) {
             val isReached = isFinished.asBoolean
             if (isReached) {
                 PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)

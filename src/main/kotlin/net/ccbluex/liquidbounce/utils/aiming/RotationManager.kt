@@ -186,24 +186,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     )
 
     @AddonApi
-    @Suppress("LongParameterList")
-    fun setRotationTarget(
-        rotation: Rotation,
-        considerInventory: Boolean = true,
-        valueGroup: RotationsValueGroup,
-        priority: Priority,
-        provider: EventListener,
-        onGoing: ((going: Rotation) -> Boolean)? = null,
-    ) {
-        setRotationTarget(
-            valueGroup.toRotationTarget(rotation, considerInventory = considerInventory),
-            priority,
-            provider,
-            onGoing,
-        )
-    }
-
-    @AddonApi
     @JvmOverloads
     fun setRotationTarget(
         plan: RotationTarget,

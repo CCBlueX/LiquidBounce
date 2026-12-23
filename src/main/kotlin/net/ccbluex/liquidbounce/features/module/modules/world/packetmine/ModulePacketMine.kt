@@ -203,12 +203,8 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
         }
 
         if (rotate) {
-            RotationManager.setRotationTarget(
-                raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                Priority.IMPORTANT_FOR_USAGE_2,
-                ModulePacketMine
+            rotations.rotateTo(
+                raytrace.rotation, Priority.IMPORTANT_FOR_USAGE_2, considerInventory = !ignoreOpenInventory
             )
         }
 

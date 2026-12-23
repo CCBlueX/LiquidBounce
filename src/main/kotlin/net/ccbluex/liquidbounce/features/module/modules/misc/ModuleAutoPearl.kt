@@ -119,11 +119,7 @@ object ModuleAutoPearl : ClientModule(
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
         if (Rotate.enabled) {
-            RotationManager.setRotationTarget(
-                Rotate.rotations.toRotationTarget(rotation),
-                Priority.IMPORTANT_FOR_USAGE_3,
-                this@ModuleAutoPearl
-            )
+            Rotate.rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3)
         }
     }
 
@@ -139,11 +135,7 @@ object ModuleAutoPearl : ClientModule(
             }
 
             tickConditional(20) {
-                RotationManager.setRotationTarget(
-                    Rotate.rotations.toRotationTarget(rotation),
-                    Priority.IMPORTANT_FOR_USAGE_3,
-                    this@ModuleAutoPearl
-                )
+                Rotate.rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3)
 
                 isRotationSufficient()
             }

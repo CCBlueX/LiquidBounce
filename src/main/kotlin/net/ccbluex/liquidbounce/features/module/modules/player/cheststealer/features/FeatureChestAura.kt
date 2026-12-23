@@ -156,14 +156,7 @@ object FeatureChestAura : ToggleableValueGroup(ModuleChestStealer, "Aura", true)
             pos !in interactedBlocksSet && state.block in validStorageBlocks && isUnblockedChestOrNotChest(state, pos)
         }
 
-        var nextTargetBlock = selectBlockTarget(
-            player.eyePosition,
-            interactionRange,
-            wallInteractionRange,
-            nearbyStorageBlocks,
-            rotations,
-            ModuleChestStealer
-        )
+        val nextTargetBlock = rotations.selectBlockTarget(interactionRange, wallInteractionRange, nearbyStorageBlocks)
 
         // If the current target has changed, reset the retries counter
         if (currentTargetBlock != nextTargetBlock) {

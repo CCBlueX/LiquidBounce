@@ -376,17 +376,12 @@ object ModuleFucker : ClientModule(
         }
 
         if (!ModulePacketMine.running) {
-            RotationManager.setRotationTarget(
-                rotation = raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                priority = if (prioritizeOverKillAura) {
-                    Priority.IMPORTANT_FOR_USAGE_3
-                } else {
-                    Priority.IMPORTANT_FOR_USAGE_1
-                },
-                provider = this@ModuleFucker
-            )
+            val priority = if (prioritizeOverKillAura) {
+                Priority.IMPORTANT_FOR_USAGE_3
+            } else {
+                Priority.IMPORTANT_FOR_USAGE_1
+            }
+            rotations.rotateTo(raytrace.rotation, priority, considerInventory = !ignoreOpenInventory)
         }
 
         clearCurrentTarget()

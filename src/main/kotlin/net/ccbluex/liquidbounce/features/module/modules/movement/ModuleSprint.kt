@@ -114,11 +114,7 @@ object ModuleSprint : ClientModule("Sprint", ModuleCategories.MOVEMENT) {
             return@handler
         }
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(yaw = player.getMovementDirectionOfInput()),
-            Priority.NOT_IMPORTANT,
-            this@ModuleSprint
-        )
+        rotations.rotateTo(yaw = player.getMovementDirectionOfInput(), priority = Priority.NOT_IMPORTANT)
     }
 
     private fun shouldPreventSprint(): Boolean {

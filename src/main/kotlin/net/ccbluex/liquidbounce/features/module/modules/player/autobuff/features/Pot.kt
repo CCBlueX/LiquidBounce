@@ -26,7 +26,6 @@ import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAu
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_TICK
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_USE
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
@@ -99,11 +98,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             NORMAL -> {
-                RotationManager.setRotationTarget(
-                    rotation,
-                    valueGroup = ModuleAutoBuff.Rotations,
-                    provider = ModuleAutoBuff,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+                ModuleAutoBuff.Rotations.rotateTo(
+                    rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true
                 )
 
                 requires { isUsable(slot) }
