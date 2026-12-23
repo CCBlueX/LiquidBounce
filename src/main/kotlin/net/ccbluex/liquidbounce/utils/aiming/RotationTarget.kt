@@ -95,7 +95,7 @@ class RotationTarget @JvmOverloads constructor(
      */
     fun towards(currentRotation: Rotation, isResetting: Boolean, isFresh: Boolean): Rotation {
         val camera = player.rotation
-        val goal = if (isResetting) AimGoal(camera) else goal(camera)
+        val goal = if (isResetting) AimGoal(camera, resetThreshold * 2, resetThreshold * 2) else goal(camera)
         val turn = (aim ?: return goal.rotation).turn(currentRotation, goal, isFresh)
         return currentRotation.add(y = turn.deltaYaw, x = turn.deltaPitch)
     }

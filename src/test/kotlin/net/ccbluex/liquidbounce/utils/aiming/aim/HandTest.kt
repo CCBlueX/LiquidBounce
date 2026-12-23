@@ -41,12 +41,12 @@ class HandTest {
         }
     }
 
-    private fun arrivals(isKnown: Boolean) = List(200) { seed ->
+    private fun arrivals(isPlace: Boolean) = List(200) { seed ->
         var view = Rotation(0f, 0f)
         val goal = Rotation(if (seed % 2 == 0) 30f else -30f, 5f)
         val hand = Hand(Random(seed.toLong()))
         (1..40).first { tick ->
-            val turn = hand.turn(view, AimGoal(goal, 10f, 10f), isKnown)
+            val turn = hand.turn(view, AimGoal(goal, 10f, 10f), isPlace)
             view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
             tick == 40 || view.rotationDeltaTo(goal).length() < 5f
         }
@@ -54,16 +54,16 @@ class HandTest {
 
     @Test
     fun `a new target is reached like a person would`() {
-        val arrivals = arrivals(isKnown = false)
+        val arrivals = arrivals(isPlace = false)
         assertTrue(arrivals[100] in 5..9, "half of the turns arrived after ${arrivals[100]} ticks")
         assertTrue(arrivals[195] < 25, "a turn took ${arrivals[195]} ticks")
         assertTrue(arrivals[5] >= 5, "a turn arrived after ${arrivals[5]} ticks, before a person could react")
     }
 
     @Test
-    fun `a known target needs no reaction`() {
-        val sooner = arrivals(isKnown = false).average() - arrivals(isKnown = true).average()
-        assertTrue(sooner in 1.5..4.0, "a known target was reached $sooner ticks sooner")
+    fun `a place needs no reaction`() {
+        val sooner = arrivals(isPlace = false).average() - arrivals(isPlace = true).average()
+        assertTrue(sooner in 1.5..4.0, "a place was reached $sooner ticks sooner")
     }
 
     @Test
@@ -74,7 +74,7 @@ class HandTest {
             val goal = Rotation(20f, 10f)
             val hand = Hand(Random(seed.toLong()))
             (1..200).first { tick ->
-                val turn = hand.turn(view, AimGoal(goal, 3.6f, 3.6f), isKnown = false)
+                val turn = hand.turn(view, AimGoal(goal, 3.6f, 3.6f), isPlace = false)
                 view = Rotation(
                     view.yaw + (turn.deltaYaw / step).roundToInt() * step,
                     view.pitch + (turn.deltaPitch / step).roundToInt() * step,
@@ -92,7 +92,7 @@ class HandTest {
             var view = Rotation(0f, 0f)
             val hand = Hand(Random(seed.toLong()))
             (1..10).maxOf {
-                val turn = hand.turn(view, AimGoal(Rotation(170f, 0f), 10f, 10f), isKnown = true)
+                val turn = hand.turn(view, AimGoal(Rotation(170f, 0f), 10f, 10f), isPlace = true)
                 view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
                 turn.length()
             }
@@ -107,7 +107,7 @@ class HandTest {
             val hand = Hand(Random(seed.toLong()))
             (0 until 200).count { tick ->
                 val goal = Rotation(18f * sin(tick * 0.12f + seed), 4f)
-                val turn = hand.turn(view, AimGoal(goal, 12f, 40f), isKnown = false)
+                val turn = hand.turn(view, AimGoal(goal, 12f, 40f), isPlace = false)
                 view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
                 abs(view.rotationDeltaTo(goal).deltaYaw) < 6f
             } / 200f

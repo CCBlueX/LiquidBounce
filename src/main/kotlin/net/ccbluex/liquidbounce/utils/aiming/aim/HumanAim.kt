@@ -31,7 +31,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private const val KNOWN_SIZE = 3f
+private const val SPOT_SIZE = 3f
 
 class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
 
@@ -43,24 +43,23 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
         val hand = hand?.takeUnless { isFresh } ?: Hand(Random()).also { hand = it }
         hand.precision = precision
         if (goal.entity != null) {
-            return hand.turn(view, goal, isKnown = false)
+            return hand.turn(view, goal, isPlace = false)
         }
 
-        val turn = hand.turn(view, AimGoal(goal.rotation, KNOWN_SIZE, KNOWN_SIZE), isKnown = true)
+        val turn = hand.turn(view, AimGoal(goal.rotation, SPOT_SIZE, SPOT_SIZE), isPlace = goal.width > 0f)
         val left = view.rotationDeltaTo(goal.rotation)
-        val isNear = listOf(left, left - turn).any { max(abs(it.deltaYaw), abs(it.deltaPitch)) <= KNOWN_SIZE / 2 }
-        return if (isNear && min(goal.width, goal.height) < KNOWN_SIZE) left else turn
+        val isNear = max(abs(left.deltaYaw), abs(left.deltaPitch)) <= SPOT_SIZE / 2
+        return if (isNear && min(goal.width, goal.height) < SPOT_SIZE) left else turn
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
         val distance = from.rotationDeltaTo(goal.rotation).length()
-        val halfWidth = if (goal.entity == null) KNOWN_SIZE / 2 else goal.halfWidth
+        val halfWidth = if (goal.entity == null) SPOT_SIZE / 2 else goal.halfWidth
         if (distance <= halfWidth) {
             return 0
         }
 
-        val slowest = if (goal.entity == null) 9f else 12f
-        return (slowest - 6f * precision + 1.8f * log2(distance / halfWidth + 1f)).roundToInt()
+        return (12f - 6f * precision + 1.8f * log2(distance / halfWidth + 1f)).roundToInt()
     }
 
     override fun adjust(point: PointInsideBox, eyes: Vec3, isExempt: (Vec3) -> Boolean): PointInsideBox {

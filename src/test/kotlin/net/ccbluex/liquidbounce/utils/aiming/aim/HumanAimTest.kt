@@ -55,16 +55,16 @@ class HumanAimTest {
     }
 
     @Test
-    fun `an exact goal is held while it moves`() {
+    fun `a place is held while it moves through the view`() {
         repeat(50) {
             val aim = aim()
             var view = Rotation(0f, 0f)
             repeat(80) { tick ->
-                val goal = AimGoal(Rotation(30f + 4f * tick, 10f))
+                val goal = AimGoal(Rotation(30f + 4f * tick, 10f), 12f, 6f)
                 val turn = aim.turn(view, goal, isFresh = tick == 0)
                 view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
                 val left = view.rotationDeltaTo(goal.rotation).length()
-                assertTrue(tick < 50 || left < 1f, "the view was $left° away after $tick ticks")
+                assertTrue(tick < 50 || left < 3f, "the view was $left° away after $tick ticks")
             }
         }
     }
@@ -89,7 +89,7 @@ class HumanAimTest {
 
     @Test
     fun `most turns arrive within the expected ticks`() {
-        for ((distance, width) in listOf(20f to 12f, 60f to 12f, 90f to 24f, 40f to 6f)) {
+        for ((distance, width) in listOf(20f to 12f, 60f to 12f, 90f to 24f, 40f to 0f, 90f to 0f)) {
             val goal = AimGoal(Rotation(distance, 0f), width, width)
             val arrivals = List(200) {
                 val aim = aim()
@@ -97,13 +97,13 @@ class HumanAimTest {
                 (1..40).first { tick ->
                     val turn = aim.turn(view, goal, isFresh = tick == 1)
                     view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
-                    tick == 40 || view.rotationDeltaTo(goal.rotation).length() < width / 2
+                    tick == 40 || view.rotationDeltaTo(goal.rotation).length() <= width / 2
                 }
             }
             val expected = aim().ticksToReach(Rotation(0f, 0f), goal)
             val inTime = arrivals.count { it <= expected }
             assertTrue(inTime >= 150, "$distance° to $width°: $inTime of 200 within $expected ticks")
-            assertTrue(expected < 20, "$distance° to $width° is expected to take $expected ticks")
+            assertTrue(expected < 25, "$distance° to $width° is expected to take $expected ticks")
         }
     }
 

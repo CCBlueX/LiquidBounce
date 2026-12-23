@@ -49,20 +49,20 @@ internal class Hand(private val random: RandomGenerator) {
     private val memory = HandNetwork.rest()
     private var lastView: Rotation? = null
     private var lastSeen: AimGoal? = null
-    private var lastKnown: Rotation? = null
+    private var lastPlace: Rotation? = null
     private val unseen = ArrayDeque<AimGoal?>(listOf(null, null))
     private var wantedTurn = NO_TURN
     private var leftover = NO_TURN
     private var idleTicks = 0
 
-    fun turn(view: Rotation, goal: AimGoal, isKnown: Boolean): RotationDelta {
+    fun turn(view: Rotation, goal: AimGoal, isPlace: Boolean): RotationDelta {
         var along = NO_TURN
-        if (isKnown) {
-            along = lastKnown?.rotationDeltaTo(goal.rotation)?.takeIf { it.length() < 10f } ?: NO_TURN
+        if (isPlace) {
+            along = lastPlace?.rotationDeltaTo(goal.rotation)?.takeIf { it.length() < 10f } ?: NO_TURN
             unseen.fill(goal)
             lastSeen = goal
         }
-        lastKnown = goal.rotation.takeIf { isKnown }
+        lastPlace = goal.rotation.takeIf { isPlace }
         unseen.addLast(goal)
         val seen = unseen.removeFirst()
         val from = view.add(x = along.deltaPitch, y = along.deltaYaw)
