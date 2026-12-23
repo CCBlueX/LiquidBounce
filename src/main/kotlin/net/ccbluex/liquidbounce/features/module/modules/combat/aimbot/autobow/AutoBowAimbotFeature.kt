@@ -48,6 +48,8 @@ import net.minecraft.world.item.TridentItem
  */
 object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", true) {
 
+    const val AIM_DELAY = 2
+
     val targetTracker = TargetTracker(TargetPriority.DISTANCE)
     private val rotations = RotationsValueGroup(this)
     private val throughWalls by boolean("ThroughWalls", true)
@@ -55,6 +57,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     init {
         tree(targetTracker)
         tree(rotations)
+        tree(AutoBowPrediction)
         tree(TargetRenderer(AutoBowAimbotFeature, targetTracker))
     }
 
@@ -72,7 +75,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             return@handler
         }
 
-        val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, 2) } ?: return@handler
+        val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, AIM_DELAY) } ?: return@handler
 
         RotationManager.setRotationTarget(
             rotation,
@@ -97,7 +100,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         return calculator.calculateAngleFor(
             trajectoryInfo,
             sourcePos = player.getEyePositionAt(ownPos),
-            targetPosFunction = PlayerSimulationCache.extrapolate(enemy, delay),
+            targetPosFunction = AutoBowPrediction.motion(enemy, delay),
             targetShape = enemy.dimensions
         )
     }

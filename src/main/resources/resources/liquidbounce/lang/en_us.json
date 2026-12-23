@@ -499,6 +499,7 @@
   "liquidbounce.module.autoAccount.description": "Automatically authenticates you on cracked servers.",
   "liquidbounce.module.autoArmor.description": "Automatically equips the best armor in your inventory.",
   "liquidbounce.module.autoBow.description": "Automates many bow-related actions like aiming and shooting.",
+  "liquidbounce.module.autoBow.messages.predictionFailed": "AIPrediction failed and was turned off. Check the log for details.",
   "liquidbounce.module.autoBreak.description": "Automatically breaks the block you are looking at.",
   "liquidbounce.module.autoBuff.description": "Automatically buffs yourself using various items.",
   "liquidbounce.module.autoBuild.description": "Automatically builds Nether portals, platforms and Litematica schematics.",

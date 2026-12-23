@@ -29,7 +29,6 @@ import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.useItem
@@ -124,7 +123,8 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             val hypotheticalHit = getHypotheticalHit()
 
             if (hypotheticalHit == null ||
-                !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit)
+                !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit) ||
+                !AutoBowPrediction.shouldShoot(hypotheticalHit)
             ) {
                 return@handler
             }
@@ -132,7 +132,9 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             val target = AutoBowAimbotFeature.targetTracker.target ?: return@handler
             val hittingRotation = AutoBowAimbotFeature.rotationTo(target, usingItemStack, 0) ?: return@handler
 
-            if (RotationManager.serverRotation.directionAngleTo(hittingRotation) > aimThreshold) {
+            if (RotationManager.serverRotation.directionAngleTo(hittingRotation) > aimThreshold ||
+                !AutoBowPrediction.shouldShoot(target)
+            ) {
                 return@handler
             }
         }
@@ -207,7 +209,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
                 Line(player.eyePosition, player.rotation.directionVector)
                     .distanceToSqr(entity.position()) < 10.0 * 10.0
-        }.map { entity -> Pair(entity, PlayerSimulationCache.extrapolate(entity, 0)) }
+        }.map { entity -> Pair(entity, AutoBowPrediction.motion(entity, 0)) }
     }
 
     private inline val ItemStack.isChargedCrossbow
