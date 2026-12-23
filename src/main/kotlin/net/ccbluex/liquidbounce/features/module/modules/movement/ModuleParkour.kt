@@ -82,12 +82,7 @@ object ModuleParkour : ClientModule("Parkour", ModuleCategories.MOVEMENT) {
             return@handler
         }
 
-        RotationManager.setRotationTarget(
-            Rotation(aimYaw, player.xRot),
-            valueGroup = Assist.rotations,
-            priority = Priority.NOT_IMPORTANT,
-            provider = this,
-        )
+        Assist.rotations.rotateTo(Rotation(aimYaw, player.xRot), Priority.NOT_IMPORTANT, considerInventory = true)
     }
 
     /** Holds the sprint key; the game still decides whether the player sprints, and tells the server. */

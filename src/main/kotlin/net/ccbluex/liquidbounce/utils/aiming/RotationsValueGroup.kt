@@ -35,6 +35,7 @@ import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.imp
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.entity.Entity
 import kotlin.math.max
 
@@ -43,7 +44,7 @@ import kotlin.math.max
  */
 @AddonApi
 open class RotationsValueGroup(
-    owner: EventListener,
+    private val owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
     combatSpecific: Boolean = false
 ) : ValueGroup("Rotations") {
@@ -107,6 +108,29 @@ open class RotationsValueGroup(
         surface,
         tolerance,
     )
+
+    @AddonApi
+    @JvmOverloads
+    fun rotateTo(
+        rotation: Rotation,
+        priority: Priority,
+        entity: Entity? = null,
+        considerInventory: Boolean = false,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = toRotationTarget(rotation, entity, considerInventory, surface, tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner, onGoing) }
+
+    @AddonApi
+    fun rotateTo(
+        yaw: Float? = null,
+        pitch: Float? = null,
+        priority: Priority,
+        considerInventory: Boolean = false,
+        tolerance: Float = 0f,
+    ) = toRotationTarget(yaw, pitch, considerInventory = considerInventory, tolerance = tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner) }
 
     /**
      * How long it takes to rotate to a rotation in ticks

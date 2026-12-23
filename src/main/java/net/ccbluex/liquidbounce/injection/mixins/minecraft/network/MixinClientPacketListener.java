@@ -282,13 +282,12 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
     private static void applyNoRotateSet(Rotation prevRotation, Player player) {
         if (ModuleNoRotateSet.INSTANCE.getMode().getActiveMode() == ModuleNoRotateSet.ResetRotation.INSTANCE) {
             // Changes your server side rotation and then resets it with provided settings
-            var rotationTarget = ModuleNoRotateSet.ResetRotation.INSTANCE.getRotations().toRotationTarget(
+            ModuleNoRotateSet.ResetRotation.INSTANCE.getRotations().rotateTo(
                     new Rotation(player.getYRot(), player.getXRot(), true),
+                    Priority.NOT_IMPORTANT,
                     null,
-                    true,
-                    null
+                    true
             );
-            RotationManager.INSTANCE.setRotationTarget(rotationTarget, Priority.NOT_IMPORTANT, ModuleNoRotateSet.INSTANCE);
         }
 
         // Increase yaw and pitch by a value so small that the difference cannot be seen,

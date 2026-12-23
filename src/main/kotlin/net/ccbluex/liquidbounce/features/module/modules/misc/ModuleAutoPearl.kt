@@ -20,18 +20,18 @@ package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.SuspendHandlerBehavior
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.sequenceHandler
+import net.ccbluex.liquidbounce.event.suspendHandler
 import net.ccbluex.liquidbounce.event.tickConditional
-import net.ccbluex.liquidbounce.event.tickHandler
+import net.ccbluex.liquidbounce.event.wrapContinuationInterceptor
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
@@ -114,43 +114,19 @@ object ModuleAutoPearl : ClientModule(
     }
 
     @Suppress("unused")
-    private val simulatedTickHandler = sequenceHandler<RotationUpdateEvent> {
-        val rotation = queue.firstOrNull() ?: return@sequenceHandler
+    private val throwHandler = suspendHandler<RotationUpdateEvent>(
+        context = wrapContinuationInterceptor(),
+        behavior = SuspendHandlerBehavior.Exclusive.Drop
+    ) {
+        val rotation = queue.removeFirstOrNull() ?: return@suspendHandler
+        val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
+        fun isAimed() = Rotate.rotations.rotateTo(
+            rotation, Priority.IMPORTANT_FOR_USAGE_3, tolerance = 1f
+        ).isMetByServer
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
-        if (Rotate.enabled) {
-            RotationManager.setRotationTarget(
-                Rotate.rotations.toRotationTarget(rotation),
-                Priority.IMPORTANT_FOR_USAGE_3,
-                this@ModuleAutoPearl
-            )
-        }
-    }
-
-    @Suppress("unused")
-    private val gameTickHandler = tickHandler {
-        val rotation = queue.removeFirstOrNull() ?: return@tickHandler
-
-        val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
-
-        if (Rotate.enabled) {
-            fun isRotationSufficient(): Boolean {
-                return RotationManager.serverRotation.directionAngleTo(rotation) <= 1.0f
-            }
-
-            tickConditional(20) {
-                RotationManager.setRotationTarget(
-                    Rotate.rotations.toRotationTarget(rotation),
-                    Priority.IMPORTANT_FOR_USAGE_3,
-                    this@ModuleAutoPearl
-                )
-
-                isRotationSufficient()
-            }
-
-            if (!isRotationSufficient()) {
-                return@tickHandler
-            }
+        if (Rotate.enabled && !isAimed() && tickConditional(20, ::isAimed)) {
+            return@suspendHandler
         }
 
         val (yaw, pitch) = rotation.normalize()

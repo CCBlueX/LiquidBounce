@@ -27,7 +27,6 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.ModuleNoWeb
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.NoWebMode
 import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.DIRECTIONS_EXCLUDING_DOWN
@@ -130,12 +129,7 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
         }
 
         val action = placeAction ?: buildPickupAction() ?: return@handler
-        RotationManager.setRotationTarget(
-            action.rotation,
-            valueGroup = rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleNoWeb,
-        ) { going ->
+        rotations.rotateTo(action.rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true) { going ->
             PostRotationExecutor.useItem(ModuleNoWeb) { use(action, going) }
             true
         }

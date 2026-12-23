@@ -23,7 +23,6 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
@@ -74,12 +73,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
 
         val rotation = targetTracker.select { enemy -> rotationTo(enemy, activeStack, 2) } ?: return@handler
 
-        RotationManager.setRotationTarget(
-            rotation,
-            priority = Priority.IMPORTANT_FOR_USAGE_1,
-            provider = ModuleAutoBow,
-            valueGroup = rotations
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = true)
     }
 
     fun rotationTo(enemy: LivingEntity, stack: ItemStack, delay: Int): Rotation? {

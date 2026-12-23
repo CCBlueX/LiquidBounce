@@ -157,11 +157,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         } ?: return@handler
 
         val rotation = gravityType.apply(target) ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, considerInventory = false),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1)
     }
 
     @Suppress("unused")

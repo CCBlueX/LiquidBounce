@@ -28,8 +28,10 @@ import net.ccbluex.liquidbounce.event.sequenceHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.blink.BlinkManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.entity.shouldSwingHand
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.network.isLocalPlayerDamage
 import net.ccbluex.liquidbounce.utils.network.isLocalPlayerVelocity
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
@@ -149,21 +151,9 @@ internal object VelocityGrim2371 : VelocityMode("Grim-2.3.71", aliases = listOf(
             }
 
             if (RotationManager.serverRotation.pitch != 90f) {
-                network.send(
-                    ServerboundMovePlayerPacket.Rot(
-                        player.yRot,
-                        90f,
-                        player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(Rotation(player.yRot, 90f)))
             } else {
-                network.send(
-                    ServerboundMovePlayerPacket.StatusOnly(
-                        player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
+                network.send(MovePacketType.ON_GROUND_ONLY.generatePacket())
             }
 
             freezeTicks = 0

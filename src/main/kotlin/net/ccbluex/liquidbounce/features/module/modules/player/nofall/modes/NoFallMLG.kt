@@ -152,12 +152,12 @@ internal object NoFallMLG : NoFallMode("MLG") {
             forceSneak = currentGoal.requiresSneak
             val canPlace = !currentGoal.requiresSneak || player.isShiftKeyDown
 
-            val target = rotations.toRotationTarget(
+            rotations.rotateTo(
                 currentGoal.plan.placementTarget.rotation,
+                Priority.IMPORTANT_FOR_PLAYER_LIFE,
                 considerInventory = true,
                 surface = currentGoal.plan.placementTarget.surface,
-            )
-            RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_PLAYER_LIFE, ModuleNoFall) { going ->
+            ) { going ->
                 if (canPlace) {
                     PostRotationExecutor.useItem(ModuleNoFall) { executePlacement(currentGoal, going) }
                 }
