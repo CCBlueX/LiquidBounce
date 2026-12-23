@@ -27,6 +27,7 @@
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
       "net.ccbluex.liquidbounce.gametest.ItemScrollerGameTest",
+      "net.ccbluex.liquidbounce.gametest.KillAuraGameTest",
       "net.ccbluex.liquidbounce.gametest.ChamsCaptureGameTest",
       "net.ccbluex.liquidbounce.gametest.TargetsGameTest",
       "net.ccbluex.liquidbounce.gametest.WorldToScreenGameTest",
