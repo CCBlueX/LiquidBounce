@@ -26,6 +26,7 @@ package net.ccbluex.liquidbounce.lang
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import net.ccbluex.liquidbounce.api.core.ApiConfig
 import net.ccbluex.liquidbounce.api.core.withScope
 import net.ccbluex.liquidbounce.config.gson.util.readJson
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
@@ -36,7 +37,6 @@ import net.ccbluex.liquidbounce.event.events.ClientLanguageChangedEvent
 import net.ccbluex.liquidbounce.event.events.ResourceReloadEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.utils.client.NullableBypass
 import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.minecraft.locale.Language
@@ -50,9 +50,9 @@ import java.util.concurrent.CopyOnWriteArraySet
 fun translation(key: String, vararg args: Any?): MutableComponent =
     MutableComponent.create(ClientTranslatableContents(key, args))
 
-object TranslationManager : ValueGroup("Language") {
+object TranslationManager : ValueGroup("Language"), EventListener {
 
-    class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
+    data class LanguageChoice(override val tag: String, val code: String? = null) : Tagged {
 
         override val tagAliases get() = listOfNotNull(code.takeIf { it != tag })
 
@@ -81,12 +81,10 @@ object TranslationManager : ValueGroup("Language") {
     )
 
     var clientLanguage: LanguageChoice by enumChoice("ClientLanguage", LanguageChoice.AUTO, languageChoices)
-        .onChanged { _ -> withScope { select() } }
+        .onChanged { _ -> select() }
 
     @Suppress("unused")
-    private val reloadListener = object : EventListener {
-        private val resourceReloadHandler = handler<ResourceReloadEvent> { withScope { loadDefault() } }
-    }
+    private val resourceReloadHandler = handler<ResourceReloadEvent> { select() }
 
     private const val COMMON_UNDERSTOOD_LANGUAGE = "en_us"
 
@@ -108,9 +106,8 @@ object TranslationManager : ValueGroup("Language") {
 
     private val sources = CopyOnWriteArrayList(listOf(downloadedTranslations, clientTranslations))
 
-    private val selection = Mutex()
+    private val downloading = Mutex()
 
-    @Volatile
     private var selectedCode: String? = null
 
     /**
@@ -145,8 +142,22 @@ object TranslationManager : ValueGroup("Language") {
         return merged
     }
 
-    private suspend fun select() = selection.withLock {
+    private fun select() {
+        applyLanguage()
+        if (!ApiConfig.isSkipping) {
+            withScope { download() }
+        }
+    }
+
+    private suspend fun download() = downloading.withLock {
         val isIndexChanged = downloadedTranslations.refresh()
+        if (downloadedTranslations.download(currentLanguageCode()) || isIndexChanged) {
+            applyLanguage(isUpdated = true)
+        }
+    }
+
+    @Synchronized
+    private fun applyLanguage(isUpdated: Boolean = false) {
         for (code in downloadedTranslations.codes) {
             if (languageChoiceFromCode(code) == null) {
                 languageChoices += LanguageChoice(code, code)
@@ -154,7 +165,6 @@ object TranslationManager : ValueGroup("Language") {
         }
 
         val code = currentLanguageCode()
-        val isUpdated = downloadedTranslations.download(code) || isIndexChanged
         if (isUpdated) {
             languageRegistry[code] = createLanguage(code)
             languageRegistry.keys.retainAll(setOf(COMMON_UNDERSTOOD_LANGUAGE, code))
@@ -186,9 +196,9 @@ object TranslationManager : ValueGroup("Language") {
             ?: COMMON_UNDERSTOOD_LANGUAGE
     }
 
-    suspend fun loadDefault() {
+    fun loadDefault() {
         loadLanguage(COMMON_UNDERSTOOD_LANGUAGE)
-        select()
+        applyLanguage()
     }
 
     fun getLanguage() = loadLanguage(currentLanguageCode())
