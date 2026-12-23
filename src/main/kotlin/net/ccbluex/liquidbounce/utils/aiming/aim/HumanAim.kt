@@ -30,10 +30,12 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.interpolationTarget
+import net.ccbluex.liquidbounce.utils.entity.lastPos
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.plus
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.ccbluex.liquidbounce.utils.movement.inputFrameYaw
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import java.util.Random
@@ -77,12 +79,19 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
     }
 
     private fun nextEyes(eyes: Vec3): List<Vec3> {
+        if (player.isPassenger) {
+            val step = player.position() - player.lastPos
+            return List(2) { tick -> eyes + step.scale(tick + 1.0) }
+        }
+
         val keys = DirectionalInput(mc.options).toInput(
             jump = mc.options.keyJump.isDown,
             sneak = player.isShiftKeyDown,
             sprint = player.isSprinting,
         )
-        val forecast = Forecast(SimulatedPlayer.fromPlayer(player, SimulatedInput(keys.toAgent()), false))
+        val simulated = SimulatedPlayer.fromPlayer(player, SimulatedInput(keys.toAgent()), false)
+        simulated.yRot = inputFrameYaw()
+        val forecast = Forecast(simulated)
         return List(2) { tick -> eyes + (forecast.getSnapshotAt(tick + 1).pos - player.position()) }
     }
 
