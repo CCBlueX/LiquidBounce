@@ -26,14 +26,13 @@ import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickConditional
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.tickUntil
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleFastExp.NoWaste.maxDurabilityToContinueRepair
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleFastExp.NoWaste.minDurabilityToStartRepair
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.entity.MixinExperienceOrbAccessor
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.input.InputBind
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
@@ -214,10 +213,11 @@ object ModuleFastExp : ClientModule(
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
         val pitch = if (Rotate.enabled) {
-            waitTicks(1)
-            lookAt(Priority.IMPORTANT_FOR_USAGE_3) {
-                Rotate.rotations.toRotationTarget(pitch = 90f, tolerance = 5f)
-            }.pitch
+            tickUntil {
+                Rotate.rotations.rotateTo(pitch = 90f, priority = Priority.IMPORTANT_FOR_USAGE_3, tolerance = 5f)
+                    .isMetByServer
+            }
+            RotationManager.serverRotation.pitch
         } else {
             90f
         }

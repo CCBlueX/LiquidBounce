@@ -24,13 +24,13 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.eventListenerScope
+import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
@@ -103,11 +103,12 @@ private fun GameTestScope.looksUntilTheServerHasTheView() {
     val seen = AtomicReference<Rotation>()
     client {
         Asker.eventListenerScope.launch {
-            seen.set(Asker.lookAt(Priority.NORMAL) { rotations.toRotationTarget(pitch = 60f, tolerance = 1f) })
+            tickUntil { rotations.rotateTo(pitch = 60f, priority = Priority.NORMAL, tolerance = 1f).isMetByServer }
+            seen.set(RotationManager.serverRotation)
         }
     }
     awaitClient("the server to have the view") { seen.get() != null }
-    check(abs(seen.get().pitch - 60f) <= 1f) { "lookAt went on at $seen" }
+    check(abs(seen.get().pitch - 60f) <= 1f) { "the wait went on at $seen" }
 }
 
 private fun GameTestScope.meetsTheSolversOwnAim() {
