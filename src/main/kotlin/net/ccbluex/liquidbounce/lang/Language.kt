@@ -40,6 +40,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.MutableComponent
@@ -113,7 +114,13 @@ object TranslationManager : ValueGroup("Language"), EventListener {
 
     private val downloadedTranslations = DownloadedTranslationSource()
 
-    private val sources = CopyOnWriteArrayList(listOf(downloadedTranslations, clientTranslations))
+    private val sources = CopyOnWriteArrayList(
+        if (FabricLoader.getInstance().isDevelopmentEnvironment) {
+            listOf(clientTranslations, downloadedTranslations)
+        } else {
+            listOf(downloadedTranslations, clientTranslations)
+        }
+    )
 
     private val downloading = Mutex()
 
