@@ -93,7 +93,7 @@ object TranslationManager : ValueGroup("Language") {
     override fun prepareDeserialize(jsonObject: JsonObject) {
         for (value in jsonObject.getAsJsonArray("value").map { it.asJsonObject }) {
             if (value["name"].asString == "ClientLanguage") {
-                addLanguage(value["value"].asString)
+                languageChoices.addLanguage(value["value"].asString)
             }
         }
     }
@@ -136,51 +136,32 @@ object TranslationManager : ValueGroup("Language") {
         languageRegistry.clear()
     }
 
-    private fun loadLanguage(code: String) = languageRegistry.computeIfAbsent(code, ::createLanguage)
-
-    private fun createLanguage(code: String): MergedLanguage {
-        val translations = mergedTranslations(code)
-        logger.info("Loaded language $code (${translations.size} keys)")
-        return MergedLanguage(translations)
-    }
-
-    private fun mergedTranslations(code: String): Map<String, String> {
-        val merged = HashMap<String, String>()
-
-        for (source in sources) {
-            val translations = runCatching { source.load(code) }
-                .onFailure { logger.error("Translation source failed for $code", it) }
-                .getOrNull() ?: continue
-
-            for ((key, value) in translations) {
-                merged.putIfAbsent(key, value)
-            }
-        }
-
-        return merged
-    }
+    private fun loadLanguage(code: String) =
+        languageRegistry.computeIfAbsent(code) { MergedLanguage.loadFrom(sources, it) }
 
     private fun select() {
         applyLanguage()
-        if (!ApiConfig.isSkipping) {
-            withScope { download() }
+        if (ApiConfig.isSkipping) {
+            return
         }
-    }
 
-    private suspend fun download() = downloading.withLock {
-        val isIndexChanged = downloadedTranslations.refresh()
-        if (downloadedTranslations.download(currentLanguageCode()) || isIndexChanged) {
-            applyLanguage(isUpdated = true)
+        withScope {
+            downloading.withLock {
+                val isIndexChanged = downloadedTranslations.refresh()
+                if (downloadedTranslations.download(currentLanguageCode()) || isIndexChanged) {
+                    applyLanguage(isUpdated = true)
+                }
+            }
         }
     }
 
     @Synchronized
     private fun applyLanguage(isUpdated: Boolean = false) {
-        downloadedTranslations.codes.forEach(::addLanguage)
+        downloadedTranslations.codes.forEach(languageChoices::addLanguage)
 
         val code = currentLanguageCode()
         if (isUpdated) {
-            languageRegistry[code] = createLanguage(code)
+            languageRegistry[code] = MergedLanguage.loadFrom(sources, code)
             languageRegistry.keys.retainAll(setOf(COMMON_UNDERSTOOD_LANGUAGE, code))
         } else {
             loadLanguage(code)
@@ -189,12 +170,6 @@ object TranslationManager : ValueGroup("Language") {
         if (isUpdated || code != selectedCode) {
             selectedCode = code
             EventManager.callEvent(ClientLanguageChangedEvent())
-        }
-    }
-
-    private fun addLanguage(name: String) {
-        if (languageChoices.none { it.tag.equals(name, true) || it.code.equals(name, true) }) {
-            languageChoices += LanguageChoice(name, name)
         }
     }
 
@@ -229,6 +204,12 @@ object TranslationManager : ValueGroup("Language") {
 
 }
 
+private fun MutableSet<TranslationManager.LanguageChoice>.addLanguage(name: String) {
+    if (none { it.tag.equals(name, true) || it.code.equals(name, true) }) {
+        add(TranslationManager.LanguageChoice(name, name))
+    }
+}
+
 class MergedLanguage(private val translations: Map<String, String>) : Language() {
 
     private fun getTranslation(key: String) = translations[key]
@@ -250,5 +231,24 @@ class MergedLanguage(private val translations: Map<String, String>) : Language()
     override fun isDefaultRightToLeft() = false
 
     override fun getVisualOrder(text: FormattedText) = Language.DEFAULT_INSTANCE.getVisualOrder(text)
+
+    companion object {
+        fun loadFrom(sources: List<TranslationManager.TranslationSource>, code: String): MergedLanguage {
+            val merged = HashMap<String, String>()
+
+            for (source in sources) {
+                val translations = runCatching { source.load(code) }
+                    .onFailure { logger.error("Translation source failed for $code", it) }
+                    .getOrNull() ?: continue
+
+                for ((key, value) in translations) {
+                    merged.putIfAbsent(key, value)
+                }
+            }
+
+            logger.info("Loaded language $code (${merged.size} keys)")
+            return MergedLanguage(merged)
+        }
+    }
 
 }
