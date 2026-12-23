@@ -21,6 +21,8 @@ package net.ccbluex.liquidbounce.gametest
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleTargetStrafe
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.utils.aiming.utils.canSeeBox
 import net.minecraft.world.entity.EntityTypes
 import kotlin.math.abs
@@ -44,11 +46,8 @@ class TargetStrafeGameTest : SingleplayerGameTest({
         run("difficulty easy")
         run("gamemode creative $playerName")
 
-        client {
-            ModuleTargetStrafe.settings.getValue("Range").setByString("3.5")
-            ModuleTargetStrafe.settings.getValue("FollowRange").setByString("6")
-            ModuleTargetStrafe.enabled = true
-        }
+        configure(ModuleTargetStrafe, "Range" to "3.5", "FollowRange" to "6")
+        enable(ModuleTargetStrafe)
 
         strafesToTheOpenSide(y)
         skipsTargetAbove(y)

@@ -25,7 +25,6 @@ import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.gametest.command
-import net.ccbluex.liquidbounce.gametest.fromClient
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.animal.equine.Horse
@@ -35,7 +34,6 @@ import net.minecraft.world.phys.Vec3
 private const val BOAT_TICKS = 1200
 private const val HORSE_TICKS = 900
 private const val SHORE_X = 30.0
-private const val ARRIVAL = 1.1
 
 /**
  * `.goto` rides an oak boat around an island across a lake, gets off at the shore and walks onto the destination,
@@ -84,7 +82,7 @@ private fun GameTestScope.checkBoat(y: Int) {
     var farthestAfloat = Double.NEGATIVE_INFINITY
     unhurt("Riding the boat") {
         context.command("goto 42 $y 0")
-        check(context.fromClient { ModuleAutoWalk.enabled }) { ".goto did not turn AutoWalk on" }
+        checkGotoStarted()
 
         awaitPlayer(context, BOAT_TICKS, "Did not arrive across the lake") { player ->
             val boat = player.vehicle as? AbstractBoat
@@ -95,13 +93,10 @@ private fun GameTestScope.checkBoat(y: Int) {
         }
     }
 
-    val (position, riding) = client { mc ->
-        val player = checkNotNull(mc.player)
-        player.position() to player.isPassenger
-    }
+    val riding = client { checkNotNull(it.player).isPassenger }
     check(farthestAfloat >= SHORE_X) { "The boat only got to x $farthestAfloat" }
     check(!riding) { "The player stayed in the boat" }
-    check(position.distanceTo(destination) <= ARRIVAL) { "AutoWalk turned off at $position, not at $destination" }
+    checkAutoWalkArrived(destination)
     run("kill @e[type=minecraft:oak_boat]")
 }
 
@@ -118,7 +113,7 @@ private fun GameTestScope.checkHorse(y: Int) {
     val destination = Vec3(44.5, y + 3.0, 50.5)
     unhurt("Riding the horse") {
         context.command("goto 44 ${y + 3} 50")
-        check(context.fromClient { ModuleAutoWalk.enabled }) { ".goto did not turn AutoWalk on" }
+        checkGotoStarted()
         awaitPlayer(context, HORSE_TICKS, "Did not ride up to the ledge") { !ModuleAutoWalk.enabled }
     }
 
@@ -127,7 +122,7 @@ private fun GameTestScope.checkHorse(y: Int) {
         player.rootVehicle.position() to (player.vehicle is Horse)
     }
     check(riding) { "The player got off the horse" }
-    check(position.distanceTo(destination) <= ARRIVAL) { "AutoWalk turned off at $position, not at $destination" }
+    check(position.distanceTo(destination) <= GOTO_ARRIVAL) { "AutoWalk turned off at $position, not at $destination" }
     run("ride $playerName dismount")
     run("kill @e[type=minecraft:horse]")
 }

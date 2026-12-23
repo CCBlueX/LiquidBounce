@@ -175,21 +175,21 @@ fun Iterable<JsonElement?>.toJsonArray(): JsonArray = mapToJsonArray { it }
  * Unlike [JsonObject.get] followed by `asString` and friends, these return `null` for an absent key
  * instead of throwing.
  */
-fun JsonObject.string(key: String): String? = if (has(key)) get(key).asString else null
+fun JsonObject.string(key: String): String? = get(key)?.asString
 
-fun JsonObject.int(key: String): Int? = if (has(key)) get(key).asInt else null
+fun JsonObject.int(key: String): Int? = get(key)?.asInt
 
-fun JsonObject.long(key: String): Long? = if (has(key)) get(key).asLong else null
+fun JsonObject.long(key: String): Long? = get(key)?.asLong
 
-fun JsonObject.float(key: String): Float? = if (has(key)) get(key).asFloat else null
+fun JsonObject.float(key: String): Float? = get(key)?.asFloat
 
-fun JsonObject.double(key: String): Double? = if (has(key)) get(key).asDouble else null
+fun JsonObject.double(key: String): Double? = get(key)?.asDouble
 
-fun JsonObject.boolean(key: String): Boolean? = if (has(key)) get(key).asBoolean else null
+fun JsonObject.boolean(key: String): Boolean? = get(key)?.asBoolean
 
-fun JsonObject.obj(key: String): JsonObject? = if (has(key)) get(key).asJsonObject else null
+fun JsonObject.obj(key: String): JsonObject? = get(key)?.asJsonObject
 
-fun JsonObject.array(key: String): JsonArray? = if (has(key)) get(key).asJsonArray else null
+fun JsonObject.array(key: String): JsonArray? = get(key)?.asJsonArray
 
 fun JsonArray.string(index: Int): String? = getOrNull(index)?.asString
 

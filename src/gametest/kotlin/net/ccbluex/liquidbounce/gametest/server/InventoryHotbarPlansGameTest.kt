@@ -27,17 +27,17 @@ import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.event.events.PacketEvent
-import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleReplenish
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.offhand.ModuleOffhand
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoTool
+import net.ccbluex.liquidbounce.gametest.awaitCondition
 import net.ccbluex.liquidbounce.gametest.carried
+import net.ccbluex.liquidbounce.gametest.countingPackets
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
 import net.minecraft.world.item.Items
@@ -75,12 +75,12 @@ private val hotbarPlans: GameTestScope.() -> Unit = {
 
 private fun GameTestScope.offhandTakesTotemFromInventory() {
     resetInventory()
-    useFastConstraints(ModuleOffhand.settings.getValue("Constraints") as ValueGroup)
+    useFastConstraints(ModuleOffhand)
 
     setSlot("inventory.0", "minecraft:totem_of_undying")
     awaitClient("the totem") { checkNotNull(it.player).inventory.countItem(Items.TOTEM_OF_UNDYING) == 1 }
 
-    countingClicks { clicks ->
+    countingPackets({ it is ServerboundContainerClickPacket }) { clicks ->
         // The Totem defaults want one as long as an armor slot is empty
         enable(ModuleOffhand)
         awaitServer("items entity $playerName weapon.offhand minecraft:totem_of_undying")
@@ -98,7 +98,7 @@ private fun GameTestScope.offhandTakesTotemFromInventory() {
 
 private fun GameTestScope.replenishRefillsEveryLowHotbarStack() {
     resetInventory()
-    useFastConstraints(ModuleReplenish.settings.getValue("Constraints") as ValueGroup)
+    useFastConstraints(ModuleReplenish)
 
     setSlot("hotbar.0", "minecraft:cobblestone", 3)
     setSlot("hotbar.1", "minecraft:oak_planks", 2)
@@ -109,7 +109,7 @@ private fun GameTestScope.replenishRefillsEveryLowHotbarStack() {
         inv.countItem(Items.COBBLESTONE) == 43 && inv.countItem(Items.OAK_PLANKS) == 32
     }
 
-    countingClicks { clicks ->
+    countingPackets({ it is ServerboundContainerClickPacket }) { clicks ->
         enable(ModuleReplenish)
         awaitServer("items entity $playerName hotbar.0 minecraft:cobblestone[count=43]")
         awaitServer("items entity $playerName hotbar.1 minecraft:oak_planks[count=32]")
@@ -133,10 +133,10 @@ private fun GameTestScope.replenishRefillsEveryLowHotbarStack() {
 private fun GameTestScope.autoToolTakesToolFromInventoryAndPutsItBack() {
     resetInventory()
     val constraints = client {
-        val considerInventory = ModuleAutoTool.toolSelector.activeMode.inner
-            .first { it.name == "ConsiderInventory" } as ToggleableValueGroup
+        val considerInventory = ModuleAutoTool.toolSelector.activeMode
+            .setting<Any>("ConsiderInventory") as ToggleableValueGroup
         considerInventory.enabled = true
-        considerInventory.inner.first { it.name == "Constraints" } as ValueGroup
+        considerInventory.setting<Any>("Constraints") as ValueGroup
     }
     useFastConstraints(constraints)
     configure(ModuleAutoTool, "SwapBackDelay" to 10)
@@ -159,7 +159,7 @@ private fun GameTestScope.autoToolTakesToolFromInventoryAndPutsItBack() {
     aim(blockPos)
     awaitClient("the obsidian under the crosshair") { (it.hitResult as? BlockHitResult)?.blockPos == blockPos }
 
-    countingClicks { clicks ->
+    countingPackets({ it is ServerboundContainerClickPacket }) { clicks ->
         enable(ModuleAutoTool)
         client { it.mouseHandler.grabMouse() }
         input.holdKey { it.keyAttack }
@@ -191,17 +191,17 @@ private fun GameTestScope.autoToolTakesToolFromInventoryAndPutsItBack() {
 private fun GameTestScope.soupStacksEmptyBowlInInventory() {
     resetInventory()
     val constraints = client {
-        val soup = ModuleAutoBuff.settings.getValue("Soup") as ValueGroup
-        val afterUse = soup.inner.first { it.name == "AfterUse" } as ModeValueGroup<*>
+        val soup = ModuleAutoBuff.setting<Any>("Soup") as ValueGroup
+        val afterUse = soup.setting<Any>("AfterUse") as ModeValueGroup<*>
         afterUse.setByString("Stack")
-        afterUse.activeMode.inner.first { it.name == "Constraints" } as ValueGroup
+        afterUse.activeMode.setting<Any>("Constraints") as ValueGroup
     }
     useFastConstraints(constraints)
 
     setSlot("hotbar.4", INSTANT_STEW)
     awaitClient("the stew") { checkNotNull(it.player).inventory.getItem(4).`is`(Items.MUSHROOM_STEW) }
 
-    countingClicks { clicks ->
+    countingPackets({ it is ServerboundContainerClickPacket }) { clicks ->
         enable(ModuleAutoBuff)
         ticks(5)
         check(carried("minecraft:mushroom_stew") == 1) { "the soup was eaten at full health" }
@@ -220,47 +220,8 @@ private fun GameTestScope.soupStacksEmptyBowlInInventory() {
     disable(ModuleAutoBuff)
 }
 
-/** Runs [block] with the count of container clicks the client sends meanwhile. */
-private inline fun countingClicks(block: (AtomicInteger) -> Unit) {
-    val clicks = AtomicInteger()
-    val listener = object : EventListener {}
-    listener.on(PacketEvent::class.java) { event ->
-        if (event.origin == TransferOrigin.OUTGOING && event.packet is ServerboundContainerClickPacket) {
-            clicks.incrementAndGet()
-        }
-    }.use { block(clicks) }
-}
-
 private fun GameTestScope.checkNoFurtherClicks(clicks: AtomicInteger, module: String) {
     val sent = clicks.get()
     ticks(10)
     check(clicks.get() == sent) { "$module sent ${clicks.get() - sent} more clicks after it was done" }
-}
-
-private fun GameTestScope.resetInventory() {
-    run("execute at $playerName run kill @e[type=item,distance=..16]")
-    run("clear $playerName")
-    awaitClient("an empty inventory") { checkNotNull(it.player).inventory.isEmpty }
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
-}
-
-private fun GameTestScope.useFastConstraints(constraints: ValueGroup) {
-    client {
-        constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("50..50")
-        constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
-    }
-}
-
-private fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 120, condition: () -> Boolean) {
-    repeat(maxTicks) {
-        if (condition()) {
-            return
-        }
-        ticks(1)
-    }
-    throw AssertionError("Timed out waiting for $description")
 }
