@@ -27,7 +27,7 @@ import kotlin.math.tanh
 
 internal object HandNetwork {
 
-    const val FEATURES = 15
+    const val FEATURES = 20
 
     private val weights = ByteBuffer.wrap(resource("/resources/liquidbounce/aim/hand.bin").use { it.readBytes() })
         .order(ByteOrder.LITTLE_ENDIAN)
@@ -39,7 +39,7 @@ internal object HandNetwork {
     private val seen = Layer(hidden, hidden * 3)
     private val remembered = Layer(hidden, hidden * 3)
     private val intention = Layer(hidden * 2, hidden)
-    private val decision = Layer(hidden, mixtures * 6 + 1)
+    private val decision = Layer(hidden, mixtures * 6 + 3)
 
     fun rest() = FloatArray(hidden)
 
@@ -73,12 +73,13 @@ internal object HandNetwork {
         private val weight = read(inputs * outputs)
         private val bias = read(outputs)
 
-        operator fun invoke(input: FloatArray) = FloatArray(outputs) { row ->
-            var sum = bias[row]
+        operator fun invoke(input: FloatArray) = bias.copyOf().also { sums ->
             for (i in 0 until inputs) {
-                sum += weight[row * inputs + i] * input[i]
+                val value = input[i]
+                for (row in 0 until outputs) {
+                    sums[row] += weight[i * outputs + row] * value
+                }
             }
-            sum
         }
 
     }

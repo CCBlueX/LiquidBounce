@@ -33,7 +33,4 @@ data class RotationDelta(val deltaYaw: Float, val deltaPitch: Float) {
 
     internal operator fun plus(other: RotationDelta) =
         RotationDelta(deltaYaw + other.deltaYaw, deltaPitch + other.deltaPitch)
-
-    internal operator fun minus(other: RotationDelta) =
-        RotationDelta(deltaYaw - other.deltaYaw, deltaPitch - other.deltaPitch)
 }

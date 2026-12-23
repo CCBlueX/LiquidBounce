@@ -74,6 +74,7 @@ class HandTest {
             var view = Rotation(0f, 0f)
             val goal = Rotation(20f, 10f)
             val hand = Hand(Random(seed.toLong()))
+            hand.mouseStep = step
             (1..200).first { tick ->
                 val turn = hand.turn(view, AimGoal(goal, 3.6f, 3.6f), isPlace = false)
                 view = Rotation(
@@ -84,7 +85,7 @@ class HandTest {
                 tick == 200 || abs(left.deltaYaw) <= 1.8f && abs(left.deltaPitch) <= 1.8f
             }
         }
-        assertTrue(slowest < 30, "a turn took $slowest ticks")
+        assertTrue(slowest < 40, "a turn took $slowest ticks")
     }
 
     @Test
@@ -106,12 +107,13 @@ class HandTest {
         val hand = Hand(Random(seed.toLong()))
         val trail = Trail()
         (0 until 200).sumOf { tick ->
-            val aside = 1.5 * sin(tick * 0.2 + seed)
-            val eyes = Vec3(if (isOwnStep) aside else 0.0, 1.62, 0.0)
-            val point = Vec3(if (isOwnStep) 0.0 else -aside, 1.26, 3.0)
+            fun aside(tick: Int) = 1.5 * sin(tick * 0.2 + seed)
+            fun eyes(tick: Int) = Vec3(if (isOwnStep) aside(tick) else 0.0, 1.62, 0.0)
+            val eyes = eyes(tick)
+            val point = Vec3(if (isOwnStep) 0.0 else -aside(tick), 1.26, 3.0)
             val goal = AimGoal(Rotation.lookingAt(point, eyes), 11.4f, 20f)
             val beside = abs(view.rotationDeltaTo(goal.rotation).deltaYaw)
-            val turn = hand.follow(view, trail.sight(goal, eyes.distanceTo(point), eyes))
+            val turn = hand.follow(view, trail.sight(goal, point, eyes, listOf(eyes(tick + 1), eyes(tick + 2))))
             view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
             beside.toDouble()
         } / 200

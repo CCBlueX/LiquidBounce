@@ -195,6 +195,9 @@ val ClientInput.initial: Input
 val Player.ping: Int
     get() = mc.connection?.getPlayerInfo(uuid)?.latency ?: 0
 
+val Entity.interpolationTarget: Vec3
+    get() = interpolation.target()?.position() ?: position()
+
 val Entity.lag: Double
     get() {
         if (this === player) {

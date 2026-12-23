@@ -18,11 +18,22 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
+import net.ccbluex.agent.simulation.Forecast
+import net.ccbluex.agent.simulation.SimulatedInput
+import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
+import net.ccbluex.liquidbounce.utils.entity.interpolationTarget
+import net.ccbluex.liquidbounce.utils.math.fma
+import net.ccbluex.liquidbounce.utils.math.minus
+import net.ccbluex.liquidbounce.utils.math.plus
+import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import java.util.Random
@@ -53,13 +64,22 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
 
         if (opponent != null) {
             val eyes = player.eyePosition
-            return hand.follow(view, trail.sight(goal, eyes.distanceTo(opponent.boundingBox.center), eyes))
+            hand.mouseStep = RotationUtil.gcd.toFloat()
+            val shown = eyes.fma(eyes.distanceTo(opponent.boundingBox.center), goal.rotation.directionVector)
+            val point = shown + (opponent.interpolationTarget - opponent.position())
+            return hand.follow(view, trail.sight(goal, point, eyes, nextEyes(eyes)))
         }
 
         val turn = hand.turn(view, AimGoal(goal.rotation, SPOT_SIZE, SPOT_SIZE), isPlace = goal.width > 0f)
         val left = view.rotationDeltaTo(goal.rotation)
         val isNear = max(abs(left.deltaYaw), abs(left.deltaPitch)) <= SPOT_SIZE / 2
         return if (isNear && min(goal.width, goal.height) < SPOT_SIZE) left else turn
+    }
+
+    private fun nextEyes(eyes: Vec3): List<Vec3> {
+        val keys = SimulatedInput.fromClientPlayer(DirectionalInput(mc.options), jump = mc.options.keyJump.isDown)
+        val forecast = Forecast(SimulatedPlayer.fromClientPlayer(keys))
+        return List(2) { tick -> eyes + (forecast.getSnapshotAt(tick + 1).pos - player.position()) }
     }
 
     override fun ticksToReach(from: Rotation, goal: AimGoal): Int {

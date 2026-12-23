@@ -22,7 +22,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.math.sigmoid
 import java.util.random.RandomGenerator
-import kotlin.math.abs
 import kotlin.math.asinh
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -37,69 +36,39 @@ internal val AimGoal.halfWidth get() = (width / 2).coerceIn(1f, 20f)
 
 private val AimGoal.halfHeight get() = (height / 2).coerceIn(1f, 20f)
 
-private fun AimGoal.contains(view: Rotation): Boolean {
-    val error = view.rotationDeltaTo(rotation)
-    return abs(error.deltaYaw) <= halfWidth && abs(error.deltaPitch) <= halfHeight
-}
-
 internal class Hand(private val random: RandomGenerator) {
 
     var precision = 0.5f
+    var mouseStep = 0.065f
 
     private val memory = HandNetwork.rest()
     private var lastView: Rotation? = null
     private var lastSeen: AimGoal? = null
     private var lastPlace: Rotation? = null
-    private val unseen = ArrayDeque<AimGoal?>(listOf(null, null))
-    private var wantedTurn = NO_TURN
-    private var leftover = NO_TURN
-    private var idleTicks = 0
 
     fun turn(view: Rotation, goal: AimGoal, isPlace: Boolean): RotationDelta {
         var along = NO_TURN
         if (isPlace) {
             along = lastPlace?.rotationDeltaTo(goal.rotation)?.takeIf { it.length() < 10f } ?: NO_TURN
-            unseen.fill(goal)
             lastSeen = goal
+        } else if (lastView == null) {
+            repeat(8) { HandNetwork.step(features(view, NO_TURN, sight = null), memory) }
         }
         lastPlace = goal.rotation.takeIf { isPlace }
-        unseen.addLast(goal)
-        val sight = unseen.removeFirst()?.let { seen ->
-            Sight(seen, moved = lastSeen?.rotation?.rotationDeltaTo(seen.rotation) ?: NO_TURN)
-        }
-        return along + turn(view, view.add(x = along.deltaPitch, y = along.deltaYaw), sight)
+        val moved = lastSeen?.rotation?.rotationDeltaTo(goal.rotation) ?: NO_TURN
+        return along + turn(view, view.add(x = along.deltaPitch, y = along.deltaYaw), Sight(goal, moved))
     }
 
     fun follow(view: Rotation, sight: Sight?): RotationDelta {
-        unseen.fill(null)
         lastPlace = null
         return turn(view, view, sight)
     }
 
     private fun turn(view: Rotation, from: Rotation, sight: Sight?): RotationDelta {
         val turned = lastView?.rotationDeltaTo(view) ?: NO_TURN
-        collectLeftover(turned)
-        lookAgain(from, turned)
-        val drawn = draw(HandNetwork.step(features(from, turned, sight), memory))
         lastView = from
         lastSeen = sight?.goal
-        wantedTurn = if (drawn == NO_TURN) drawn else drawn + leftover
-        return wantedTurn
-    }
-
-    private fun collectLeftover(turned: RotationDelta) {
-        if (wantedTurn != NO_TURN) {
-            leftover = (wantedTurn - turned).takeIf { it.length() < 0.5f } ?: NO_TURN
-        }
-    }
-
-    private fun lookAgain(view: Rotation, turned: RotationDelta) {
-        val isIdle = turned == NO_TURN && lastSeen?.contains(view) == false
-        idleTicks = if (isIdle) idleTicks + 1 else 0
-        if (idleTicks == 6) {
-            memory.fill(0f)
-            idleTicks = 0
-        }
+        return draw(HandNetwork.step(features(from, turned, sight), memory))
     }
 
     private fun features(view: Rotation, turned: RotationDelta, sight: Sight?): FloatArray {
@@ -123,25 +92,37 @@ internal class Hand(private val random: RandomGenerator) {
             features[11] = ln(seen.halfHeight)
             features[12] = if (besideYaw * besideYaw + besidePitch * besidePitch <= 1f) 1f else 0f
             features[13] = 1f
+            for ((tick, change) in sight.ahead.withIndex()) {
+                features[14 + 2 * tick] = squash(change.deltaYaw)
+                features[15 + 2 * tick] = squash(change.deltaPitch)
+            }
         }
-        features[14] = precision
+        features[18] = precision
+        features[19] = ln(mouseStep.coerceIn(0.01f, 2f) / 0.15f)
         return features
     }
 
     private fun draw(output: FloatArray): RotationDelta {
         val mixtures = HandNetwork.mixtures
-        if (random.nextFloat() < sigmoid(output.last())) {
+        val rests = 6 * mixtures
+        if (random.nextFloat() < sigmoid(output[rests])) {
             return NO_TURN
         }
+        val isYawAtRest = random.nextFloat() < sigmoid(output[rests + 1])
+        val isPitchAtRest = !isYawAtRest && random.nextFloat() < sigmoid(output[rests + 2])
         val choice = choose(output, mixtures)
         val mean = mixtures + 2 * choice
         val scale = 3 * mixtures + 2 * choice
         val correlation = tanh(output[5 * mixtures + choice]) * 0.95f
         val first = random.nextGaussian().toFloat()
         val second = correlation * first + sqrt(1f - correlation * correlation) * random.nextGaussian().toFloat()
-        return limit(
+        val turn = limit(
             stretch(output[mean] + exp(output[scale].coerceIn(-5f, 1.5f)) * first),
             stretch(output[mean + 1] + exp(output[scale + 1].coerceIn(-5f, 1.5f)) * second),
+        )
+        return RotationDelta(
+            deltaYaw = if (isYawAtRest) 0f else turn.deltaYaw,
+            deltaPitch = if (isPitchAtRest) 0f else turn.deltaPitch,
         )
     }
 
