@@ -20,12 +20,14 @@ package net.ccbluex.liquidbounce.features.module.modules.misc
 
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.SuspendHandlerBehavior
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.requires
-import net.ccbluex.liquidbounce.event.sequenceHandler
+import net.ccbluex.liquidbounce.event.suspendHandler
 import net.ccbluex.liquidbounce.event.tickConditional
+import net.ccbluex.liquidbounce.event.wrapContinuationInterceptor
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -112,14 +114,19 @@ object ModuleAutoPearl : ClientModule(
     }
 
     @Suppress("unused")
-    private val throwHandler = sequenceHandler<RotationUpdateEvent> {
-        val rotation = queue.removeFirstOrNull() ?: return@sequenceHandler
+    private val throwHandler = suspendHandler<RotationUpdateEvent>(
+        context = wrapContinuationInterceptor(),
+        behavior = SuspendHandlerBehavior.Exclusive.Drop
+    ) {
+        val rotation = queue.removeFirstOrNull() ?: return@suspendHandler
         val itemSlot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
-        fun isAimed() = Rotate.rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3, tolerance = 1f).isMetByServer
+        fun isAimed() = Rotate.rotations.rotateTo(
+            rotation, Priority.IMPORTANT_FOR_USAGE_3, tolerance = 1f
+        ).isMetByServer
 
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
         if (Rotate.enabled && !isAimed() && tickConditional(20, ::isAimed)) {
-            return@sequenceHandler
+            return@suspendHandler
         }
 
         val (yaw, pitch) = rotation.normalize()
