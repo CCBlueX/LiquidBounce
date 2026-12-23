@@ -18,7 +18,10 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
+import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
+import net.ccbluex.gametest.harness.action.awaitAnswer
+import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
@@ -27,9 +30,15 @@ import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleAutoPearl
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.math.bottomCenter
+import net.minecraft.client.KeyMapping
+import net.minecraft.client.Options
+import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.item.Items
 
+private const val PEARLS = 16
+private const val SETTLE_TICKS = 20
 private const val THROW_TICKS = 60
 
 private object ThrownViews : EventListener {
@@ -45,6 +54,54 @@ private object ThrownViews : EventListener {
 }
 
 class AutoPearlGameTest : SingleplayerGameTest({
+    context.restoring(ModuleAutoPearl) {
+        run("effect give $playerName resistance infinite 4")
+        enable(ModuleAutoPearl)
+
+        val platform = origin.offset(0, 5, 34)
+        fill(platform.offset(-4, -1, -4), platform.offset(4, -1, 4), "stone")
+        follows(platform)
+
+        follows(origin.south(35), Options::keyUp, Options::keySprint, Options::keyJump)
+        follows(origin.offset(20, 0, 20), Options::keyUp, Options::keySprint)
+
+        fill(origin.offset(-10, 0, 4), origin.offset(10, 8, 4), "stone")
+        val behindWall = origin.south(16)
+        check(!throwsAfter(behindWall)) { "threw a pearl at $behindWall over the wall" }
+    }
+
+    aimsAtOnePearl()
+})
+
+private fun GameTestScope.follows(landing: BlockPos, vararg keys: (Options) -> KeyMapping) {
+    check(throwsAfter(landing, *keys)) { "threw no pearl at $landing" }
+    awaitAnswer("execute unless entity @e[type=ender_pearl]", "Test passed")
+    ticks(SETTLE_TICKS)
+
+    val end = context.playerPosition()
+    check(end.closerThan(landing.bottomCenter, 3.0)) { "the pearl for $landing took the player to $end" }
+}
+
+private fun GameTestScope.throwsAfter(landing: BlockPos, vararg keys: (Options) -> KeyMapping): Boolean {
+    run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+    stock(Items.ENDER_PEARL, PEARLS)
+    keys.forEach { input.holdKey(it) }
+    try {
+        ticks(SETTLE_TICKS)
+        run("summon ender_pearl ${landing.x + 0.5} ${landing.y + 2} ${landing.z + 0.5}")
+        repeat(SETTLE_TICKS) {
+            ticks(1)
+            if (client { checkNotNull(it.player).inventory.countItem(Items.ENDER_PEARL) } < PEARLS) {
+                return true
+            }
+        }
+        return false
+    } finally {
+        keys.forEach { input.releaseKey(it) }
+    }
+}
+
+private fun GameTestScope.aimsAtOnePearl() {
     run("gamemode survival $playerName")
     run("gamerule spawn_mobs false")
     run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
@@ -66,4 +123,4 @@ class AutoPearlGameTest : SingleplayerGameTest({
         val yaw = client { ThrownViews.yaws.first() }
         check(yaw in -100f..-80f) { "the first pearl went to $yaw instead of the first target" }
     }
-})
+}

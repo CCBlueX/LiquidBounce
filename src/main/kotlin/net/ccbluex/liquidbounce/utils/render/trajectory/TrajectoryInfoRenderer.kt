@@ -168,6 +168,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
         )
     }
 
+    val initialVelocity: Vec3 = velocity
+
     private val velocity = velocity.copy() // Used as mutable
     private val pos = pos.copy() // Used as mutable
 
@@ -263,7 +265,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
             posAfter,
             hitbox.move(posBefore).expandTowards(posAfter - posBefore).inflate(1.0),
             {
-                val canCollide = !it.isSpectator && it.isAlive
+                val canCollide = !it.isSpectator && it.isAlive && it.uuid != simulationOwner.uuid
                 val shouldCollide = it.isPickable || simulationOwner !== player && it === player
 
                 return@getEntityHitResult canCollide && shouldCollide &&

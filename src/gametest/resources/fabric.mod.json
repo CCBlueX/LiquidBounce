@@ -13,6 +13,8 @@
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoBuffGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
       "net.ccbluex.liquidbounce.gametest.BedDefenderGameTest",
       "net.ccbluex.liquidbounce.gametest.BlockInGameTest",
@@ -27,6 +29,7 @@
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
       "net.ccbluex.liquidbounce.gametest.ItemScrollerGameTest",
+      "net.ccbluex.liquidbounce.gametest.KillAuraGameTest",
       "net.ccbluex.liquidbounce.gametest.ChamsCaptureGameTest",
       "net.ccbluex.liquidbounce.gametest.TargetsGameTest",
       "net.ccbluex.liquidbounce.gametest.WorldToScreenGameTest",
@@ -35,7 +38,6 @@
       "net.ccbluex.liquidbounce.gametest.TargetStrafeGameTest",
       "net.ccbluex.liquidbounce.gametest.RotationGameTest",
       "net.ccbluex.liquidbounce.gametest.EasyPearlGameTest",
-      "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.server.HarnessGameTest",
       "net.ccbluex.liquidbounce.gametest.server.LegitMovementGameTest",
       "net.ccbluex.liquidbounce.gametest.server.SprintGameTest",
@@ -60,6 +62,7 @@
       "net.ccbluex.liquidbounce.gametest.server.SurroundGameTest",
       "net.ccbluex.liquidbounce.gametest.server.SurroundServerGameTest",
       "net.ccbluex.liquidbounce.gametest.navigation.NavigationGameTests",
+      "net.ccbluex.liquidbounce.gametest.CrystalAuraCrosshairGameTest",
       "net.ccbluex.gametest.harness.ResultsGameTest"
     ]
   },

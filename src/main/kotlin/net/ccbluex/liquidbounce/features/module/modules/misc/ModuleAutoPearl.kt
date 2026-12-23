@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
+import net.ccbluex.agent.simulation.SimulatedInput
+import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.SuspendHandlerBehavior
@@ -34,27 +36,29 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.pearlRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.CustomTargets
+import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toRadians
+import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
+import kotlin.math.min
 
 private const val MAX_SIMULATED_TICKS = 240
 
@@ -105,12 +109,14 @@ object ModuleAutoPearl : ClientModule(
         val entity = data.type.create(world, EntitySpawnReason.SPAWN_ITEM_USE) as ThrownEnderpearl
         entity.recreateFromPacket(data)
 
-        proceedPearl(
-            pearl = entity,
-            // entity.velocity & entity.pos doesn't work, don't use it
-            velocity = with(data) { Vec3(movement.x, movement.y, movement.z) },
-            pearlPos = with(data) { Vec3(x, y, z) }
-        )
+        mc.execute {
+            proceedPearl(
+                pearl = entity,
+                // entity.velocity & entity.pos doesn't work, don't use it
+                velocity = with(data) { Vec3(movement.x, movement.y, movement.z) },
+                pearlPos = with(data) { Vec3(x, y, z) }
+            )
+        }
     }
 
     @Suppress("unused")
@@ -138,33 +144,32 @@ object ModuleAutoPearl : ClientModule(
         velocity: Vec3,
         pearlPos: Vec3
     ) {
-        if (!canTrigger(pearl)) {
+        if (queue.isNotEmpty() || !canTrigger(pearl)) {
             return
         }
 
-        val destination = runSimulation(
+        val landing = runSimulation(
             owner = pearl.owner ?: player,
             velocity = velocity,
             pos = pearlPos
-        )?.location ?: return
-
-        if (Limits.enabled && destination.closerThan(player.position(), Limits.activationDistance.toDouble())) {
-            return
-        }
-
-        val rotation = SituationalProjectileAngleCalculator.calculateAngleForStaticTarget(
-            TrajectoryInfo.GENERIC,
-            destination,
-            EntityDimensions.fixed(1.0F, 0.0F)
         ) ?: return
 
-        if (!canThrow(rotation, destination)) {
+        if (Limits.enabled && landing.location.closerThan(player.position(), Limits.activationDistance.toDouble())) {
             return
         }
 
-        if (queue.isEmpty()) {
-            queue.add(rotation)
+        val maxMiss = if (Limits.enabled) min(3.0, Limits.destDistance.toDouble()) else 3.0
+        val rotation = pearlRotation(throwerAfterTurn(landing.location), landing, maxMiss) ?: return
+        queue.add(rotation)
+    }
+
+    private fun throwerAfterTurn(destination: Vec3): SimulatedPlayer {
+        val thrower = SimulatedPlayer.fromClientPlayer(SimulatedInput.fromClientPlayer(DirectionalInput(player.input)))
+        if (Rotate.enabled) {
+            val turnTicks = Rotate.rotations.calculateTicks(Rotation.lookingAt(destination, player.eyePosition))
+            repeat(min(turnTicks, 20) + 1) { thrower.tick() }
         }
+        return thrower
     }
 
     private fun canTrigger(pearl: ThrownEnderpearl): Boolean {
@@ -184,20 +189,6 @@ object ModuleAutoPearl : ClientModule(
             Modes.TRIGGER -> customTargets.shouldAttack(pearl.owner!!)
             Modes.TARGET -> ModuleKillAura.targetTracker.target === pearl.owner
         }
-    }
-
-    private fun canThrow(
-        angles: Rotation,
-        destination: Vec3
-    ): Boolean {
-        val simulatedDestination = TrajectoryInfoRenderer.getHypotheticalTrajectory(
-            simulationOwner = player,
-            trajectoryInfo = TrajectoryInfo.GENERIC,
-            trajectoryType = TrajectoryType.ENDER_PEARL,
-            rotation = angles
-        ).runSimulation(MAX_SIMULATED_TICKS).hitResult?.location ?: return false
-
-        return !Limits.enabled || destination.closerThan(simulatedDestination, Limits.destDistance.toDouble())
     }
 
     private fun runSimulation(
