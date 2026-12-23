@@ -99,15 +99,16 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             NORMAL -> {
-                RotationManager.setRotationTarget(
-                    rotation,
-                    valueGroup = ModuleAutoBuff.Rotations,
-                    provider = ModuleAutoBuff,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
-                )
-
                 requires { isUsable(slot) }
-                tickUntil { (currentRotation ?: player.rotation).pitch >= rotation.pitch - 1 }
+                tickUntil {
+                    RotationManager.setRotationTarget(
+                        rotation,
+                        valueGroup = ModuleAutoBuff.Rotations,
+                        provider = ModuleAutoBuff,
+                        priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+                    )
+                    (currentRotation ?: player.rotation).pitch >= rotation.pitch - 1
+                }
 
                 rotation = rotation.normalize()
             }
