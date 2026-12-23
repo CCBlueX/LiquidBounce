@@ -206,7 +206,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
         for (entity in targets()) {
-            if (lazyRotation) {
+            if (lazyRotation && angleSmooth.activeMode !is HumanAim) {
                 val currentRotation = player.rotation
                 val currentHit = isLookingAtEntity(
                     fromEntity = player,
