@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.math.sigmoid
 import java.util.random.RandomGenerator
+import kotlin.math.abs
 import kotlin.math.asinh
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -36,6 +37,11 @@ internal val AimGoal.halfWidth get() = (width / 2).coerceIn(1f, 20f)
 
 private val AimGoal.halfHeight get() = (height / 2).coerceIn(1f, 20f)
 
+private fun AimGoal.contains(view: Rotation): Boolean {
+    val error = view.rotationDeltaTo(rotation)
+    return abs(error.deltaYaw) <= halfWidth && abs(error.deltaPitch) <= halfHeight
+}
+
 internal class Hand(private val random: RandomGenerator) {
 
     var precision = 0.5f
@@ -45,6 +51,9 @@ internal class Hand(private val random: RandomGenerator) {
     private var lastView: Rotation? = null
     private var lastSeen: AimGoal? = null
     private var lastPlace: Rotation? = null
+    private var wantedTurn = NO_TURN
+    private var leftover = NO_TURN
+    private var idleTicks = 0
 
     fun turn(view: Rotation, goal: AimGoal, isPlace: Boolean): RotationDelta {
         var along = NO_TURN
@@ -56,11 +65,34 @@ internal class Hand(private val random: RandomGenerator) {
         }
         lastPlace = goal.rotation.takeIf { isPlace }
         val moved = lastSeen?.rotation?.rotationDeltaTo(goal.rotation) ?: NO_TURN
-        return along + turn(view, view.add(x = along.deltaPitch, y = along.deltaYaw), Sight(goal, moved))
+        val from = view.add(x = along.deltaPitch, y = along.deltaYaw)
+        lastView?.rotationDeltaTo(view)?.let { turned ->
+            collectLeftover(turned)
+            lookAgain(from, turned)
+        }
+        val drawn = turn(view, from, Sight(goal, moved))
+        wantedTurn = if (drawn == NO_TURN) drawn else drawn + leftover
+        return along + wantedTurn
+    }
+
+    private fun collectLeftover(turned: RotationDelta) {
+        if (wantedTurn != NO_TURN) {
+            leftover = (wantedTurn - turned).takeIf { it.length() < 0.5f } ?: NO_TURN
+        }
+    }
+
+    private fun lookAgain(view: Rotation, turned: RotationDelta) {
+        val isIdle = turned == NO_TURN && lastSeen?.contains(view) == false
+        idleTicks = if (isIdle) idleTicks + 1 else 0
+        if (idleTicks == 6) {
+            memory.fill(0f)
+            idleTicks = 0
+        }
     }
 
     fun follow(view: Rotation, sight: Sight?): RotationDelta {
         lastPlace = null
+        wantedTurn = NO_TURN
         return turn(view, view, sight)
     }
 

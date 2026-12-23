@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 import net.ccbluex.agent.simulation.Forecast
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
+import net.ccbluex.agent.v26_3.toAgent
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
@@ -28,7 +29,6 @@ import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.entity.interpolationTarget
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.minus
@@ -77,8 +77,12 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
     }
 
     private fun nextEyes(eyes: Vec3): List<Vec3> {
-        val keys = SimulatedInput.fromClientPlayer(DirectionalInput(mc.options), jump = mc.options.keyJump.isDown)
-        val forecast = Forecast(SimulatedPlayer.fromClientPlayer(keys))
+        val keys = DirectionalInput(mc.options).toInput(
+            jump = mc.options.keyJump.isDown,
+            sneak = player.isShiftKeyDown,
+            sprint = player.isSprinting,
+        )
+        val forecast = Forecast(SimulatedPlayer.fromPlayer(player, SimulatedInput(keys.toAgent()), false))
         return List(2) { tick -> eyes + (forecast.getSnapshotAt(tick + 1).pos - player.position()) }
     }
 
