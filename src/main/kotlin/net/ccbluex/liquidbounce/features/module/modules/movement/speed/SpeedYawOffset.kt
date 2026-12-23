@@ -37,6 +37,9 @@ object SpeedYawOffset : ToggleableValueGroup(ModuleSpeed, "YawOffset", false) {
 
     private var yaw = 0f
 
+    override val running: Boolean
+        get() = super.running && !player.isPassenger
+
     @Suppress("unused")
     private val yawOffsetHandler = handler<RotationUpdateEvent> {
         when (yawOffsetMode) {
