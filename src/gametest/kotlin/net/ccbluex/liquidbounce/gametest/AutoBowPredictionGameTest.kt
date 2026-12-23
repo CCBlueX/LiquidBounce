@@ -62,10 +62,10 @@ class AutoBowPredictionGameTest : SingleplayerGameTest({
             )
         }
 
-        fun risingMotion(target: Player) = TargetMotion(
+        fun motionAbove(target: Player, height: (Int) -> Float) = TargetMotion(
             target.uuid,
             AutoBowPrediction.tick,
-            PredictedMotion(FloatArray(303) { if (it % 3 == 1) it / 3f else 0f }, true, doubleArrayOf()),
+            PredictedMotion((0..100).flatMap { listOf(0f, height(it), 0f) }.toFloatArray(), true, doubleArrayOf()),
         )
 
         input.holdKey { it.keyUse }
@@ -74,18 +74,20 @@ class AutoBowPredictionGameTest : SingleplayerGameTest({
             check(hits == 3) { "only $hits of 3 arrows along the predicted path hit the circling player" }
 
             val strays = shootsPlayer({ center + Vec3(0.0, 0.0, 10.0) }) {
-                AutoBowPrediction.targetMotion = risingMotion(it)
+                AutoBowPrediction.targetMotion = motionAbove(it) { tick -> if (tick > 2) 3f else 0f }
             }
-            check(strays == 0) { "$strays arrows along a rising path hit the standing player" }
+            check(strays == 0) { "$strays arrows along a path above the standing player hit it" }
             check(client { player.inventory.countItem(Items.ARROW) } == 0) { "AutoBow kept its arrows" }
 
             var outdated: TargetMotion? = null
             check(shootsPlayer({ center + Vec3(0.0, 0.0, 10.0) }) {
-                AutoBowPrediction.targetMotion = outdated ?: risingMotion(it).also { motion -> outdated = motion }
+                val motion = outdated ?: motionAbove(it, Int::toFloat)
+                outdated = motion
+                AutoBowPrediction.targetMotion = motion
             } > 0) { "three arrows followed an outdated path" }
 
             check(shootsPlayer({ center + Vec3(0.02 * it, 4.0, 10.0) }) {
-                AutoBowPrediction.targetMotion = risingMotion(it)
+                AutoBowPrediction.targetMotion = motionAbove(it, Int::toFloat)
             } > 0) { "three arrows followed the path of a flying player" }
 
             hitsCirclingPlayer(shouldShoot = false)
