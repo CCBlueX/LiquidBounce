@@ -22,6 +22,7 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.client.player
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import java.util.Random
@@ -38,12 +39,21 @@ class HumanAim(parent: ModeValueGroup<*>) : Aim("Human", parent) {
     private val precision by float("Precision", 0.5f, 0f..1f)
 
     private var hand: Hand? = null
+    private var trail = Trail()
+    private var opponentId: Int? = null
 
     override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
         val hand = hand?.takeUnless { isFresh } ?: Hand(Random()).also { hand = it }
         hand.precision = precision
-        if (goal.entity != null) {
-            return hand.turn(view, goal, isPlace = false)
+        val opponent = goal.entity
+        if (isFresh || opponent?.id != opponentId) {
+            opponentId = opponent?.id
+            trail = Trail()
+        }
+
+        if (opponent != null) {
+            val eyes = player.eyePosition
+            return hand.follow(view, trail.sight(goal, eyes.distanceTo(opponent.boundingBox.center), eyes))
         }
 
         val turn = hand.turn(view, AimGoal(goal.rotation, SPOT_SIZE, SPOT_SIZE), isPlace = goal.width > 0f)

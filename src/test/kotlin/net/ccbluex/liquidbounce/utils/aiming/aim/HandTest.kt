@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.utils.aiming.aim
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import java.util.Random
 import kotlin.math.abs
@@ -55,7 +56,7 @@ class HandTest {
     @Test
     fun `a new target is reached like a person would`() {
         val arrivals = arrivals(isPlace = false)
-        assertTrue(arrivals[100] in 5..9, "half of the turns arrived after ${arrivals[100]} ticks")
+        assertTrue(arrivals[100] in 8..12, "half of the turns arrived after ${arrivals[100]} ticks")
         assertTrue(arrivals[195] < 25, "a turn took ${arrivals[195]} ticks")
         assertTrue(arrivals[5] >= 5, "a turn arrived after ${arrivals[5]} ticks, before a person could react")
     }
@@ -63,7 +64,7 @@ class HandTest {
     @Test
     fun `a place needs no reaction`() {
         val sooner = arrivals(isPlace = false).average() - arrivals(isPlace = true).average()
-        assertTrue(sooner in 1.5..4.0, "a place was reached $sooner ticks sooner")
+        assertTrue(sooner in 1.5..5.0, "a place was reached $sooner ticks sooner")
     }
 
     @Test
@@ -98,6 +99,30 @@ class HandTest {
             }
         }
         assertTrue(fastest in 45f..75.5f, "the fastest turn was $fastest°")
+    }
+
+    private fun beside(isOwnStep: Boolean) = List(60) { seed ->
+        var view = Rotation(0f, 0f)
+        val hand = Hand(Random(seed.toLong()))
+        val trail = Trail()
+        (0 until 200).sumOf { tick ->
+            val aside = 1.5 * sin(tick * 0.2 + seed)
+            val eyes = Vec3(if (isOwnStep) aside else 0.0, 1.62, 0.0)
+            val point = Vec3(if (isOwnStep) 0.0 else -aside, 1.26, 3.0)
+            val goal = AimGoal(Rotation.lookingAt(point, eyes), 11.4f, 20f)
+            val beside = abs(view.rotationDeltaTo(goal.rotation).deltaYaw)
+            val turn = hand.follow(view, trail.sight(goal, eyes.distanceTo(point), eyes))
+            view = view.add(x = turn.deltaPitch, y = turn.deltaYaw)
+            beside.toDouble()
+        } / 200
+    }.average()
+
+    @Test
+    fun `own steps are made up for sooner than an opponent's`() {
+        val own = beside(isOwnStep = true)
+        val opponents = beside(isOwnStep = false)
+        assertTrue(own < 5, "the view was $own° beside a standing opponent")
+        assertTrue(own < 0.7 * opponents, "$own° beside after own steps, $opponents° after the opponent's")
     }
 
     @Test

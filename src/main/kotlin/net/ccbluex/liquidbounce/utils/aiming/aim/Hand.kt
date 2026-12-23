@@ -31,7 +31,7 @@ import kotlin.math.sinh
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
-private val NO_TURN = RotationDelta(0f, 0f)
+internal val NO_TURN = RotationDelta(0f, 0f)
 
 internal val AimGoal.halfWidth get() = (width / 2).coerceIn(1f, 20f)
 
@@ -64,16 +64,27 @@ internal class Hand(private val random: RandomGenerator) {
         }
         lastPlace = goal.rotation.takeIf { isPlace }
         unseen.addLast(goal)
-        val seen = unseen.removeFirst()
-        val from = view.add(x = along.deltaPitch, y = along.deltaYaw)
+        val sight = unseen.removeFirst()?.let { seen ->
+            Sight(seen, moved = lastSeen?.rotation?.rotationDeltaTo(seen.rotation) ?: NO_TURN)
+        }
+        return along + turn(view, view.add(x = along.deltaPitch, y = along.deltaYaw), sight)
+    }
+
+    fun follow(view: Rotation, sight: Sight?): RotationDelta {
+        unseen.fill(null)
+        lastPlace = null
+        return turn(view, view, sight)
+    }
+
+    private fun turn(view: Rotation, from: Rotation, sight: Sight?): RotationDelta {
         val turned = lastView?.rotationDeltaTo(view) ?: NO_TURN
         collectLeftover(turned)
         lookAgain(from, turned)
-        val drawn = draw(HandNetwork.step(features(from, turned, seen), memory))
+        val drawn = draw(HandNetwork.step(features(from, turned, sight), memory))
         lastView = from
-        lastSeen = seen
+        lastSeen = sight?.goal
         wantedTurn = if (drawn == NO_TURN) drawn else drawn + leftover
-        return along + wantedTurn
+        return wantedTurn
     }
 
     private fun collectLeftover(turned: RotationDelta) {
@@ -91,27 +102,29 @@ internal class Hand(private val random: RandomGenerator) {
         }
     }
 
-    private fun features(view: Rotation, turned: RotationDelta, seen: AimGoal?): FloatArray {
+    private fun features(view: Rotation, turned: RotationDelta, sight: Sight?): FloatArray {
         val features = FloatArray(HandNetwork.FEATURES)
         features[4] = squash(turned.deltaYaw)
         features[5] = squash(turned.deltaPitch)
-        if (seen != null) {
+        if (sight != null) {
+            val seen = sight.goal
             val error = view.rotationDeltaTo(seen.rotation)
-            val moved = lastSeen?.rotation?.rotationDeltaTo(seen.rotation) ?: NO_TURN
             val besideYaw = error.deltaYaw / seen.halfWidth
             val besidePitch = error.deltaPitch / seen.halfHeight
             features[0] = squash(error.deltaYaw)
             features[1] = squash(error.deltaPitch)
             features[2] = besideYaw.coerceIn(-3f, 3f)
             features[3] = besidePitch.coerceIn(-3f, 3f)
-            features[6] = squash(moved.deltaYaw)
-            features[7] = squash(moved.deltaPitch)
-            features[8] = ln(seen.halfWidth)
-            features[9] = ln(seen.halfHeight)
-            features[10] = if (besideYaw * besideYaw + besidePitch * besidePitch <= 1f) 1f else 0f
-            features[11] = 1f
+            features[6] = squash(sight.moved.deltaYaw)
+            features[7] = squash(sight.moved.deltaPitch)
+            features[8] = squash(sight.passed.deltaYaw)
+            features[9] = squash(sight.passed.deltaPitch)
+            features[10] = ln(seen.halfWidth)
+            features[11] = ln(seen.halfHeight)
+            features[12] = if (besideYaw * besideYaw + besidePitch * besidePitch <= 1f) 1f else 0f
+            features[13] = 1f
         }
-        features[12] = precision
+        features[14] = precision
         return features
     }
 

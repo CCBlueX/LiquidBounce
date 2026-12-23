@@ -27,7 +27,7 @@ import kotlin.math.tanh
 
 internal object HandNetwork {
 
-    const val FEATURES = 13
+    const val FEATURES = 15
 
     private val weights = ByteBuffer.wrap(resource("/resources/liquidbounce/aim/hand.bin").use { it.readBytes() })
         .order(ByteOrder.LITTLE_ENDIAN)
