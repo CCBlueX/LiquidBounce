@@ -27,9 +27,9 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.minecraft.core.BlockPos
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
@@ -117,11 +117,7 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
             }
 
             if (send) {
-                val rotation = placementTarget.rotation.normalize()
-                network.send(
-                    ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(),
-                        player.horizontalCollision)
-                )
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(placementTarget.rotation.normalize()))
             }
 
             placer.doPlacement(isSupport, pos, placementTarget)

@@ -24,7 +24,7 @@ import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import java.util.function.BooleanSupplier
 
 sealed class RotationMode(
@@ -98,13 +98,7 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
     override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
         fun task() {
             if (send) {
-                val fixedRotation = rotation.normalize()
-                network.send(
-                    ServerboundMovePlayerPacket.Rot(
-                        fixedRotation.yaw, fixedRotation.pitch, player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(rotation.normalize()))
             }
 
             onFinished.run()

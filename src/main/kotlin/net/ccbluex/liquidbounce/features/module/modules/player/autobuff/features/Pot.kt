@@ -110,10 +110,7 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
             ON_TICK -> {
                 rotation = rotation.normalize()
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = rotation.yaw
-                    xRot = rotation.pitch
-                })
+                network.send(MovePacketType.FULL.generatePacket(rotation))
             }
 
             ON_USE -> {
@@ -129,10 +126,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             ON_TICK -> {
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = player.withFixedYaw(currentRotation ?: player.rotation)
-                    xRot = currentRotation?.pitch ?: player.xRot
-                })
+                val held = currentRotation ?: player.rotation
+                network.send(MovePacketType.FULL.generatePacket(Rotation(player.withFixedYaw(held), held.pitch)))
             }
 
             else -> {}
