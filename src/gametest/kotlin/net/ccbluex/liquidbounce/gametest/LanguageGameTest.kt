@@ -41,6 +41,13 @@ private fun test(context: ClientGameTestContext) {
             check(translation("liquidbounce.generic.enabled").string == "Aktiviert") {
                 "The German translation is not shown"
             }
+
+            val stored = ConfigSystem.serializeValueGroup(TranslationManager)
+            stored.getAsJsonArray("value")[0].asJsonObject.addProperty("value", "fr_fr")
+            ConfigSystem.deserializeValueGroup(TranslationManager, stored)
+            check(TranslationManager.clientLanguage.code == "fr_fr") {
+                "A stored language was dropped because its translation is not downloaded yet"
+            }
         } finally {
             ConfigSystem.deserializeValueGroup(TranslationManager, saved)
         }

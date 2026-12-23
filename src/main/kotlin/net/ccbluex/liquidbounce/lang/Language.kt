@@ -24,6 +24,7 @@
  */
 package net.ccbluex.liquidbounce.lang
 
+import com.google.gson.JsonObject
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.ccbluex.liquidbounce.api.core.ApiConfig
@@ -85,6 +86,14 @@ object TranslationManager : ValueGroup("Language"), EventListener {
 
     @Suppress("unused")
     private val resourceReloadHandler = handler<ResourceReloadEvent> { select() }
+
+    override fun prepareDeserialize(jsonObject: JsonObject) {
+        for (value in jsonObject.getAsJsonArray("value").map { it.asJsonObject }) {
+            if (value["name"].asString == "ClientLanguage") {
+                addLanguage(value["value"].asString)
+            }
+        }
+    }
 
     private const val COMMON_UNDERSTOOD_LANGUAGE = "en_us"
 
@@ -158,11 +167,7 @@ object TranslationManager : ValueGroup("Language"), EventListener {
 
     @Synchronized
     private fun applyLanguage(isUpdated: Boolean = false) {
-        for (code in downloadedTranslations.codes) {
-            if (languageChoiceFromCode(code) == null) {
-                languageChoices += LanguageChoice(code, code)
-            }
-        }
+        downloadedTranslations.codes.forEach(::addLanguage)
 
         val code = currentLanguageCode()
         if (isUpdated) {
@@ -175,6 +180,12 @@ object TranslationManager : ValueGroup("Language"), EventListener {
         if (isUpdated || code != selectedCode) {
             selectedCode = code
             EventManager.callEvent(ClientLanguageChangedEvent())
+        }
+    }
+
+    private fun addLanguage(name: String) {
+        if (languageChoices.none { it.tag.equals(name, true) || it.code.equals(name, true) }) {
+            languageChoices += LanguageChoice(name, name)
         }
     }
 
