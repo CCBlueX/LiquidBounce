@@ -127,7 +127,7 @@ class AccelerationAngleSmooth(parent: ModeValueGroup<*>) : AngleSmooth("Accelera
         val entity = rotationTarget.entity
         val distance = entity?.let { entity -> player.boxedDistanceTo(entity) } ?: 0.0
         val crosshair = entity?.let {
-            isLookingAtEntity(entity, max(3.0, distance), currentRotation) != null
+            isLookingAtEntity(toEntity = entity, rotation = currentRotation, range = max(3.0, distance)) != null
         } == true
 
         val (newYawDiff, newPitchDiff) = computeTurnSpeed(

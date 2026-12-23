@@ -7,12 +7,14 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "net.ccbluex.liquidbounce.gametest.AsyncCommandProgressGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoBowReleaseGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuildSchematicGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuffGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
       "net.ccbluex.liquidbounce.gametest.BedDefenderGameTest",
       "net.ccbluex.liquidbounce.gametest.BlockInGameTest",
@@ -22,10 +24,12 @@
       "net.ccbluex.liquidbounce.gametest.FileValueGameTest",
       "net.ccbluex.liquidbounce.gametest.MarketplaceCommandGameTest",
       "net.ccbluex.liquidbounce.gametest.PortalPositionGameTest",
+      "net.ccbluex.liquidbounce.gametest.ProjectileAimPointGameTest",
       "net.ccbluex.liquidbounce.gametest.LocalConfigTrackingGameTest",
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
       "net.ccbluex.liquidbounce.gametest.ItemScrollerGameTest",
+      "net.ccbluex.liquidbounce.gametest.KillAuraGameTest",
       "net.ccbluex.liquidbounce.gametest.ChamsCaptureGameTest",
       "net.ccbluex.liquidbounce.gametest.TargetsGameTest",
       "net.ccbluex.liquidbounce.gametest.WorldToScreenGameTest",
@@ -54,6 +58,7 @@
       "net.ccbluex.liquidbounce.gametest.server.NoFallMlgServerGameTest",
       "net.ccbluex.liquidbounce.gametest.server.NoRotateSetGameTest",
       "net.ccbluex.liquidbounce.gametest.navigation.NavigationGameTests",
+      "net.ccbluex.liquidbounce.gametest.CrystalAuraCrosshairGameTest",
       "net.ccbluex.gametest.harness.ResultsGameTest"
     ]
   },

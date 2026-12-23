@@ -73,6 +73,7 @@ import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.phys.EntityHitResult
 
 /**
  * KillAura module
@@ -198,18 +199,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             null
         } ?: RotationManager.currentRotation ?: player.rotation).normalize()
 
-        val crosshairTarget = when {
-            raycast != TRACE_NONE -> {
-                findEntityInCrosshair(range.interactionRange.toDouble(), rotation, predicate = {
-                    when (raycast) {
-                        TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
-                        TRACE_ALL -> true
-                        else -> false
-                    }
-                })?.entity ?: target
-            }
-            else -> target
-        }
+        val hitResult = attackHit(target, rotation)
+        val crosshairTarget = hitResult?.entity ?: target
 
         if (crosshairTarget is LivingEntity && targetTracker.customTargets.shouldAttack(crosshairTarget) &&
             crosshairTarget != target
@@ -217,7 +208,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             targetTracker.target = crosshairTarget
         }
 
-        attackTarget(crosshairTarget, rotation)
+        attackTarget(crosshairTarget, rotation, hitResult)
     }
 
     val shouldBlockSprinting
@@ -233,19 +224,12 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     }
 
     @Suppress("CognitiveComplexMethod", "CyclomaticComplexMethod")
-    private fun attackTarget(target: Entity, rotation: Rotation) {
+    private fun attackTarget(target: Entity, rotation: Rotation, attackHitResult: EntityHitResult?) {
         // Make it seem like we are blocking
         KillAuraAutoBlock.makeSeemBlock()
 
         debugParameter("Rotation") { rotation }
         debugParameter("Target") { target }
-
-        val attackHitResult = isLookingAtEntity(
-            toEntity = target,
-            rotation = rotation,
-            range = range.interactionRange.toDouble(),
-            throughWallsRange = range.interactionThroughWallsRange.toDouble()
-        )
 
         debugParameter("Target Hit Result") { attackHitResult?.location }
 
@@ -302,6 +286,18 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
         } else if (KillAuraClicker.ticksSinceLastClick >= KillAuraAutoBlock.reblockTicks) {
             KillAuraAutoBlock.startBlocking()
+        }
+    }
+
+    private fun attackHit(target: Entity, rotation: Rotation) = findEntityInCrosshair(
+        range.interactionRange.toDouble(),
+        rotation,
+        range.interactionThroughWallsRange.toDouble(),
+    ) {
+        when (raycast) {
+            TRACE_NONE -> it === target
+            TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
+            TRACE_ALL -> true
         }
     }
 

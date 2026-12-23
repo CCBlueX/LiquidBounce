@@ -22,10 +22,12 @@ package net.ccbluex.liquidbounce.utils.aiming.projectiles
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.box
+import net.ccbluex.liquidbounce.utils.math.minus
+import net.ccbluex.liquidbounce.utils.math.plus
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
@@ -52,7 +54,7 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
         return actualImplementation.calculateAngleFor(projectileInfo, sourcePos, targetPosFunction, targetShape)
     }
 
-    object VerifyHitResult : ProjectileAngleCalculator {
+    class VerifyHitResult(private val target: Entity) : ProjectileAngleCalculator {
         private fun resolveTrajectoryType(projectileInfo: TrajectoryInfo): TrajectoryType {
             return when {
                 projectileInfo == TrajectoryInfo.POTION -> TrajectoryType.POTION
@@ -98,12 +100,15 @@ object SituationalProjectileAngleCalculator: ProjectileAngleCalculator {
             )
 
             val result = renderer.runSimulation(300)
-            val hit = result.hitResult ?: return null
+            val hit = result.hitResult
+            val shift = sourcePos - player.eyePosition
+            val path = listOf(sourcePos) + result.positions.map { it + shift }
+            val crossesTarget = path.zipWithNext().withIndex().any { (tick, step) ->
+                targetShape.makeBoundingBox(targetPosFunction.getPositionInTicks(tick + 1.0))
+                    .clip(step.first, step.second).isPresent
+            }
 
-            val baseTargetPos = targetPosFunction.getPositionInTicks(0.0)
-            val targetBox = targetShape.makeBoundingBox(baseTargetPos)
-
-            return if (hit is EntityHitResult && hit.entity.box.intersects(targetBox)) {
+            return if (crossesTarget || hit is EntityHitResult && hit.entity === target) {
                 rotation
             } else {
                 null
