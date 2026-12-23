@@ -69,10 +69,10 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
 
-fun GameTestScope.stock(item: Item, count: Int = 64) {
+fun GameTestScope.stock(item: Item, count: Int = 64, components: String = "") {
     run("clear $playerName")
     val id = BuiltInRegistries.ITEM.getKey(item)
-    run("give $playerName $id $count")
+    run("give $playerName $id$components $count")
     awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
 }
 
