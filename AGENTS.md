@@ -309,7 +309,7 @@ internal object XLegit : Mode("Legit") {
 
 ## Runtime/Tooling Preferences
 
-- JDK 25, Kotlin 2.5.0, Gradle through `./gradlew` only (9.8.0), Fabric Loom.
+- JDK 25, Kotlin 2.5.0, Gradle through `./gradlew` only (9.9.4), Fabric Loom.
 - Node.js (CI uses 24) with npm and `src-theme/package-lock.json`. `processResources` depends on `npmInstallTheme`
   (`npm ci`) and `buildTheme`, so every Gradle build needs `node` and `npm` on the PATH. No other package manager.
 - The Gradle daemon takes a 4 GB heap (`gradle.properties`). On a small machine: `./gradlew -Dorg.gradle.jvmargs=-Xmx2g ...`.
