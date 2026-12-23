@@ -40,7 +40,6 @@ import net.minecraft.client.multiplayer.ServerData
 import net.minecraft.client.multiplayer.TransferState
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.network.chat.Component
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemStack
 import java.util.function.UnaryOperator
@@ -104,11 +103,6 @@ object KeybindChangeEvent : Event(), WebSocketEvent
 class KeybindIsPressedEvent(
     val keyBinding: KeyMapping,
     var isPressed: Boolean,
-) : Event()
-
-@Tag("useItemHands")
-class UseItemHandsEvent(
-    var hands: Array<InteractionHand>,
 ) : Event()
 
 @Tag("useCooldown")

@@ -23,7 +23,6 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerInteractedItemEvent
-import net.ccbluex.liquidbounce.event.events.UseItemHandsEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.tickUntil
@@ -33,6 +32,8 @@ import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
+import net.ccbluex.liquidbounce.utils.inventory.heldSlotForUse
+import net.ccbluex.liquidbounce.utils.inventory.takesUseKey
 import net.ccbluex.liquidbounce.utils.item.foodComponent
 import net.ccbluex.liquidbounce.utils.item.getPotionEffects
 import net.ccbluex.liquidbounce.utils.item.isMiningTool
@@ -81,6 +82,7 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
 
         fun findBestFood(): HotbarItemSlot? {
             return Slots.OffhandWithHotbar
+                .filter { it.heldSlotForUse != null }
                 .mapNotNull { slot -> getFoodEstimationData(slot.itemStack)?.let { slot to it } }
                 .maxWithOrNull(comparator)?.first
         }
@@ -237,15 +239,10 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
 
         @Suppress("unused")
         private val keyBindIsPressedHandler = handler<KeybindIsPressedEvent> { event ->
-            if (event.keyBinding == mc.options.keyUse && usedSlot != null) {
+            if (event.keyBinding == mc.options.keyUse && usedSlot?.takesUseKey == true) {
                 CombatManager.pauseCombatForAtLeast(combatPauseTime)
                 event.isPressed = true
             }
-        }
-
-        @Suppress("unused")
-        private val useItemHandsHandler = handler<UseItemHandsEvent> { event ->
-            usedSlot?.let { event.hands = arrayOf(it.useHand) }
         }
 
         override fun onDisabled() {
@@ -256,7 +253,8 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
             val currentBestFood = Estimator.findBestFood()
             usedSlot = currentBestFood
 
-            SilentHotbar.selectSlotSilently(AutoEat, currentBestFood ?: return, swapBackDelay)
+            val heldSlot = currentBestFood?.heldSlotForUse ?: return
+            SilentHotbar.selectSlotSilently(AutoEat, heldSlot, swapBackDelay)
         }
 
     }

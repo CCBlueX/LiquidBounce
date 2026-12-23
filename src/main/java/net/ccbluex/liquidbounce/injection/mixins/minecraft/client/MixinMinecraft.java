@@ -66,7 +66,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.AttackRange;
@@ -304,11 +303,6 @@ public abstract class MixinMinecraft {
         UseCooldownEvent useCooldownEvent = new UseCooldownEvent(rightClickDelay);
         EventManager.INSTANCE.callEvent(useCooldownEvent);
         rightClickDelay = useCooldownEvent.getCooldown();
-    }
-
-    @ModifyExpressionValue(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/InteractionHand;values()[Lnet/minecraft/world/InteractionHand;"))
-    private InteractionHand[] hookUseItemHands(InteractionHand[] original) {
-        return EventManager.INSTANCE.callEvent(new UseItemHandsEvent(original)).getHands();
     }
 
     @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)

@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.module.modules.player.autobuff.feature
 
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.HealthBasedBuff
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
+import net.ccbluex.liquidbounce.utils.inventory.heldSlotForUse
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 
@@ -31,6 +32,8 @@ internal object Gapple : HealthBasedBuff("Gapple") {
     override fun isValidItem(stack: ItemStack, forUse: Boolean): Boolean {
         return stack.`is`(Items.GOLDEN_APPLE) || (enchanted && stack.`is`(Items.ENCHANTED_GOLDEN_APPLE))
     }
+
+    override fun heldSlotFor(slot: HotbarItemSlot) = slot.heldSlotForUse
 
     override suspend fun execute(slot: HotbarItemSlot) {
         holdUse(slot)
