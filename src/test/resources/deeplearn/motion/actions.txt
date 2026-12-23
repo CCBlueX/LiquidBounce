@@ -1,0 +1,1777 @@
+tick
+change 0 64 5 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change 2 65 0 minecraft:air air
+swing 14
+change 1 65 6 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true true
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change 1 64 -2 minecraft:air white_wool
+swing 12
+change 0 65 7 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false true
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change -4 64 3 minecraft:air water[level=0]
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true true
+expect 11 0.0 false false
+tick
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 1.0 true false
+expect 13 0.8333333 false false
+expect 11 0.0 false false
+tick
+change 1 64 0 minecraft:air white_wool
+swing 12
+change -2 64 -4 minecraft:air white_wool
+change -1 64 6 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.33333325 false false
+expect 12 1.0 true false
+expect 13 0.6666666 false true
+expect 11 0.0 false false
+tick
+change -1 65 -3 minecraft:air air
+change -1 64 7 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.16666658 false false
+expect 12 0.8333333 false false
+expect 13 0.49999994 false false
+expect 11 0.0 false false
+tick
+change 1 64 -2 minecraft:white_wool white_wool
+change -3 65 4 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.33333325 false false
+expect 11 0.0 false false
+tick
+change -3 64 2 minecraft:air water[level=0]
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.49999994 false false
+expect 13 1.0 true false
+expect 11 0.0 false false
+tick
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.33333325 false false
+expect 13 1.0 true false
+expect 11 0.0 false false
+tick
+swing 11
+change 0 64 -3 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.16666658 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true true
+tick
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true true
+expect 12 0.0 false false
+expect 13 0.6666666 false false
+expect 11 0.8333333 false false
+tick
+swing 11
+change -5 65 2 minecraft:air white_wool
+change -2 64 -2 minecraft:air water[level=0]
+change 1 65 7 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false true
+expect 12 0.0 false false
+expect 13 0.49999994 false false
+expect 11 1.0 true false
+tick
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 0.0 false false
+expect 13 0.33333325 false false
+expect 11 1.0 true false
+tick
+swing 13
+change -2 64 -4 minecraft:white_wool white_wool
+change 1 65 6 minecraft:white_wool water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 0.0 false false
+expect 13 1.0 true false
+expect 11 0.8333333 false false
+tick
+swing 12
+change 0 65 7 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.33333325 false false
+expect 12 1.0 true false
+expect 13 0.8333333 false false
+expect 11 0.6666666 false false
+tick
+change 2 65 -1 minecraft:air white_wool
+swing 13
+change -2 65 -3 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.16666658 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 0.49999994 false false
+tick
+swing 12
+change -5 64 3 minecraft:air white_wool
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 1.0 true false
+expect 11 0.33333325 false false
+tick
+swing 13
+change 0 64 7 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 0.16666658 false false
+tick
+change 0 65 -2 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.8333333 false false
+expect 11 0.0 false false
+tick
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.6666666 false false
+expect 11 0.0 false false
+tick
+swing 12
+change -1 64 -4 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.49999994 false false
+expect 11 0.0 false false
+tick
+change -1 65 -2 minecraft:air white_wool
+change -1 65 6 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.8333333 false false
+expect 13 0.33333325 false false
+expect 11 0.0 false false
+tick
+change 2 64 -2 minecraft:air air
+change -3 65 3 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.16666658 false false
+expect 11 0.0 false false
+tick
+swing 12
+change -1 64 -4 minecraft:white_wool water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change 1 64 6 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.8333333 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+swing 11
+change 2 64 0 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+swing 13
+change 0 64 -2 minecraft:air white_wool
+change -1 65 6 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.49999994 false false
+expect 13 1.0 true true
+expect 11 0.8333333 false false
+tick
+swing 11
+change 0 65 -2 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.33333325 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+change 0 65 -2 minecraft:white_wool oak_door[open=true]
+change 1 65 7 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.16666658 false false
+expect 13 0.6666666 false false
+expect 11 0.8333333 false false
+tick
+swing 11
+change -3 65 2 minecraft:air water[level=0]
+swing 13
+change -1 64 -3 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 1.0 true true
+expect 11 1.0 true false
+tick
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+change 1 65 0 minecraft:air water[level=0]
+swing 12
+change -2 64 -2 minecraft:water[level=0] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.6666666 false true
+expect 11 0.8333333 false false
+tick
+change -2 65 -4 minecraft:air white_wool
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.8333333 false false
+expect 13 0.49999994 false false
+expect 11 0.6666666 false false
+tick
+change -1 65 -3 minecraft:air water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 0.6666666 false false
+expect 13 0.33333325 false false
+expect 11 0.49999994 false false
+tick
+change 1 64 -2 minecraft:white_wool white_wool
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 0.49999994 false false
+expect 13 1.0 true true
+expect 11 0.33333325 false false
+tick
+change -2 65 -2 minecraft:air air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 0.33333325 false false
+expect 13 0.8333333 false false
+expect 11 0.16666658 false false
+tick
+swing 11
+change -1 64 -3 minecraft:white_wool oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.33333325 false false
+expect 12 0.16666658 false false
+expect 13 0.6666666 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 0
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.16666658 false false
+expect 12 0.0 false false
+expect 13 0.49999994 false false
+expect 11 0.8333333 false false
+tick
+change 1 65 0 minecraft:water[level=0] white_wool
+swing 12
+change -2 65 -3 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.33333325 false false
+expect 11 0.6666666 false true
+tick
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 0.49999994 false false
+tick
+change -4 65 3 minecraft:air white_wool
+change -1 64 -2 minecraft:air air
+change 0 65 5 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.8333333 false false
+expect 11 0.33333325 false false
+tick
+change 0 64 -3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.49999994 false false
+expect 13 0.6666666 false false
+expect 11 0.16666658 false false
+tick
+swing 11
+change 2 64 -2 minecraft:air white_wool
+swing 13
+change -1 65 -2 minecraft:white_wool air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.33333325 false false
+expect 13 1.0 true false
+expect 11 1.0 true true
+tick
+change 2 64 0 minecraft:white_wool water[level=0]
+change -4 65 4 minecraft:air water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.16666658 false false
+expect 13 0.8333333 false false
+expect 11 0.8333333 false false
+tick
+change -3 65 3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.6666666 false false
+expect 11 0.6666666 false false
+tick
+change 0 64 0 minecraft:air air
+change -4 65 3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.49999994 false false
+expect 11 0.49999994 false false
+tick
+change -3 65 4 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.33333325 false false
+expect 11 0.33333325 false false
+tick
+change 1 65 0 minecraft:white_wool oak_door[open=true]
+change -3 64 4 minecraft:air water[level=0]
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 0.0 false false
+expect 13 0.16666658 false false
+expect 11 0.16666658 false false
+tick
+change 2 64 0 minecraft:water[level=0] water[level=0]
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+swing 12
+swing 13
+change -2 65 -3 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] oak_door[open=true]
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 1.0 true false
+expect 13 1.0 true false
+expect 11 0.0 false false
+tick
+change 1 64 0 minecraft:white_wool white_wool
+change -4 64 3 minecraft:water[level=0] air
+change -2 64 -2 minecraft:white_wool oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 0.8333333 false false
+expect 13 0.8333333 false false
+expect 11 0.0 false false
+tick
+swing 12
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 1.0 true false
+expect 13 1.0 true false
+expect 11 0.0 false false
+tick
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 0.8333333 false false
+expect 13 0.8333333 false false
+expect 11 0.0 false false
+tick
+change 2 64 -2 minecraft:white_wool oak_door[open=true]
+change -2 64 -3 minecraft:air white_wool
+change 0 65 5 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 0.6666666 false false
+expect 13 0.6666666 false true
+expect 11 0.0 false false
+tick
+swing 11
+change 0 64 -2 minecraft:white_wool white_wool
+swing 12
+change -1 65 -3 minecraft:water[level=0] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 1.0 true false
+expect 13 0.49999994 false false
+expect 11 1.0 true false
+tick
+swing 13
+change -1 64 -4 minecraft:water[level=0] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 0.8333333 false false
+tick
+swing 11
+change 0 65 -1 minecraft:air water[level=0]
+change -5 64 4 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.33333325 false false
+expect 12 0.6666666 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+swing 11
+change -4 65 4 minecraft:water[level=0] air
+change -1 64 -4 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.16666658 false false
+expect 12 0.49999994 false false
+expect 13 0.6666666 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.33333325 false false
+expect 13 0.49999994 false false
+expect 11 0.8333333 false false
+tick
+change -2 64 -3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.0 false false
+expect 12 0.16666658 false false
+expect 13 0.33333325 false false
+expect 11 0.6666666 false false
+tick
+change 0 65 7 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.16666658 false false
+expect 11 0.49999994 false false
+tick
+change 1 65 -1 minecraft:air oak_door[open=true]
+swing 12
+change -4 65 3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.0 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.8333333 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+swing 11
+change -5 64 4 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.6666666 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+change 0 64 0 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.49999994 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+change 0 64 0 minecraft:white_wool oak_door[open=true]
+change -5 65 3 minecraft:air white_wool
+swing 14
+change 0 64 7 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.33333325 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+swing 12
+change -5 64 2 minecraft:air white_wool
+change -1 65 -4 minecraft:air water[level=0]
+change -1 65 6 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+swing 13
+change -1 64 -3 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] white_wool
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 0.16666658 false false
+tick
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 1.0 true false
+expect 13 0.8333333 false false
+expect 11 0.0 false false
+tick
+swing 11
+change 1 64 5 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 0.8333333 false false
+expect 13 0.6666666 false false
+expect 11 1.0 true false
+tick
+swing 11
+swing 12
+change -4 65 4 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 13
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.49999994 false false
+expect 12 1.0 true false
+expect 13 0.49999994 false false
+expect 11 1.0 true false
+tick
+change -5 64 2 minecraft:white_wool oak_door[open=true]
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true true
+expect 12 0.8333333 false true
+expect 13 0.33333325 false false
+expect 11 0.8333333 false false
+tick
+change -5 64 4 minecraft:white_wool white_wool
+change 1 64 5 minecraft:white_wool oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 0.6666666 false false
+expect 13 0.16666658 false false
+expect 11 0.6666666 false false
+tick
+swing 11
+change 0 64 -2 minecraft:white_wool oak_door[open=true]
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 0.49999994 false false
+expect 13 1.0 true false
+expect 11 1.0 true false
+tick
+swing 13
+change 0 65 -4 minecraft:air water[level=0]
+change 0 64 5 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 0.33333325 false false
+expect 13 1.0 true false
+expect 11 0.8333333 false false
+tick
+swing 11
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 0.16666658 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 16
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 0.0 false false
+expect 13 0.6666666 false false
+expect 11 0.8333333 false false
+tick
+change 1 65 -2 minecraft:air white_wool
+change -3 64 4 minecraft:water[level=0] oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false true
+expect 12 0.0 false false
+expect 13 0.49999994 false false
+expect 11 0.6666666 false false
+tick
+change 2 64 -1 minecraft:air oak_door[open=true]
+change -3 64 3 minecraft:air water[level=0]
+change 0 65 7 minecraft:white_wool air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.6666666 false false
+expect 12 0.0 false false
+expect 13 0.33333325 false false
+expect 11 0.49999994 false false
+tick
+swing 11
+change 1 64 -1 minecraft:air white_wool
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.49999994 false false
+expect 12 0.0 false false
+expect 13 1.0 true false
+expect 11 1.0 true false
+tick
+swing 11
+change 0 65 -4 minecraft:water[level=0] white_wool
+swing 14
+change -1 64 7 minecraft:white_wool oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 1.0 true false
+expect 12 0.0 false false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+swing 12
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.8333333 false false
+expect 12 1.0 true false
+expect 13 0.6666666 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.6666666 false false
+expect 12 0.8333333 false false
+expect 13 0.49999994 false false
+expect 11 0.6666666 false false
+tick
+swing 11
+change 1 65 -2 minecraft:white_wool oak_door[open=true]
+swing 14
+change -1 64 7 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 1.0 true false
+expect 12 0.6666666 false false
+expect 13 0.33333325 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.8333333 false false
+expect 12 0.49999994 false false
+expect 13 0.16666658 false false
+expect 11 0.8333333 false false
+tick
+change 1 65 0 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+change -1 64 -3 minecraft:white_wool water[level=0]
+change -1 64 6 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 16
+expect 14 0.6666666 false false
+expect 12 0.33333325 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+swing 12
+change -3 65 4 minecraft:white_wool water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 1.0 true false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+change 1 64 -1 minecraft:white_wool white_wool
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true false
+expect 12 0.8333333 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+swing 11
+change 1 64 -1 minecraft:white_wool white_wool
+change -2 64 -4 minecraft:white_wool oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 13
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.8333333 false false
+expect 12 0.6666666 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+change -5 64 4 minecraft:white_wool white_wool
+change -1 64 -2 minecraft:air water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.6666666 false false
+expect 12 0.49999994 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+swing 11
+change 0 64 -1 minecraft:air white_wool
+swing 12
+change -3 64 3 minecraft:water[level=0] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 0.49999994 false false
+expect 12 1.0 true true
+expect 13 0.0 false false
+expect 11 1.0 true true
+tick
+swing 11
+swing 14
+change 1 65 6 minecraft:water[level=0] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 5
+expect 14 1.0 true true
+expect 12 0.8333333 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+change -4 65 2 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 0.6666666 false true
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 0.49999994 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.49999994 false false
+expect 12 0.33333325 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+change 0 64 -2 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+swing 13
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 13
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.16666658 false false
+expect 13 1.0 true false
+expect 11 0.33333325 false false
+tick
+swing 11
+swing 12
+change 0 65 6 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 1.0 true false
+expect 13 0.8333333 false false
+expect 11 1.0 true false
+tick
+change 0 65 0 minecraft:air white_wool
+swing 12
+change 0 64 7 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 1.0 true false
+expect 13 0.6666666 false false
+expect 11 0.8333333 false true
+tick
+swing 12
+change -3 65 4 minecraft:water[level=0] white_wool
+change -2 65 -4 minecraft:white_wool white_wool
+change 0 64 7 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.49999994 false false
+expect 12 1.0 true false
+expect 13 0.49999994 false false
+expect 11 0.6666666 false false
+tick
+swing 11
+change 1 65 -2 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] white_wool
+swing 13
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.33333325 false false
+expect 12 0.8333333 false false
+expect 13 1.0 true false
+expect 11 1.0 true false
+tick
+change 2 65 0 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.16666658 false false
+expect 12 0.6666666 false false
+expect 13 0.8333333 false false
+expect 11 0.8333333 false true
+tick
+change 2 64 -1 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.49999994 false false
+expect 13 0.6666666 false false
+expect 11 0.6666666 false false
+tick
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.33333325 false false
+expect 13 0.49999994 false false
+expect 11 0.49999994 false false
+tick
+change 2 64 -2 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 0.16666658 false false
+expect 13 0.33333325 false false
+expect 11 0.33333325 false false
+tick
+swing 11
+change 0 64 -2 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 0.0 false false
+expect 13 0.16666658 false false
+expect 11 1.0 true true
+tick
+change -3 65 2 minecraft:water[level=0] oak_door[open=true]
+change -1 64 -4 minecraft:white_wool white_wool
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+swing 11
+change 0 64 -2 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] air
+change 0 64 7 minecraft:white_wool air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 0
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+change 1 64 -1 minecraft:white_wool white_wool
+change 1 65 7 minecraft:air oak_door[open=true]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+change -5 64 3 minecraft:white_wool white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.49999994 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+change 0 64 -2 minecraft:air white_wool
+change -4 64 4 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.33333325 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+swing 11
+change -3 65 2 minecraft:oak_door[facing=north,half=lower,hinge=left,open=true,powered=false] water[level=0]
+change -1 65 -2 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 16
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.16666658 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true true
+tick
+change -2 65 -2 minecraft:air oak_door[open=true]
+change 1 65 6 minecraft:white_wool water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false true
+tick
+swing 12
+change -5 64 3 minecraft:white_wool air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 5
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 1.0 true true
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+change 2 65 -2 minecraft:air air
+change -3 64 2 minecraft:water[level=0] white_wool
+change -1 65 -3 minecraft:white_wool white_wool
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.8333333 false true
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+change 1 65 -2 minecraft:white_wool air
+swing 14
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 1.0 true false
+expect 12 0.6666666 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+change 1 64 -2 minecraft:white_wool air
+change -5 64 3 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.8333333 false false
+expect 12 0.49999994 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+change -1 65 -4 minecraft:water[level=0] water[level=0]
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.6666666 false false
+expect 12 0.33333325 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+swing 11
+change 0 64 7 minecraft:air air
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.49999994 false false
+expect 12 0.16666658 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.33333325 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.16666658 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+change -2 64 -5 minecraft:air white_wool
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true true
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change -3 64 -3 minecraft:air white_wool
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change -1 64 -5 minecraft:air white_wool
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true true
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change 0 64 -5 minecraft:air white_wool
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+change 1 64 -3 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true true
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.8333333 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.6666666 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.49999994 false false
+tick
+change 1 64 -2 minecraft:air white_wool
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.33333325 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.16666658 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 0.0 false false
+tick
+swing 11
+player 11 3.3600000000000003 64.0 -2.3600000000000003 45.0 30.0 false 5
+player 12 -2.46 64.0 1.6799999999999997 45.0 30.0 true 5
+player 13 -1.0 64.0 -0.8799999999999999 -180.0 30.0 false 0
+player 14 1.62 64.0 4.609999999999999 45.0 30.0 true 0
+expect 14 0.0 false false
+expect 12 0.0 false false
+expect 13 0.0 false false
+expect 11 1.0 true false
