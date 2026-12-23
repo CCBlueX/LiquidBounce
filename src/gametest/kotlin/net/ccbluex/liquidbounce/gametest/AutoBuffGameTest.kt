@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 
 private const val SPLASH_POTION = "minecraft:splash_potion"
@@ -47,6 +48,7 @@ class AutoBuffGameTest : SingleplayerGameTest({
         keepsPotionOfLeftSlot()
         leavesHarmfulPotionToPlayer()
         throwsOnceWithBothTriggers()
+        keepsLingeringPotion()
     }
 })
 
@@ -99,12 +101,15 @@ private fun GameTestScope.throwsOnceWithBothTriggers() {
     check(carried(SPLASH_POTION) == 15) { "one press used ${16 - carried(SPLASH_POTION)} potions" }
 }
 
-private fun GameTestScope.hold(potion: String, count: Int) {
-    run("clear $playerName")
-    run("give $playerName $SPLASH_POTION[potion_contents={potion:\"minecraft:$potion\"},max_stack_size=2] $count")
+private fun GameTestScope.keepsLingeringPotion() {
+    configure(Pot, "Trigger" to enumSetOf(Pot.Trigger.NEEDED))
+    hold("strong_healing", 1, Items.LINGERING_POTION)
+    run("damage $playerName 8")
+    ticks(40)
+    check(carried("minecraft:lingering_potion") == 1) { "AutoBuff used the lingering potion as a drink" }
+}
+
+private fun GameTestScope.hold(potion: String, count: Int, item: Item = Items.SPLASH_POTION) {
+    stock(item, count, "[potion_contents={potion:\"minecraft:$potion\"},max_stack_size=2]")
     input.pressKey { it.keyHotbarSlots[0] }
-    awaitClient("$count $potion potions in hand") { mc ->
-        val inventory = checkNotNull(mc.player).inventory
-        inventory.selectedSlot == 0 && inventory.countItem(Items.SPLASH_POTION) == count
-    }
 }
