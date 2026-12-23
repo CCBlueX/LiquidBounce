@@ -93,11 +93,12 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
         }
         val ownPos = PlayerSimulationCache.extrapolate(player, delay).getPositionInTicks(0.0)
+        val motion = PlayerSimulationCache.extrapolate(enemy, delay)
 
         return calculator.calculateAngleFor(
             trajectoryInfo,
             sourcePos = player.getEyePositionAt(ownPos),
-            targetPosFunction = PlayerSimulationCache.extrapolate(enemy, delay),
+            targetPosFunction = { ticks -> motion.getPositionInTicks(ticks + 0.5) },
             targetShape = enemy.dimensions
         )
     }
