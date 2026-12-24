@@ -26,14 +26,13 @@ import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
 import net.ccbluex.liquidbounce.gametest.command
-import net.ccbluex.liquidbounce.gametest.onClient
-import net.ccbluex.liquidbounce.gametest.playerPosition
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
 private const val CROSS_TICKS = 400
-private const val ARRIVAL = 1.1
 
 /**
  * `.goto` crosses 8 blocks of void from the start platform to one at its own height while Scaffold places the
@@ -47,16 +46,13 @@ class AutoWalkBridgeGameTest : SingleplayerGameTest(TestWorld.VOID, {
         give("minecraft:cobblestone", 64)
         moveTo(Vec3(0.5, y.toDouble(), 0.5), yaw = -90f)
 
-        context.onClient {
-            ModuleAutoWalk.containedValues.first { it.name == "AllowPlace" }.setByString("false")
-            ModuleScaffold.enabled = true
-        }
+        configure(ModuleAutoWalk, "AllowPlace" to "false")
+        enable(ModuleScaffold)
         val destination = Vec3(14.5, y.toDouble(), 0.5)
         unhurt("Bridging to the platform") {
             context.command("goto 14 $y 0")
             awaitPlayer(context, CROSS_TICKS, "Did not arrive on the platform") { !ModuleAutoWalk.enabled }
         }
-        val position = context.playerPosition()
-        check(position.distanceTo(destination) <= ARRIVAL) { "AutoWalk turned off at $position, not at $destination" }
+        checkAutoWalkArrived(destination)
     }
 })

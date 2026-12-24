@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleBlockIn
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.entity.Pose
@@ -70,7 +71,7 @@ private fun GameTestScope.fillsAroundPlayer(spot: BlockPos) {
 private fun GameTestScope.stopsOnMove(spot: BlockPos) {
     prepare(spot, Items.STONE)
     client {
-        ModuleBlockIn.settings.getValue("DisableOn")
+        ModuleBlockIn.setting<Any>("DisableOn")
             .deserializeFrom(GSON_DEFAULT, JsonArray().apply { add("Move") })
     }
     val targets = surroundings(spot)
@@ -85,7 +86,7 @@ private fun GameTestScope.stopsOnMove(spot: BlockPos) {
 private fun GameTestScope.skipsBrokenBlocks(spot: BlockPos) {
     prepare(spot, Items.DIRT)
     configure(ModuleBlockIn, "AvoidBrokenBlocks" to true, "BrokenBlockWindow" to "10000")
-    client { ModuleBlockIn.settings.getValue("DisableOn").deserializeFrom(GSON_DEFAULT, JsonArray()) }
+    client { ModuleBlockIn.setting<Any>("DisableOn").deserializeFrom(GSON_DEFAULT, JsonArray()) }
     val targets = surroundings(spot)
     enable(ModuleBlockIn)
     awaitBlocks("the blocks around the player", targets, Blocks.DIRT)
@@ -146,7 +147,7 @@ private fun GameTestScope.usesWhitelistedBlock(spot: BlockPos) {
     awaitServer("block ${support.x} ${support.y} ${support.z} minecraft:stone")
     configure(ModuleBlockIn, "Filter" to "Whitelist")
     client {
-        ModuleBlockIn.settings.getValue("Blocks")
+        ModuleBlockIn.setting<Any>("Blocks")
             .deserializeFrom(publicGson, JsonArray().apply { add("minecraft:stone") })
     }
     val targets = surroundings(spot)
