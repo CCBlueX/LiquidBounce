@@ -21,25 +21,36 @@ package net.ccbluex.liquidbounce.utils.aiming.point
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
+import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBestHitVector
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptBoxPart
 import net.ccbluex.liquidbounce.utils.aiming.point.exempts.ExemptContext
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorGaussian
 import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorLazy
+import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.projectPointsOnBox
+import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
+import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
 import net.ccbluex.liquidbounce.utils.math.getNearestPoint
+import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 
-class PointTracker(val parent: EventListener) : ValueGroup("AimPoint"), EventListener {
+class PointTracker @JvmOverloads constructor(
+    val parent: EventListener,
+    private val aim: () -> Aim? = { null },
+) : ValueGroup("AimPoint"), EventListener {
 
     override fun parent() = parent
 
@@ -111,7 +122,34 @@ class PointTracker(val parent: EventListener) : ValueGroup("AimPoint"), EventLis
                 point = processor.process(point)
             }
         }
-        return point
+        return aim()?.adjust(point, eyes) { candidate ->
+            predicates.any { it.predicate(predicateContext, candidate) }
+        } ?: point
+    }
+
+    fun findRotation(
+        entity: Entity,
+        range: Float,
+        wallsRange: Float,
+        keep: Rotation? = null,
+        throughWalls: Boolean = false,
+    ): RotationWithVector? {
+        if (keep != null) {
+            isLookingAtEntity(player, entity, keep, range.toDouble(), throughWallsRange = wallsRange.toDouble())?.let {
+                return RotationWithVector(keep, it.location)
+            }
+        }
+
+        val eyes = player.eyePosition
+        val point = findPoint(eyes, entity)
+        parent.debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
+        parent.debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
+
+        val preference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
+        fun search(wallsRange: Float) = raytraceBox(
+            eyes, point.box, range.toDouble(), wallsRange.toDouble(), rotationPreference = preference
+        )
+        return search(wallsRange) ?: if (throughWalls) search(range) else null
     }
 
     private fun AABB.getPoints(eyes: Vec3) = buildList {

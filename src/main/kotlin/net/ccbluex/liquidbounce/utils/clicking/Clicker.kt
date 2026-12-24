@@ -234,3 +234,12 @@ open class Clicker<T>(
     override fun parent() = parent
 
 }
+
+fun KeyMapping.pressForGame(): Boolean {
+    if (mc.gui.overlay() != null || mc.gui.screen() != null) {
+        return false
+    }
+
+    KeyMapping.click(this.key)
+    return true
+}

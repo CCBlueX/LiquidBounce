@@ -293,11 +293,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             wallsRange = if (throughWall.enabled) throughWall.range.toDouble() else 0.0,
         )?.rotation ?: Rotation.lookingAt(box.center, eyes)
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, engagement.target),
-            priority = Priority.IMPORTANT_FOR_USAGE_2,
-            provider = this@ModuleTpAura,
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_2, engagement.target)
     }
 
     private fun engage() {

@@ -34,6 +34,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.ApiConfig
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidbounce.event.EventManager
@@ -48,20 +50,23 @@ import java.nio.file.Path
 
 // GET /api/v1/client/accounts
 private fun Route.getAccounts() = get {
-    val accounts = JsonArray()
-    for ((i, account) in AccountManager.accounts.withIndex()) {
-        val profile = account.profile ?: continue
+    val accounts = withContext(Dispatchers.Main) {
+        JsonArray().apply {
+            for ((i, account) in AccountManager.accounts.withIndex()) {
+                val profile = account.profile ?: continue
 
-        accounts.add(JsonObject().apply {
-            addProperty("id", i)
-            addProperty("username", profile.name)
-            addProperty("uuid", profile.id.toString())
-            addProperty("avatar", ApiConfig.formatAvatarUrl(profile.id, profile.name))
-            add("bans", interopGson.toJsonTree(account.bans))
-            addProperty("type", account.service.tag)
-            addProperty("favorite", account.favorite)
-            addProperty("invalid", account.isInvalid)
-        })
+                add(JsonObject().apply {
+                    addProperty("id", i)
+                    addProperty("username", profile.name)
+                    addProperty("uuid", profile.id.toString())
+                    addProperty("avatar", ApiConfig.formatAvatarUrl(profile.id, profile.name))
+                    add("bans", interopGson.toJsonTree(account.bans))
+                    addProperty("type", account.service.tag)
+                    addProperty("favorite", account.favorite)
+                    addProperty("invalid", account.isInvalid)
+                })
+            }
+        }
     }
     call.respond(accounts)
 }

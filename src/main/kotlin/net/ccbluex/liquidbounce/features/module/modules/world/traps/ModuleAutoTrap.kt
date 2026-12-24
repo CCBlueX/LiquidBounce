@@ -109,12 +109,10 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
                 return@handler
             }
 
-            RotationManager.setRotationTarget(
+            rotations.rotateTo(
                 blockChangeInfo.blockPlacementTarget.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
                 Priority.IMPORTANT_FOR_PLAYER_LIFE,
-                this
+                considerInventory = !ignoreOpenInventory
             )
         }
     }

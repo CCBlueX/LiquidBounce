@@ -56,10 +56,12 @@ import net.ccbluex.liquidbounce.features.command.commands.client.liquidchat.Comm
 import net.ccbluex.liquidbounce.features.command.commands.client.marketplace.CommandMarketplace
 import net.ccbluex.liquidbounce.features.command.commands.deeplearn.CommandModels
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCenter
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCome
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandCoordinates
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandFollow
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandGoto
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandMapImage
+import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPeek
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandRemoteView
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandSay
@@ -92,6 +94,7 @@ import net.ccbluex.liquidbounce.utils.text.textOf
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentUtils
+import java.io.File
 import java.util.Locale
 import java.util.TreeMap
 import java.util.concurrent.CompletableFuture
@@ -128,6 +131,12 @@ object CommandManager : EventListener {
          * How many hints should we give for unknown commands?
          */
         val hintCount by int("HintCount", 5, 0..10)
+
+        val history = file(
+            "History",
+            File("command_history.txt"),
+            supportedExtensions = ["txt", "log"],
+        )
     }
 
     init {
@@ -162,12 +171,14 @@ object CommandManager : EventListener {
         register(CommandBinds)
         register(CommandAutoDisable)
         register(CommandInvsee)
+        register(CommandPeek)
         register(CommandXRay)
         register(CommandValue)
         register(CommandBind)
         register(CommandAutoAccount)
         register(CommandCenter)
         register(CommandGoto)
+        register(CommandCome)
         register(CommandFollow)
         register(CommandHelp)
         register(CommandRemoteView)

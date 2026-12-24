@@ -245,7 +245,7 @@ data class InputBind(
             else -> tag
         }
 
-        companion object {
+        companion {
             private val byName = Modifier.entries.makeLookupTable()
 
             private val byKeyCode: Int2ReferenceMap<Modifier> = run {

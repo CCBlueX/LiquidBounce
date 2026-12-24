@@ -27,6 +27,8 @@ import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.autofarm.AutoFarmAutoWalk
 import net.ccbluex.liquidbounce.features.module.modules.world.autofarm.ModuleAutoFarm
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.minecraft.core.BlockPos
 
 /**
@@ -53,10 +55,8 @@ private val farming: GameTestScope.() -> Unit = {
         awaitServer("block 2 $y 6 minecraft:carrots[age=7]")
         give("minecraft:wheat_seeds")
         travel(BlockPos(0, y, -5))
-        context.onClient {
-            AutoFarmAutoWalk.enabled = true
-            ModuleAutoFarm.enabled = true
-        }
+        client { AutoFarmAutoWalk.enabled = true }
+        enable(ModuleAutoFarm)
         try {
             for (x in -2..2) awaitServer("block $x $y 6 #minecraft:crops[age=0]", 1200)
             var waited = 0
@@ -64,7 +64,7 @@ private val farming: GameTestScope.() -> Unit = {
             check(carried("minecraft:wheat") == 3) { "Picked up ${carried("minecraft:wheat")} wheat, not 3" }
             check(carried("minecraft:carrot") > 0) { "Picked up no carrots" }
         } finally {
-            context.onClient { ModuleAutoFarm.enabled = false }
+            disable(ModuleAutoFarm)
             run("gamerule random_tick_speed 3")
             fillArea(BlockPos(-8, y, -8), BlockPos(8, y + 4, 8), "minecraft:air")
         }

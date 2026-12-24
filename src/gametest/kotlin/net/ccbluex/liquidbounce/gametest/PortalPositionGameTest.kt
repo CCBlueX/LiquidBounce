@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.features.module.modules.world.autobuild.ModuleAutoBuild
 import net.ccbluex.liquidbounce.features.module.modules.world.autobuild.PortalMode
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.world.InteractionHand
@@ -38,7 +39,7 @@ class PortalPositionGameTest : SingleplayerGameTest({
         run("gamemode creative $playerName")
         awaitClient("creative mode") { it.player?.hasInfiniteMaterials() == true }
         client { mc ->
-            ModuleAutoBuild.settings.getValue("Mode").setByString("Portal")
+            ModuleAutoBuild.setting<Any>("Mode").setByString("Portal")
             checkNotNull(mc.player).setItemInHand(
                 InteractionHand.MAIN_HAND, ItemStack(Items.OBSIDIAN, 64)
             )

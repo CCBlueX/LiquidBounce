@@ -21,13 +21,12 @@ package net.ccbluex.liquidbounce.features.module.modules.movement.noweb.modes
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import net.ccbluex.fastutil.objectLinkedSetOf
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.ModuleNoWeb
 import net.ccbluex.liquidbounce.features.module.modules.movement.noweb.NoWebMode
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.DIRECTIONS_EXCLUDING_DOWN
@@ -76,7 +75,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
     private val pickupTracker = TimedPickupTracker(PICKUP_TRACKER_CAPACITY)
     private val trackedWebs = ObjectLinkedOpenHashSet<BlockPos>()
 
-    private var currentAction: UseAction? = null
     private var lastSuccessfulWeb: BlockPos? = null
     private var lastSuccessfulAt = 0L
 
@@ -113,8 +111,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        currentAction = null
-
         if (world.waterEvaporates) {
             return@handler
         }
@@ -132,22 +128,15 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
             }
         }
 
-        currentAction = placeAction ?: buildPickupAction()
-
-        val action = currentAction ?: return@handler
-        RotationManager.setRotationTarget(
-            action.rotation,
-            valueGroup = rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleNoWeb,
-        )
+        val action = placeAction ?: buildPickupAction() ?: return@handler
+        rotations.rotateTo(action.rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true) { going ->
+            PostRotationExecutor.useItem(ModuleNoWeb) { use(action, going) }
+            true
+        }
     }
 
-    @Suppress("unused")
-    private val tickHandler = handler<GameTickEvent> {
-        val action = currentAction ?: return@handler
-        val rotation = RotationManager.currentRotation ?: player.rotation
-        val resolvedHitResult = action.resolveHitResult(traceFromPlayer(rotation)) ?: return@handler
+    private fun use(action: UseAction, rotation: Rotation) {
+        val resolvedHitResult = action.resolveHitResult(traceFromPlayer(rotation)) ?: return
 
         SilentHotbar.selectSlotSilently(this, action.slot, 1)
         val onSuccess = {
@@ -162,8 +151,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
             onItemUseSuccess = onSuccess,
             onPlacementSuccess = onSuccess,
         )
-
-        currentAction = null
     }
 
     private fun buildPlaceAction(
@@ -337,7 +324,6 @@ object NoWebPlaceWater : NoWebMode("PlaceWater") {
     }
 
     private fun resetState() {
-        currentAction = null
         trackedWebs.clear()
         pickupTracker.clear()
     }

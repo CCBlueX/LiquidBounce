@@ -33,7 +33,6 @@ import net.ccbluex.liquidbounce.features.module.modules.player.ModuleFastExp.NoW
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.entity.MixinExperienceOrbAccessor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.input.InputBind
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
@@ -213,23 +212,20 @@ object ModuleFastExp : ClientModule(
     private suspend fun action(slot: Required<HotbarItemSlot>) {
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
 
-        if (Rotate.enabled) {
+        val pitch = if (Rotate.enabled) {
             tickUntil {
-                val rotation = Rotation(player.yRot, 90f)
-                RotationManager.setRotationTarget(
-                    Rotate.rotations.toRotationTarget(rotation),
-                    Priority.IMPORTANT_FOR_USAGE_3,
-                    this@ModuleFastExp
-                )
-                RotationManager.serverRotation.pitch > 85f
+                Rotate.rotations.rotateTo(pitch = 90f, priority = Priority.IMPORTANT_FOR_USAGE_3, tolerance = 5f)
+                    .isMetByServer
             }
+            RotationManager.serverRotation.pitch
+        } else {
+            90f
         }
 
         itemsToThrow += throwMode.activeMode.nextTickItems()
         val times = itemsToThrow.toInt()
         itemsToThrow -= times
 
-        val pitch = if (Rotate.enabled) RotationManager.serverRotation.pitch else 90f
         repeat(times) {
             useHotbarSlotOrOffhand(
                 slot.value,

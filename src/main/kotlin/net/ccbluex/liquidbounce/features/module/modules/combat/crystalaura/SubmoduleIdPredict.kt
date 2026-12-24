@@ -27,11 +27,11 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParame
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.network.protocol.game.ClientboundLoginPacket
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.phys.AABB
 import kotlin.math.max
@@ -69,33 +69,15 @@ object SubmoduleIdPredict : ToggleableValueGroup(ModuleCrystalAura, "IDPredict",
             }
 
             oldRotation = RotationManager.serverRotation
-            network.send(
-                ServerboundMovePlayerPacket.PosRot(
-                player.x,
-                player.y,
-                player.z,
-                rotation.yaw,
-                rotation.pitch,
-                player.onGround(),
-                player.horizontalCollision
-            ))
+            network.send(MovePacketType.FULL.generatePacket(rotation))
         }
 
         fun rotateBack() {
-            if (!enabled || !back || oldRotation == null) {
+            if (!enabled || !back) {
                 return
             }
 
-            network.send(
-                ServerboundMovePlayerPacket.PosRot(
-                player.x,
-                player.y,
-                player.z,
-                oldRotation!!.yaw,
-                oldRotation!!.pitch,
-                player.onGround(),
-                player.horizontalCollision
-            ))
+            network.send(MovePacketType.FULL.generatePacket(oldRotation ?: return))
         }
 
     }

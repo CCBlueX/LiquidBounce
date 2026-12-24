@@ -32,7 +32,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.mode
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker.wasTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.selectBlockTarget
@@ -44,7 +43,6 @@ import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 object LegitNukerMode : Mode("Legit") {
@@ -104,7 +102,6 @@ object LegitNukerMode : Mode("Legit") {
     @Suppress("unused")
     private val tickHandler = tickHandler {
         val currentTarget = currentTarget ?: return@tickHandler
-        val state = currentTarget.state ?: return@tickHandler
 
         if (ModulePacketMine.running) {
             return@tickHandler
@@ -115,15 +112,8 @@ object LegitNukerMode : Mode("Legit") {
             waitTicks(switchDelay)
         }
 
-        val rayTraceResult = raytraceBlock(
-            max(range, wallRange).toDouble() + 1.0,
-            pos = currentTarget,
-            state = state
-        ) ?: return@tickHandler
-
-        if (rayTraceResult.type != HitResult.Type.BLOCK || rayTraceResult.blockPos != currentTarget) {
-            return@tickHandler
-        }
+        val rayTraceResult = raytraceBlock(max(range, wallRange).toDouble() + 1.0, pos = currentTarget)
+            ?: return@tickHandler
 
         doBreak(rayTraceResult, forceImmediateBreak)
         wasTarget = currentTarget
@@ -160,12 +150,8 @@ object LegitNukerMode : Mode("Legit") {
             ) ?: return@let
 
             if (!packetMine) {
-                RotationManager.setRotationTarget(
-                    raytraceResult.rotation,
-                    considerInventory = !ignoreOpenInventory,
-                    valueGroup = rotations,
-                    priority = Priority.IMPORTANT_FOR_USAGE_1,
-                    ModuleNuker
+                rotations.rotateTo(
+                    raytraceResult.rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = !ignoreOpenInventory
                 )
             }
 
@@ -173,13 +159,10 @@ object LegitNukerMode : Mode("Legit") {
             return pos
         }
 
-        return selectBlockTarget(
-            eyes,
+        return rotations.selectBlockTarget(
             range,
             wallRange,
             areaMode.activeMode.lookupTargets(range),
-            rotations,
-            ModuleNuker,
             considerInventory = !ignoreOpenInventory,
             rotate = !packetMine
         )

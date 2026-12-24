@@ -187,6 +187,10 @@ private fun <T : Any> constructMap(
     return map
 }
 
+private val ITEM_MAP by lazy { constructMap(BuiltInRegistries.ITEM, ACCEPTED_ITEM_TAGS) }
+
+private val BLOCK_MAP by lazy { constructMap(BuiltInRegistries.BLOCK, ACCEPTED_BLOCK_TAGS) }
+
 private inline fun <T : Any> Registry<T>.buildOutput(
     name: (Identifier, T) -> String,
     includes: (T) -> Boolean = { true },
@@ -305,7 +309,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
             ?: call.forbidden("Missing registry name parameter")
         when (registryName.lowercase(Locale.ENGLISH)) {
             "items", "item" -> {
-                for ((k, v) in constructMap(BuiltInRegistries.ITEM, ACCEPTED_ITEM_TAGS)) {
+                for ((k, v) in ITEM_MAP) {
                     add(
                         k.toString(),
                         JsonObject().apply {
@@ -339,7 +343,7 @@ private fun Route.getRegistryGroups() = get("/groups") {
                     }
                 }
 
-                val constructedMap = constructMap(BuiltInRegistries.BLOCK, ACCEPTED_BLOCK_TAGS)
+                val constructedMap = BLOCK_MAP
 
                 BuiltInRegistries.BLOCK.forEach { block ->
                     val id = BuiltInRegistries.BLOCK.getKey(block)

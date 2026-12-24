@@ -22,16 +22,14 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.GameTestScope.Companion.DEFAULT_TIMEOUT
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.ServerGameTest
+import net.ccbluex.gametest.harness.action.aim
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.event.events.PacketEvent
-import net.ccbluex.liquidbounce.event.events.TransferOrigin
-import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleChestCleaner
 import net.ccbluex.liquidbounce.features.module.modules.player.autodeposit.ModuleAutoDeposit
+import net.ccbluex.liquidbounce.gametest.awaitCondition
 import net.ccbluex.liquidbounce.gametest.carried
+import net.ccbluex.liquidbounce.gametest.countingPackets
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
@@ -40,15 +38,11 @@ import net.ccbluex.liquidbounce.utils.collection.Filter
 import net.ccbluex.liquidbounce.utils.collection.itemSortedSetOf
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.Vec3
-import java.util.concurrent.atomic.AtomicInteger
 
 private const val JUNK_CHEST =
     """minecraft:chest{Items:[{Slot:0b,id:"minecraft:glass_bottle",count:1},""" +
@@ -77,7 +71,7 @@ private val containerPlans: GameTestScope.() -> Unit = {
 
 private fun GameTestScope.depositsMatchingStacks() {
     resetInventory()
-    useFastConstraints(ModuleAutoDeposit)
+    useFastConstraints(ModuleAutoDeposit, clickDelay = 250)
     configure(
         ModuleAutoDeposit,
         "Filter" to Filter.WHITELIST,
@@ -98,7 +92,9 @@ private fun GameTestScope.depositsMatchingStacks() {
             inv.countItem(Items.IRON_SWORD) == 1
     }
 
-    countingClicks(ContainerInput.QUICK_MOVE) { clicks ->
+    countingPackets({
+        it is ServerboundContainerClickPacket && it.containerInput == ContainerInput.QUICK_MOVE
+    }) { clicks ->
         enable(ModuleAutoDeposit)
         openChest(chestPos)
         awaitCondition("the matching stacks in the chest") {
@@ -125,7 +121,7 @@ private fun GameTestScope.depositsMatchingStacks() {
 
 private fun GameTestScope.cleansSelectedStacks() {
     resetInventory()
-    useFastConstraints(ModuleChestCleaner)
+    useFastConstraints(ModuleChestCleaner, clickDelay = 250)
     configure(
         ModuleChestCleaner,
         "Filter" to Filter.WHITELIST,
@@ -136,7 +132,9 @@ private fun GameTestScope.cleansSelectedStacks() {
     setBlock(chestPos, JUNK_CHEST)
     awaitServer("items block ${chestPos.x} ${chestPos.y} ${chestPos.z} container.20 minecraft:diamond")
 
-    countingClicks(ContainerInput.THROW) { clicks ->
+    countingPackets({
+        it is ServerboundContainerClickPacket && it.containerInput == ContainerInput.THROW
+    }) { clicks ->
         enable(ModuleChestCleaner)
         openChest(chestPos)
         awaitCondition("the selected stacks thrown out of the chest") {
@@ -168,10 +166,10 @@ private fun GameTestScope.cleansSelectedStacks() {
 }
 
 private fun GameTestScope.openChest(pos: BlockPos) {
-    client { mc ->
-        val hit = BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)
-        checkNotNull(mc.gameMode).useItemOn(checkNotNull(mc.player), InteractionHand.MAIN_HAND, hit)
-    }
+    client { it.mouseHandler.grabMouse() }
+    aim(pos)
+    awaitClient("the chest under the crosshair") { (it.hitResult as? BlockHitResult)?.blockPos == pos }
+    input.holdKeyFor({ it.keyUse }, 1)
     awaitClient("chest screen open") { it.gui.screen() is AbstractContainerScreen<*> }
 }
 
@@ -193,48 +191,3 @@ private fun GameTestScope.stored(pos: BlockPos, item: String): Int {
     throw AssertionError("The server never counted $item in the chest, see ${server.log}")
 }
 
-/** Runs [block] with the number of outgoing [input] clicks sent so far. */
-private fun countingClicks(input: ContainerInput, block: (AtomicInteger) -> Unit) {
-    val clicks = AtomicInteger()
-    val listener = object : EventListener {}
-    listener.on(PacketEvent::class.java) { event ->
-        val packet = event.packet
-        if (event.origin == TransferOrigin.OUTGOING &&
-            packet is ServerboundContainerClickPacket &&
-            packet.containerInput == input
-        ) {
-            clicks.incrementAndGet()
-        }
-    }.use {
-        block(clicks)
-    }
-}
-
-private fun GameTestScope.resetInventory() {
-    run("clear $playerName")
-    run("execute at $playerName run kill @e[type=item,distance=..8]")
-    awaitClient("an empty inventory") { checkNotNull(it.player).inventory.isEmpty }
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
-}
-
-private fun GameTestScope.useFastConstraints(module: ClientModule) {
-    client {
-        val constraints = module.settings.getValue("Constraints") as ValueGroup
-        constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("50..50")
-        constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
-    }
-}
-
-private fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 120, condition: () -> Boolean) {
-    repeat(maxTicks) {
-        if (condition()) {
-            return
-        }
-        ticks(1)
-    }
-    throw AssertionError("Timed out waiting for $description")
-}
