@@ -144,6 +144,8 @@ val isOlderThan1_20_5: Boolean
         usesViaFabricPlus && VfpCompatibility.INSTANCE.isOlderThan1_20_5
     }.onFailure {
         logger.error("Failed to check if the server is using a pre-1.20.5 protocol", it)
+    }.getOrDefault(false)
+
 val isOlderThan1_20_2: Boolean
     get() = runCatching {
         // Check if the ViaFabricPlus mod is loaded - prevents from causing too many exceptions
