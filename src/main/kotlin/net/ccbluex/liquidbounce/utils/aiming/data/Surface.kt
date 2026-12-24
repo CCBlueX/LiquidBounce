@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.data
 
+import net.ccbluex.fastutil.mapToArray
+import net.ccbluex.fastutil.mapToFloatArray
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.math.firstHit
@@ -51,14 +53,14 @@ open class Surface @JvmOverloads constructor(
         }
 
         val center = Rotation.lookingAt(box.center, eyes)
-        val corners = box.vertices.map { Rotation.lookingAt(it, eyes) }
+        val corners = box.vertices.mapToArray { Rotation.lookingAt(it, eyes) }
         val height = corners.maxOf { it.pitch } - corners.minOf { it.pitch }
         if (eyes.x in box.minX..box.maxX && eyes.z in box.minZ..box.maxZ) {
             val pole = if (box.minY > eyes.y) corners.maxOf { it.pitch } + 90f else 90f - corners.minOf { it.pitch }
             return RotationDelta(360f, pole)
         }
 
-        val yaws = corners.map { angleDifference(it.yaw, center.yaw) }
+        val yaws = corners.mapToFloatArray { angleDifference(it.yaw, center.yaw) }
         return RotationDelta(yaws.max() - yaws.min(), height)
     }
 
