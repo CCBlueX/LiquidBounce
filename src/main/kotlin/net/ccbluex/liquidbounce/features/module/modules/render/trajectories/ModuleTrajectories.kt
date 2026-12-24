@@ -169,9 +169,8 @@ object ModuleTrajectories : ClientModule("Trajectories", ModuleCategories.RENDER
             if (ModuleFreeCam.running) {
                 RotationManager.serverRotation
             } else {
-                RotationManager.activeRotationTarget?.rotation
-                    ?: RotationManager.currentRotation
-                    ?: entity.interpolateCurrentRotation(partialTicks)
+                val view = RotationManager.currentRotation ?: entity.interpolateCurrentRotation(partialTicks)
+                RotationManager.activeRotationTarget?.rotation(otherwise = view) ?: view
             }
         } else {
             entity.interpolateCurrentRotation(partialTicks)

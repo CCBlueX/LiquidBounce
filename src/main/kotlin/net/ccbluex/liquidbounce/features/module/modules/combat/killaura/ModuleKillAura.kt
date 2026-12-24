@@ -45,18 +45,11 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRange
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRangeIndicator
 import net.ccbluex.liquidbounce.features.module.modules.misc.debugrecorder.modes.GenericDebugRecorder
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
-import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
-import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
@@ -67,7 +60,6 @@ import net.ccbluex.liquidbounce.utils.inventory.isInContainerScreen
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
-import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.world.entity.Entity
@@ -90,7 +82,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     // Rotation
     private val rotations = tree(KillAuraRotationsValueGroup)
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { rotations.aim })
 
     private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 
@@ -324,13 +316,10 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         } else if (KillAuraFightBot.enabled) {
             KillAuraFightBot.updateTarget()
 
-            RotationManager.setRotationTarget(
-                rotations.toRotationTarget(
-                    KillAuraFightBot.getMovementRotation(),
-                    considerInventory = !ignoreOpenInventory
-                ),
-                priority = Priority.IMPORTANT_FOR_USAGE_2,
-                provider = ModuleKillAura
+            rotations.rotateTo(
+                KillAuraFightBot.getMovementRotation(),
+                Priority.IMPORTANT_FOR_USAGE_2,
+                considerInventory = !ignoreOpenInventory
             )
         } else {
             targetTracker.reset()
@@ -367,15 +356,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
         }
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                entity,
-                considerInventory = !ignoreOpenInventory
-            ),
-            priority = Priority.IMPORTANT_FOR_USAGE_2,
-            provider = this@ModuleKillAura
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_2, entity, considerInventory = !ignoreOpenInventory)
         return true
     }
 
@@ -387,56 +368,13 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
      *
      *  @return The best spot to attack the entity
      */
-    private fun findRotation(entity: Entity, range: Float, wallsRange: Float): RotationWithVector? {
-        if (rotations.lazyRotation) {
-            val currentRotation = RotationManager.currentRotation ?: player.rotation
-            val currentHit = isLookingAtEntity(
-                fromEntity = player,
-                toEntity = entity,
-                rotation = currentRotation,
-                range = range.toDouble(),
-                throughWallsRange = wallsRange.toDouble(),
-            )
-
-            if (currentHit != null) {
-                debugParameter("Lazy Rotation") { true }
-                return RotationWithVector(currentRotation, currentHit.location)
-            }
-        }
-
-        debugParameter("Lazy Rotation") { false }
-        val eyes = player.eyePosition
-        val point = pointTracker.findPoint(eyes, entity)
-
-        debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
-        debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
-
-        val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
-
-        // raytrace to the point
-        val rotation = raytraceBox(
-            eyes = eyes,
-            box = point.box,
-            range = range.toDouble(),
-            wallsRange = wallsRange.toDouble(),
-            rotationPreference = rotationPreference
-        )
-
-        return if (rotation == null && rotations.aimThroughWalls) {
-            val rotationThroughWalls = raytraceBox(
-                eyes = eyes,
-                box = point.box,
-                // Since [range] is squared, we need to square root
-                range = range.toDouble(),
-                wallsRange = range.toDouble(),
-                rotationPreference = rotationPreference
-            )
-
-            rotationThroughWalls
-        } else {
-            rotation
-        }
-    }
+    private fun findRotation(entity: Entity, range: Float, wallsRange: Float) = pointTracker.findRotation(
+        entity,
+        range,
+        wallsRange,
+        keep = if (rotations.lazyRotation) RotationManager.currentRotation ?: player.rotation else null,
+        throughWalls = rotations.aimThroughWalls,
+    )
 
     /**
      * Check if we can attack the target at the current moment

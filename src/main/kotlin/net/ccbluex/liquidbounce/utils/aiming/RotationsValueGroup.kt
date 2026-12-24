@@ -22,16 +22,17 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.FailRotationProcessor
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.ShortStopRotationProcessor
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.entity.Entity
 
 /**
@@ -39,12 +40,12 @@ import net.minecraft.world.entity.Entity
  */
 @AddonApi
 open class RotationsValueGroup(
-    owner: EventListener,
+    private val owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
     combatSpecific: Boolean = false
 ) : ValueGroup("Rotations") {
 
-    private val angleSmooth = modes(owner, "AngleSmooth", 0) {
+    internal val angleSmooth = modes<Aim>(owner, "AngleSmooth", 0) {
         val linearAngleSmooth = LinearAngleSmooth(it)
         val interpolationAngleSmooth = if (combatSpecific) InterpolationAngleSmooth(it) else null
 
@@ -57,33 +58,74 @@ open class RotationsValueGroup(
         ).toTypedArray()
     }
 
-    private val shortStop = if (combatSpecific) tree(ShortStopRotationProcessor(owner)) else null
-    private val fail = if (combatSpecific) tree(FailRotationProcessor(owner)) else null
+    internal val aim
+        get() = angleSmooth.activeMode
 
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
     private val resetThreshold by float("ResetThreshold", 2f, 1f..180f)
     private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
 
     @AddonApi
+    @JvmOverloads
     fun toRotationTarget(
         rotation: Rotation,
         entity: Entity? = null,
         considerInventory: Boolean = false,
-        whenReached: RestrictedSingleUseAction? = null
-    ) = RotationTarget(
-        rotation,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+    ) = toRotationTarget(
+        rotation.yaw,
+        rotation.pitch,
         entity,
-        listOfNotNull(
-            angleSmooth.activeMode,
-            fail?.takeIf { it.running },
-            shortStop?.takeIf { it.running }
-        ),
+        considerInventory = considerInventory,
+        surface = surface,
+        tolerance = tolerance,
+    )
+
+    @AddonApi
+    @Suppress("LongParameterList")
+    fun toRotationTarget(
+        yaw: Float? = null,
+        pitch: Float? = null,
+        entity: Entity? = null,
+        considerInventory: Boolean = false,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+    ) = RotationTarget(
+        yaw,
+        pitch,
+        entity,
+        aim,
         ticksUntilReset,
         resetThreshold,
         considerInventory,
         movementCorrection,
-        whenReached
+        surface,
+        tolerance,
     )
+
+    @AddonApi
+    @JvmOverloads
+    fun rotateTo(
+        rotation: Rotation,
+        priority: Priority,
+        entity: Entity? = null,
+        considerInventory: Boolean = false,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = toRotationTarget(rotation, entity, considerInventory, surface, tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner, onGoing) }
+
+    @AddonApi
+    fun rotateTo(
+        yaw: Float? = null,
+        pitch: Float? = null,
+        priority: Priority,
+        considerInventory: Boolean = false,
+        tolerance: Float = 0f,
+    ) = toRotationTarget(yaw, pitch, considerInventory = considerInventory, tolerance = tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner) }
 
     /**
      * How long it takes to rotate to a rotation in ticks
@@ -94,7 +136,7 @@ open class RotationsValueGroup(
      * @param rotation The rotation to rotate to
      * @return The amount of ticks it takes to rotate to the rotation
      */
-    fun calculateTicks(rotation: Rotation) = angleSmooth.activeMode
-        .calculateTicks(RotationManager.actualServerRotation, rotation)
+    fun calculateTicks(rotation: Rotation) = aim
+        .ticksToReach(RotationManager.actualServerRotation, AimGoal(rotation))
 
 }

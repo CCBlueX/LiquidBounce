@@ -19,7 +19,6 @@
 package net.ccbluex.liquidbounce.utils.block.targetfinding
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
@@ -80,12 +79,7 @@ fun BlockPlacementTarget.verifyClick(
 ): BlockHitResult? {
     val hit = when (trace) {
         ClickTrace.WORLD -> traceFromPlayer(range = range, rotation = rotation)
-        ClickTrace.TARGET_SHAPE -> raytraceBlock(
-            range = range,
-            rotation = rotation,
-            pos = interactedBlockPos,
-            state = interactedBlockPos.stateOrEmpty,
-        )
+        ClickTrace.TARGET_SHAPE -> raytraceBlock(range, rotation, interactedBlockPos)
     }
 
     if (hit != null && doesCrosshairTargetMatchRequirements(hit)) {

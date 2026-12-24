@@ -41,9 +41,9 @@ import net.ccbluex.liquidbounce.utils.entity.getBoundingBoxAt
 import net.ccbluex.liquidbounce.utils.entity.isBlockingServerside
 import net.ccbluex.liquidbounce.utils.entity.wouldBlockHit
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.network.send1_11_1OpenInventory
 import net.ccbluex.liquidbounce.utils.network.sendCloseInventory
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot
 
 object KillAuraClicker : Clicker<ModuleKillAura>(
     ModuleKillAura,
@@ -145,17 +145,7 @@ object KillAuraClicker : Clicker<ModuleKillAura>(
 
         // 3. Rotate to target (if we have on-tick enabled)
         if (rotationTiming == KillAuraRotationsValueGroup.KillAuraRotationTiming.ON_TICK && rotation != null) {
-            network.send(
-                PosRot(
-                    player.x,
-                    player.y,
-                    player.z,
-                    rotation.yaw,
-                    rotation.pitch,
-                    player.onGround(),
-                    player.horizontalCollision
-                )
-            )
+            network.send(MovePacketType.FULL.generatePacket(rotation))
         }
 
         // Run the attack
@@ -163,17 +153,7 @@ object KillAuraClicker : Clicker<ModuleKillAura>(
 
         // 1. Rotate back
         if (rotationTiming == KillAuraRotationsValueGroup.KillAuraRotationTiming.ON_TICK && rotation != null) {
-            network.send(
-                PosRot(
-                    player.x,
-                    player.y,
-                    player.z,
-                    player.withFixedYaw(rotation),
-                    player.xRot,
-                    player.onGround(),
-                    player.horizontalCollision
-                )
-            )
+            network.send(MovePacketType.FULL.generatePacket(Rotation(player.withFixedYaw(rotation), player.xRot)))
         }
 
         // 2. Start blocking again

@@ -178,8 +178,10 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
     fun displayPosition(pos: Vec3): Vec3 = pos.add(renderOffset)
 
+    @JvmOverloads
     fun runSimulation(
         maxTicks: Int,
+        hitsEntities: Boolean = true,
     ): SimulationResult {
         fun tickVelocity() {
             val blockState = world.getBlockState(mutableBlockPos.set(pos.x, pos.y, pos.z))
@@ -210,7 +212,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
                 break
             }
 
-            val hitResult = checkForHits(prevPos.set(pos), pos.move(velocity))
+            val hitResult = checkForHits(prevPos.set(pos), pos.move(velocity), hitsEntities)
 
             if (hitResult != null) {
                 hitResult.second?.let {
@@ -237,7 +239,8 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
     private fun checkForHits(
         posBefore: Vec3,
-        posAfter: Vec3
+        posAfter: Vec3,
+        hitsEntities: Boolean,
     ): Pair<HitResult, Vec3?>? {
         val blockHitResult = world.clip(
             ClipContext(
@@ -250,6 +253,9 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
         )
         if (blockHitResult.type != HitResult.Type.MISS) {
             return blockHitResult to blockHitResult.location
+        }
+        if (!hitsEntities) {
+            return null
         }
 
         val entityHitResult = ProjectileUtil.getEntityHitResult(

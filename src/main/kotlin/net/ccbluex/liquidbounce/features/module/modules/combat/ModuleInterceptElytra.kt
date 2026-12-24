@@ -22,22 +22,22 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.aimAt
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetSelector
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.lag
 import net.ccbluex.liquidbounce.utils.entity.rotation
-import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.kotlin.random
-import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
@@ -46,7 +46,6 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
 
     private val targetSelector = tree(TargetSelector(TargetPriority.DISTANCE, float("Range", 32f, 10f..64f)))
     private val rotations = tree(RotationsValueGroup(this))
-    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
     private val slotResetDelay by intRange("SlotResetDelay", 0..0, 0..20, "ticks")
     private val considerInventory by boolean("ConsiderInventory", true)
 
@@ -57,28 +56,19 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
             return@handler
         }
 
-        val rotation = targetSelector.targets().firstNotNullOfOrNull(::interceptRotation) ?: return@handler
-        val tick = player.tickCount
-
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                considerInventory = considerInventory,
-                whenReached = RestrictedSingleUseAction({ player.tickCount == tick && canThrow(slot, rotation) }) {
-                    val (yaw, pitch) = rotation.normalize()
-                    useHotbarSlotOrOffhand(slot, slotResetDelay.random(), yaw, pitch)
-                },
-            ),
-            Priority.IMPORTANT_FOR_USAGE_2,
-            this,
-        )
+        val (rotation, surface) = targetSelector.targets().firstNotNullOfOrNull(::intercept) ?: return@handler
+        val request = rotations.toRotationTarget(rotation, considerInventory = considerInventory, surface = surface)
+        RotationManager.setRotationTarget(request, Priority.IMPORTANT_FOR_USAGE_2, this) { going ->
+            if (!player.cooldowns.isOnCooldown(slot.itemStack) && request.isMetBy(going)) {
+                PostRotationExecutor.useItem(this) {
+                    useHotbarSlotOrOffhand(slot, slotResetDelay.random(), going.yaw, going.pitch)
+                }
+            }
+            true
+        }
     }
 
-    private fun canThrow(slot: HotbarItemSlot, rotation: Rotation) =
-        !player.cooldowns.isOnCooldown(slot.itemStack) &&
-            (RotationManager.currentRotation ?: player.rotation).directionAngleTo(rotation) <= aimOffThreshold
-
-    private fun interceptRotation(target: LivingEntity): Rotation? {
+    private fun intercept(target: LivingEntity): Pair<Rotation, Surface>? {
         if (target !is Player || !target.isFallFlying || !player.hasLineOfSight(target)) {
             return null
         }
@@ -86,11 +76,9 @@ object ModuleInterceptElytra : ClientModule("InterceptElytra", ModuleCategories.
         val lag = target.lag.toInt() + 2
         val forecast = PlayerSimulationCache.getSimulationForOtherPlayers(target)
 
-        return SituationalProjectileAngleCalculator.calculateAngleFor(
-            TrajectoryInfo.WIND_CHARGE,
-            sourcePos = player.eyePosition,
-            targetPosFunction = { ticks -> forecast.getSnapshotAt(ticks.toInt() + lag).pos },
-            targetShape = target.dimensions,
+        return TrajectoryDescriptor.WIND_CHARGE.aimAt(
+            target,
+            motion = { ticks -> forecast.getSnapshotAt(ticks.toInt() + lag).pos },
         )
     }
 }

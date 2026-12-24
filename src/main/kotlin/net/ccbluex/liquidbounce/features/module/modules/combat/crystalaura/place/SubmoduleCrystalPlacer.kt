@@ -31,7 +31,6 @@ import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.utils.findClosestPointOnBlockInLineWithCrystal
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceUpperBlockSide
 import net.ccbluex.liquidbounce.utils.block.SwingMode
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.network.clickBlockWithSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
@@ -116,23 +115,14 @@ object SubmoduleCrystalPlacer : ToggleableValueGroup(ModuleCrystalAura, "Place",
         val (rotation, side) = findRotation(targetPos) ?: return
 
         if (ModuleCrystalAura.rotationMode.activeMode is NoRotationMode) {
-            blockHitResult = raytraceBlock(
-                getMaxRange().toDouble(),
-                rotation.rotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            )?.withDirection(side) ?: return
+            blockHitResult = raytraceBlock(getMaxRange().toDouble(), rotation.rotation, targetPos)
+                ?.withDirection(side) ?: return
         }
 
         addToRenderer()
         updatePrevious(rotation)
         queuePlacing(rotation.rotation, targetPos) {
-            raytraceBlock(
-                getMaxRange().toDouble(),
-                RotationManager.serverRotation,
-                targetPos,
-                targetPos.stateOrEmpty
-            )?.withDirection(side)
+            raytraceBlock(getMaxRange().toDouble(), RotationManager.serverRotation, targetPos)?.withDirection(side)
         }
     }
 

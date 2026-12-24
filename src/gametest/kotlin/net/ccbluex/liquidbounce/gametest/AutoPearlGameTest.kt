@@ -22,16 +22,36 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitAnswer
 import net.ccbluex.gametest.harness.action.fill
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.events.PacketEvent
+import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleAutoPearl
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.math.bottomCenter
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Options
 import net.minecraft.core.BlockPos
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.item.Items
 
 private const val PEARLS = 16
 private const val SETTLE_TICKS = 20
+private const val THROW_TICKS = 60
+
+private object ThrownViews : EventListener {
+    val yaws = mutableListOf<Float>()
+
+    @Suppress("unused")
+    private val packetHandler = handler<PacketEvent> { event ->
+        val packet = event.packet
+        if (packet is ServerboundUseItemPacket) {
+            yaws += packet.yRot
+        }
+    }
+}
 
 class AutoPearlGameTest : SingleplayerGameTest({
     context.restoring(ModuleAutoPearl) {
@@ -49,6 +69,8 @@ class AutoPearlGameTest : SingleplayerGameTest({
         val behindWall = origin.south(16)
         check(!throwsAfter(behindWall)) { "threw a pearl at $behindWall over the wall" }
     }
+
+    aimsAtOnePearl()
 })
 
 private fun GameTestScope.follows(landing: BlockPos, vararg keys: (Options) -> KeyMapping) {
@@ -76,5 +98,29 @@ private fun GameTestScope.throwsAfter(landing: BlockPos, vararg keys: (Options) 
         return false
     } finally {
         keys.forEach { input.releaseKey(it) }
+    }
+}
+
+private fun GameTestScope.aimsAtOnePearl() {
+    run("gamemode survival $playerName")
+    run("gamerule spawn_mobs false")
+    run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+    stock(Items.ENDER_PEARL, 4)
+
+    context.restoring(ModuleAutoPearl) {
+        val rotate = ModuleAutoPearl.containedValues.first { it.name == "Rotate" } as ValueGroup
+        val rotations = rotate.containedValues.filterIsInstance<RotationsValueGroup>().first()
+        configure(rotations, "AngleSmooth" to "Linear")
+        val speeds = arrayOf("HorizontalTurnSpeed" to 8f..8f, "VerticalTurnSpeed" to 8f..8f)
+        configure(rotations.angleSmooth.activeMode, *speeds)
+        client { ThrownViews.yaws.clear() }
+        enable(ModuleAutoPearl)
+
+        run("summon ender_pearl 6.5 ${origin.y + 3} 0.5 {Motion:[1.0,0.3,0.0]}")
+        ticks(2)
+        run("summon ender_pearl -6.5 ${origin.y + 3} 0.5 {Motion:[-1.0,0.3,0.0]}")
+        awaitClient("a pearl to be thrown", THROW_TICKS) { ThrownViews.yaws.isNotEmpty() }
+        val yaw = client { ThrownViews.yaws.first() }
+        check(yaw in -100f..-80f) { "the first pearl went to $yaw instead of the first target" }
     }
 }

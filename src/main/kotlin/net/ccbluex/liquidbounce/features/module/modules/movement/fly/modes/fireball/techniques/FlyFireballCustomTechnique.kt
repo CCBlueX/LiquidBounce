@@ -30,7 +30,6 @@ import net.ccbluex.liquidbounce.event.sequenceHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.ModuleFly
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.modes.fireball.FlyFireball
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -72,12 +71,8 @@ object FlyFireballCustomTechnique : Mode("Custom") {
 
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        RotationManager.setRotationTarget(
-            Rotation(player.yRot, Rotations.pitch),
-            valueGroup = Rotations,
-            priority = Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            provider = ModuleFly
-        )
+        val rotation = Rotation(player.yRot, Rotations.pitch)
+        Rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true)
     }
 
     @Suppress("unused")

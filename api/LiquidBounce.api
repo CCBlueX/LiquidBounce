@@ -1498,39 +1498,81 @@ public final class net/ccbluex/liquidbounce/utils/aiming/RotationManager : net/c
 	public fun on (Ljava/lang/Class;SLjava/util/function/Consumer;)Ljava/lang/AutoCloseable;
 	public fun onTick (Ljava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public final fun setRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;ILnet/ccbluex/liquidbounce/event/EventListener;)V
+	public final fun setRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;ILnet/ccbluex/liquidbounce/event/EventListener;Lkotlin/jvm/functions/Function1;)V
 	public final fun setRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/ccbluex/liquidbounce/event/EventListener;)V
-	public final fun setRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;ZLnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/ccbluex/liquidbounce/event/EventListener;Lnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;)V
-	public static synthetic fun setRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationManager;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;ZLnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/ccbluex/liquidbounce/event/EventListener;Lnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;ILjava/lang/Object;)V
+	public final fun setRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/ccbluex/liquidbounce/event/EventListener;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun setRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationManager;Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;ILnet/ccbluex/liquidbounce/event/EventListener;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun setRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationManager;Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/ccbluex/liquidbounce/event/EventListener;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
 public final class net/ccbluex/liquidbounce/utils/aiming/RotationTarget {
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;I)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;IF)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;IFZ)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;)V
-	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Lnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;)V
-	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Ljava/util/List;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Lnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;I)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IF)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IFZ)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;)V
+	public fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;F)V
+	public synthetic fun <init> (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;IFZLnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAim ()Lnet/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor;
 	public final fun getConsiderInventory ()Z
 	public final fun getEntity ()Lnet/minecraft/world/entity/Entity;
 	public final fun getMovementCorrection ()Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
-	public final fun getProcessors ()Ljava/util/List;
+	public final fun getPitch ()Ljava/lang/Float;
 	public final fun getResetThreshold ()F
-	public final fun getRotation ()Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
+	public final fun getSurface ()Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
 	public final fun getTicksUntilReset ()I
-	public final fun getWhenReached ()Lnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;
-	public final fun setEntity (Lnet/minecraft/world/entity/Entity;)V
-	public final fun towards (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Z)Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
+	public final fun getTolerance ()F
+	public final fun getYaw ()Ljava/lang/Float;
+	public final fun isMetBy (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
+	public final fun isMetByServer ()Z
+	public final fun rotation (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
+	public final fun towards (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;ZZ)Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
 }
 
 public class net/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup : net/ccbluex/liquidbounce/config/types/group/ValueGroup {
 	public fun <init> (Lnet/ccbluex/liquidbounce/event/EventListener;Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;Z)V
 	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/event/EventListener;Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun calculateTicks (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)I
-	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
-	public static synthetic fun toRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/client/RestrictedSingleUseAction;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Ljava/lang/Float;Ljava/lang/Float;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;ZF)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;Z)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;F)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun rotateTo (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;FLkotlin/jvm/functions/Function1;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public static synthetic fun rotateTo$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Ljava/lang/Float;Ljava/lang/Float;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;ZFILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public static synthetic fun rotateTo$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/kotlin/Priority;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;FLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;F)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;Z)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public final fun toRotationTarget (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;F)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public static synthetic fun toRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;FILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+	public static synthetic fun toRotationTarget$default (Lnet/ccbluex/liquidbounce/utils/aiming/RotationsValueGroup;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/minecraft/world/entity/Entity;ZLnet/ccbluex/liquidbounce/utils/aiming/data/Surface;FILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/RotationTarget;
+}
+
+public abstract class net/ccbluex/liquidbounce/utils/aiming/aim/Aim : net/ccbluex/liquidbounce/config/types/group/Mode, net/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor {
+	public fun <init> (Ljava/lang/String;Lnet/ccbluex/liquidbounce/config/types/group/ModeValueGroup;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Lnet/ccbluex/liquidbounce/config/types/group/ModeValueGroup;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun adjust (Lnet/ccbluex/liquidbounce/utils/aiming/point/PointInsideBox;Lnet/minecraft/world/phys/Vec3;Lkotlin/jvm/functions/Function1;)Lnet/ccbluex/liquidbounce/utils/aiming/point/PointInsideBox;
+	public fun getParent ()Lnet/ccbluex/liquidbounce/config/types/group/ModeValueGroup;
+	public abstract fun ticksToReach (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal;)I
+}
+
+public final class net/ccbluex/liquidbounce/utils/aiming/aim/AimGoal {
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)V
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;F)V
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FF)V
+	public fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/minecraft/world/entity/Entity;)V
+	public synthetic fun <init> (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;FFLnet/minecraft/world/entity/Entity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEntity ()Lnet/minecraft/world/entity/Entity;
+	public final fun getHeight ()F
+	public final fun getRotation ()Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;
+	public final fun getWidth ()F
 }
 
 public final class net/ccbluex/liquidbounce/utils/aiming/data/Rotation : java/lang/Record {
@@ -1576,6 +1618,37 @@ public final class net/ccbluex/liquidbounce/utils/aiming/data/Rotation : java/la
 	public final fun yaw ()F
 }
 
+public final class net/ccbluex/liquidbounce/utils/aiming/data/RotationDelta : java/lang/Record {
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lnet/ccbluex/liquidbounce/utils/aiming/data/RotationDelta;
+	public static synthetic fun copy$default (Lnet/ccbluex/liquidbounce/utils/aiming/data/RotationDelta;FFILjava/lang/Object;)Lnet/ccbluex/liquidbounce/utils/aiming/data/RotationDelta;
+	public final fun deltaPitch ()F
+	public final fun deltaYaw ()F
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun length ()F
+	public final fun lengthSqr ()F
+	public fun toString ()Ljava/lang/String;
+	public final fun toVec2f ()Lnet/minecraft/world/phys/Vec2;
+}
+
+public class net/ccbluex/liquidbounce/utils/aiming/data/Surface {
+	public static final field Companion Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface$Companion;
+	public fun <init> (Lnet/minecraft/world/phys/AABB;)V
+	public fun <init> (Lnet/minecraft/world/phys/AABB;Z)V
+	public synthetic fun <init> (Lnet/minecraft/world/phys/AABB;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBox ()Lnet/minecraft/world/phys/AABB;
+	public final fun getThroughWalls ()Z
+	public fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
+	public static final fun of (Lnet/minecraft/world/entity/Entity;)Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
+}
+
+public final class net/ccbluex/liquidbounce/utils/aiming/data/Surface$Companion {
+	public final fun of (Lnet/minecraft/world/entity/Entity;)Lnet/ccbluex/liquidbounce/utils/aiming/data/Surface;
+}
+
 public final class net/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection : java/lang/Enum, net/ccbluex/liquidbounce/config/types/list/Tagged {
 	public static final field CHANGE_LOOK Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 	public static final field OFF Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
@@ -1588,12 +1661,24 @@ public final class net/ccbluex/liquidbounce/utils/aiming/features/MovementCorrec
 	public static fun values ()[Lnet/ccbluex/liquidbounce/utils/aiming/features/MovementCorrection;
 }
 
+public abstract interface class net/ccbluex/liquidbounce/utils/aiming/features/processors/RotationProcessor {
+	public abstract fun turn (Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;Lnet/ccbluex/liquidbounce/utils/aiming/aim/AimGoal;Z)Lnet/ccbluex/liquidbounce/utils/aiming/data/RotationDelta;
+}
+
 public final class net/ccbluex/liquidbounce/utils/aiming/point/PointTracker : net/ccbluex/liquidbounce/config/types/group/ValueGroup, net/ccbluex/liquidbounce/event/EventListener {
 	public fun after (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun every (ILjava/lang/Runnable;)Ljava/lang/AutoCloseable;
 	public fun on (Ljava/lang/Class;Ljava/util/function/Consumer;)Ljava/lang/AutoCloseable;
 	public fun on (Ljava/lang/Class;SLjava/util/function/Consumer;)Ljava/lang/AutoCloseable;
 	public fun onTick (Ljava/lang/Runnable;)Ljava/lang/AutoCloseable;
+}
+
+public final class net/ccbluex/liquidbounce/utils/aiming/projectiles/ProjectileSurface : net/ccbluex/liquidbounce/utils/aiming/data/Surface {
+	public fun <init> (Lnet/minecraft/world/entity/LivingEntity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
+	public fun <init> (Lnet/minecraft/world/entity/LivingEntity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;Lnet/ccbluex/agent/simulation/PositionExtrapolation;)V
+	public synthetic fun <init> (Lnet/minecraft/world/entity/LivingEntity;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;Lnet/ccbluex/agent/simulation/PositionExtrapolation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lnet/minecraft/world/phys/AABB;Lnet/ccbluex/liquidbounce/utils/render/trajectory/TrajectoryDescriptor;)V
+	public fun isHitBy (Lnet/minecraft/world/phys/Vec3;Lnet/ccbluex/liquidbounce/utils/aiming/data/Rotation;)Z
 }
 
 public final class net/ccbluex/liquidbounce/utils/block/BlockExtensionsKt {

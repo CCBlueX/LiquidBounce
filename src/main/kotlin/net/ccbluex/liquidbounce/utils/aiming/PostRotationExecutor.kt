@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import java.util.concurrent.ConcurrentLinkedDeque
@@ -131,6 +132,14 @@ object PostRotationExecutor : EventListener {
             postMoveTasks.add(moduleAction)
         } else {
             normalTasks.add(moduleAction)
+        }
+    }
+
+    fun useItem(eventListener: EventListener, task: Runnable) {
+        if (isOlderThan1_21) {
+            addTask(eventListener, postMove = true, priority = true, task)
+        } else {
+            task.run()
         }
     }
 

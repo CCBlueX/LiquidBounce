@@ -32,10 +32,10 @@ import net.ccbluex.liquidbounce.utils.block.targetfinding.PlayerLocationOnPlacem
 import net.ccbluex.liquidbounce.utils.block.targetfinding.findBestBlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.client.network
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.state.BlockState
 
@@ -76,11 +76,7 @@ private fun BlockPlacer.placeInstant(pos: BlockPos, state: BlockState) {
     }
 
     if (rotationMode.send) {
-        val rotation = placementTarget.rotation.normalize()
-        network.send(
-            ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(),
-                player.horizontalCollision)
-        )
+        network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(placementTarget.rotation.normalize()))
     }
 
     // A support position must be replaced with a support block again, not with the module's own item.
