@@ -57,7 +57,9 @@ internal fun Terrain.findAttackPositions(
     val eyeHeight = player.eyeHeight.toDouble()
     val blind = if (throughWallRange != null) {
         scanPositions(box, throughWallRange, eyeHeight, requireSupport) { _, _ -> true }.sortedWith(
-            comparingDouble<BlockPos> { feetOrCenter(it).let { feet -> box.distanceToSqr(feet.add(0.0, eyeHeight, 0.0)) } }
+            comparingDouble<BlockPos> { feetOrCenter(it).let { feet ->
+                box.distanceToSqr(feet.add(0.0, eyeHeight, 0.0))
+            } }
                 .thenComparingDouble { feetOrCenter(it).distanceToSqr(from) }
         )
     } else {
