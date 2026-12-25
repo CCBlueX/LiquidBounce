@@ -62,7 +62,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.Sca
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerVulcan
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
@@ -154,7 +153,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             get() = waitForServer && !isOnTick
 
         fun ticksToTurn(rotation: Rotation, from: Rotation = RotationManager.actualServerRotation) =
-            if (isOnTick) 0 else aim.ticksToReach(from, AimGoal(rotation))
+            if (isOnTick) 0 else calculateTicks(rotation, from)
 
     }
 
@@ -511,8 +510,7 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
     private fun isPlacementDue(ticks: Int): Boolean {
         val target = currentTarget ?: return false
-        return clicker.willClickAt(ticks) &&
-            (ScaffoldRotationValueGroup.afterPlace == AfterPlace.PRE_AIM || isNeeded(target, ticks))
+        return clicker.willClickAt(max(ticks, 1)) && isNeeded(target, ticks)
     }
 
     private fun isNeeded(target: BlockPlacementTarget, ticks: Int) =

@@ -136,7 +136,8 @@ open class RotationsValueGroup(
      * @param rotation The rotation to rotate to
      * @return The amount of ticks it takes to rotate to the rotation
      */
-    fun calculateTicks(rotation: Rotation) = aim
-        .ticksToReach(RotationManager.actualServerRotation, AimGoal(rotation))
+    fun calculateTicks(rotation: Rotation) = calculateTicks(rotation, RotationManager.actualServerRotation)
+
+    internal fun calculateTicks(rotation: Rotation, from: Rotation) = aim.ticksToReach(from, AimGoal(rotation))
 
 }
