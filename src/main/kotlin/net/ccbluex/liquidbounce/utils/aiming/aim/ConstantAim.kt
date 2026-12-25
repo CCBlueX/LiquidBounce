@@ -21,11 +21,10 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.kotlin.random
 
-class ConstantAim(parent: ModeValueGroup<*>, hasPoint: Boolean = false) : SpeedAim(
+class ConstantAim(parent: ModeValueGroup<*>) : SpeedAim(
     "Constant",
     parent,
     listOf("Linear", "Custom"),
-    hasPoint,
     { direction ->
         val turnSpeed by floatRange(
             "${direction}TurnSpeed", 180f..180f, 0f..180f, "°/tick", listOf("${direction}MaxSpeed"),

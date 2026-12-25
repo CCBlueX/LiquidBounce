@@ -29,20 +29,11 @@ class RotationManagerTest {
         val playerYaw = 30f
         val managedYaw = 120f
 
-        assertEquals(playerYaw, movementYawFor(playerYaw, managedYaw, null))
-        assertEquals(playerYaw, movementYawFor(playerYaw, managedYaw, MovementCorrection.OFF))
-        assertEquals(playerYaw, movementYawFor(playerYaw, Float.NaN, MovementCorrection.SILENT))
-        assertEquals(managedYaw, movementYawFor(playerYaw, managedYaw, MovementCorrection.STRICT))
-        assertEquals(managedYaw, movementYawFor(playerYaw, managedYaw, MovementCorrection.SILENT))
-        assertEquals(managedYaw, movementYawFor(playerYaw, managedYaw, MovementCorrection.CHANGE_LOOK))
-    }
-
-    @Test
-    fun `a target stays for the pause its module last left`() {
-        assertEquals(1, holdAfter(1))
-        assertEquals(5, holdAfter(4))
-        assertEquals(21, holdAfter(20))
-        assertEquals(1, holdAfter(21))
-        assertEquals(1, holdAfter(5 - Long.MIN_VALUE))
+        assertEquals(playerYaw, resolveMovementYaw(playerYaw, managedYaw, null))
+        assertEquals(playerYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.OFF))
+        assertEquals(playerYaw, resolveMovementYaw(playerYaw, Float.NaN, MovementCorrection.SILENT))
+        assertEquals(managedYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.STRICT))
+        assertEquals(managedYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.SILENT))
+        assertEquals(managedYaw, resolveMovementYaw(playerYaw, managedYaw, MovementCorrection.CHANGE_LOOK))
     }
 }

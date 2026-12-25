@@ -33,10 +33,8 @@ import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.collection.blockSortedSetOf
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
-import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -107,22 +105,14 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
     @Suppress("unused")
     private val simulatedTickHandler = handler<RotationUpdateEvent> {
-        currentTargetBlock = null
         if (!rotateToTarget || ModuleAutoDeposit.matchingSlots(inventory = false).isEmpty()) {
             return@handler
         }
 
-        val (blockPos, target) = selectBlockTarget(
-            player.eyePosition,
-            interactionRange,
-            wallInteractionRange,
-            player.eyePosition.searchBlocksInRangeSorted(interactionRange) { pos, state ->
-                state.block in validStorageBlocks
-            },
-            rotations,
-        ) ?: return@handler
-        currentTargetBlock = blockPos
-        RotationManager.setRotationTarget(target, Priority.IMPORTANT_FOR_USAGE_1, this)
+        val storages = player.eyePosition.searchBlocksInRangeSorted(interactionRange) { _, state ->
+            state.block in validStorageBlocks
+        }
+        currentTargetBlock = rotations.selectBlockTarget(interactionRange, wallInteractionRange, storages)
     }
 
     @Suppress("unused")
@@ -136,8 +126,8 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
 
         val rayTraceResult = if (rotateToTarget) {
             val targetBlockPos = currentTargetBlock ?: return@tickHandler
-            val view = RotationManager.currentRotation ?: player.rotation
-            raytraceBlockHit(interactionRange.toDouble(), view, targetBlockPos) ?: return@tickHandler
+            raytraceBlock(interactionRange.toDouble(), RotationManager.serverRotation, targetBlockPos)
+                ?: return@tickHandler
         } else {
             val hit = mc.hitResult as? BlockHitResult ?: return@tickHandler
             val state = hit.blockPos.state ?: return@tickHandler
@@ -150,6 +140,10 @@ internal object PunchToDeposit : ToggleableValueGroup(ModuleAutoDeposit, "PunchT
         SilentHotbar.selectSlotSilently(this@PunchToDeposit, slot, 1)
         clickStorage(rayTraceResult)
         swingMode.attackSwing()
+
+        if (rotateToTarget) {
+            currentTargetBlock = null
+        }
 
         waitTicks(interactionDelay)
     }

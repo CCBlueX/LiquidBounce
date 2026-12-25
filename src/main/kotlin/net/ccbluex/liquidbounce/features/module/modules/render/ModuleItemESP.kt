@@ -88,7 +88,6 @@ object ModuleItemESP : ClientModule("ItemESP", ModuleCategories.RENDER) {
     private val modes = choices("Mode", 0) {
         arrayOf(
             GlowMode,
-//            OutlineMode,
             BoxMode,
             Legacy2DMode,
         )
@@ -238,11 +237,6 @@ object ModuleItemESP : ClientModule("ItemESP", ModuleCategories.RENDER) {
         }
 
         val distanceFade = tree(DistanceFadeUniformValueGroup())
-    }
-
-    object OutlineMode : Mode("Outline") {
-        override val parent: ModeValueGroup<Mode>
-            get() = modes
     }
 
     fun shouldRender(entity: Entity?) : Boolean {

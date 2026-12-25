@@ -50,7 +50,10 @@ import net.minecraft.network.protocol.game.ClientboundLoginPacket
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket
 import net.minecraft.network.protocol.login.ClientboundHelloPacket
+import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket
+import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket
 import net.minecraft.resources.Identifier
+import net.minecraft.util.Util
 import java.net.InetAddress
 import java.util.TreeSet
 import kotlin.random.Random
@@ -182,12 +185,23 @@ object ServerObserver : EventListener {
      * The commands the server sent, without the client-side commands Fabric adds to them.
      */
     private fun serverCommands(): List<String> {
-        val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children.orEmpty().mapTo(HashSet()) { it.name }
+        val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children
+            ?.mapTo(HashSet()) { it.name }.orEmpty()
         return network.commands.root.children.map { it.name }.filter { it !in clientCommands }
     }
 
     private fun commandPrefixes(commands: List<String>) =
         commands.mapNotNull { it.substringBefore(':', "").removePrefix("/").ifEmpty { null } }
+
+    suspend fun measurePing(): Int? {
+        if (isOlderThan1_20_2) return null
+        val startTime = Util.getMillis()
+        network.send(ServerboundPingRequestPacket(startTime))
+        waitMatchesWithTimeout<PacketEvent>(5.seconds, priority = FIRST_PRIORITY) {
+            (it.packet as? ClientboundPongResponsePacket)?.time == startTime
+        } ?: return null
+        return (Util.getMillis() - startTime).toInt()
+    }
 
     /**
      * One request at a time, as ViaVersion tags every answer of a pre-1.13 server with the id of the latest request.

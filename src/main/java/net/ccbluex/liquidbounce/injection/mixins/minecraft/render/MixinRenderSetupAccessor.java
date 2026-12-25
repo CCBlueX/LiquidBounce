@@ -16,7 +16,21 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
-package net.ccbluex.liquidbounce.features.module.modules.render.esp.modes
 
-@Suppress("unused")
-object EspOutlineMode : EspMode("Outline", requiresTrueSight = true)
+package net.ccbluex.liquidbounce.injection.mixins.minecraft.render;
+
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import org.jspecify.annotations.NullMarked;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+
+import java.util.Map;
+
+@NullMarked
+@Mixin(RenderSetup.class)
+public interface MixinRenderSetupAccessor {
+
+    @Accessor
+    Map<String, ?> getTextures();
+
+}

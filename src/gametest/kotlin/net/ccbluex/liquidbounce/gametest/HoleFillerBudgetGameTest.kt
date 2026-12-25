@@ -21,10 +21,10 @@ package net.ccbluex.liquidbounce.gametest
 import com.google.gson.JsonArray
 import com.mojang.authlib.GameProfile
 import net.ccbluex.gametest.harness.SingleplayerGameTest
-import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.gson.util.GSON_DEFAULT
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleHoleFiller
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.utils.block.hole.Hole
 import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.world.nextLocalEntityId
@@ -38,38 +38,33 @@ import java.util.UUID
 
 /** Exercises the smart collector with two targets competing for one hotbar budget. */
 class HoleFillerBudgetGameTest : SingleplayerGameTest({
-    val savedTargets = client { ConfigSystem.serializeValueGroup(GlobalSettingsTarget) }
-    context.restoring(ModuleHoleFiller) {
-        try {
-            run("gamemode survival $playerName")
-            awaitClient("survival mode") { it.player?.hasInfiniteMaterials() == false }
-            client { mc ->
-                ModuleHoleFiller.settings.getValue("Area").setByString("2")
-                GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
-                ModuleHoleFiller.settings.getValue("Features").deserializeFrom(
-                    GSON_DEFAULT, JsonArray().apply { add("Smart") }
-                )
-                val player = checkNotNull(mc.player)
-                // Keep both targets in the loaded spawn chunk, on opposite sides of the player.
-                player.absSnapTo(8.5, player.y, 8.5)
-                val base = player.blockPosition()
-                val targets = [
-                    addTarget(mc, base.offset(3, 0, 0), "BudgetTarget1"),
-                    addTarget(mc, base.offset(-4, 0, 0), "BudgetTarget2"),
-                ]
-                try {
-                    val level = checkNotNull(mc.level)
-                    check(level.entitiesForRendering().count { it in targets } == 2)
-                    check(targets.all { it.shouldBeAttacked() }) { "The fixture targets are not attackable" }
-                    assertBudgets(mc, base, targets)
-                } finally {
-                    player.abilities.instabuild = false
-                    val level = checkNotNull(mc.level)
-                    targets.forEach { level.removeEntity(it.id, Entity.RemovalReason.DISCARDED) }
-                }
+    context.restoring(GlobalSettingsTarget, ModuleHoleFiller) {
+        run("gamemode survival $playerName")
+        awaitClient("survival mode") { it.player?.hasInfiniteMaterials() == false }
+        client { mc ->
+            ModuleHoleFiller.setting<Any>("Area").setByString("2")
+            GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
+            ModuleHoleFiller.setting<Any>("Features").deserializeFrom(
+                GSON_DEFAULT, JsonArray().apply { add("Smart") }
+            )
+            val player = checkNotNull(mc.player)
+            // Keep both targets in the loaded spawn chunk, on opposite sides of the player.
+            player.absSnapTo(8.5, player.y, 8.5)
+            val base = player.blockPosition()
+            val targets = [
+                addTarget(mc, base.offset(3, 0, 0), "BudgetTarget1"),
+                addTarget(mc, base.offset(-4, 0, 0), "BudgetTarget2"),
+            ]
+            try {
+                val level = checkNotNull(mc.level)
+                check(level.entitiesForRendering().count { it in targets } == 2)
+                check(targets.all { it.shouldBeAttacked() }) { "The fixture targets are not attackable" }
+                assertBudgets(mc, base, targets)
+            } finally {
+                player.abilities.instabuild = false
+                val level = checkNotNull(mc.level)
+                targets.forEach { level.removeEntity(it.id, Entity.RemovalReason.DISCARDED) }
             }
-        } finally {
-            client { ConfigSystem.deserializeValueGroup(GlobalSettingsTarget, savedTargets) }
         }
     }
 })

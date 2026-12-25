@@ -16,21 +16,20 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
+package net.ccbluex.liquidbounce.utils.aiming.features.processors
 
-package net.ccbluex.liquidbounce.utils.aiming.point.features
+import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
-import net.ccbluex.liquidbounce.utils.aiming.point.atViewHeight
-import net.minecraft.world.phys.Vec3
+/**
+ * Processes the rotation from the current to the target rotation.
+ * This can be used to apply additional features to the rotation calculation.
+ */
+@AddonApi
+fun interface RotationProcessor {
 
-internal class PointProcessorHeight(parent: EventListener) :
-    ToggleableValueGroup(parent, "KeepHeight", true), PointProcessor {
-
-    private val pitch by floatRange("Pitch", 0f..10f, -90f..90f, "°")
-    private val margin by float("Margin", 0.05f, 0f..0.5f)
-
-    override fun process(point: PointInsideBox, eyes: Vec3) = point.atViewHeight(eyes, pitch, margin)
+    fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta
 
 }

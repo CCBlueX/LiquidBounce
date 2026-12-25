@@ -19,14 +19,12 @@
 
 package net.ccbluex.liquidbounce.features.command
 
-import com.mojang.brigadier.Command
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.ChatSendEvent
 import net.ccbluex.liquidbounce.event.events.ClientShutdownEvent
@@ -50,16 +48,12 @@ import net.ccbluex.liquidbounce.utils.text.DelegatedComponent
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.HoverEvent
-import okio.appendingSink
-import okio.buffer
-import java.io.File
+import net.minecraft.util.Util
 
 /**
  * Links minecraft with the command engine
  */
 object CommandExecutor : EventListener {
-
-    private val commandHistoryFile = File(ConfigSystem.rootFolder, "command_history.txt")
 
     @Volatile
     private var isShuttingDown: Boolean = false
@@ -149,9 +143,12 @@ object CommandExecutor : EventListener {
             it.cancelEvent()
         }
 
-        commandHistoryFile.appendingSink().buffer().use { sink ->
-            sink.writeUtf8(commandBody)
-                .writeByte('\n'.code)
+        Util.nonCriticalIoPool().execute {
+            val history = CommandManager.GlobalSettings.history.absoluteFile
+            if (!history.exists() || (history.isFile && history.canWrite())) {
+                history.parentFile?.mkdirs()
+                history.appendText("$commandBody\n")
+            }
         }
     }
 }

@@ -72,6 +72,7 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.Sca
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
@@ -97,12 +98,12 @@ import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.ccbluex.liquidbounce.utils.math.topCenter
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.ccbluex.liquidbounce.utils.sorting.ComparatorChain
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.PosRot
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.item.BlockItem
@@ -426,14 +427,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         // Do not aim yet in SKIP mode, since we want to aim at the block only when we are about to place it
         if (rotationTiming == NORMAL) {
-            val rotation = technique.getRotations(target)
-
-            RotationManager.setRotationTarget(
-                rotation ?: return@handler,
-                considerInventory = considerInventory,
-                valueGroup = ScaffoldRotationValueGroup,
-                provider = this@ModuleScaffold,
-                priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+            ScaffoldRotationValueGroup.rotateTo(
+                technique.getRotations(target) ?: return@handler,
+                Priority.IMPORTANT_FOR_PLAYER_LIFE,
+                considerInventory = considerInventory
             )
         }
     }
@@ -600,24 +597,12 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (rotationTiming == ON_TICK || rotationTiming == ON_TICK_SNAP) {
             // Check if server rotation matches the current rotation
             if (currentRotation != RotationManager.serverRotation) {
-                network.send(
-                    PosRot(
-                        player.x, player.y, player.z,
-                        currentRotation.yaw,
-                        currentRotation.pitch,
-                        player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
+                network.send(MovePacketType.FULL.generatePacket(currentRotation))
             }
 
             if (rotationTiming == ON_TICK_SNAP) {
-                RotationManager.setRotationTarget(
-                    currentRotation,
-                    considerInventory = considerInventory,
-                    valueGroup = ScaffoldRotationValueGroup,
-                    provider = this@ModuleScaffold,
-                    priority = Priority.IMPORTANT_FOR_PLAYER_LIFE
+                ScaffoldRotationValueGroup.rotateTo(
+                    currentRotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = considerInventory
                 )
             }
         }
@@ -633,12 +618,8 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         }, swingMode = swingMode)
 
         if (rotationTiming == ON_TICK && RotationManager.serverRotation != player.rotation) {
-            network.send(
-                PosRot(
-                    player.x, player.y, player.z, player.withFixedYaw(currentRotation), player.xRot, player.onGround(),
-                    player.horizontalCollision
-                )
-            )
+            val camera = Rotation(player.withFixedYaw(currentRotation), player.xRot)
+            network.send(MovePacketType.FULL.generatePacket(camera))
         }
 
         if (wasSuccessful) {

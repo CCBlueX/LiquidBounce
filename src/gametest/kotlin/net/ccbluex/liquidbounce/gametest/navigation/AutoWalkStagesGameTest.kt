@@ -34,9 +34,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
 private const val MAX_TICKS = 1200
-private const val STILL = 0.02
 private const val MAX_STOPS = 5
-private const val ARRIVAL = 1.1
 
 /**
  * `.goto` walks to a destination far beyond the path range, across a field with three walls, in stages and without
@@ -65,30 +63,24 @@ private fun GameTestScope.checkFarGoto(y: Int) {
     moveTo(Vec3(-75.5, y.toDouble(), 0.5), yaw = -90f)
     val destination = Vec3(75.5, y.toDouble(), 0.5)
 
-    var stops = 0
+    var last = context.playerPosition()
+    val stops = WalkStops(last)
     unhurt("Walking to the far destination") {
         context.command("goto ${destination.x} ${destination.y} ${destination.z}")
-        check(context.fromClient { ModuleAutoWalk.enabled }) { ".goto did not turn AutoWalk on" }
+        checkGotoStarted()
 
-        var last = context.playerPosition()
         var elapsed = 0
         TurnWatch.watch(context, "Walking to the far destination") {
             while (context.fromClient { ModuleAutoWalk.enabled }) {
                 check(elapsed++ < MAX_TICKS) { "Did not arrive within $MAX_TICKS ticks, stopped at $last" }
                 ticks(1)
-                val (position, onGround) = context.fromClient { mc ->
-                    val player = checkNotNull(mc.player)
-                    player.position() to player.onGround()
-                }
-                if (onGround && position.subtract(last).horizontalDistance() < STILL) {
-                    stops++
-                }
+                val (position, onGround) = context.playerPositionAndGround()
+                stops.observe(position, onGround)
                 last = position
             }
         }
     }
 
-    val position = context.playerPosition()
-    check(position.distanceTo(destination) <= ARRIVAL) { "AutoWalk turned off at $position, not at $destination" }
-    check(stops <= MAX_STOPS) { "Stood still on the ground for $stops ticks on the way" }
+    checkAutoWalkArrived(destination)
+    check(stops.count <= MAX_STOPS) { "Stood still on the ground for ${stops.count} ticks on the way" }
 }

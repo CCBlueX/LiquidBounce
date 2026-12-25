@@ -25,7 +25,7 @@ import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.gametest.forceLoadArea
-import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.phys.Vec3
@@ -51,13 +51,9 @@ private class ParkourCourse(
  * low ceiling, each without falling.
  */
 class WalkParkourGameTest : ServerGameTest({
-    lateinit var walker: TestWalker
-    context.onClient {
-        walker = TestWalker("TestParkourWalker", GOAL_RADIUS)
-        walker.containedValues.first { it.name == "RiskyJumps" }.setByString("true")
-    }
+    withWalker("TestParkourWalker", GOAL_RADIUS) { walker ->
+        configure(walker, "RiskyJumps" to "true")
 
-    try {
         val ground = origin.y
         run("effect give $playerName minecraft:saturation infinite 0 true")
         walker.start(context)
@@ -66,8 +62,6 @@ class WalkParkourGameTest : ServerGameTest({
             runCourse(walker, ground, BlockPos(index * SPACING, ground + HEIGHT, 0), course)
         }
         check(failures.isEmpty()) { "Parkour courses failed:\n${failures.joinToString("\n")}" }
-    } finally {
-        walker.stop(context)
     }
 })
 

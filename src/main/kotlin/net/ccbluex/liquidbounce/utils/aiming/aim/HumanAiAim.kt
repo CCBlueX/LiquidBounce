@@ -29,7 +29,6 @@ import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
-import net.ccbluex.liquidbounce.utils.aiming.utils.plus
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.logger
@@ -88,7 +87,7 @@ class HumanAiAim(
 
         val yaw = output[0] * outputMultiplier.yaw
         val pitch = output[1] * outputMultiplier.pitch
-        val rest = (view + RotationDelta(yaw, pitch)).rotationDeltaTo(goal.rotation)
+        val rest = view.add(y = yaw, x = pitch).rotationDeltaTo(goal.rotation)
         return RotationDelta(yaw + rest.deltaYaw * correction, pitch + rest.deltaPitch * correction)
     }
 

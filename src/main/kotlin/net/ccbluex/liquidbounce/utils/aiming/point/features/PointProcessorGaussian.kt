@@ -23,17 +23,21 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.utils.percentageChance
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
+import net.ccbluex.liquidbounce.utils.entity.horizontalSpeed
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.equals
 import net.minecraft.util.Mth.lerp
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
-import java.util.Random
+import java.security.SecureRandom
 
-internal class PointProcessorGaussian(parent: EventListener) :
-    ToggleableValueGroup(parent, "Gaussian", false), PointProcessor {
+internal class PointProcessorGaussian(parent: EventListener) : PointProcessor(parent, "Gaussian", false) {
 
     companion object {
 
+        /**
+         * The gaussian distribution values for the offset.
+         */
         private const val STDDEV_Z = 0.24453708645460387
         private const val MEAN_X = 0.00942273861037109
         private const val STDDEV_X = 0.23319837528201348
@@ -41,7 +45,7 @@ internal class PointProcessorGaussian(parent: EventListener) :
         private const val STDDEV_Y = 0.3492437109081718
         private const val MEAN_Z = 0.013282929419023442
 
-        private val random = Random()
+        private val random = SecureRandom()
 
     }
 
@@ -54,33 +58,73 @@ internal class PointProcessorGaussian(parent: EventListener) :
     private val speed by floatRange("Speed", 0.1f..0.2f, 0.01f..1f)
     private val tolerance by float("Tolerance", 0.05f, 0.01f..0.1f)
 
-    private fun updateGaussianOffset() {
-        val yawScale = yawFactor.random().toDouble()
-        val pitchScale = pitchFactor.random().toDouble()
+    private inner class Dynamic : ToggleableValueGroup(this, "Dynamic", false) {
+        val hurtTime by int("HurtTime", 10, 0..10)
+        val yawFactor by float("YawFactor", 0f, 0f..10f, "x")
+        val pitchFactor by float("PitchFactor", 0f, 0f..10f, "x")
+        val speed by floatRange("Speed", 0.5f..0.75f, 0.01f..1f)
+        val tolerance by float("Tolerance", 0.1f, 0.01f..0.1f)
+    }
 
-        if (currentOffset.equals(targetOffset, tolerance.toDouble())) {
+    private val dynamic = tree(Dynamic())
+
+    @Suppress("CognitiveComplexMethod")
+    fun updateGaussianOffset(entity: Any?) {
+        val dynamicCheck = dynamic.enabled && entity is LivingEntity && entity.hurtTime >= dynamic.hurtTime
+
+        val yawFactor =
+            if (dynamicCheck && dynamic.yawFactor > 0f) {
+                (yawFactor.random() + player.horizontalSpeed * dynamic.yawFactor)
+            } else {
+                yawFactor.random()
+            }.toDouble()
+
+        val pitchFactor =
+            if (dynamicCheck && dynamic.pitchFactor > 0f) {
+                (pitchFactor.random() + player.horizontalSpeed * dynamic.pitchFactor)
+            } else {
+                pitchFactor.random()
+            }.toDouble()
+
+        if (currentOffset.equals(
+                targetOffset,
+                if (dynamicCheck) dynamic.tolerance.toDouble() else tolerance.toDouble()
+            )
+        ) {
             if (chance.asBoolean) {
                 targetOffset = Vec3(
-                    random.nextGaussian(MEAN_X, STDDEV_X) * yawScale,
-                    random.nextGaussian(MEAN_Y, STDDEV_Y) * pitchScale,
-                    random.nextGaussian(MEAN_Z, STDDEV_Z) * yawScale
+                    random.nextGaussian(MEAN_X, STDDEV_X) * yawFactor,
+                    random.nextGaussian(MEAN_Y, STDDEV_Y) * pitchFactor,
+                    random.nextGaussian(MEAN_Z, STDDEV_Z) * yawFactor
                 )
             }
         } else {
             currentOffset = Vec3(
-                lerp(speed.random().toDouble(), currentOffset.x, targetOffset.x),
-                lerp(speed.random().toDouble(), currentOffset.y, targetOffset.y),
-                lerp(speed.random().toDouble(), currentOffset.z, targetOffset.z),
+                lerp(
+                    if (dynamicCheck) dynamic.speed.random().toDouble() else speed.random().toDouble(),
+                    currentOffset.x,
+                    targetOffset.x
+                ),
+                lerp(
+                    if (dynamicCheck) dynamic.speed.random().toDouble() else speed.random().toDouble(),
+                    currentOffset.y,
+                    targetOffset.y
+                ),
+                lerp(
+                    if (dynamicCheck) dynamic.speed.random().toDouble() else speed.random().toDouble(),
+                    currentOffset.z,
+                    targetOffset.z
+                )
             )
         }
     }
 
-    override fun process(point: PointInsideBox, eyes: Vec3): PointInsideBox {
-        if ((yawFactor.endInclusive > 0f || pitchFactor.endInclusive > 0f) && chance.isEnabled) {
-            updateGaussianOffset()
+    override fun process(point: PointInsideBox): PointInsideBox {
+        if (yawFactor.random() > 0.0f && pitchFactor.random() > 0.0f && chance.isEnabled) {
+            updateGaussianOffset(point)
         }
 
-        return PointInsideBox(point.pos.add(currentOffset), point.box)
+        return point + currentOffset
     }
 
 }

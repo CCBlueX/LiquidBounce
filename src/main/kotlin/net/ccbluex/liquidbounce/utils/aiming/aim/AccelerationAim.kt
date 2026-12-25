@@ -26,11 +26,10 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.withSign
 
-class AccelerationAim(parent: ModeValueGroup<*>, hasPoint: Boolean = false) : SpeedAim(
+class AccelerationAim(parent: ModeValueGroup<*>) : SpeedAim(
     "Acceleration",
     parent,
     emptyList(),
-    hasPoint,
     { direction ->
         val maxSpeed by floatRange("${direction}MaxSpeed", 180f..180f, 0f..180f, "°/tick")
         val acceleration by floatRange(

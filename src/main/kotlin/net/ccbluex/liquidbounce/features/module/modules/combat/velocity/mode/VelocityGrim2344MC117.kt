@@ -60,26 +60,23 @@ internal object VelocityGrim2344MC117 : VelocityMode("Grim-2.3.44-MC1.17", alias
 
         if (packet.isLocalPlayerVelocity() && canCancel) {
             event.cancelEvent()
-            try {
-                waitTicks(1)
-                repeat(if (alternativeBypass) 4 else 1) {
-                    network.send(
-                        PosRot(
-                            player.x, player.y, player.z, player.yRot, player.xRot, player.onGround(),
-                            player.horizontalCollision
-                        )
-                    )
-                }
+            waitTicks(1)
+            repeat(if (alternativeBypass) 4 else 1) {
                 network.send(
-                    ServerboundPlayerActionPacket(
-                        ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
-                        player.blockPosition(),
-                        player.direction.opposite
+                    PosRot(
+                        player.x, player.y, player.z, player.yRot, player.xRot, player.onGround(),
+                        player.horizontalCollision
                     )
                 )
-            } finally {
-                canCancel = false
             }
+            network.send(
+                ServerboundPlayerActionPacket(
+                    ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
+                    player.blockPosition(),
+                    player.direction.opposite
+                )
+            )
+            canCancel = false
         }
     }
 

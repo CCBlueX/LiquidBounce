@@ -21,15 +21,9 @@ package net.ccbluex.liquidbounce.utils.aiming.aim
 import net.ccbluex.liquidbounce.config.types.CurveValue
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
-import net.ccbluex.liquidbounce.utils.aiming.point.PointInsideBox
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDeadzone
-import net.ccbluex.liquidbounce.utils.aiming.point.features.PointProcessorDelay
-import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.Vec3
 import org.joml.Vector2f
 import kotlin.math.abs
 import kotlin.test.Test
@@ -77,7 +71,7 @@ class SpeedAimTest {
 
     private fun Aim.steps(rotation: Rotation = GOAL): List<RotationDelta> {
         var view = Rotation(0f, 0f)
-        val goal = AimGoal(rotation, 0f, 0f, false)
+        val goal = AimGoal(rotation)
         val ticks = ticksToReach(view, goal) + 1
         val steps = (0 until ticks).map { tick ->
             assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach before tick $tick")
@@ -157,7 +151,7 @@ class SpeedAimTest {
         assertTrue(steps.all { it > 0f }, "turned back: $steps")
         assertEquals(90f, steps.sum(), 1e-3f)
 
-        val first = aim({ AccelerationAim(it) }).turn(Rotation(0f, 0f), AimGoal(GOAL, 0f, 0f, false), true)
+        val first = aim({ AccelerationAim(it) }).turn(Rotation(0f, 0f), AimGoal(GOAL), true)
         assertTrue(first.deltaYaw in 20f..25f, "the default starts with ${first.deltaYaw} degrees")
     }
 
@@ -171,37 +165,6 @@ class SpeedAimTest {
         val curves = both("MaxSpeed", 30f) + mapOf("VerticalSpeedCurve" to SPEEDS_UP)
         val latePitch = aim({ CurveAim(it) }, curves).steps(Rotation(60f, 60f))
         assertTrue(latePitch.first().deltaPitch < latePitch.first().deltaYaw / 5, "$latePitch")
-    }
-
-    @Test
-    fun `delay and deadzone pass every point through at zero`() {
-        val group = ValueGroup("Test")
-        val delay = PointProcessorDelay(group)
-        val deadzone = PointProcessorDeadzone(group)
-        val box = AABB(0.0, 0.0, 0.0, 10.0, 2.0, 1.0)
-        for (x in 1..5) {
-            val point = PointInsideBox(Vec3(x * 0.05, 1.0, 0.5), box)
-            assertEquals(point, delay.process(point, Vec3.ZERO))
-            assertEquals(point, deadzone.process(point, Vec3.ZERO))
-        }
-    }
-
-    @Test
-    @Suppress("UNCHECKED_CAST")
-    fun `delay holds a moved point for its ticks and deadzone until it moved far enough`() {
-        val group = ValueGroup("Test")
-        val delay = PointProcessorDelay(group)
-        val deadzone = PointProcessorDeadzone(group)
-        val values = group.containedValues.associateBy { it.name }
-        (values.getValue("Delay") as Value<IntRange>).set(2..2)
-        (values.getValue("Deadzone") as Value<ClosedFloatingPointRange<Float>>).set(0.15f..0.15f)
-        val box = AABB(0.0, 0.0, 0.0, 10.0, 2.0, 1.0)
-        val points = (0..4).map { PointInsideBox(Vec3(it * 0.1, 1.0, 0.5), box) }
-
-        assertEquals(listOf(0, 0, 0, 3, 3), points.map { points.indexOf(delay.process(it, Vec3.ZERO)) })
-        deadzone.process(points[0], Vec3.ZERO)
-        deadzone.process(points[0], Vec3.ZERO)
-        assertEquals(listOf(0, 0, 2, 2, 4), points.map { points.indexOf(deadzone.process(it, Vec3.ZERO)) })
     }
 
 }

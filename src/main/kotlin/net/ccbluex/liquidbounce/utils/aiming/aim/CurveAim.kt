@@ -23,11 +23,10 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.kotlin.random
 import org.joml.Vector2f
 
-class CurveAim(parent: ModeValueGroup<*>, hasPoint: Boolean = false) : SpeedAim(
+class CurveAim(parent: ModeValueGroup<*>) : SpeedAim(
     "Curve",
     parent,
     emptyList(),
-    hasPoint,
     { direction ->
         val maxSpeed by floatRange("${direction}MaxSpeed", 180f..180f, 0f..180f, "°/tick")
         val speedCurve = curve(
