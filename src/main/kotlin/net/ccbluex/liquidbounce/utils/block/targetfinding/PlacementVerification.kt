@@ -18,14 +18,21 @@
  */
 package net.ccbluex.liquidbounce.utils.block.targetfinding
 
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.block.outlineShape
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.math.firstHit
+import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.context.BlockPlaceContext
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 import kotlin.math.max
 
 /**
@@ -92,6 +99,21 @@ fun BlockPlacementTarget.verifyClick(
     }
 }
 
+fun BlockPlacementTarget.isWellInsideFace(margin: Double): Boolean {
+    val bounds = interactedBlockPos.outlineShape.bounds()
+    val local = blockHitResult.location.subtract(Vec3.atLowerCornerOf(interactedBlockPos))
+    return Direction.Axis.entries.all { axis ->
+        axis == direction.axis ||
+            local.get(axis) in bounds.min(axis) + margin..bounds.max(axis) - margin
+    }
+}
+
+fun BlockPos.isSeenByServer(): Boolean {
+    val eyes = player.eyePosition
+    val end = eyes.fma(player.blockInteractionRange(), RotationManager.serverRotation.viewVector)
+    return AABB(this).firstHit(eyes, end) != null
+}
+
 /**
  * The context vanilla would place with when [this] is the context of clicking [pos], or null when that click does not
  * put the stack at [pos].
@@ -99,7 +121,7 @@ fun BlockPlacementTarget.verifyClick(
  * [BlockItem.updatePlacementContext] runs first — scaffolding walks up to 7 blocks off the clicked one — and
  * [BlockPlaceContext.clickedPos] of that result is where the stack ends up.
  */
-internal fun BlockPlaceContext.resolvePlacementAt(pos: BlockPos): BlockPlaceContext? {
+internal fun BlockPlaceContext.placementAt(pos: BlockPos): BlockPlaceContext? {
     val blockItem = itemInHand.item as? BlockItem
         ?: return if (clickedPos == pos && canPlace()) this else null
 
@@ -107,6 +129,6 @@ internal fun BlockPlaceContext.resolvePlacementAt(pos: BlockPos): BlockPlaceCont
         return null
     }
 
-    val resolved = blockItem.updatePlacementContext(this) ?: return null
-    return resolved.takeIf { it.clickedPos == pos && it.canPlace() }
+    val updated = blockItem.updatePlacementContext(this) ?: return null
+    return updated.takeIf { it.clickedPos == pos && it.canPlace() }
 }

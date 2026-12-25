@@ -39,7 +39,7 @@ import net.ccbluex.liquidbounce.utils.block.liquid.planPlacementAtPos
 import net.ccbluex.liquidbounce.utils.block.liquid.requiresSneakForAdjacentFluidPlacement
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlacementPlan
-import net.ccbluex.liquidbounce.utils.block.targetfinding.resolvePlacementAt
+import net.ccbluex.liquidbounce.utils.block.targetfinding.placementAt
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21_2
@@ -351,8 +351,8 @@ internal object NoFallMLG : NoFallMode("MLG") {
 
         // Beyond where the click lands, the placement state also rejects a spot the block cannot survive in or that
         // an entity obstructs.
-        val resolved = context.resolvePlacementAt(targetPos) ?: return false
-        return blockItem.getPlacementState(resolved) != null
+        val placement = context.placementAt(targetPos) ?: return false
+        return blockItem.getPlacementState(placement) != null
     }
 
     private fun PlacementPlan.canPlaceExposedWaterAtTarget(): Boolean {

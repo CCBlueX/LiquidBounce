@@ -57,6 +57,13 @@ class ClickPlanTest {
     }
 
     @Test
+    fun `nothing is planned before the first tick`() {
+        val plan = humanPlan(8..20)
+
+        assertEquals(listOf(0, 0, 0), listOf(0, 1, 5).map(plan::clicksAt))
+    }
+
+    @Test
     fun `lookahead equals consumption`() {
         val plan = humanPlan(8..20)
         val ticks = 2000
@@ -72,6 +79,26 @@ class ClickPlanTest {
         for (tick in 0 until ticks) {
             for (prediction in predicted[tick]) {
                 assertEquals(consumed[tick], prediction, "tick $tick")
+            }
+        }
+    }
+
+    @Test
+    fun `a predicted press comes when frames hitch`() {
+        val plan = ClickPlan(ConstantClickTiming).apply { cps = 20..20 }
+        var now = 0L
+        var owed = 0L
+        var isPredicted = false
+        for (frame in 1..600) {
+            val length = if (frame % 15 == 0) 180L else 33L
+            now += length
+            owed += length
+            while (owed >= ClickPlan.TICK_MS) {
+                owed -= ClickPlan.TICK_MS
+                plan.tick(now)
+                assertTrue(!isPredicted || plan.clicksAt(0) > 0, "frame $frame")
+                isPredicted = plan.clicksAt(1) > 0
+                plan.consume({ true }) { true }
             }
         }
     }
@@ -120,6 +147,13 @@ class ClickPlanTest {
         val consumed = plan.run(20 * 60)
 
         assertTrue(consumed.drop(1).all { it == 1 }, consumed.joinToString(""))
+    }
+
+    @Test
+    fun `hold clicks every fourth tick`() {
+        val consumed = ClickPlan(HoldClickTiming).run(40)
+
+        assertEquals(List(40) { tick -> if (tick % 4 == 0) 1 else 0 }, consumed.toList())
     }
 
     @Test

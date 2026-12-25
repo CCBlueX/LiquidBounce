@@ -88,56 +88,34 @@ object ScaffoldSprintControlFeature : ToggleableValueGroup(ModuleScaffold, "Spri
     private val sprintHandler = handler<SprintEvent>(
         priority = EventPriorityConvention.MODEL_STATE
     ) { event ->
-        val willPlace = false
-
         // Movement Tick will affect the client-side sprint state,
         // while we also apply it to Input to count as pressing the Sprint-Key
         if (event.source == SprintEvent.Source.MOVEMENT_TICK || event.source == SprintEvent.Source.INPUT) {
-            when (clientMode) {
-                SprintMode.FORCE_SPRINT -> if (event.directionalInput.isMoving) {
-                    event.sprint = true
-                }
-
-                SprintMode.FORCE_NO_SPRINT -> {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_PLACE -> if (wasPlaced) {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_GROUND -> {
-                    event.sprint = !player.onGround()
-                }
-
-                SprintMode.DO_NOT_CHANGE -> { }
-
-            }
+            clientMode.applyTo(event)
         }
 
         // Network and Input both count as Network Type
         // which will make the server think we are not sprinting
         if (event.source == SprintEvent.Source.NETWORK || event.source == SprintEvent.Source.INPUT) {
-            when (serverMode) {
+            serverMode.applyTo(event)
+        }
+    }
 
-                SprintMode.FORCE_SPRINT -> if (event.directionalInput.isMoving) {
-                    event.sprint = true
-                }
-
-                SprintMode.FORCE_NO_SPRINT -> {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_PLACE -> if (wasPlaced) {
-                    event.sprint = false
-                }
-
-                SprintMode.NO_SPRINT_ON_GROUND -> {
-                    event.sprint = !player.onGround()
-                }
-
-                SprintMode.DO_NOT_CHANGE -> { }
+    private fun SprintMode.applyTo(event: SprintEvent) {
+        when (this) {
+            SprintMode.FORCE_SPRINT -> if (event.directionalInput.isMoving) {
+                event.sprint = true
             }
+
+            SprintMode.FORCE_NO_SPRINT -> event.sprint = false
+
+            SprintMode.NO_SPRINT_ON_PLACE -> if (wasPlaced) {
+                event.sprint = false
+            }
+
+            SprintMode.NO_SPRINT_ON_GROUND -> event.sprint = !player.onGround()
+
+            SprintMode.DO_NOT_CHANGE -> Unit
         }
     }
 

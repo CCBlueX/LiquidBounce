@@ -293,6 +293,16 @@ fun LocalPlayer.leavesBlock(input: DirectionalInput, margin: Double = 0.05, tick
     }
 }
 
+fun Player.canStandAt(position: Vec3, placed: BlockPos, margin: Double = 0.05): Boolean {
+    if (!wouldBeCloseToFallOff(position, margin)) {
+        return true
+    }
+    val feet = dimensions.makeBoundingBox(position)
+        .inflate(-margin, 0.0, -margin)
+        .move(0.0, -maxUpStep().toDouble(), 0.0)
+    return feet.intersects(AABB(placed))
+}
+
 fun LocalPlayer.isCloseToEdge(
     directionalInput: DirectionalInput = DirectionalInput(this.input),
     distance: Double = 0.1,
