@@ -16,20 +16,24 @@
  * You should have received a copy of the GNU General Public License
  * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
+@file:Suppress("TooManyFunctions")
 package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
+import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleBedDefender
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.AABB
 
 private const val SETTLE_TICKS = 10
 private const val NO_SNEAK_TICKS = 80
@@ -42,6 +46,9 @@ class BedDefenderGameTest : SingleplayerGameTest({
     context.restoring(ModuleBedDefender) { coversBed(origin.offset(20, 0, 0), Direction.NORTH) }
     context.restoring(ModuleBedDefender) { coversTwoLayers(origin.offset(4, 0, 20)) }
     context.restoring(ModuleBedDefender) { waitsForSneak(origin.offset(-14, 0, 0)) }
+    context.restoring(ModuleBedDefender) { occupiedTarget(origin.offset(-30, 0, 0)) }
+    context.restoring(ModuleBedDefender) { farFaceBehindBed(origin.offset(-30, 0, 12)) }
+    context.restoring(ModuleBedDefender) { clickPointBeyondReach(origin.offset(-30, 0, 24)) }
 })
 
 private fun GameTestScope.coversBed(foot: BlockPos, facing: Direction = Direction.EAST) {
@@ -121,6 +128,48 @@ private fun GameTestScope.waitsForSneak(foot: BlockPos) {
     awaitBlocks("the bed layer after letting go", layer, Blocks.STONE)
     checkBed(foot)
     disable(ModuleBedDefender)
+}
+
+private fun GameTestScope.occupiedTarget(foot: BlockPos) {
+    prepare(foot.relative(Direction.SOUTH, 3))
+    placeBed(foot)
+    val blocked = foot.west()
+    summon("minecraft:armor_stand", blocked, "{Marker:0b}")
+    awaitClient("the armor stand at $blocked", 100) { mc ->
+        mc.level?.getEntities(null, AABB(blocked))?.any { it is ArmorStand } == true
+    }
+    val layer = bedLayer(foot)
+    enable(ModuleBedDefender)
+    awaitBlocks("the blocks around the bed", layer - blocked, Blocks.STONE)
+    ticks(SETTLE_TICKS)
+    checkAir("the block occupied by the armor stand", listOf(blocked))
+    run("kill @e[type=minecraft:armor_stand,x=${blocked.x},y=${blocked.y},z=${blocked.z},distance=..2]")
+    awaitClient("the armor stand to be gone", 100) { mc ->
+        mc.level?.getEntities(null, AABB(blocked))?.none { it is ArmorStand } == true
+    }
+    awaitBlocks("the freed block", layer, Blocks.STONE)
+    check(client { ModuleBedDefender.enabled }) { "BedDefender stopped while a target was occupied" }
+}
+
+private fun GameTestScope.farFaceBehindBed(foot: BlockPos) {
+    prepare(foot.relative(Direction.SOUTH, 2))
+    placeBed(foot)
+    val ground = foot.east().north().below()
+    setBlock(ground, "minecraft:air")
+    awaitServer("block ${ground.x} ${ground.y} ${ground.z} minecraft:air")
+    enable(ModuleBedDefender)
+    awaitBlocks("the blocks around the bed", bedLayer(foot), Blocks.STONE)
+    check(client { ModuleBedDefender.enabled }) { "BedDefender stopped while covering the far face" }
+}
+
+private fun GameTestScope.clickPointBeyondReach(foot: BlockPos) {
+    travel(foot.relative(Direction.WEST, 3))
+    stock(Items.STONE)
+    placeBed(foot)
+    configure(ModuleBedDefender, "MaxLayers" to "2")
+    enable(ModuleBedDefender)
+    awaitBlocks("the inner layer around the bed", bedLayer(foot) - foot.east(2), Blocks.STONE)
+    awaitBlocks("the outer layer next to the player", secondBedLayer(foot).take(4), Blocks.STONE)
 }
 
 private fun GameTestScope.prepare(stand: BlockPos) {

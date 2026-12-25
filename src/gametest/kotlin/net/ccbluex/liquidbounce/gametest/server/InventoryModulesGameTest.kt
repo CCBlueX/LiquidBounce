@@ -24,7 +24,6 @@ import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.fastutil.enumSetOf
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.ModuleChestStealer
@@ -118,7 +117,7 @@ private inline fun GameTestScope.whileJumping(block: () -> Unit) {
 }
 
 private fun GameTestScope.requireNoMovement(module: ClientModule) = configure(
-    module.settings.getValue("Constraints") as ValueGroup,
+    constraintsOf(module),
     "Requires" to enumSetOf(InventoryRequirements.NO_MOVEMENT),
 )
 
@@ -156,14 +155,4 @@ private fun GameTestScope.awaitJunkGone(vararg items: String) {
         ticks(5)
     }
     throw AssertionError("The player still carries one of ${items.joinToString()}, see ${server.log}")
-}
-
-private fun GameTestScope.resetInventory() {
-    run("clear $playerName")
-    run("execute at $playerName run kill @e[type=item,distance=..8]")
-    awaitClient("an empty inventory") { checkNotNull(it.player).inventory.isEmpty }
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
 }

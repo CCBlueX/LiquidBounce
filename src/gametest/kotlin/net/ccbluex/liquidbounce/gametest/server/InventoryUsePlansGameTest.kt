@@ -27,15 +27,16 @@ import net.ccbluex.gametest.harness.action.teleport
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
-import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.`fun`.ModuleVomit
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleBookBot
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleElytraSwap
 import net.ccbluex.liquidbounce.features.module.modules.movement.elytrafly.ModuleElytraFly
 import net.ccbluex.liquidbounce.features.module.modules.movement.elytrafly.modes.ElytraFlyModeFirework
+import net.ccbluex.liquidbounce.gametest.awaitCondition
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.client.Minecraft
 import net.minecraft.world.entity.EquipmentSlot
@@ -108,14 +109,14 @@ private fun GameTestScope.elytraSwapSwapsOncePerEnabling() {
 private fun GameTestScope.fireworkIsUsedFromInventory() {
     resetInventory()
     val considerInventory =
-        ElytraFlyModeFirework.inner.first { it.name == "ConsiderInventory" } as ToggleableValueGroup
+        ElytraFlyModeFirework.setting<Any>("ConsiderInventory") as ToggleableValueGroup
     client {
         ModuleElytraFly.modes.setByString("Firework")
         considerInventory.enabled = true
         // One rocket for the whole flight, so the counts below are of a finished chain
-        ElytraFlyModeFirework.inner.first { it.name == "Cooldown" }.setByString("300..300")
+        ElytraFlyModeFirework.setting<Any>("Cooldown").setByString("300..300")
     }
-    useFastConstraints(considerInventory.inner.first { it.name == "Constraints" } as ValueGroup)
+    useFastConstraints(considerInventory.setting<Any>("Constraints") as ValueGroup)
     setSlot("armor.chest", "minecraft:elytra")
     setSlot("weapon.mainhand", "minecraft:diamond_sword")
     setSlot("inventory.0", "minecraft:firework_rocket", 8)
@@ -188,10 +189,10 @@ private fun GameTestScope.bookBotSignsBookFromInventory() {
     useFastConstraints(constraintsOf(ModuleBookBot))
     client {
         // Paper kicks for a second edit within a second
-        ModuleBookBot.settings.getValue("Delay").setByString("2")
-        val mode = (ModuleBookBot.settings.getValue("Mode") as ModeValueGroup<*>).activeMode
-        mode.inner.first { it.name == "Pages" }.setByString("2")
-        mode.inner.first { it.name == "AsciiOnly" }.setByString("true")
+        ModuleBookBot.setting<Any>("Delay").setByString("2")
+        val mode = (ModuleBookBot.setting<Any>("Mode") as ModeValueGroup<*>).activeMode
+        mode.setting<Any>("Pages").setByString("2")
+        mode.setting<Any>("AsciiOnly").setByString("true")
     }
     setSlot("weapon.mainhand", "minecraft:stick")
     setSlot("inventory.0", "minecraft:writable_book")
@@ -230,37 +231,3 @@ private fun Minecraft.wears(item: Item) =
 /** Whether `inventory.0` holds [item]. */
 private fun Minecraft.holdsInFirstSlot(item: Item) =
     checkNotNull(player).inventory.getItem(9).`is`(item)
-
-private fun constraintsOf(module: ClientModule) = module.settings.getValue("Constraints") as ValueGroup
-
-private fun GameTestScope.useFastConstraints(constraints: ValueGroup, clickDelay: Int = 50) {
-    client {
-        constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("$clickDelay..$clickDelay")
-        constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
-    }
-}
-
-private fun GameTestScope.resetInventory() {
-    run("execute at $playerName run kill @e[type=item,distance=..16]")
-    run("clear $playerName")
-    run("execute at $playerName run kill @e[type=item,distance=..16]")
-    awaitClient("an empty inventory") { mc ->
-        val player = checkNotNull(mc.player)
-        player.inventory.isEmpty && player.containerMenu.carried.isEmpty
-    }
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
-}
-
-private fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 200, condition: () -> Boolean) {
-    repeat(maxTicks) {
-        if (condition()) {
-            return
-        }
-        ticks(1)
-    }
-    throw AssertionError("Timed out waiting for $description")
-}

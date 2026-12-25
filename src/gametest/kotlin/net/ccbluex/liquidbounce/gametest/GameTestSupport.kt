@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
@@ -27,11 +28,9 @@ import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
-import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.Packet
 import net.minecraft.world.item.Item
-import net.minecraft.world.level.block.Block
 import net.minecraft.world.phys.Vec3
 import org.apache.commons.lang3.function.FailableConsumer
 import org.apache.commons.lang3.function.FailableFunction
@@ -52,16 +51,18 @@ fun ClientGameTestContext.suggest(input: String): List<String> = fromClient {
     CommandManager.autoComplete(input, input.length).get().list.map { it.text }
 }
 
-/** Runs [block], then turns [modules] off and puts their settings back. */
-inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: () -> Unit) {
-    val saved = fromClient { modules.map { ConfigSystem.serializeValueGroup(it) } }
+/** Runs [block], then turns [groups] off and puts their settings back. */
+fun ClientGameTestContext.restoring(vararg groups: ValueGroup, block: Runnable) {
+    val saved = fromClient { groups.map { ConfigSystem.serializeValueGroup(it) } }
     try {
-        block()
+        block.run()
     } finally {
         onClient {
-            for ((module, config) in modules.zip(saved)) {
-                module.enabled = false
-                ConfigSystem.deserializeValueGroup(module, config)
+            for ((group, config) in groups.zip(saved)) {
+                if (group is ClientModule) {
+                    group.enabled = false
+                }
+                ConfigSystem.deserializeValueGroup(group, config)
             }
         }
     }
@@ -69,41 +70,11 @@ inline fun ClientGameTestContext.restoring(vararg modules: ClientModule, block: 
 
 fun ClientGameTestContext.playerPosition(): Vec3 = fromClient { checkNotNull(it.player).position() }
 
-fun GameTestScope.stock(item: Item, count: Int = 64) {
+fun GameTestScope.stock(item: Item, count: Int = 64, components: String = "") {
     run("clear $playerName")
     val id = BuiltInRegistries.ITEM.getKey(item)
-    run("give $playerName $id $count")
+    run("give $playerName $id$components $count")
     awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
-}
-
-fun GameTestScope.awaitBlocks(
-    what: String,
-    positions: Collection<BlockPos>,
-    block: Block,
-    timeout: Int = 400,
-) {
-    try {
-        awaitClient(what, timeout) { mc ->
-            val level = checkNotNull(mc.level)
-            positions.all { level.getBlockState(it).block == block }
-        }
-    } catch (error: AssertionError) {
-        val actual = client { mc -> positions.associateWith { mc.level?.getBlockState(it) } }
-        throw AssertionError("$what: $actual", error)
-    }
-}
-
-fun GameTestScope.checkAir(what: String, positions: Collection<BlockPos>) {
-    val occupied = client { mc ->
-        val level = checkNotNull(mc.level)
-        positions.filter { !level.getBlockState(it).isAir }.associateWith { level.getBlockState(it) }
-    }
-    check(occupied.isEmpty()) { "$what: $occupied" }
-}
-
-fun GameTestScope.checkBlock(what: String, pos: BlockPos, block: Block) {
-    val actual = client { mc -> checkNotNull(mc.level).getBlockState(pos) }
-    check(actual.block == block) { "$what: $pos is $actual" }
 }
 
 fun countingPackets(
@@ -118,4 +89,14 @@ fun countingPackets(
             count.incrementAndGet()
         }
     }.use { block(count) }
+}
+
+fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 200, condition: () -> Boolean) {
+    repeat(maxTicks) {
+        if (condition()) {
+            return
+        }
+        ticks(1)
+    }
+    throw AssertionError("Timed out waiting for $description")
 }

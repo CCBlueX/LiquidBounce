@@ -13,7 +13,7 @@ fabric-loaderMin = "0.18.4"
 fabric-api = "0.165.0+26.3"
 
 # https://github.com/CCBlueX/LiquidBounce-Addon-CEF
-liquidbounce-cef = "1.2.3+26.3"
+liquidbounce-cef = "1.2.4+26.3"
 
 # https://github.com/CCBlueX/gametest
 gametest-harness = "2.0.0+26.3"
@@ -38,7 +38,7 @@ djl = "0.41.0"
 # https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp
 okhttp = "5.5.1"
 
-ktor = "3.6.2"
+ktor = "3.6.3"
 semver4j = "3.1.0"
 ahocorasick = "0.6.3"
 fastutil4k = "0.2.10"
