@@ -73,5 +73,11 @@ private val autoClickerScreen: GameTestScope.() -> Unit = {
             input.releaseMouse(LEFT_BUTTON)
             check(hits.get() >= 2) { "the AutoClicker sent ${hits.get()} hits in 40 ticks without a screen" }
         }
+
+        val clicker = ModuleAutoClicker.UseButton.clicker
+        configure(clicker, "Technique" to "Constant", "CPS" to 5..5)
+        ticks(2)
+        val planned = client { (1..20).sumOf { clicker.getClickAmount(it) } }
+        check(planned == 5) { "the AutoClicker plans $planned clicks in 20 ticks at 5 CPS" }
     }
 }

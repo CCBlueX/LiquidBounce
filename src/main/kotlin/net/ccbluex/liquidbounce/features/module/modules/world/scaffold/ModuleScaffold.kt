@@ -177,7 +177,14 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
     }
 
     internal val clicker = tree(
-        Clicker(this, mc.options.keyUse, null, maxCps = 100, technique = ClickTechnique.CONSTANT, cps = 20..20)
+        Clicker(
+            this,
+            mc.options.keyUse,
+            itemCooldown = null,
+            maxCps = 100,
+            defaultTechnique = ClickTechnique.CONSTANT,
+            defaultCps = 20..20,
+        )
     )
     internal val minDist by float("MinDist", 0.0f, 0.0f..0.25f)
     private val timer by float("Timer", 1f, 0.01f..10f)
