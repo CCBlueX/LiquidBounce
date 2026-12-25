@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.iterator
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.rangeTo
+import net.minecraft.client.player.KeyboardInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
@@ -85,6 +86,20 @@ fun getDirectionalInputForDegrees(
 fun inputFrameYaw(): Float {
     val strict = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.STRICT
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
+}
+
+fun DirectionalInput.transformed(): DirectionalInput {
+    val rotation = RotationManager.currentRotation
+    if (rotation == null || RotationManager.activeRotationTarget?.movementCorrection != MovementCorrection.SILENT) {
+        return this
+    }
+
+    val delta = ((player.yRot - rotation.yaw) * Mth.DEG_TO_RAD).toDouble()
+    val x = KeyboardInput.calculateImpulse(left, right)
+    val z = KeyboardInput.calculateImpulse(forwards, backwards)
+    val turnedX = x * Mth.cos(delta) - z * Mth.sin(delta)
+    val turnedZ = z * Mth.cos(delta) + x * Mth.sin(delta)
+    return DirectionalInput(turnedZ.roundToInt().toFloat(), turnedX.roundToInt().toFloat())
 }
 
 /** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
