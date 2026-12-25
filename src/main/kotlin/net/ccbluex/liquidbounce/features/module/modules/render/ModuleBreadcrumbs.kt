@@ -19,11 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.render
 
 import com.mojang.blaze3d.vertex.VertexConsumer
-import it.unimi.dsi.fastutil.objects.ObjectFloatMutablePair
-import it.unimi.dsi.fastutil.objects.ObjectFloatPair
-import net.ccbluex.fastutil.component1
-import net.ccbluex.fastutil.component2
-import net.ccbluex.fastutil.mapToArray
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
@@ -32,18 +27,18 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines
+import net.ccbluex.liquidbounce.render.WorldRenderEnvironment
 import net.ccbluex.liquidbounce.render.addVertex
 import net.ccbluex.liquidbounce.render.drawCustomMesh
 import net.ccbluex.liquidbounce.render.effect.rendering
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.utils.rainbow
-import net.ccbluex.liquidbounce.utils.math.copy
+import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.minecraft.util.Util
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4fc
-import org.joml.Vector3f
-import org.joml.Vector4f
 import java.util.ArrayDeque
 import java.util.IdentityHashMap
 
@@ -71,7 +66,6 @@ object ModuleBreadcrumbs : ClientModule("Breadcrumbs", ModuleCategories.RENDER, 
     private val render = rendering()
 
     private val trails = IdentityHashMap<Entity, Trail>()
-    private val lastPositions = IdentityHashMap<Entity, Vec3>()
 
     override fun onDisabled() {
         clear()
@@ -82,21 +76,36 @@ object ModuleBreadcrumbs : ClientModule("Breadcrumbs", ModuleCategories.RENDER, 
             return@handler
         }
 
-        val color = if (colorRainbow) rainbow() else color
+        val time = Util.getMillis()
+        if (TemporaryValueGroup.enabled) {
+            trails.values.forEach { it.prune(time) }
+        }
+        if (trails.values.none { it.positions.size >= 2 }) {
+            return@handler
+        }
 
-        val time = System.currentTimeMillis()
+        val color = if (colorRainbow) rainbow() else color
         val lines = height == 0f
 
         event.renderEnvironment(render) {
-            val colorF = shapeColor(color).toVector4f()
-            drawCustomMesh(if (lines) {
-                ClientRenderPipelines.lines(noDepthTest = true)
-            } else {
-                ClientRenderPipelines.quads(noDepthTest = true)
-            }) {
-                val renderData = RenderData(poseStack.last().pose(), this, colorF, lines)
-                trails.forEach { (entity, trail) ->
-                    trail.verifyAndRenderTrail(renderData, event.camera.position(), entity, time)
+            withPositionRelativeToCamera {
+                drawCustomMesh(if (lines) {
+                    ClientRenderPipelines.lines(noDepthTest = true)
+                } else {
+                    ClientRenderPipelines.quads(noDepthTest = true)
+                }) {
+                    val renderData = RenderData(
+                        pose = poseStack.last().pose(),
+                        bufferBuilder = this,
+                        color = shapeColor(color),
+                        lines = lines,
+                        height = height,
+                        time = time,
+                    )
+
+                    trails.forEach { (entity, trail) ->
+                        trail.render(renderData, entity.getPosition(event.partialTicks))
+                    }
                 }
             }
         }
@@ -107,29 +116,30 @@ object ModuleBreadcrumbs : ClientModule("Breadcrumbs", ModuleCategories.RENDER, 
      */
     @Suppress("unused")
     val updateHandler = handler<GameTickEvent> {
-        val time = System.currentTimeMillis()
+        val time = Util.getMillis()
 
         if (onlyOwn) {
             updateEntityTrail(time, player)
-            trails.keys.removeIf { it !== player && it.isAlive }
+            trails.keys.removeIf { it !== player }
             return@handler
         }
 
         val actualPresent = world.players()
         actualPresent.forEach { player -> updateEntityTrail(time, player) }
         trails.keys.removeIf { key ->
-            actualPresent.none { it === key } || !key.isAlive
+            key !in actualPresent || !key.isAlive
         }
     }
 
     private fun updateEntityTrail(time: Long, entity: Entity) {
-        val last = lastPositions[entity]
-        if (last != null && entity.position() == last) {
+        val trail = trails.getOrPut(entity, ::Trail)
+        val pos = entity.position()
+        if (pos == trail.lastPos) {
             return
         }
 
-        lastPositions[entity] = entity.position().copy()
-        trails.getOrPut(entity, ::Trail).positions.add(TrailPart(entity.position(), time))
+        trail.lastPos = pos
+        trail.positions.add(TrailPart(pos, time))
     }
 
     @Suppress("unused")
@@ -138,7 +148,6 @@ object ModuleBreadcrumbs : ClientModule("Breadcrumbs", ModuleCategories.RENDER, 
     }
 
     private fun clear() {
-        lastPositions.clear()
         trails.clear()
     }
 
@@ -148,77 +157,68 @@ object ModuleBreadcrumbs : ClientModule("Breadcrumbs", ModuleCategories.RENDER, 
     private class RenderData(
         val pose: Matrix4fc,
         val bufferBuilder: VertexConsumer,
-        val color: Vector4f,
-        val lines: Boolean
+        val color: Color4b,
+        val lines: Boolean,
+        val height: Float,
+        val time: Long,
     )
 
     private class Trail {
 
         val positions = ArrayDeque<TrailPart>()
+        var lastPos: Vec3? = null
 
-        fun verifyAndRenderTrail(renderData: RenderData, cameraPos: Vec3, entity: Entity, time: Long) {
-            val aliveDurationF = TemporaryValueGroup.alive.toFloat()
-            val initialAlpha = renderData.color.w
+        fun prune(time: Long) {
+            val expirationTime = time - TemporaryValueGroup.alive
 
-            if (TemporaryValueGroup.enabled) {
-                val aliveDuration = TemporaryValueGroup.alive.toLong()
-                val expirationTime = time - aliveDuration
-
-                // Remove outdated positions, the positions are ordered by time (ascending)
-                while (positions.isNotEmpty() && positions.peekFirst().creationTime < expirationTime) {
-                    positions.removeFirst()
-                }
+            // Remove outdated positions, the positions are ordered by time (ascending)
+            while (positions.isNotEmpty() && positions.peekFirst().creationTime < expirationTime) {
+                positions.removeFirst()
             }
+        }
 
-            if (positions.isEmpty()) {
+        fun render(renderData: RenderData, currentPos: Vec3) {
+            if (positions.size < 2) {
                 return
             }
 
-            val shouldFade = TemporaryValueGroup.fade && TemporaryValueGroup.enabled
-            val pointsWithAlpha = positions.mapToArray { position ->
-                val alpha = if (shouldFade) {
-                    val deltaTime = time - position.creationTime
-                    val multiplier = (1F - deltaTime.toFloat() / aliveDurationF)
-                    multiplier * initialAlpha
-                } else {
-                    initialAlpha
-                }
+            val time = renderData.time
+            val initialAlpha = renderData.color.a
+            val fade = TemporaryValueGroup.enabled && TemporaryValueGroup.fade
+            val aliveDuration = TemporaryValueGroup.alive.toFloat()
 
-                val point = calculateRelativePos(cameraPos, position.pos)
-                ObjectFloatMutablePair.of(point, alpha)
+            fun alphaOf(part: TrailPart) = if (fade) {
+                ((1f - (time - part.creationTime).toFloat() / aliveDuration) * initialAlpha).toInt().coerceIn(0, 255)
+            } else {
+                initialAlpha
             }
 
-            val interpolatedPos = entity.getPosition(mc.deltaTracker.getGameTimeDeltaPartialTick(true))
-            val point = calculateRelativePos(cameraPos, interpolatedPos)
-            pointsWithAlpha.last().left(point)
+            val iterator = positions.iterator()
+            val first = iterator.next()
+            var previousPos = first.pos
+            var previousAlpha = alphaOf(first)
 
-            addVerticesToBuffer(renderData, pointsWithAlpha)
+            while (iterator.hasNext()) {
+                val part = iterator.next()
+                val pos = if (iterator.hasNext()) part.pos else currentPos
+                val alpha = alphaOf(part)
+                renderData.addSegment(previousPos, previousAlpha, pos, alpha)
+                previousPos = pos
+                previousAlpha = alpha
+            }
         }
 
-        private fun calculateRelativePos(cameraPos: Vec3, pos: Vec3): Vector3f {
-            return Vector3f().set(
-                pos.x - cameraPos.x,
-                pos.y - cameraPos.y,
-                pos.z - cameraPos.z,
-            )
-        }
+        private fun RenderData.addSegment(from: Vec3, fromAlpha: Int, to: Vec3, toAlpha: Int) {
+            val red = color.r
+            val green = color.g
+            val blue = color.b
 
-        private fun addVerticesToBuffer(renderData: RenderData, list: Array<out ObjectFloatPair<Vector3f>>) {
-            val red = renderData.color.x
-            val green = renderData.color.y
-            val blue = renderData.color.z
-
-            with(renderData.bufferBuilder) {
-                for (i in 1..<list.size) {
-                    val (v0, alpha0) = list[i]
-                    val (v2, alpha2) = list[i - 1]
-
-                    addVertex(renderData.pose, v0).setColor(red, green, blue, alpha0)
-                    addVertex(renderData.pose, v2).setColor(red, green, blue, alpha2)
-                    if (!renderData.lines) {
-                        addVertex(renderData.pose, v2.x, v2.y + height, v2.z).setColor(red, green, blue, alpha2)
-                        addVertex(renderData.pose, v0.x, v0.y + height, v0.z).setColor(red, green, blue, alpha0)
-                    }
+            with(bufferBuilder) {
+                addVertex(pose, to).setColor(red, green, blue, toAlpha)
+                addVertex(pose, from).setColor(red, green, blue, fromAlpha)
+                if (!lines) {
+                    addVertex(pose, from.x, from.y + height, from.z).setColor(red, green, blue, fromAlpha)
+                    addVertex(pose, to.x, to.y + height, to.z).setColor(red, green, blue, toAlpha)
                 }
             }
         }

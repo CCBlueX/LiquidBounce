@@ -60,9 +60,9 @@ internal object VelocityStrafe : VelocityMode("Strafe") {
         val target = ModuleVelocity.customTargets.findEnemy(0f..OnlyFacing.range) ?: return@handler
 
         shouldStrafe = isLookingAtEntity(
-            target,
-            OnlyFacing.range.toDouble(),
-            RotationManager.currentRotation ?: player.rotation
+            toEntity = target,
+            rotation = RotationManager.currentRotation ?: player.rotation,
+            range = OnlyFacing.range.toDouble()
         ) != null
     }
 

@@ -19,18 +19,12 @@
 
 package net.ccbluex.liquidbounce.utils.aiming.point
 
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.math.getNearestPoint
-import net.ccbluex.liquidbounce.utils.math.horizontalDistanceTo
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.plus
-import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.minecraft.core.Position
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import kotlin.math.tan
 
 @ConsistentCopyVisibility
 @JvmRecord
@@ -58,17 +52,4 @@ data class PointInsideBox private constructor(val pos: Vec3, val box: AABB) : Po
         operator fun invoke(pos: Vec3, box: AABB) = PointInsideBox(box.getNearestPoint(pos), box)
     }
 
-}
-
-internal fun PointInsideBox.atViewHeight(
-    eyes: Vec3,
-    pitch: ClosedFloatingPointRange<Float> = 0f..10f,
-    margin: Float = 0.05f,
-): PointInsideBox {
-    val view = RotationManager.currentRotation ?: player.rotation
-    val inset = (box.maxY - box.minY) * margin
-    val distance = pos.horizontalDistanceTo(eyes)
-    val kept = view.pitch.coerceIn(pitch.start, pitch.endInclusive)
-    val height = eyes.y - tan(kept.toDouble().toRadians()) * distance
-    return PointInsideBox(Vec3(x(), height.coerceIn(box.minY + inset, box.maxY - inset), z()), box)
 }

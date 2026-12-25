@@ -27,7 +27,6 @@ import net.minecraft.core.Vec3i
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -109,12 +108,6 @@ fun AABB.getNearestPoint(from: Position): Vec3 {
         from.z().coerceIn(minZ, maxZ),
     )
 }
-
-fun AABB.getFurthestPoint(from: Position): Vec3 = Vec3(
-    if (abs(from.x() - minX) > abs(from.x() - maxX)) minX else maxX,
-    if (abs(from.y() - minY) > abs(from.y() - maxY)) minY else maxY,
-    if (abs(from.z() - minZ) > abs(from.z() - maxZ)) minZ else maxZ,
-)
 
 /**
  * Squared distance from this box to a point without allocating a temporary [Vec3].

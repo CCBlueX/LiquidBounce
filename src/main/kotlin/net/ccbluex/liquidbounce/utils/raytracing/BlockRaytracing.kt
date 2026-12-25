@@ -20,11 +20,10 @@ package net.ccbluex.liquidbounce.utils.raytracing
 
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.block.state
+import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
-import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.withLength
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -54,28 +53,22 @@ fun raytraceBlock(
     range: Double,
     rotation: Rotation = RotationManager.currentRotation ?: player.rotation,
     pos: BlockPos,
-    state: BlockState,
+    state: BlockState = pos.stateOrEmpty,
 ): BlockHitResult? {
     val entity: Entity = mc.cameraEntity ?: return null
-    val level = mc.level ?: return null
-    val currentPlayer = mc.player ?: return null
 
     val start = entity.eyePosition
-    val end = start.fma(range, rotation.viewVector)
+    val rotationVec = rotation.viewVector
 
-    return level.clipWithInteractionOverride(
+    val end = start.add(rotationVec.x * range, rotationVec.y * range, rotationVec.z * range)
+
+    return mc.level?.clipWithInteractionOverride(
         start,
         end,
         pos,
-        state.getShape(level, pos, CollisionContext.of(currentPlayer)),
+        state.getShape(mc.level!!, pos, CollisionContext.of(mc.player!!)),
         state,
     )
-}
-
-fun raytraceBlockHit(range: Double, rotation: Rotation, pos: BlockPos): BlockHitResult? {
-    val state = pos.state ?: return null
-    return raytraceBlock(range, rotation, pos, state)
-        ?.takeIf { it.type == HitResult.Type.BLOCK && it.blockPos == pos }
 }
 
 /**

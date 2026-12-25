@@ -28,8 +28,8 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.movement.longjump.ModuleLongJump
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.entity.withStrafe
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
@@ -76,11 +76,7 @@ internal object LongJumpNCP3161Bow : Mode("NCP-3.16.1-Bow", aliases = listOf("Lo
     private val tickJumpHandler = tickHandler {
         if (arrowBoost <= arrowsToShoot) {
             forceUseKey = true
-            RotationManager.setRotationTarget(
-                rotations.toRotationTarget(pitch = -90f, considerInventory = true),
-                priority = Priority.IMPORTANT_FOR_USAGE_2,
-                provider = ModuleLongJump
-            )
+            rotations.rotateTo(Rotation(player.yRot, -90f), Priority.IMPORTANT_FOR_USAGE_2, considerInventory = true)
 
             // Stops moving
             stopMovement = true

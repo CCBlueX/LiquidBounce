@@ -18,8 +18,6 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming
 
-import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
@@ -29,23 +27,24 @@ import net.ccbluex.liquidbounce.event.events.MouseRotationEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.PlayerVelocityStrafe
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
+import net.ccbluex.liquidbounce.event.events.TransferOrigin
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
+import net.ccbluex.liquidbounce.features.blink.BlinkManager
+import net.ccbluex.liquidbounce.features.module.modules.combat.backtrack.ModuleBacktrack
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.render.drawBox
 import net.ccbluex.liquidbounce.render.drawLine
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.engine.type.Vec3f
 import net.ccbluex.liquidbounce.render.renderEnvironment
-import net.ccbluex.liquidbounce.utils.aiming.aim.PacketAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.SilentMovementKeys
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
+import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -58,61 +57,44 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.MODEL_STATE
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.math.fma
+import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.toVec3f
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+import net.minecraft.network.protocol.game.ClientboundPlayerRotationPacket
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.Relative
 import net.minecraft.world.phys.AABB
 
+/**
+ * A rotation manager. Will also actively affect our F5 model.
+ */
+@Suppress("TooManyFunctions")
 object RotationManager : ValueGroup("RotationManager"), EventListener {
 
-    @AddonApi
-    fun interface Watcher {
-        fun onGoing(going: Rotation)
-    }
-
+    /**
+     * Our final target rotation. This rotation is only used to define our current rotation.
+     */
+    private val rotationTarget
+        get() = rotationTargetHandler.getActiveRequestValue()
     private val rotationTargetHandler = RequestHandler<RotationTarget>()
-    internal val looks = Looks()
-
-    private val serverTracker = ServerRotationTracker()
-    private val packetBurst = PacketRotationBurst(serverTracker, looks)
-    private val stepper = RotationStepper()
-    private val debug = RotationDebug(this)
-
-    private val requests = ArrayList<RotationTarget>()
-    private val asks = Reference2LongOpenHashMap<EventListener>().apply { defaultReturnValue(Long.MIN_VALUE) }
-    private var tickCount = 0L
-    private val watchers = Reference2ObjectOpenHashMap<RotationTarget, Watcher>()
-    private val due = ArrayList<Watcher>()
-    private var going: Rotation? = null
 
     @Suppress("unused")
     private val lifecycleListener = object : EventListener {
-        private val worldChangeHandler = handler<WorldChangeEvent> {
-            rotationTargetHandler.clear()
-            requests.clear()
-            packetBurst.clear()
-            asks.clear()
-            debug.clear()
-            SilentMovementKeys.reset()
-            stepper.reset()
-            tickCount = 0L
-            watchers.clear()
-            going = null
-            previousRotationTarget = null
-            currentRotation = null
-            lastRotation = null
-            lastModelRotation = null
-            serverTracker.reset()
-        }
+        private val worldChangeHandler = handler<WorldChangeEvent> { reset() }
     }
 
     val activeRotationTarget: RotationTarget?
-        get() = rotationTargetHandler.getActiveRequestValue() ?: previousRotationTarget
+        get() = rotationTarget ?: previousRotationTarget
     internal var previousRotationTarget: RotationTarget? = null
         private set
 
+    /**
+     * The rotation we want to aim at. This DOES NOT mean that the server already received this rotation.
+     */
     @AddonApi
     var currentRotation: Rotation? = null
         private set(value) {
@@ -125,129 +107,184 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             field = value
         }
 
+    // Used for rotation interpolation
     var lastRotation: Rotation? = null
         private set
 
+    // currentRotation of the previous tick. Unlike lastRotation it outlives a reset by one tick, so the
+    // F5 model turns back to the vanilla rotation instead of snapping to it.
     private var lastModelRotation: Rotation? = null
+
+    private val fakeLagging
+        get() = BlinkManager.isLagging || ModuleBacktrack.isLagging()
+
+    private val freezing
+        get() = ModuleFreeze.running
 
     @AddonApi
     val serverRotation: Rotation
-        get() = serverTracker.serverRotation
+        get() = if (fakeLagging || freezing) theoreticalServerRotation else actualServerRotation
 
-    val actualServerRotation: Rotation
-        get() = serverTracker.actualServerRotation
-
+    /**
+     * Yaw used by [net.minecraft.world.entity.Entity.moveRelative] after movement correction.
+     */
     val movementYaw: Float
-        get() = movementYawFor(
+        get() = resolveMovementYaw(
             playerYaw = player.yRot,
             managedYaw = currentRotation?.yaw ?: Float.NaN,
             movementCorrection = activeRotationTarget?.movementCorrection,
         )
 
-    private val isAllowedToUpdate: Boolean
-        get() = !CombatManager.shouldPauseRotation
+    /**
+     * The rotation that was already sent to the server and is currently active.
+     * The value is not being written by the packets, but we gather the Rotation from the last yaw and pitch variables
+     * from our player instance handled by the sendMovementPackets() function.
+     */
+    var actualServerRotation = Rotation.ZERO
+        private set
 
-    @AddonApi
-    @Suppress("LongParameterList")
-    fun setRotationTarget(
-        rotation: Rotation,
-        considerInventory: Boolean = true,
-        valueGroup: RotationsValueGroup,
-        priority: Priority,
-        provider: EventListener,
-        surface: Surface? = null,
-    ) {
-        setRotationTarget(
-            valueGroup.toRotationTarget(rotation, considerInventory = considerInventory, surface = surface),
-            priority,
-            provider,
-        )
+    private var theoreticalServerRotation = Rotation.ZERO
+
+    private fun reset() {
+        rotationTargetHandler.clear()
+        previousRotationTarget = null
+        currentRotation = null
+        lastRotation = null
+        lastModelRotation = null
+        actualServerRotation = Rotation.ZERO
+        theoreticalServerRotation = Rotation.ZERO
     }
 
-    @AddonApi
-    fun setRotationTarget(plan: RotationTarget, priority: Priority, provider: EventListener) =
-        setRotationTarget(plan, priority.priority, provider)
+    /**
+     * Applies the rotation normalization performed by the vanilla server for rotation-bearing
+     * movement and item-use packets.
+     *
+     * @see net.minecraft.server.network.ServerGamePacketListenerImpl.handleMovePlayer
+     * @see net.minecraft.server.network.ServerGamePacketListenerImpl.handleUseItem
+     */
+    private fun serverboundRotation(yaw: Float, pitch: Float) = Rotation(
+        yaw = Mth.wrapDegrees(yaw),
+        pitch = Mth.wrapDegrees(pitch).coerceIn(-90f, 90f),
+        isNormalized = true
+    )
+
+    /**
+     * Resolves the relative rotation flags used by vanilla player position and rotation updates.
+     *
+     * @see net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute
+     * @see net.minecraft.world.entity.Entity.forceSetRotation
+     */
+    private fun clientboundRotation(
+        yaw: Float,
+        pitch: Float,
+        relativeYaw: Boolean,
+        relativePitch: Boolean
+    ) = Rotation(
+        yaw = yaw + if (relativeYaw) actualServerRotation.yaw else 0f,
+        pitch = (pitch + if (relativePitch) actualServerRotation.pitch else 0f).coerceIn(-90f, 90f),
+        isNormalized = true
+    )
 
     @AddonApi
+    @JvmOverloads
     fun setRotationTarget(
         plan: RotationTarget,
         priority: Priority,
         provider: EventListener,
-        onGoing: Watcher,
-    ) {
-        setRotationTarget(plan, priority.priority, provider)
-        watchers[plan] = onGoing
-    }
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = setRotationTarget(plan, priority.priority, provider, onGoing)
 
     @AddonApi
-    fun setRotationTarget(plan: RotationTarget, priority: Int, provider: EventListener) {
-        if (!isAllowedToUpdate) {
+    @JvmOverloads
+    fun setRotationTarget(
+        plan: RotationTarget,
+        priority: Int,
+        provider: EventListener,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) {
+        if (!mc.isSameThread) {
+            mc.execute { setRotationTarget(plan, priority, provider, onGoing) }
             return
         }
 
-        val pause = tickCount - asks.put(provider, tickCount)
-        if (!stepper.isTurning(currentRotation ?: player.rotation, plan)) {
+        if (!allowedToUpdate()) {
             return
         }
 
-        if (plan.aim is PacketAim) {
-            packetBurst.add(plan)
-            return
-        }
-
-        val hold = if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else holdAfter(pause)
-        rotationTargetHandler.request(RequestHandler.Request(hold, priority, provider, plan))
-        debug.record(provider, plan, priority, tickCount + hold)
+        plan.onGoing = onGoing
+        rotationTargetHandler.request(
+            RequestHandler.Request(
+                if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
+                priority,
+                provider,
+                plan
+            )
+        )
     }
 
+    /**
+     * Checks if the rotation is allowed to be updated
+     */
     fun isRotatingAllowed(rotationTarget: RotationTarget): Boolean {
-        if (!isAllowedToUpdate) {
+        if (!allowedToUpdate()) {
             return false
         }
 
-        if (rotationTarget.considerInventory &&
-            (InventoryManager.isInventoryOpen || mc.gui.screen() is ContainerScreen)
-        ) {
-            return false
+        if (rotationTarget.considerInventory) {
+            if (InventoryManager.isInventoryOpen || mc.gui.screen() is ContainerScreen) {
+                return false
+            }
         }
 
         return true
     }
 
+    /**
+     * Update current rotation to a new rotation step
+     */
+    @Suppress("CognitiveComplexMethod", "NestedBlockDepth")
     fun update() {
         lastModelRotation = currentRotation
-        going = null
-        rotationTargetHandler.activeRequestValues(requests)
-        val lead = requests.firstOrNull()
-        val target = lead ?: previousRotationTarget
+        val playerRotation = player.rotation
+        val activeRotationTarget = this.activeRotationTarget ?: return
+        val rotationTarget = this.rotationTarget
 
-        if (target != null && (lead != null || currentRotation != null) && isRotatingAllowed(target)) {
-            if (lead == null && target.movementCorrection == MovementCorrection.CHANGE_LOOK) {
-                stepper.release(currentRotation)
+        // Prevents any rotation changes when inventory is opened
+        if (isRotatingAllowed(activeRotationTarget)) {
+            val fromRotation = currentRotation ?: playerRotation
+            val isResetting = rotationTarget == null
+            val isFresh = activeRotationTarget.aim !== previousRotationTarget?.aim
+            val turned = activeRotationTarget.towards(fromRotation, isResetting, isFresh)
+                // After generating the next rotation, we need to normalize it
+                .normalize()
+            val rotation = if (isResetting && turned.rotationDeltaLengthSqrTo(fromRotation) == 0f) {
+                val step = RotationUtil.gcd.toFloat()
+                fromRotation.towardsLinear(playerRotation, step, step).normalize()
+            } else {
+                turned
+            }
+
+            val diffSqr = rotation.rotationDeltaLengthSqrTo(playerRotation)
+
+            if (isResetting && (activeRotationTarget.movementCorrection == MovementCorrection.CHANGE_LOOK
+                    || activeRotationTarget.aim == null
+                    || diffSqr <= activeRotationTarget.resetThreshold.sq())) {
+                currentRotation?.let { currentRotation ->
+                    player.yRot = player.withFixedYaw(currentRotation)
+                    player.yBob = player.yRot
+                    player.yBobO = player.yRot
+                }
+
                 currentRotation = null
                 previousRotationTarget = null
             } else {
-                val next = stepper.step(currentRotation, target, lead, requests)
-                currentRotation = next
-                if (next == null) {
-                    previousRotationTarget = null
-                } else {
-                    debug.report(target, lead, previousRotationTarget, next, tickCount)
-                    previousRotationTarget = target
-                    looks.offer(next, requests)
-                    going = next
-                }
+                currentRotation = rotation
+                previousRotationTarget = activeRotationTarget
             }
-        } else {
-            stepper.clearAim()
-        }
-        if (going == null) {
-            debugGeometry("View") { null }
         }
 
+        // Update reset ticks
         rotationTargetHandler.tick()
-        tickCount++
-        stepper.recordCamera(player.rotation)
     }
 
     fun applyChangeLookRotation(partialTicks: Float) {
@@ -276,10 +313,16 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         val currentRotation = currentRotation ?: return@handler
         val lastRotation = lastRotation ?: currentRotation
 
+        // The setter would move lastRotation onto the old currentRotation, so shift both ends instead
         this.currentRotation = adjustRotation(currentRotation)
         this.lastRotation = adjustRotation(lastRotation)
         lastModelRotation = lastModelRotation?.let(::adjustRotation)
     }
+
+    /**
+     * Checks if it should update the server-side rotations
+     */
+    private fun allowedToUpdate() = !CombatManager.shouldPauseRotation
 
     fun rotationMatchesPreviousRotation(): Boolean {
         val player = mc.player ?: return false
@@ -293,51 +336,91 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
     @Suppress("unused")
     private val velocityHandler = handler<PlayerVelocityStrafe>(priority = MODEL_STATE) { event ->
-        val correction = activeRotationTarget?.movementCorrection
-        if (correction != null && correction != MovementCorrection.OFF) {
+        if (activeRotationTarget?.movementCorrection != MovementCorrection.OFF) {
             val rotation = currentRotation ?: return@handler
 
             event.velocity = Entity.getInputVector(
                 event.movementInput,
                 event.speed,
-                rotation.yaw,
+                rotation.yaw
             )
         }
     }
 
     @Suppress("unused")
-    private val gameTickHandler = handler<GameTickEvent>(priority = FIRST_PRIORITY) {
+    private val gameTickHandler = handler<GameTickEvent>(
+        priority = FIRST_PRIORITY
+    ) { event ->
         EventManager.callEvent(RotationUpdateEvent)
-        looks.request(::setRotationTarget)
+        val target = rotationTarget
         update()
-    }
 
-    @Suppress("unused")
-    private val lookHandler = handler<GameTickEvent>(priority = (FIRST_PRIORITY - 1).toShort()) {
-        looks.settle()
-        requests.mapNotNullTo(due) { watchers.remove(it) }
-        try {
-            going?.let { going -> due.forEach { it.onGoing(going) } }
-            packetBurst.flush(watchers, ::isRotatingAllowed) { currentRotation }
-        } finally {
-            watchers.clear()
-            due.clear()
+        if (target != null && isRotatingAllowed(target)) {
+            currentRotation?.let(target::going)
         }
     }
 
+    /**
+     * Track rotation changes
+     *
+     * We cannot only rely on player.lastYaw and player.lastPitch because
+     * sometimes we update the rotation off chain (e.g. on interactItem)
+     * and the player.lastYaw and player.lastPitch are not updated.
+     */
     @Suppress("unused")
-    val packetHandler = handler<PacketEvent>(priority = EventPriorityConvention.READ_FINAL_STATE) { event ->
-        serverTracker.onPacket(event)
+    val packetHandler = handler<PacketEvent>(
+        priority = EventPriorityConvention.READ_FINAL_STATE
+    ) { event ->
+        val rotation = when (val packet = event.packet) {
+            is ServerboundMovePlayerPacket -> {
+                // If we are not changing the look, we don't need to update the rotation
+                if (!packet.hasRot) {
+                    return@handler
+                }
+
+                serverboundRotation(packet.yRot, packet.xRot)
+            }
+            is ClientboundPlayerPositionPacket -> clientboundRotation(
+                packet.change.yRot,
+                packet.change.xRot,
+                Relative.Y_ROT in packet.relatives,
+                Relative.X_ROT in packet.relatives,
+            )
+            is ClientboundPlayerRotationPacket -> clientboundRotation(
+                packet.yRot,
+                packet.xRot,
+                packet.relativeY,
+                packet.relativeX,
+            )
+            is ServerboundUseItemPacket -> serverboundRotation(packet.yRot, packet.xRot)
+            else -> return@handler
+        }
+
+        // Incoming corrections already changed the server-side player before they were sent. For
+        // outgoing packets, only packets that pass the event pipeline can affect the server.
+        if (event.origin == TransferOrigin.INCOMING || !event.isCancelled) {
+            actualServerRotation = rotation
+        }
+        theoreticalServerRotation = rotation
     }
 
+    /**
+     * It overwrites the body part's yaw and rotation, so the F5 view model looks
+     * at the [RotationManager.currentRotation].
+     */
     private val bodyPart by multiEnumChoice("BodyPart", BodyPart.entries)
 
     @Suppress("unused")
-    enum class BodyPart(override val tag: String) : Tagged {
+    enum class BodyPart(
+        override val tag: String,
+    ) : Tagged {
         HEAD("Head"),
         BODY("Body");
     }
 
+    /**
+     * Yaw of [part] on the F5 model. Blends from or to [vanillaYaw] on the tick a rotation starts or ends.
+     */
     fun modelYaw(part: BodyPart, partialTicks: Float, vanillaYaw: Float): Float {
         if (part !in bodyPart) {
             return vanillaYaw
@@ -358,7 +441,14 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         return Mth.lerp(partialTicks, from, to)
     }
 
-    private val vectorLine by color("VectorLine", Color4b.WHITE.with(a = 0))
+    /**
+     * Draws a tracer line to the point we aim at.
+     */
+    private val vectorLine by color("VectorLine", Color4b.WHITE.with(a = 0)) // alpha 0 means OFF
+
+    /**
+     * Draws a dot at the point we aim at.
+     */
     private val vectorDot by color("VectorDot", Color4b(0x00, 0x80, 0xFF, 0x00))
 
     @Suppress("unused")
@@ -394,7 +484,7 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
 
 }
 
-internal fun movementYawFor(
+internal fun resolveMovementYaw(
     playerYaw: Float,
     managedYaw: Float,
     movementCorrection: MovementCorrection?,
@@ -403,5 +493,3 @@ internal fun movementYawFor(
 } else {
     playerYaw
 }
-
-internal fun holdAfter(pause: Long) = if (pause in 2L..20L) pause.toInt() + 1 else 1

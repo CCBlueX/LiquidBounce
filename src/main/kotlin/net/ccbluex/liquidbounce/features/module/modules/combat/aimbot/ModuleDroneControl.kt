@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -68,12 +67,7 @@ object ModuleDroneControl : ClientModule("DroneControl", ModuleCategories.COMBAT
         }
 
         if (currentRotation != null) {
-            RotationManager.setRotationTarget(
-                rotation = currentRotation,
-                valueGroup = rotations,
-                priority = Priority.NORMAL,
-                provider = ModuleDroneControl
-            )
+            rotations.rotateTo(currentRotation, Priority.NORMAL, considerInventory = true)
         }
 
         if (mayShoot) {

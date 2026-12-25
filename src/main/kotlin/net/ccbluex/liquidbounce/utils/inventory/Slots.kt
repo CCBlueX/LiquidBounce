@@ -20,11 +20,21 @@ package net.ccbluex.liquidbounce.utils.inventory
 
 import net.ccbluex.fastutil.mapToArray
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.item.hasUse
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import java.util.function.Predicate
+
+internal val HotbarItemSlot.heldSlotForUse: HotbarItemSlot?
+    get() = if (isOffHand) HotbarItemSlot.mainHandSlots.findClosestSlot { !it.hasUse } else this
+
+internal val HotbarItemSlot.takesUseKey: Boolean
+    get() = player.isUsingItem ||
+        if (isOffHand) !player.mainHandItem.hasUse else hotbarIndex == SilentHotbar.serversideSlot
 
 fun <T : HotbarItemSlot> Iterable<T>.findClosestSlot(item: Item): T? =
     findClosestSlot { it.item === item }

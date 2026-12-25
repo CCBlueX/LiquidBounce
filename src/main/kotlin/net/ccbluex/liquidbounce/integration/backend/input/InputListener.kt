@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.event.events.MouseButtonEvent
 import net.ccbluex.liquidbounce.event.events.MouseCursorEvent
 import net.ccbluex.liquidbounce.event.events.MouseScrollEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.integration.backend.browser.Browser
 import net.ccbluex.liquidbounce.utils.client.mc
 import org.joml.component1
@@ -74,15 +75,9 @@ class InputListener(
 
     @Suppress("unused")
     private val mouseCursorHandler = handler<MouseCursorEvent> { event ->
-        val framebufferWidth = mc.window.width.toDouble()
-        val framebufferHeight = mc.window.height.toDouble()
-        val windowWidth = mc.window.screenWidth.toDouble()
-        val windowHeight = mc.window.screenHeight.toDouble()
-
-        val factorW = framebufferWidth / windowWidth
-        val factorV = framebufferHeight / windowHeight
-        val mouseX = event.x * factorW
-        val mouseY = event.y * factorV
+        val window = mc.window
+        val mouseX = event.x * window.width / window.screenWidth
+        val mouseY = event.y * window.height / window.screenHeight
 
         if (acceptor.acceptsInput()) {
             val (transformedX, transformedY) = browser.viewport.transform(mouseX, mouseY)
@@ -117,6 +112,19 @@ class InputListener(
         }
 
         inputHandler.charTyped(ev.codePoint)
+    }
+
+    @AddonApi
+    fun acceptsInputAt(x: Double, y: Double): Boolean {
+        val viewport = browser.viewport
+        return browser.visible && acceptor.acceptsInput() &&
+            x >= viewport.x && x < viewport.x + viewport.width &&
+            y >= viewport.y && y < viewport.y + viewport.height
+    }
+
+    internal fun dropFiles(paths: List<String>, x: Double, y: Double) {
+        val (localX, localY) = browser.viewport.transform(x, y)
+        inputHandler.filesDropped(paths, localX, localY)
     }
 
     override fun close() {

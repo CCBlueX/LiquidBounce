@@ -19,7 +19,10 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.player.autobuff
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
@@ -89,7 +92,17 @@ object ModuleAutoBuff : ClientModule(
     /**
      * Rotation Configurable for every feature that depends on rotation change
      */
-    internal object Rotations : RotationsValueGroup(this, isTimed = true)
+    internal object Rotations : RotationsValueGroup(this) {
+
+        val rotationTiming by enumChoice("RotationTiming", RotationTimingMode.NORMAL)
+
+        enum class RotationTimingMode(override val tag: String) : Tagged {
+            NORMAL("Normal"),
+            ON_TICK("OnTick"),
+            ON_USE("OnUse")
+        }
+
+    }
 
     init {
         tree(Rotations)
@@ -110,6 +123,8 @@ object ModuleAutoBuff : ClientModule(
     internal var ticksUntilNextBuff = 0
         private set
 
+    internal val buffMutex = Mutex()
+
     /**
      * Holds off the next buff for [ticks] more, so waits after a use outlive the run that used it.
      */
@@ -126,7 +141,7 @@ object ModuleAutoBuff : ClientModule(
 
     @Suppress("unused")
     private val tickHandler = tickHandler {
-        if (ticksUntilNextBuff > 0) {
+        if (ticksUntilNextBuff > 0 || buffMutex.isLocked) {
             return@tickHandler
         }
 
@@ -139,10 +154,8 @@ object ModuleAutoBuff : ClientModule(
         }
 
         for (feature in activeFeatures) {
-            with(feature) {
-                if (runIfPossible()) {
-                    return@tickHandler
-                }
+            if (buffMutex.withLock { feature.runIfPossible() }) {
+                return@tickHandler
             }
         }
     }
