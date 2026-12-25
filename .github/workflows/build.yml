@@ -269,7 +269,7 @@ jobs:
       matrix:
         # `local` runs the client-only tests, the others the server tests against this anticheat:
         # https://github.com/CCBlueX/gametest/blob/main/docs/anticheats.md
-        run: [local, vanilla, grim]
+        run: [local, vanilla, grim, 'intave,mx']
     steps:
       - name: Checkout repository and submodules
         uses: actions/checkout@v7

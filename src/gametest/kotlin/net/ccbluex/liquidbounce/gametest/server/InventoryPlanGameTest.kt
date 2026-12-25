@@ -119,17 +119,11 @@ private fun GameTestScope.movesCursorToClickedSlot() {
 }
 
 private fun GameTestScope.giveIngots() {
-    run("clear $playerName")
-    run("execute at $playerName run kill @e[type=item,distance=..8]")
-    awaitClient("an empty inventory") { checkNotNull(it.player).inventory.isEmpty }
+    resetInventory()
     setSlot("inventory.9", "minecraft:iron_ingot")
     setSlot("inventory.10", "minecraft:gold_ingot")
     setSlot("inventory.11", "minecraft:copper_ingot")
     awaitClient("the ingots") { checkNotNull(it.player).inventory.countItem(Items.COPPER_INGOT) == 1 }
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String) {
-    run("item replace entity $playerName $slot with $item")
 }
 
 private fun GameTestScope.awaitIngotsSorted() {

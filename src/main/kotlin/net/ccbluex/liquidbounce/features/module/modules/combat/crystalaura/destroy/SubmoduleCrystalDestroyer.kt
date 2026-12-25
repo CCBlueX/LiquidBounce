@@ -26,14 +26,19 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.FULL_BOX
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
+import net.ccbluex.liquidbounce.utils.math.isHitByLine
+import net.ccbluex.liquidbounce.utils.raytracing.findHitInCrosshair
 import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.EntityHitResult
+import net.minecraft.world.phys.Vec3
 import kotlin.math.max
 
 object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Destroy", true) {
@@ -54,10 +59,16 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
             return
         }
 
+        val crystal = if (ModuleCrystalAura.isCrosshairOnly) {
+            findCrystalInCrosshair() ?: return
+        } else {
+            providedCrystal
+        }
+
         // update the target / validate the provided crystal
-        providedCrystal?.let { crystal ->
+        crystal?.let {
             // just check if it works, not if it's the best
-            CrystalAuraDestroyTargetFactory.validateAndUpdateTarget(crystal)
+            CrystalAuraDestroyTargetFactory.validateAndUpdateTarget(it)
         } ?: run {
             CrystalAuraDestroyTargetFactory.updateTarget()
         }
@@ -69,9 +80,12 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
             ModuleCrystalAura.debugGeometry("predictedBlock") { DebuggedBox(base, Color4b.GREEN.fade(0.4f)) }
         }
 
-        val (rotation, _) =
+        val eyePos = player.eyePosition
+
+        // find the best spot (and skip if no spot was found)
+        val (rotation, vec3d) =
             raytraceBox(
-                player.eyePosition,
+                eyePos,
                 target.boundingBox,
                 range = range.toDouble(),
                 wallsRange = wallsRange.toDouble(),
@@ -79,30 +93,46 @@ object SubmoduleCrystalDestroyer : ToggleableValueGroup(ModuleCrystalAura, "Dest
                 prioritizeVisible = prioritizeVisibleFaces
             ) ?: return
 
-        queueDestroy(rotation, target)
+        queueDestroy(rotation, target, base, eyePos, vec3d)
     }
 
-    private fun queueDestroy(rotation: Rotation, target: EndCrystal) {
-        val surface = Surface(target.boundingBox, throughWalls = wallsRange > 0f)
-        ModuleCrystalAura.rotationMode.activeMode.rotate(rotation, surface, hit = { view ->
-            isLookingAtEntity(
-                toEntity = target,
-                rotation = view,
-                range = range.toDouble(),
-                throughWallsRange = wallsRange.toDouble()
-            )
-        }, onHit = {
-            if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
-                return@rotate
-            }
+    private fun queueDestroy(rotation: Rotation, target: EndCrystal, base: AABB, eyePos: Vec3, vec3d: Vec3) {
+        // create the action chain to execute
+        val action = {
+            ModuleCrystalAura.rotationMode.activeMode.rotate(rotation, isFinished = {
+                if (ModuleCrystalAura.isCrosshairOnly) {
+                    return@rotate findCrystalInCrosshair() === target
+                }
 
-            val target1 = CrystalAuraDestroyTargetFactory.currentTarget ?: return@rotate
+                isLookingAtEntity(
+                    toEntity = target,
+                    rotation = RotationManager.serverRotation,
+                    range = range.toDouble(),
+                    throughWallsRange = wallsRange.toDouble()
+                ) != null
+            }, onFinished = {
+                if (!chronometer.hasAtLeastElapsed(delay.toLong())) {
+                    return@rotate
+                }
 
-            attackEntity(target1, swingMode)
-            postAttackHandlers.forEach { it.attacked(target1.id) }
-            chronometer.reset()
-        })
+                val target1 = CrystalAuraDestroyTargetFactory.currentTarget ?: return@rotate
+
+                attackEntity(target1, swingMode)
+                postAttackHandlers.forEach { it.attacked(target1.id) }
+                chronometer.reset()
+            })
+        }
+
+        // fixes swinging off thread as other packets might interrupt
+        if (swingMode.serverSwing && !base.isHitByLine(eyePos, vec3d)) {
+            mc.execute(action)
+        } else {
+            action()
+        }
     }
+
+    private fun findCrystalInCrosshair() =
+        (findHitInCrosshair(range.toDouble()) as? EntityHitResult)?.entity as? EndCrystal
 
     fun getMaxRange() = max(range, wallsRange)
 

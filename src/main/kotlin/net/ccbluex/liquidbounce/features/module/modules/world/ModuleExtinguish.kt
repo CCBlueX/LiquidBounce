@@ -23,19 +23,19 @@ import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.liquid.TimedPickupTracker
 import net.ccbluex.liquidbounce.utils.block.liquid.planPlacementAtPos
 import net.ccbluex.liquidbounce.utils.block.targetfinding.PlacementPlan
-import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.findClosestSlot
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -84,15 +84,12 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
         }
 
         val target = findAction() ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                target.placementTarget.rotation,
-                considerInventory = true,
-                surface = target.placementTarget.surface(),
-            ),
-            Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            ModuleExtinguish,
-        ) { going -> place(target, going) }
+        rotations.rotateTo(
+            target.placementTarget.rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true
+        ) { going ->
+            PostRotationExecutor.useItem(ModuleExtinguish) { place(target, going) }
+            true
+        }
     }
 
     private fun findAction(): PlacementPlan? {

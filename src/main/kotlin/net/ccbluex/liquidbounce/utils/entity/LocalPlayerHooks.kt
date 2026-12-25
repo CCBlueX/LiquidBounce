@@ -33,10 +33,9 @@ import net.ccbluex.liquidbounce.event.events.PlayerSneakMultiplier
 import net.ccbluex.liquidbounce.event.events.PlayerUseMultiplier
 import net.ccbluex.liquidbounce.features.module.modules.movement.noslow.ModuleNoSlow
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.SilentMovementKeys
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.ccbluex.liquidbounce.utils.movement.transformed
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.phys.Vec3
 import net.ccbluex.agent.math.Vec3 as AgentVec3
@@ -67,11 +66,8 @@ fun SimulatedPlayer.Companion.fromClientPlayer(
     jump: Boolean,
     sprint: Boolean = player.isSprinting,
 ): SimulatedPlayer {
-    val rotation = RotationManager.currentRotation
-    val isSilent = RotationManager.activeRotationTarget?.movementCorrection == MovementCorrection.SILENT
-    val turned = if (rotation != null && isSilent) SilentMovementKeys.peek(keys, player.yRot - rotation.yaw) else keys
-    val input = SimulatedInput(turned.toInput(jump = jump, sprint = sprint).toAgent())
-    val simulation = fromClientPlayer(input)
+    val input = keys.transformed().toInput(jump = jump, sprint = sprint)
+    val simulation = fromClientPlayer(SimulatedInput(input.toAgent()))
     simulation.yRot = RotationManager.movementYaw
     return simulation
 }

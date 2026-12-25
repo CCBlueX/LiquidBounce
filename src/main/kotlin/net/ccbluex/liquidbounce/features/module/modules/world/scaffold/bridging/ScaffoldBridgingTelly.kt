@@ -29,7 +29,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleSca
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold.ScaffoldRotationValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ScaffoldEdgeSafety
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
@@ -89,9 +88,6 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
     override val allowsAfterPlace: Boolean
         get() = !isTellying
 
-    override val isRehearsed: Boolean
-        get() = isTellying
-
     override val usesMidHeightFace: Boolean
         get() = ModuleScaffold.canPlaceInAir
 
@@ -105,12 +101,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
         get() = isTellying && !player.onGround()
 
     val canTurnAround: Boolean
-        get() = ScaffoldRotationValueGroup.calculateTicks(
-            Rotation(180f, 70f),
-            AimGoal.Kind.FLICK,
-            from = Rotation.ZERO,
-            size = 40f,
-        ) <= 3
+        get() = ScaffoldRotationValueGroup.ticksToTurn(Rotation(180f, 70f), from = Rotation.ZERO) <= 3
 
     override val heldYaw: Float?
         get() = if (isPlacingInAir && !ModuleScaffold.hasInstantAim) {
@@ -217,8 +208,7 @@ object ScaffoldBridgingTelly : ScaffoldBridging("Telly") {
             ahead.withIndex().firstOrNull { (index, pos) ->
                 val ticks = index + 1
                 pos.y > jumpY && ModuleScaffold.clicker.willClickAt(ticks) && aimAt(pos, margin)?.let { rotation ->
-                    val turn = ScaffoldRotationValueGroup.calculateTicks(rotation, AimGoal.Kind.FLICK, size = 3f)
-                    turn + clickDelay <= ticks
+                    ScaffoldRotationValueGroup.ticksToTurn(rotation) + clickDelay <= ticks
                 } == true
             }
         }
@@ -307,12 +297,7 @@ private fun landsAfterJump(input: DirectionalInput, straightTicks: Int, clickDel
     val isInstant = ModuleScaffold.hasInstantAim
     val late = if (isInstant) 0 else clickDelay
     val letGoAt = if (isInstant) 0 else 2
-    val turn = ScaffoldRotationValueGroup.calculateTicks(
-        Rotation(180f, 80f),
-        AimGoal.Kind.FLICK,
-        from = Rotation.ZERO,
-        size = 3f,
-    )
+    val turn = ScaffoldRotationValueGroup.ticksToTurn(Rotation(180f, 80f), from = Rotation.ZERO)
     val firstClick = maxOf(letGoAt, straightTicks + maxOf(turn, clickDelay)) + 1 + late
     return simulatesSafeLanding(simulation, player.y, letGoAt, firstClick, clickDelay)
 }

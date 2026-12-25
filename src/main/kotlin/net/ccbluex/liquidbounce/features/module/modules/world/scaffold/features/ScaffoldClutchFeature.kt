@@ -24,8 +24,8 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.block.canStandOn
+import net.ccbluex.liquidbounce.utils.block.outlineBox
 import net.ccbluex.liquidbounce.utils.block.outlineShape
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockOffsetOptions
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTargetFindingOptions
@@ -56,7 +56,7 @@ internal object ScaffoldClutchFeature {
      * on the tick of the click sends the rotation along with it instead.
      */
     private val aimsAhead
-        get() = !ScaffoldRotationValueGroup.isPacket
+        get() = !ScaffoldRotationValueGroup.isOnTick
 
     fun findPlacementTarget(bestStack: ItemStack): BlockPlacementTarget? {
         val fall = ModuleClutch.fall ?: return null
@@ -71,7 +71,7 @@ internal object ScaffoldClutchFeature {
 
         for (tick in fall.indices) {
             val ahead = target(fall[tick], fall.subList(tick + 1, fall.size), bestStack) ?: continue
-            return ahead.takeIf { tick == 0 || tick <= ScaffoldRotationValueGroup.calculateTicks(it.rotation) }
+            return ahead.takeIf { tick == 0 || tick <= ScaffoldRotationValueGroup.ticksToTurn(it.rotation) }
         }
         return null
     }
@@ -128,7 +128,7 @@ internal object ScaffoldClutchFeature {
 
     fun surface(target: BlockPlacementTarget): Surface? = target.interactedBlockPos
         .takeIf { aimsAhead && !it.outlineShape.isEmpty }
-        ?.let { Surface.of(it, throughWalls = true) }
+        ?.let { Surface(it.outlineBox.move(it), throughWalls = true) }
 
     /**
      * The click [rotation] allows. It only has to meet the clicked block, not the face to click: no anticheat can
@@ -138,8 +138,7 @@ internal object ScaffoldClutchFeature {
         verifyClick(rotation)?.let { return it }
 
         val facesPlayer = (player.eyePosition - interactionPoint).dot(direction.unitVec3) > 0.0
-        val state = interactedBlockPos.stateOrEmpty
-        val pointedAt = raytraceBlock(player.blockInteractionRange(), rotation, interactedBlockPos, state) != null
+        val pointedAt = raytraceBlock(player.blockInteractionRange(), rotation, interactedBlockPos) != null
 
         return blockHitResult.takeIf { facesPlayer && pointedAt }
     }

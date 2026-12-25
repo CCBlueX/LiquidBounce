@@ -22,15 +22,11 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent;
 import net.ccbluex.liquidbounce.event.events.SprintEvent;
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager;
-import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection;
-import net.ccbluex.liquidbounce.utils.aiming.features.SilentMovementKeys;
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput;
-import net.minecraft.client.Minecraft;
+import net.ccbluex.liquidbounce.utils.movement.MovementUtilsKt;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.world.entity.player.Input;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(KeyboardInput.class)
@@ -43,7 +39,7 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
         var event = new MovementInputEvent(new DirectionalInput(original), original.jump(), original.shift());
         EventManager.INSTANCE.callEvent(event);
         var untransformedDirectionalInput = event.getDirectionalInput();
-        var directionalInput = transformDirection(untransformedDirectionalInput);
+        var directionalInput = MovementUtilsKt.transformed(untransformedDirectionalInput);
 
         var sprintEvent = new SprintEvent(directionalInput, original.sprint(), SprintEvent.Source.INPUT);
         EventManager.INSTANCE.callEvent(sprintEvent);
@@ -68,20 +64,6 @@ public abstract class MixinKeyboardInput extends MixinClientInput {
                 event.getSneak(),
                 sprintEvent.getSprint()
         );
-    }
-
-    @Unique
-    private DirectionalInput transformDirection(DirectionalInput input) {
-        var player = Minecraft.getInstance().player;
-        var rotation = RotationManager.INSTANCE.getCurrentRotation();
-        var configurable = RotationManager.INSTANCE.getActiveRotationTarget();
-
-        if (configurable == null || configurable.getMovementCorrection() != MovementCorrection.SILENT
-                || rotation == null || player == null) {
-            return input;
-        }
-
-        return SilentMovementKeys.INSTANCE.turn(input, player.getYRot() - rotation.yRot());
     }
 
 }

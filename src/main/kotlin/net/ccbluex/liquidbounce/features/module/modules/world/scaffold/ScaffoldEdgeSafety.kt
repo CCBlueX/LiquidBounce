@@ -143,7 +143,7 @@ internal object ScaffoldEdgeSafety {
         if (ModuleScaffold.blockCount <= 0 || target == null || !ModuleScaffold.clicker.willClickAt(1)) {
             return true
         }
-        if (ScaffoldRotationValueGroup.isPacket) {
+        if (ScaffoldRotationValueGroup.isOnTick) {
             return ScaffoldPlacement.aimAt(target)?.let { ScaffoldPlacement.hitForTarget(target, it) } == null
         }
         val view = RotationManager.currentRotation ?: player.rotation

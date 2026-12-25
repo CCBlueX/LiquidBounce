@@ -24,6 +24,7 @@ package net.ccbluex.liquidbounce.utils.entity
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.interfaces.ClientInputAddition
 import net.ccbluex.liquidbounce.interfaces.LocalPlayerAddition
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -32,6 +33,7 @@ import net.ccbluex.liquidbounce.utils.block.isBlastResistant
 import net.ccbluex.liquidbounce.utils.block.raycast
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
@@ -45,6 +47,7 @@ import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.findEdgeCollision
 import net.ccbluex.liquidbounce.utils.world.anyMatched
+import net.minecraft.SharedConstants
 import net.minecraft.client.player.ClientInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -192,6 +195,16 @@ val ClientInput.initial: Input
 val Player.ping: Int
     get() = mc.connection?.getPlayerInfo(uuid)?.latency ?: 0
 
+val Entity.lag: Double
+    get() {
+        if (this === player) {
+            return 0.0
+        }
+
+        val sendDelay = if (this is Player) 0 else 1
+        return type.updateInterval() + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+    }
+
 /**
  * @see Entity.getDisplayName
  */
@@ -288,14 +301,6 @@ fun Player.canStandAt(position: Vec3, placed: BlockPos, margin: Double = 0.05): 
         .inflate(-margin, 0.0, -margin)
         .move(0.0, -maxUpStep().toDouble(), 0.0)
     return feet.intersects(AABB(placed))
-}
-
-fun LocalPlayer.nextTickEyePosition(yaw: Float = yRot): Vec3 {
-    val input = SimulatedInput.fromClientPlayer(DirectionalInput(this.input))
-    val simulation = SimulatedPlayer.fromClientPlayer(input)
-    simulation.yRot = yaw
-    simulation.tick()
-    return simulation.eyePosition
 }
 
 fun LocalPlayer.isCloseToEdge(
@@ -409,6 +414,18 @@ fun Vec3.withStrafe(
 
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
+
+val Entity.throwMomentum: Vec3
+    get() {
+        //In Freeze, this momentum is the residual value before freezing.
+        if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
+            return Vec3.ZERO
+        }
+
+        val isGliding = this is LivingEntity && isFallFlying
+        val horizontal = if (isOlderThan1_21 && !isGliding) 0.0 else 1.0
+        return position().subtract(lastPos).multiply(horizontal, if (onGround()) 0.0 else 1.0, horizontal)
+    }
 
 val Entity.rotation: Rotation
     get() = Rotation(this.yRot, this.xRot, true)

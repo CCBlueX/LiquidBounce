@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.player.invcleaner
 
+import net.ccbluex.fastutil.enumMapOf
 import net.ccbluex.fastutil.objectIntHashMapOf
 import net.ccbluex.fastutil.referenceIntArrayMapOf
 import net.ccbluex.liquidbounce.config.types.InventoryLayout
@@ -122,7 +123,7 @@ object ModuleInventoryCleaner : ClientModule(
     private val throwUnknownItems by boolean("ThrowUnknownItems", false)
 
     private fun buildSlotTargetMap(): Map<HotbarItemSlot, Slot<ItemGroup>> =
-        HotbarItemSlot.entries.zip(layout.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap()
+        HotbarItemSlot.entries.zip(layout.hotbar).filter { (slot, _) -> slot.canBeSwapTarget }.toMap(enumMapOf())
 
     val cleanupTemplateFromSettings: CleanupPlanPlacementTemplate
         get() {
@@ -176,7 +177,7 @@ object ModuleInventoryCleaner : ClientModule(
             )
 
             return CleanupPlanPlacementTemplate(
-                slotTargets.mapValues { (_, target) ->
+                slotTargets.mapValuesTo(enumMapOf()) { (_, target) ->
                     if (target.ignored) emptyList() else target.items.map { it.category }
                 },
                 itemAmountConstraintProvider = constraintProvider::getConstraints,

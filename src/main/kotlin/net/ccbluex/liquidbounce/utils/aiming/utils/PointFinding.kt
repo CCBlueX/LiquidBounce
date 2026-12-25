@@ -22,11 +22,9 @@ package net.ccbluex.liquidbounce.utils.aiming.utils
 import net.ccbluex.fastutil.mapToArray
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleProjectileAimbot
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugColors
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedGeometry
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedLineSegment
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.ModuleDebug
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.client.world
@@ -161,7 +159,7 @@ inline fun projectPointsOnBox(
  *
  * ## Algorithm
  * 1. Projects points on the box from the virtual eyes.
- * 2. Sorts the points by distance to the box center.
+ * 2. Sorts the points by distance to the line from the virtual eyes through the box center.
  * 3. For each point:
  *      - Creates a ray starting from the point, extending for twice the range.
  *      - Raycasts the ray against the box to find the intersection point.
@@ -184,10 +182,10 @@ fun findVisiblePointFromVirtualEye(
         DebugCollection(points.map { DebuggedPoint(it, Color4b.BLUE, 0.01) })
     }
 
-    val rays = if (ModuleDebug.running) ArrayList<DebuggedGeometry>() else null
+    val rays = ArrayList<DebuggedGeometry>()
 
-    val center = box.center
-    points.sortBy { it.distanceToSqr(center) }
+    val centerLine = Line.fromPoints(virtualEyes, box.center)
+    points.sortBy { centerLine.distanceToSqr(it) }
 
     for (spot in points) {
         val vecFromEyes = spot - virtualEyes
@@ -198,15 +196,15 @@ fun findVisiblePointFromVirtualEye(
 
         val visible = visibilityPredicate.isVisible(rayStart, spotOnBox)
 
-        rays?.add(DebuggedLineSegment(rayStart, spotOnBox, if (visible) DebugColors.MET else DebugColors.MISSED))
+        rays.add(DebuggedLineSegment(rayStart, spotOnBox, if (visible) Color4b.GREEN else Color4b.RED))
 
         if (visible) {
-            ModuleProjectileAimbot.debugGeometry("rays") { rays?.let(::DebugCollection) }
+            ModuleProjectileAimbot.debugGeometry("rays") { DebugCollection(rays) }
             return spotOnBox
         }
     }
 
-    ModuleProjectileAimbot.debugGeometry("rays") { rays?.let(::DebugCollection) }
+    ModuleProjectileAimbot.debugGeometry("rays") { DebugCollection(rays) }
 
     return null
 }

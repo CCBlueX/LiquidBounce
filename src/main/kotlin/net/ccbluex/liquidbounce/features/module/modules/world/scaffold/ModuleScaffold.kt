@@ -63,7 +63,10 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.Sca
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.tower.ScaffoldTowerVulcan
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.Surface
+import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.block.doPlacement
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
@@ -73,7 +76,6 @@ import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.entity.leavesBlock
-import net.ccbluex.liquidbounce.utils.entity.nextTickEyePosition
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -81,6 +83,7 @@ import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
 import net.minecraft.core.BlockPos
@@ -139,12 +142,30 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         })
     }
 
-    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this, isTimed = true) {
+    internal object ScaffoldRotationValueGroup : RotationsValueGroup(this) {
 
         val considerInventory by boolean("ConsiderInventory", false)
+        private val rotationTiming by enumChoice("RotationTiming", RotationTiming.NORMAL)
         val afterPlace by enumChoice("AfterPlace", AfterPlace.PRE_AIM)
-        val waitForServer by boolean("WaitForServer", false)
+        private val waitForServer by boolean("WaitForServer", false)
 
+        val isOnTick
+            get() = rotationTiming == RotationTiming.ON_TICK
+
+        val isWaitingForServer
+            get() = waitForServer && !isOnTick
+
+        fun ticksToTurn(rotation: Rotation, from: Rotation = RotationManager.actualServerRotation) =
+            if (isOnTick) 0 else aim.ticksToReach(from, AimGoal(rotation))
+
+    }
+
+    internal enum class RotationTiming(
+        override val tag: String,
+        override val tagAliases: List<String> = emptyList(),
+    ) : Tagged {
+        NORMAL("Normal"),
+        ON_TICK("OnTick", listOf("OnTickSnap")),
     }
 
     internal enum class AfterPlace(override val tag: String) : Tagged {
@@ -281,10 +302,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         get() = super.running || ModuleClutch.fall != null
 
     internal val canClickUnseen: Boolean
-        get() = !ScaffoldRotationValueGroup.waitForServer || bridging.activeMode.canClickUnseen
+        get() = !ScaffoldRotationValueGroup.isWaitingForServer || bridging.activeMode.canClickUnseen
 
     internal val hasInstantAim: Boolean
-        get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(180f, 0f), from = Rotation.ZERO) == 0
+        get() = ScaffoldRotationValueGroup.ticksToTurn(Rotation(180f, 0f), from = Rotation.ZERO) == 0
 
     internal val canPlaceInAir: Boolean
         get() = hasStarted && (hasInstantAim || bridging.activeMode.canPlaceInAir)
@@ -397,15 +418,13 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
             rotation?.let { ScaffoldPlacement.hitForTarget(target, it) }?.location ?: target?.interactionPoint
         }
         rotation ?: return@handler
-        debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.calculateTicks(rotation)} ticks" }
+        debugParameter("ViewArrives") { "${ScaffoldRotationValueGroup.ticksToTurn(rotation)} ticks" }
 
-        if (isResetting && !isPlacementDue(max(ScaffoldRotationValueGroup.calculateTicks(rotation), 1))) {
-            if (aim != null) {
-                RotationManager.setRotationTarget(
-                    ScaffoldRotationValueGroup.toRotationTarget(player.rotation, considerInventory = considerInventory),
-                    Priority.IMPORTANT_FOR_PLAYER_LIFE,
-                    this,
-                )
+        val isOnTick = ScaffoldRotationValueGroup.isOnTick
+        val ticksAhead = if (isOnTick) 0 else max(ScaffoldRotationValueGroup.ticksToTurn(rotation), 1)
+        if (isResetting && !isPlacementDue(ticksAhead)) {
+            if (aim != null && !isOnTick) {
+                turnTo(player.rotation)
             }
             aim = null
             return@handler
@@ -413,20 +432,34 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
 
         isAimed = target != null
         aim = rotation
-        RotationManager.setRotationTarget(
-            ScaffoldRotationValueGroup.toRotationTarget(
-                rotation,
-                considerInventory = considerInventory,
-                surface = currentTarget?.let(ScaffoldPlacement::surfaceFor),
-                tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else activeBridging.tolerance,
-                isRehearsed = activeBridging.isRehearsed,
-                isDue = ::isPlacementDue,
-                eyes = { player.nextTickEyePosition(RotationManager.movementYaw) }.takeUnless { canClickUnseen },
-            ),
-            Priority.IMPORTANT_FOR_PLAYER_LIFE,
-            this,
-        ) { going -> this.going = going }
+        if (isOnTick) {
+            going = rotation.normalize()
+            return@handler
+        }
+
+        turnTo(
+            rotation,
+            surface = target?.let(ScaffoldPlacement::surfaceFor),
+            tolerance = if (ScaffoldPlacement.isHoldingLook) HELD_LOOK_TOLERANCE else activeBridging.tolerance,
+        ) { going ->
+            this.going = going
+            true
+        }
     }
+
+    private fun turnTo(
+        rotation: Rotation,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = ScaffoldRotationValueGroup.rotateTo(
+        rotation,
+        Priority.IMPORTANT_FOR_PLAYER_LIFE,
+        considerInventory = considerInventory,
+        surface = surface,
+        tolerance = tolerance,
+        onGoing = onGoing,
+    )
 
     @Suppress("unused")
     private val playerTickHandler = handler<PlayerTickEvent> {
@@ -463,7 +496,9 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         if (hit == null || target == null || rotation == null) {
             return
         }
-        if (ScaffoldRotationValueGroup.waitForServer && !isNeeded(target, 0) && !hit.blockPos.isSeenByServer()) {
+        if (ScaffoldRotationValueGroup.isWaitingForServer && !isNeeded(target, 0) &&
+            !hit.blockPos.isSeenByServer()
+        ) {
             return
         }
         place(target, hit, rotation.normalize())
@@ -483,6 +518,10 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
         val hand = ScaffoldBlockItemSelection.handToPlaceWith() ?: return
 
         val previousFallOffPos = currentOptimalLine?.let(ScaffoldMovementPrediction::getFallOffPositionOnLine)
+        val isOnTick = ScaffoldRotationValueGroup.isOnTick
+        if (isOnTick && rotation != RotationManager.serverRotation) {
+            network.send(MovePacketType.FULL.generatePacket(rotation))
+        }
 
         var isTried = false
         clicker.click {
@@ -498,6 +537,11 @@ object ModuleScaffold : ClientModule("Scaffold", ModuleCategories.WORLD) {
                 }, swingMode = swingMode)
             }
             isPlaced
+        }
+
+        if (isOnTick && RotationManager.serverRotation != player.rotation) {
+            val camera = Rotation(player.withFixedYaw(rotation), player.xRot)
+            network.send(MovePacketType.FULL.generatePacket(camera))
         }
     }
 

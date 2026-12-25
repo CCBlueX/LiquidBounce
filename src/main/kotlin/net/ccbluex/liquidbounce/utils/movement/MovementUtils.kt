@@ -23,7 +23,6 @@ import net.ccbluex.fastutil.objectHashSetOf
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.SilentMovementKeys
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.effectLevel
@@ -33,6 +32,7 @@ import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.iterator
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.rangeTo
+import net.minecraft.client.player.KeyboardInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
@@ -40,6 +40,7 @@ import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import kotlin.math.roundToInt
 
 /**
  * Returns the yaw difference the position is from the player position
@@ -87,24 +88,34 @@ fun inputFrameYaw(): Float {
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
-/** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
-fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
+@JvmOverloads
+fun DirectionalInput.transformed(yaw: Float = player.yRot): DirectionalInput {
     val rotation = RotationManager.currentRotation
     if (rotation == null || RotationManager.activeRotationTarget?.movementCorrection != MovementCorrection.SILENT) {
-        return DirectionalInput(forward.toFloat(), strafe.toFloat())
+        return this
     }
 
+    val delta = ((yaw - rotation.yaw) * Mth.DEG_TO_RAD).toDouble()
+    val x = KeyboardInput.calculateImpulse(left, right)
+    val z = KeyboardInput.calculateImpulse(forwards, backwards)
+    val turnedX = x * Mth.cos(delta) - z * Mth.sin(delta)
+    val turnedZ = z * Mth.cos(delta) + x * Mth.sin(delta)
+    return DirectionalInput(turnedZ.roundToInt().toFloat(), turnedX.roundToInt().toFloat())
+}
+
+/** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
+fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
+    val wanted = DirectionalInput(forward.toFloat(), strafe.toFloat())
     // Silent correction reads the keys relative to the camera at frameYaw and turns them onto the rotation.
     for (z in -1..1) {
         for (x in -1..1) {
             val keys = DirectionalInput(z.toFloat(), x.toFloat())
-            val turned = SilentMovementKeys.peek(keys, frameYaw - rotation.yaw)
-            if (turned == DirectionalInput(forward.toFloat(), strafe.toFloat())) {
+            if (keys.transformed(frameYaw) == wanted) {
                 return keys
             }
         }
     }
-    return DirectionalInput(forward.toFloat(), strafe.toFloat())
+    return wanted
 }
 
 fun findEdgeCollision(

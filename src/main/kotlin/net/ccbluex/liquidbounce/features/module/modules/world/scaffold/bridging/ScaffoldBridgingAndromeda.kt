@@ -73,7 +73,7 @@ object ScaffoldBridgingAndromeda : ScaffoldBridging("Andromeda") {
         get() = !player.blockPosition().above(2).collisionShape.isEmpty
 
     private val canSwing: Boolean
-        get() = ScaffoldRotationValueGroup.calculateTicks(Rotation(0f, 80f), from = Rotation(0f, -80f)) <= 2
+        get() = ScaffoldRotationValueGroup.ticksToTurn(Rotation(0f, 80f), from = Rotation(0f, -80f)) <= 2
 
     override val isFacingForward: Boolean
         get() = running && !isPreparingCeiling && ModuleScaffold.currentTarget == null
