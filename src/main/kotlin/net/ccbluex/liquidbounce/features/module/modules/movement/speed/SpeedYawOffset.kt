@@ -22,8 +22,8 @@ import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 
 /**
@@ -44,11 +44,7 @@ object SpeedYawOffset : ToggleableValueGroup(ModuleSpeed, "YawOffset", false) {
             YawOffsetMode.CONSTANT -> constantYawOffset()
         }
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(yaw = player.yRot - yaw),
-            Priority.NOT_IMPORTANT,
-            ModuleSpeed
-        )
+        rotations.rotateTo(Rotation(player.yRot - yaw, player.xRot), Priority.NOT_IMPORTANT)
     }
 
     private fun groundYawOffset(): Float {

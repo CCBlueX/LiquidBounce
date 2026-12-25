@@ -27,8 +27,7 @@ import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.gametest.command
 import net.ccbluex.liquidbounce.gametest.fromClient
-import net.ccbluex.liquidbounce.gametest.onClient
-import net.ccbluex.liquidbounce.gametest.playerPosition
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat
@@ -64,10 +63,7 @@ private val travel: GameTestScope.() -> Unit = {
         run("effect clear $playerName minecraft:hunger")
         val hunger = context.fromClient { checkNotNull(it.player).foodData.foodLevel }
 
-        context.onClient {
-            ModuleAutoWalk.containedValues.first { it.name == "AllowBoat" }.setByString("true")
-            ModuleAutoWalk.containedValues.first { it.name == "AllowEat" }.setByString("true")
-        }
+        configure(ModuleAutoWalk, "AllowBoat" to "true", "AllowEat" to "true")
         val destination = Vec3(34.5, y.toDouble(), 0.5)
         var rode = false
         context.command("goto 34 $y 0")
@@ -77,8 +73,7 @@ private val travel: GameTestScope.() -> Unit = {
                 !ModuleAutoWalk.enabled
             }
         }
-        val position = context.playerPosition()
-        check(position.distanceTo(destination) <= 1.1) { "AutoWalk turned off at $position, not at $destination" }
+        checkAutoWalkArrived(destination)
         check(rode) { "Swam across the lake, never got into a boat" }
         val (boats, left, fed) = context.fromClient { mc ->
             val player = checkNotNull(mc.player)

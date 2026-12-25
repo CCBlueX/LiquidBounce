@@ -167,9 +167,6 @@ object AutoQueueGommeDuels : Mode("GommeDuels") {
             }
 
             waitTicks(5)
-            if (inMatch || Slots.Hotbar.findSlot(Items.PLAYER_HEAD)?.inventorySlot != headSlot) {
-                return
-            }
 
             // Use head
             interaction.startPrediction(world) { sequence ->

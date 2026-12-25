@@ -34,8 +34,10 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleEasyPearl
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.client.notification
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.network.UseItemPacketRotation
 import net.ccbluex.liquidbounce.utils.network.sendPacketSilently
 import net.ccbluex.liquidbounce.utils.entity.anyHorizontal
@@ -44,7 +46,6 @@ import net.minecraft.network.protocol.common.ServerboundPongPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.network.protocol.game.ServerboundSpectatorActionPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
@@ -204,11 +205,9 @@ object ModuleFreeze : ClientModule("Freeze", ModuleCategories.MOVEMENT, disableO
                 is ServerboundUseItemPacket -> {
                     event.cancelEvent()
                     sendPacketSilently(
-                        ServerboundMovePlayerPacket.Rot(
-                            ModuleEasyPearl.currentTargetRotation?.yaw ?: (player.yRot + yawOffset),
-                            ModuleEasyPearl.currentTargetRotation?.pitch ?: (player.xRot + pitchOffset),
-                            player.onGround(),
-                            player.horizontalCollision
+                        MovePacketType.LOOK_AND_ON_GROUND.generatePacket(
+                            ModuleEasyPearl.currentTargetRotation
+                                ?: Rotation(player.yRot + yawOffset, player.xRot + pitchOffset)
                         )
                     )
                     sendPacketSilently(
@@ -223,27 +222,15 @@ object ModuleFreeze : ClientModule("Freeze", ModuleCategories.MOVEMENT, disableO
 
                 is ServerboundInteractPacket, is ServerboundAttackPacket, is ServerboundSpectatorActionPacket -> {
                     event.cancelEvent()
-                    sendPacketSilently(
-                        ServerboundMovePlayerPacket.Rot(
-                            yaw + yawOffset,
-                            pitch + pitchOffset,
-                            player.onGround(),
-                            player.horizontalCollision
-                        )
-                    )
+                    val view = Rotation(yaw + yawOffset, pitch + pitchOffset)
+                    sendPacketSilently(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(view))
                     sendPacketSilently(packet)
                 }
 
                 is ServerboundUseItemOnPacket -> {
                     event.cancelEvent()
-                    sendPacketSilently(
-                        ServerboundMovePlayerPacket.Rot(
-                            yaw + yawOffset,
-                            pitch + pitchOffset,
-                            player.onGround(),
-                            player.horizontalCollision
-                        )
-                    )
+                    val view = Rotation(yaw + yawOffset, pitch + pitchOffset)
+                    sendPacketSilently(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(view))
                     sendPacketSilently(packet)
                 }
             }

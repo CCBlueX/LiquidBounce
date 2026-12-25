@@ -86,12 +86,7 @@ fun BlockPlacementTarget.verifyClick(
 ): BlockHitResult? {
     val hit = when (trace) {
         ClickTrace.WORLD -> traceFromPlayer(range = range, rotation = rotation)
-        ClickTrace.TARGET_SHAPE -> raytraceBlock(
-            range = range,
-            rotation = rotation,
-            pos = interactedBlockPos,
-            state = interactedBlockPos.stateOrEmpty,
-        )
+        ClickTrace.TARGET_SHAPE -> raytraceBlock(range, rotation, interactedBlockPos)
     }
 
     if (hit != null && doesCrosshairTargetMatchRequirements(hit)) {

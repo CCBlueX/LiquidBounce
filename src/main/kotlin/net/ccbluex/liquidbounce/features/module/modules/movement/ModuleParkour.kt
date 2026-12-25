@@ -40,6 +40,7 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.CRITICAL_MODIFICATION
@@ -81,11 +82,7 @@ object ModuleParkour : ClientModule("Parkour", ModuleCategories.MOVEMENT) {
             return@handler
         }
 
-        RotationManager.setRotationTarget(
-            Assist.rotations.toRotationTarget(yaw = aimYaw, considerInventory = true),
-            priority = Priority.NOT_IMPORTANT,
-            provider = this,
-        )
+        Assist.rotations.rotateTo(Rotation(aimYaw, player.xRot), Priority.NOT_IMPORTANT, considerInventory = true)
     }
 
     /** Holds the sprint key; the game still decides whether the player sprints, and tells the server. */

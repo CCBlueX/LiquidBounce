@@ -39,7 +39,7 @@ import java.util.concurrent.CompletionStage
 
 /**
  * A value file input that supports different file dialog modes and optional file type filtering.
- * It will be treated as a relative path if it starts with [ConfigSystem.rootFolder].
+ * The value is always an absolute file; paths under [ConfigSystem.rootFolder] are stored relative to it.
  *
  * @param name The name of the configuration option.
  * @param default The default selected file. The default value is [ConfigSystem.rootFolder].
@@ -54,11 +54,11 @@ class FileValue(
     @Exclude val supportedExtensions: Set<String>?,
 ) : Value<File>(
     name,
-    defaultValue = normalizeToClientFolder(default ?: ConfigSystem.rootFolder),
+    defaultValue = toAbsoluteFile(default ?: ConfigSystem.rootFolder),
     valueType = ValueType.FILE
 ) {
     init {
-        onChange(::normalizeToClientFolder)
+        onChange(::toAbsoluteFile)
     }
 
     override fun deserializeFrom(gson: Gson, element: JsonElement) {
@@ -73,16 +73,18 @@ class FileValue(
      *
      * If the file is not absolute, it is resolved relative to the [ConfigSystem.rootFolder].
      */
-    val absoluteFile: File get() = if (inner.isAbsolute) inner else ConfigSystem.rootFolder.resolve(inner)
+    val absoluteFile: File get() = toAbsoluteFile(inner)
 
     companion {
-        private fun normalizeToClientFolder(file: File): File {
-            return if (file.startsWith(ConfigSystem.rootFolder)) {
-                file.relativeTo(ConfigSystem.rootFolder)
+        internal fun toAbsoluteFile(file: File): File =
+            if (file.isAbsolute) file else ConfigSystem.rootFolder.resolve(file)
+
+        internal fun toStoredPath(file: File): String =
+            if (file.startsWith(ConfigSystem.rootFolder)) {
+                file.relativeTo(ConfigSystem.rootFolder).path
             } else {
-                file
+                file.path
             }
-        }
     }
 }
 

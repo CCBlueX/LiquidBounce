@@ -83,11 +83,10 @@ public abstract class MixinLevelRenderer {
     }
 
     /**
-     * Clears the chams entity tracking once all level entity submissions are done.
+     * Ends the chams capture once all level entity submissions are done.
      *
-     * The entity context captured by {@code trackIfNeeded} during level entity submission must not
-     * leak into the first-person held item submissions that happen afterwards (they are not chams
-     * targets), otherwise the player's own hand and held item would be removed from the main render target.
+     * Submissions after {@code submitFeatures}, such as first-person held items or shader shadow
+     * passes, are not chams targets and must keep flowing to their own render targets untouched.
      */
     @Inject(
         method = "render",
@@ -97,8 +96,8 @@ public abstract class MixinLevelRenderer {
             shift = At.Shift.AFTER
         )
     )
-    private void clearChamsEntityContext(CallbackInfo ci) {
-        ModuleChams.INSTANCE.clearEntityContext();
+    private void endChamsCapture(CallbackInfo ci) {
+        ModuleChams.INSTANCE.endCapture();
     }
 
     @ModifyArg(

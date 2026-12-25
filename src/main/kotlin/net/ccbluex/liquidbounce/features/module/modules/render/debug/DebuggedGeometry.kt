@@ -90,21 +90,10 @@ class DebuggedLineSegment(val from: Vec3, val to: Vec3, val color: Color4b) : De
     }
 }
 
-object DebugColors {
-    val MET = Color4b(85, 255, 85)
-    val MISSED = Color4b(255, 85, 85)
-    val GOAL = Color4b(255, 200, 0)
-    val EXEMPT = Color4b(160, 160, 160)
-}
-
-open class DebuggedBox(
-    val box: AABB,
-    val color: Color4b,
-    val outlineColor: Color4b = Color4b.TRANSPARENT,
-) : DebuggedGeometry {
+open class DebuggedBox(val box: AABB, val color: Color4b) : DebuggedGeometry {
     context(env: WorldRenderEnvironment)
     override fun render() {
-        env.drawBox(box.move(env.camera.position().reverse()), color, outlineColor)
+        env.drawBox(box.move(env.camera.position().reverse()), color)
     }
 }
 
@@ -113,7 +102,7 @@ class DebuggedPoint(point: Vec3, color: Color4b, size: Double = 0.2) : DebuggedB
     color
 )
 
-open class DebugCollection(val geometry: Collection<DebuggedGeometry>) : DebuggedGeometry {
+class DebugCollection(val geometry: Collection<DebuggedGeometry>) : DebuggedGeometry {
     context(env: WorldRenderEnvironment)
     override fun render() {
         this.geometry.forEach { it.render() }

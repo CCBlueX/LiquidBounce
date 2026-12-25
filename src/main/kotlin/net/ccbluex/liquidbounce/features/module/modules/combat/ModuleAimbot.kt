@@ -18,36 +18,35 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.event.events.MouseRotationEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
+import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
-import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
-import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
-import net.ccbluex.liquidbounce.utils.aiming.utils.debuggedHitPoints
-import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
+import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
+import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
 import net.ccbluex.liquidbounce.utils.combat.getEntitiesBoxInRange
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.input.InputTracker.isPressedOnAny
-import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
@@ -70,6 +69,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     init {
         tree(TargetRenderer(this, targetTracker))
     }
+    private val pointTracker = tree(PointTracker(this) { angleSmooth.activeMode })
+    private val lazyRotation by boolean("LazyRotation", false)
 
     /**
      * End crystals, which come before the targets of the [targetTracker].
@@ -103,89 +104,108 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 
     private val requirementsMet
-        get() = (IgnoreOpened.SCREEN in ignores || mc.gui.screen() == null) && requires.all { it.asBoolean }
+        get() = mc.gui.screen() == null && requires.all { it.asBoolean }
 
-    private val aim = modes<Aim>(this, "Aim", listOf("AngleSmooth"), { 0 }) {
-        val linear = LinearAngleSmooth(it)
+    private var angleSmooth: ModeValueGroup<Aim> = modes(this, "AngleSmooth") {
         arrayOf(
-            linear,
-            SigmoidAngleSmooth(it),
             InterpolationAngleSmooth(it),
-            AccelerationAngleSmooth(it),
-            AiAngleSmooth(it, linear),
+            SigmoidAngleSmooth(it),
+            LinearAngleSmooth(it)
         )
     }
-    private val pointTracker = PointTracker(this, this, aim)
 
     private val axis by multiEnumChoice<Axis>("Axis", Axis.HORIZONTAL, Axis.VERTICAL)
 
     private val ignores by multiEnumChoice<IgnoreOpened>("Ignore")
 
-    @Suppress("unused")
+    private var targetRotation: Rotation? = null
+    private var playerRotation: Rotation? = null
+
+    @Suppress("unused", "ComplexCondition")
     private val tickHandler = handler<RotationUpdateEvent> { _ ->
+        playerRotation = player.rotation
+
         if (!requirementsMet) {
             targetTracker.reset()
+            targetRotation = null
             return@handler
         }
 
-        val target = findNextTargetRotation()
+        targetRotation = findNextTargetRotation()?.let { (target, rotation) ->
+            RotationTarget(
+                yaw = rotation.rotation.yaw,
+                pitch = rotation.rotation.pitch,
+                entity = target,
+                aim = angleSmooth.activeMode,
+            ).towards(player.rotation, isResetting = false, isFresh = targetRotation == null)
+        }
+
+        // Update Auto Weapon
         ModuleAutoWeapon.onTarget(targetTracker.target)
+    }
 
-        val (entity, rotation) = target ?: return@handler
-        val yaw = rotation.rotation.yaw.takeIf { Axis.HORIZONTAL in axis }
-        val pitch = rotation.rotation.pitch.takeIf { Axis.VERTICAL in axis }
-        if (yaw == null && pitch == null) {
-            return@handler
-        }
+    override fun onDisabled() {
+        targetTracker.reset()
+        targetRotation = null
+    }
+
+    @Suppress("unused")
+    private val renderHandler = handler<WorldRenderEvent> { event ->
+        val partialTicks = event.partialTicks
 
         if (IgnoreOpened.SCREEN !in ignores && mc.gui.screen() != null) {
             return@handler
         }
 
-        RotationManager.setRotationTarget(
-            RotationTarget(
-                yaw = yaw,
-                pitch = pitch,
-                entity = entity,
-                aim = aim.activeMode,
-                considerInventory = IgnoreOpened.CONTAINER !in ignores,
-                movementCorrection = MovementCorrection.CHANGE_LOOK,
-            ),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        )
+        if (IgnoreOpened.CONTAINER !in ignores && (InventoryManager.isInventoryOpen ||
+                mc.gui.screen() is AbstractContainerScreen<*>)) {
+            return@handler
+        }
+
+        lookAt(partialTicks)
     }
 
-    override fun onDisabled() {
-        targetTracker.reset()
-        debugGeometry("Point") { null }
-        debugGeometry("Candidates") { null }
+    @Suppress("unused")
+    private val mouseMovement = handler<MouseRotationEvent> { event ->
+        fun updateRotation(rotation: Rotation): Rotation =
+            RotationUtil.applyMouseTurnDelta(rotation, event.cursorDeltaX, event.cursorDeltaY)
+
+        playerRotation?.let { rotation ->
+            playerRotation = updateRotation(rotation)
+        }
+
+        targetRotation?.let { rotation ->
+            targetRotation = updateRotation(rotation)
+        }
+    }
+
+    /**
+     * Looks at the target rotation, with interpolation based on the timer speed and partial ticks to make it smooth.
+     */
+    private fun lookAt(partialTicks: Float) {
+        val playerRotation = playerRotation ?: return
+        val targetRotation = targetRotation ?: return
+        val timerSpeed = Timer.timerSpeed
+        val interpolatedRotation = playerRotation.interpolateTo(targetRotation, timerSpeed * partialTicks)
+
+        player.setRotation(
+            Rotation(
+                yaw = if (Axis.HORIZONTAL in axis) interpolatedRotation.yaw else playerRotation.yaw,
+                pitch = if (Axis.VERTICAL in axis) interpolatedRotation.pitch else playerRotation.pitch,
+            )
+        )
     }
 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
         for (entity in targets()) {
-            val eyes = player.eyePosition
-            val point = pointTracker.findPoint(eyes, entity)
-
-            debugGeometry("Candidates") {
-                debuggedHitPoints(eyes, point.box, targetTracker.maxRange.toDouble(), wallRange.toDouble())
-            }
-
-            val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
-            val rotation = raytraceBox(
-                eyes = eyes,
-                box = point.box,
-                range = targetTracker.maxRange.toDouble(),
-                wallsRange = wallRange.toDouble(),
-                rotationPreference = rotationPreference
+            val rotation = pointTracker.findRotation(
+                entity, targetTracker.maxRange, wallRange, keep = player.rotation.takeIf { lazyRotation }
             ) ?: continue
 
             targetTracker.target = entity as? LivingEntity
             return entity to rotation
         }
 
-        debugGeometry("Point") { null }
-        debugGeometry("Candidates") { null }
         targetTracker.reset()
         return null
     }
