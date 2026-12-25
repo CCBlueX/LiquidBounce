@@ -43,7 +43,6 @@ import net.ccbluex.liquidbounce.utils.block.targetfinding.PlayerLocationOnPlacem
 import net.ccbluex.liquidbounce.utils.block.targetfinding.StabilizedRotationTargetPositionFactory
 import net.ccbluex.liquidbounce.utils.block.targetfinding.findBestBlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.placementTargetClickedBy
-import net.ccbluex.liquidbounce.utils.block.targetfinding.surface
 import net.ccbluex.liquidbounce.utils.block.targetfinding.verifyClick
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.leavesBlock
@@ -258,7 +257,7 @@ private fun blockSurface(target: BlockPlacementTarget, bridging: ScaffoldBridgin
     if (bridging.aimsAtBlockBox) {
         Surface(AABB(target.placedBlock), throughWalls = true)
     } else {
-        target.surface(throughWalls)
+        Surface(target.face.asBox(), throughWalls)
     }
 
 private fun recommendedLook(bridging: ScaffoldBridging): Rotation? {

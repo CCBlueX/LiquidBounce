@@ -303,14 +303,6 @@ fun Player.canStandAt(position: Vec3, placed: BlockPos, margin: Double = 0.05): 
     return feet.intersects(AABB(placed))
 }
 
-fun LocalPlayer.nextTickEyePosition(yaw: Float = yRot): Vec3 {
-    val input = SimulatedInput.fromClientPlayer(DirectionalInput(this.input))
-    val simulation = SimulatedPlayer.fromClientPlayer(input)
-    simulation.yRot = yaw
-    simulation.tick()
-    return simulation.eyePosition
-}
-
 fun LocalPlayer.isCloseToEdge(
     directionalInput: DirectionalInput = DirectionalInput(this.input),
     distance: Double = 0.1,

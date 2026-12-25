@@ -20,10 +20,10 @@ package net.ccbluex.liquidbounce.utils.block.targetfinding
 
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.block.outlineShape
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.math.firstHit
+import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.minecraft.core.BlockPos
@@ -99,9 +99,6 @@ fun BlockPlacementTarget.verifyClick(
     }
 }
 
-fun BlockPlacementTarget.surface(throughWalls: Boolean = false) =
-    Surface.of(interactedBlockPos, direction, throughWalls)
-
 fun BlockPlacementTarget.isWellInsideFace(margin: Double): Boolean {
     val bounds = interactedBlockPos.outlineShape.bounds()
     val local = blockHitResult.location.subtract(Vec3.atLowerCornerOf(interactedBlockPos))
@@ -111,9 +108,11 @@ fun BlockPlacementTarget.isWellInsideFace(margin: Double): Boolean {
     }
 }
 
-fun BlockPos.isSeenByServer(): Boolean =
-    Surface(AABB(this), throughWalls = true, reach = player.blockInteractionRange())
-        .isHitBy(player.eyePosition, RotationManager.serverRotation)
+fun BlockPos.isSeenByServer(): Boolean {
+    val eyes = player.eyePosition
+    val end = eyes.fma(player.blockInteractionRange(), RotationManager.serverRotation.viewVector)
+    return AABB(this).firstHit(eyes, end) != null
+}
 
 /**
  * The context vanilla would place with when [this] is the context of clicking [pos], or null when that click does not

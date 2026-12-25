@@ -75,9 +75,6 @@ sealed class ScaffoldBridging(name: String, aliases: List<String> = emptyList())
     open val allowsAfterPlace: Boolean
         get() = true
 
-    open val isRehearsed: Boolean
-        get() = false
-
     open val usesMidHeightFace: Boolean
         get() = false
 
