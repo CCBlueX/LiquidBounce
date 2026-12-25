@@ -22,10 +22,13 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.aiming.utils.plus
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.withSign
+
+private const val MAX_TURNS = 80
 
 abstract class SpeedAim(
     name: String,
@@ -94,19 +97,16 @@ abstract class SpeedAim(
             var view = from
             var last = velocity
             var whole = whole
-            repeat(400) { turns ->
-                if (view.rotationDeltaLengthTo(goal) < 1e-3f) {
+            repeat(MAX_TURNS) { turns ->
+                if (view.isRotationDeltaCloseTo(goal)) {
                     return turns
                 }
 
                 whole = whole(view, goal, whole)
                 last = step(view, goal, last, whole)
-                if (last.length() == 0f) {
-                    return Int.MAX_VALUE / 2
-                }
-                view = view.add(y = last.deltaYaw, x = last.deltaPitch)
+                view += last
             }
-            return Int.MAX_VALUE / 2
+            return MAX_TURNS
         }
     }
 
@@ -120,7 +120,7 @@ abstract class SpeedAim(
         turn.whole = turn.whole(view, goal.rotation, turn.whole)
         val step = turn.step(view, goal.rotation, turn.velocity, turn.whole)
         turn.from = view
-        turn.view = view.add(y = step.deltaYaw, x = step.deltaPitch)
+        turn.view = view + step
         turn.velocity = step
         turn.isDone = turn.view.rotationDeltaLengthTo(goal.rotation) < 1e-3f
         return step

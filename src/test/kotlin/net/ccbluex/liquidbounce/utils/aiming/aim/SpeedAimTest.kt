@@ -24,8 +24,10 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.test.MinecraftBootstrap
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.utils.plus
 import org.joml.Vector2f
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -72,17 +74,20 @@ class SpeedAimTest {
     private fun Aim.steps(rotation: Rotation = GOAL): List<RotationDelta> {
         var view = Rotation(0f, 0f)
         val goal = AimGoal(rotation)
-        val ticks = ticksToReach(view, goal) + 1
-        val steps = (0 until ticks).map { tick ->
-            assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach before tick $tick")
-            val step = turn(view, goal, tick == 0)
-            if (step.deltaYaw != 0f || step.deltaPitch != 0f) {
-                assertEquals(ticks - 1 - tick, ticksToReach(view, goal), "ticksToReach after tick $tick")
+        val ticks = ticksToReach(view, goal)
+        val steps = mutableListOf<RotationDelta>()
+        while (view.rotationDeltaLengthTo(rotation) >= 1e-3f) {
+            val left = max(0, ticks - steps.size)
+            assertEquals(left, ticksToReach(view, goal), "ticksToReach before tick ${steps.size}")
+            val step = turn(view, goal, steps.isEmpty())
+            if (step.length() != 0f) {
+                assertEquals(left, ticksToReach(view, goal), "ticksToReach after tick ${steps.size}")
             }
-            view = view.add(step.deltaPitch, step.deltaYaw)
-            step
+            steps += step
+            view += step
+            assertEquals(steps.size > ticks, view.isRotationDeltaCloseTo(rotation), "after $ticks ticks: $steps")
+            assertTrue(steps.size < 80, "still at $view")
         }
-        assertTrue(view.rotationDeltaLengthTo(rotation) < 1e-3f, "ended at $view")
         return steps
     }
 
@@ -153,6 +158,31 @@ class SpeedAimTest {
 
         val first = aim({ AccelerationAim(it) }).turn(Rotation(0f, 0f), AimGoal(GOAL), true)
         assertTrue(first.deltaYaw in 20f..25f, "the default starts with ${first.deltaYaw} degrees")
+    }
+
+    @Test
+    fun `a view that is a mouse step off is there`() {
+        val aim = aim({ ConstantAim(it) })
+        val from = Rotation(0f, 0f)
+        aim.turn(from, AimGoal(GOAL), true)
+        assertEquals(0, aim.ticksToReach(from, AimGoal(Rotation(89.85f, 0.15f))))
+    }
+
+    @Test
+    fun `a turn that never gets there ends the count`() {
+        assertEquals(79, constant(0f).ticksToReach(Rotation(0f, 0f), AimGoal(GOAL)))
+    }
+
+    @Test
+    fun `Acceleration keeps its yaw speed when the pitch is stopped at 90`() {
+        val aim = aim({ AccelerationAim(it) }, both("Acceleration", 20f))
+        var view = Rotation(0f, 30f)
+        val yawSteps = listOf(90f, 90f, 70f, 70f).mapIndexed { tick, pitch ->
+            val step = aim.turn(view, AimGoal(Rotation(170f, pitch)), tick == 0)
+            view += step
+            step.deltaYaw
+        }
+        assertTrue(yawSteps[3] > 40f, "$yawSteps")
     }
 
     @Test
