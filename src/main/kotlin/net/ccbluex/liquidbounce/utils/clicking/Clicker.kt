@@ -59,8 +59,8 @@ open class Clicker<T>(
     val itemCooldown: ItemCooldown? = ItemCooldown(),
     maxCps: Int = 30,
     simulateAttackKeyDown: Boolean = false,
-    technique: ClickTechnique = ClickTechnique.HUMAN,
-    cps: IntRange = 11..14,
+    defaultTechnique: ClickTechnique = ClickTechnique.HUMAN,
+    defaultCps: IntRange = 11..14,
 ) : ValueGroup("Clicker", aliases = listOf("ClickScheduler")), EventListener where T : EventListener {
 
     companion object {
@@ -75,12 +75,12 @@ open class Clicker<T>(
 
     private val technique by enumChoice(
         "Technique",
-        technique,
+        defaultTechnique,
         ClickTechnique.entries.filterTo(EnumSet.noneOf(ClickTechnique::class.java)) {
             it != ClickTechnique.HOLD || keyBinding == mc.options.keyUse
         },
     )
-    private val cps by intRange("CPS", cps, 1..maxCps, "clicks")
+    private val cps by intRange("CPS", defaultCps, 1..maxCps, "clicks")
     private val maxPerTick by int("MaxPerTick", 2, 1..5, "clicks")
 
     init {
