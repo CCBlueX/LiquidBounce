@@ -111,6 +111,7 @@
     "minecraft.item.MixinTridentItem",
     "minecraft.network.MixinAddressCheck",
     "minecraft.network.MixinClientboundRemoveEntitiesPacket",
+    "minecraft.network.MixinClientConfigurationPacketListenerImpl",
     "minecraft.network.MixinClientHandshakePacketListenerImplMixin",
     "minecraft.network.MixinClientIntentionPacket",
     "minecraft.network.MixinClientPacketListener",
