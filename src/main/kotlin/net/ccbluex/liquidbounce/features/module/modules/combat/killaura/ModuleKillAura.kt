@@ -48,6 +48,7 @@ import net.ccbluex.liquidbounce.features.module.modules.misc.debugrecorder.modes
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -372,7 +373,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         entity,
         range,
         wallsRange,
-        keep = if (rotations.lazyRotation) RotationManager.currentRotation ?: player.rotation else null,
+        keep = (RotationManager.currentRotation ?: player.rotation)
+            .takeIf { rotations.lazyRotation && rotations.aim !is HumanAim },
         throughWalls = rotations.aimThroughWalls,
     )
 

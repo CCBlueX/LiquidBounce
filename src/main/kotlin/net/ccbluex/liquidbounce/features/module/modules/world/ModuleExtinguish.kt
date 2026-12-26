@@ -85,7 +85,10 @@ object ModuleExtinguish: ClientModule("Extinguish", ModuleCategories.WORLD) {
 
         val target = findAction() ?: return@handler
         rotations.rotateTo(
-            target.placementTarget.rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true
+            target.placementTarget.rotation,
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            considerInventory = true,
+            surface = target.placementTarget.surface
         ) { going ->
             PostRotationExecutor.useItem(ModuleExtinguish) { place(target, going) }
             true

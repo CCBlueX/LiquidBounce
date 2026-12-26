@@ -8,6 +8,7 @@
     "fabric-client-gametest": [
       "net.ccbluex.liquidbounce.gametest.AsyncCommandProgressGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBowReleaseGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoBuffPotGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuildSchematicGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoClickerScreenServerGameTest",
@@ -40,6 +41,7 @@
       "net.ccbluex.liquidbounce.gametest.RotationGameTest",
       "net.ccbluex.liquidbounce.gametest.EasyPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.server.HarnessGameTest",
+      "net.ccbluex.liquidbounce.gametest.server.KillAuraAimGameTest",
       "net.ccbluex.liquidbounce.gametest.server.LegitMovementGameTest",
       "net.ccbluex.liquidbounce.gametest.server.SprintGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoBuildSchematicGameTest",
