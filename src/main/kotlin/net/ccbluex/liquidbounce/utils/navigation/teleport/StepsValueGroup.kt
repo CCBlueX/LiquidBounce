@@ -24,15 +24,27 @@ import net.ccbluex.agent.pathfinder.teleport.Route
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 
-class StepsValueGroup : ValueGroup("Steps") {
+class StepsValueGroup(
+    private val claimGroundOnDescent: () -> Boolean = { false },
+) : ValueGroup("Steps") {
 
     private val length by float("Length", Options.DEFAULT_STEP_LENGTH.toFloat(), 1f..9.5f, "blocks")
     private val pace by enumChoice("Pacing", Pace.BATCHES)
     private val packetsPerTick by int(
         "PerTick", Pacing.DEFAULT_PACKETS_PER_TICK, 1..Route.MAX_PACKETS_PER_TICK, "packets",
-    ).visibleWhen { pace == Pace.BATCHES }
+    )
 
-    fun options() = Options(length.toDouble(), pace.pacing(packetsPerTick))
+    fun options() = Options(
+        stepLength = length.toDouble(),
+        pacing = pace.pacing(packetsPerTick),
+        shouldClaimGroundOnDescent = claimGroundOnDescent(),
+    )
+
+    val isBurst: Boolean
+        get() = pace == Pace.BURST
+
+    val isInstant: Boolean
+        get() = pace == Pace.INSTANT
 
     /** The ticks the packets of [route] take to go out. */
     fun ticks(route: Route) = if (pace == Pace.BATCHES) route.batches(packetsPerTick).size else 1
