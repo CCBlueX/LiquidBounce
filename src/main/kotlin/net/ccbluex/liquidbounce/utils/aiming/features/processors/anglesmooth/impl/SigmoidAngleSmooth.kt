@@ -20,7 +20,7 @@
 package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl
 
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.FactorAngleSmooth
 import net.ccbluex.liquidbounce.utils.kotlin.random
@@ -45,13 +45,13 @@ class SigmoidAngleSmooth(parent: ModeValueGroup<*>) : FactorAngleSmooth("Sigmoid
      * @param targetRotation The target rotation
      */
     override fun calculateFactors(
-        rotationTarget: RotationTarget?,
+        goal: AimGoal?,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Vec2 {
         val rotationDifference = currentRotation.rotationDeltaLengthTo(targetRotation).coerceAtMost(180f)
 
-        val (horizontalTurnSpeed, verticalTurnSpeed) = if (rotationTarget != null) {
+        val (horizontalTurnSpeed, verticalTurnSpeed) = if (goal != null) {
             horizontalTurnSpeed.random() to verticalTurnSpeed.random()
         } else {
             // Slowest turn speed, so we can calculate the slowest turn speed

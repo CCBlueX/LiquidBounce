@@ -159,7 +159,7 @@ inline fun projectPointsOnBox(
  *
  * ## Algorithm
  * 1. Projects points on the box from the virtual eyes.
- * 2. Sorts the points by distance to the box center.
+ * 2. Sorts the points by distance to the line from the virtual eyes through the box center.
  * 3. For each point:
  *      - Creates a ray starting from the point, extending for twice the range.
  *      - Raycasts the ray against the box to find the intersection point.
@@ -184,8 +184,8 @@ fun findVisiblePointFromVirtualEye(
 
     val rays = ArrayList<DebuggedGeometry>()
 
-    val center = box.center
-    points.sortBy { it.distanceToSqr(center) }
+    val centerLine = Line.fromPoints(virtualEyes, box.center)
+    points.sortBy { centerLine.distanceToSqr(it) }
 
     for (spot in points) {
         val vecFromEyes = spot - virtualEyes

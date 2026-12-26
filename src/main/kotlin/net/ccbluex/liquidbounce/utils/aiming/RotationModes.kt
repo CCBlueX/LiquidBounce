@@ -23,9 +23,8 @@ import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import java.util.function.BooleanSupplier
 
 sealed class RotationMode(
@@ -52,6 +51,15 @@ sealed class RotationMode(
 
     abstract fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable)
 
+    protected fun afterMovementPacket(task: Runnable) {
+        if (instant) {
+            task.run()
+            return
+        }
+
+        PostRotationExecutor.addTask(eventListener, postMove, task = task)
+    }
+
     override val parent: ModeValueGroup<*>
         get() = modeValueGroup
 
@@ -74,31 +82,18 @@ class NormalRotationMode(
         if (instant && isFinished.asBoolean) {
             onFinished.run()
             if (aimAfterInstantAction) {
-                mc.execute {
-                    RotationManager.setRotationTarget(
-                        rotation,
-                        !ignoreOpenInventory,
-                        rotations,
-                        priority,
-                        eventListener
-                    )
-                }
+                rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory)
             }
 
             return
         }
 
-        mc.execute {
-            RotationManager.setRotationTarget(
-                rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                provider = eventListener,
-                priority = priority,
-                whenReached = RestrictedSingleUseAction(canExecute = isFinished, action = {
-                    PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)
-                })
-            )
+        rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory) {
+            val isReached = isFinished.asBoolean
+            if (isReached) {
+                PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)
+            }
+            isReached
         }
     }
 
@@ -112,24 +107,24 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
     override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
         fun task() {
             if (send) {
-                val fixedRotation = rotation.normalize()
-                network.send(
-                    ServerboundMovePlayerPacket.Rot(
-                        fixedRotation.yaw, fixedRotation.pitch, player.onGround(),
-                        player.horizontalCollision
-                    )
-                )
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(rotation.normalize()))
             }
 
             onFinished.run()
         }
 
-        if (instant) {
-            task()
-            return
-        }
+        afterMovementPacket(::task)
+    }
 
-        PostRotationExecutor.addTask(eventListener, postMove) { task() }
+}
+
+class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
+    : RotationMode("Crosshair", modeValueGroup, eventListener) {
+
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) = afterMovementPacket {
+        if (isFinished.asBoolean) {
+            onFinished.run()
+        }
     }
 
 }

@@ -18,19 +18,18 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.features.processors
 
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 
 /**
  * Processes the rotation from the current to the target rotation.
  * This can be used to apply additional features to the rotation calculation.
  */
-interface RotationProcessor {
+@AddonApi
+fun interface RotationProcessor {
 
-    fun process(
-        rotationTarget: RotationTarget,
-        currentRotation: Rotation,
-        targetRotation: Rotation
-    ): Rotation
+    fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta
 
 }

@@ -27,7 +27,9 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.elytratarget.Elyt
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.RotationProcessor
 import net.ccbluex.liquidbounce.utils.client.player
@@ -86,12 +88,8 @@ internal object ElytraRotationProcessor : ValueGroup("Rotations"), RotationProce
      * Please do not use this ANYWHERE ELSE
      * This is only for [ModuleElytraTarget]
      */
-    override fun process(
-        rotationTarget: RotationTarget,
-        currentRotation: Rotation,
-        targetRotation: Rotation
-    ): Rotation {
-        val delta = currentRotation.rotationDeltaTo(targetRotation)
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
+        val delta = view.rotationDeltaTo(goal.rotation)
 
         val (deltaYaw, deltaPitch) = delta
         val difference = delta.length()
@@ -134,10 +132,7 @@ internal object ElytraRotationProcessor : ValueGroup("Rotations"), RotationProce
             movePitch += microAdjustment * 0.8f
         }
 
-        return Rotation(
-            currentRotation.yaw + moveYaw,
-            Math.clamp(currentRotation.pitch + movePitch, -90.0f, 90.0f),
-        )
+        return RotationDelta(moveYaw, Math.clamp(view.pitch + movePitch, -90.0f, 90.0f) - view.pitch)
     }
 
     @Suppress("unused")
@@ -150,16 +145,17 @@ internal object ElytraRotationProcessor : ValueGroup("Rotations"), RotationProce
             MovementCorrection.STRICT
         }
 
-        calculateRotation(target).let {
+        calculateRotation(target).let { (yaw, pitch) ->
             RotationManager.setRotationTarget(
                 /*
                  * Don't use the [RotationsValueGroup] because I need to superfast rotations.
                  * Without any setting and angle smoothing
                  */
                 plan = RotationTarget(
-                    rotation = it,
+                    yaw = yaw,
+                    pitch = pitch,
                     entity = target,
-                    processors = listOf(ElytraRotationProcessor),
+                    aim = ElytraRotationProcessor,
                     ticksUntilReset = 1,
                     resetThreshold = 1f,
                     considerInventory = true,

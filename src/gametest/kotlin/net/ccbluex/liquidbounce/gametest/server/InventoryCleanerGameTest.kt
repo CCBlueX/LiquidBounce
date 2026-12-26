@@ -30,22 +30,22 @@ import net.ccbluex.liquidbounce.config.types.InventoryLayout.Limit
 import net.ccbluex.liquidbounce.config.types.InventoryLayout.Slot
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
 import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
-import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
+import net.ccbluex.liquidbounce.gametest.awaitCondition
 import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
@@ -136,7 +136,7 @@ private fun GameTestScope.sortsGearMergesBlocksAndCleansJunk() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false")
+        ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false")
     }
 
     setSlot("hotbar.0", "minecraft:stone_sword")
@@ -174,7 +174,7 @@ private fun GameTestScope.sortsGearMergesBlocksAndCleansJunk() {
     }) { "arrows were not moved from the hotbar into the inventory" }
     check(carried("minecraft:rail") == 1) { "unknown item was thrown while ThrowUnknownItems was disabled" }
 
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
     awaitCondition("unknown item thrown when ThrowUnknownItems is enabled") { carried("minecraft:rail") == 0 }
     ticks(10)
     check(carried("minecraft:paper") == 1) { "unknown item with a custom name was thrown" }
@@ -188,8 +188,8 @@ private fun GameTestScope.autoBuffRefillFullHotbarDoesNotStarveCleaner() {
         setLayout { layout ->
             InventoryLayout(layout.hotbar.withSlot(HotbarItemSlot.SLOT_5, Slot()), layout.limits)
         }
-        (ModuleAutoBuff.settings.getValue("Pot") as ToggleableValueGroup).enabled = true
-        (ModuleAutoBuff.settings.getValue("Refill") as ToggleableValueGroup).enabled = true
+        (ModuleAutoBuff.setting<Any>("Pot") as ToggleableValueGroup).enabled = true
+        (ModuleAutoBuff.setting<Any>("Refill") as ToggleableValueGroup).enabled = true
     }
 
     setSlot("hotbar.0", "minecraft:iron_sword")
@@ -266,7 +266,7 @@ private fun GameTestScope.autoArmorUseItemDoesNotDesyncCleanerSwap() {
     useFastConstraints(ModuleAutoArmor)
     client {
         ModuleAutoArmor.modes.setByString("Smart")
-        (ModuleAutoArmor.settings.getValue("Hotbar") as ToggleableValueGroup).enabled = true
+        (ModuleAutoArmor.setting<Any>("Hotbar") as ToggleableValueGroup).enabled = true
     }
 
     setSlot("hotbar.0", "minecraft:stone_sword")
@@ -370,7 +370,7 @@ private fun GameTestScope.strayCursorItemRecoveredBeforeCleaning() {
 private fun GameTestScope.serverRevertedItemLocksWithoutBlockingOtherCleanup() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
 
     setSlot("hotbar.0", "minecraft:diamond_sword")
     setSlot("hotbar.4", "minecraft:compass")
@@ -467,7 +467,7 @@ private fun GameTestScope.staleResyncIsNotCountedAsRejection() {
 private fun GameTestScope.rejectionsWhileMovingDoNotLock() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
 
     // The compass is still locked from the test before.
     setSlot("hotbar.4", "minecraft:clock")
@@ -602,36 +602,6 @@ private fun GameTestScope.waitMillis(millis: Long) {
     }
 }
 
-private fun GameTestScope.resetInventory() {
-    run("kill @e[type=item]")
-    run("clear $playerName")
-    run("kill @e[type=item]")
-    repeat(200) {
-        if (client { checkNotNull(it.player).inventory.isEmpty }) {
-            return
-        }
-        ticks(1)
-    }
-    val remaining = client { mc ->
-        val inv = checkNotNull(mc.player).inventory
-        (0 until inv.containerSize).mapNotNull { slot ->
-            inv.getItem(slot).takeUnless { it.isEmpty }?.let { "$slot=${it.item}:${it.count}" }
-        }
-    }
-    val serverBottles = carried("minecraft:glass_bottle")
-    val menuInfo = client { mc ->
-        val p = checkNotNull(mc.player)
-        "screen=${mc.gui.screen()} menu=${p.containerMenu.containerId}"
-    }
-    throw AssertionError(
-        "Inventory did not clear after /clear; client=$remaining serverBottles=$serverBottles $menuInfo"
-    )
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
-}
-
 private fun GameTestScope.fillsSlotAlternativesAndKeepsLayoutLimits() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
@@ -672,13 +642,13 @@ private fun GameTestScope.fillsSlotAlternativesAndKeepsLayoutLimits() {
 private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    val constraints = client { ModuleInventoryCleaner.settings.getValue("Constraints") as ValueGroup }
+    val constraints = constraintsOf(ModuleInventoryCleaner)
     configure(
         constraints,
         "ClickDelay" to "300..300",
         "Requires" to enumSetOf(InventoryRequirements.NOT_DURING_COMBAT),
     )
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false") }
 
     setSlot("inventory.0", "minecraft:string", 20)
     setSlot("inventory.1", "minecraft:string", 30)
@@ -709,7 +679,7 @@ private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
 private fun GameTestScope.cursorStackFromServerPutDownWithInventoryOpen() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false") }
 
     setSlot("inventory.0", "minecraft:string", 32)
     awaitClient("string in the inventory") { checkNotNull(it.player).inventory.countItem(Items.STRING) == 32 }
@@ -745,28 +715,9 @@ private fun GameTestScope.cursorStackFromServerPutDownWithInventoryOpen() {
 
 private fun setLayout(change: (InventoryLayout<ItemGroup>) -> InventoryLayout<ItemGroup>) {
     @Suppress("UNCHECKED_CAST")
-    val value = ModuleInventoryCleaner.settings.getValue("Layout") as Value<InventoryLayout<ItemGroup>>
+    val value = ModuleInventoryCleaner.setting<Any>("Layout") as Value<InventoryLayout<ItemGroup>>
     value.set(change(value.get()))
 }
 
 private fun List<Slot<ItemGroup>>.withSlot(slot: HotbarItemSlot, target: Slot<ItemGroup>) =
     toMutableList().also { it[slot.ordinal] = target }
-
-private fun GameTestScope.useFastConstraints(module: ClientModule) {
-    client {
-        val constraints = module.settings.getValue("Constraints") as ValueGroup
-        constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("50..50")
-        constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
-    }
-}
-
-private fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 120, condition: () -> Boolean) {
-    repeat(maxTicks) {
-        if (condition()) {
-            return
-        }
-        ticks(1)
-    }
-    throw AssertionError("Timed out waiting for $description")
-}

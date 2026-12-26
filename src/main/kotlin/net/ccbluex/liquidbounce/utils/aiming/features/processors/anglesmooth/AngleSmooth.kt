@@ -18,21 +18,36 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth
 
-import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.RotationProcessor
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 
 /**
  * An [AngleSmooth]'er, but as choice
  */
 abstract class AngleSmooth(
     name: String,
-    override val parent: ModeValueGroup<*>,
+    parent: ModeValueGroup<*>,
     aliases: List<String> = emptyList()
-) : Mode(name, aliases), RotationProcessor {
+) : Aim(name, parent, aliases) {
+
+    abstract fun process(
+        goal: AimGoal,
+        currentRotation: Rotation,
+        targetRotation: Rotation
+    ): Rotation
+
     abstract fun calculateTicks(
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Int
+
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta =
+        view.rotationDeltaTo(process(goal, view, goal.rotation))
+
+    override fun ticksToReach(from: Rotation, goal: AimGoal): Int =
+        calculateTicks(from, goal.rotation)
+
 }

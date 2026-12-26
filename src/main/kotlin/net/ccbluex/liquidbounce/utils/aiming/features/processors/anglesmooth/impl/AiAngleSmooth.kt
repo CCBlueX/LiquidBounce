@@ -27,7 +27,7 @@ import net.ccbluex.liquidbounce.deeplearn.models.TwoDimensionalRegressionModel
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.AngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.NoneAngleSmooth
@@ -102,7 +102,7 @@ class AiAngleSmooth(
     }
 
     override fun process(
-        rotationTarget: RotationTarget,
+        goal: AimGoal,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Rotation {
@@ -116,10 +116,10 @@ class AiAngleSmooth(
                 notificationChronometer.reset()
             }
 
-            return fallback.process(rotationTarget, currentRotation, targetRotation)
+            return fallback.process(goal, currentRotation, targetRotation)
         }
 
-        val entity = rotationTarget.entity as? LivingEntity
+        val entity = goal.entity as? LivingEntity
         val prevRotation = RotationManager.lastRotation ?: player.lastRotation
         val totalDelta = currentRotation.rotationDeltaTo(targetRotation)
         val velocityDelta = prevRotation.rotationDeltaTo(currentRotation)
@@ -146,10 +146,10 @@ class AiAngleSmooth(
                 choices.activeMode.predict(input.asInput)
             }
         }.getOrElse {
-            return fallback.process(rotationTarget, currentRotation, targetRotation)
+            return fallback.process(goal, currentRotation, targetRotation)
         }
         if (output.size < 2 || !output[0].isFinite() || !output[1].isFinite()) {
-            return fallback.process(rotationTarget, currentRotation, targetRotation)
+            return fallback.process(goal, currentRotation, targetRotation)
         }
         debugParameter("Output [0]") { output[0] }
         debugParameter("Output [1]") { output[1] }
@@ -161,7 +161,7 @@ class AiAngleSmooth(
         )
 
         return correctionMode.activeMode.process(
-            rotationTarget,
+            goal,
             modelOutput,
             targetRotation
         )

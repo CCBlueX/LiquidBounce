@@ -68,12 +68,12 @@ class LowercaseCommandPathTest {
 
     @Test
     fun `preserves spaces inside quotes`() {
-        assertEquals("cmd \"a  b\" c", normalizeCommandSpaces("cmd  \"a  b\"  c"))
+        assertEquals("""cmd "a  b" c""", normalizeCommandSpaces("""cmd  "a  b"  c"""))
     }
 
     @Test
     fun `preserves escaped quotes`() {
-        assertEquals("cmd \"a \\\" b\"", normalizeCommandSpaces("cmd  \"a \\\" b\""))
+        assertEquals("""cmd "a \" b"""", normalizeCommandSpaces("""cmd  "a \" b""""))
     }
 
     @Test

@@ -62,11 +62,12 @@ object TrajectoryDetailedInfoRenderer : ToggleableValueGroup(ModuleTrajectories,
         fun apply(
             renderer: TrajectoryInfoRenderer,
             result: TrajectoryInfoRenderer.SimulationResult,
+            tickDelta: Float,
         ): Vec3 = when (this) {
-            OWNER -> renderer.simulationOwner.position()
-            ENTITY -> result.positions.firstOrNull()
+            OWNER -> renderer.simulationOwner.getPosition(tickDelta)
+            ENTITY -> result.positions.firstOrNull()?.let(renderer::displayPosition)
             LANDING -> result.positions.lastOrNull()
-        } ?: renderer.simulationOwner.position()
+        } ?: renderer.simulationOwner.getPosition(tickDelta)
     }
 
     private val item by boolean("Item", true)
@@ -152,7 +153,7 @@ object TrajectoryDetailedInfoRenderer : ToggleableValueGroup(ModuleTrajectories,
                 showAt === ShowAt.OWNER && renderer.simulationOwner === player -> when (renderer.type) {
                     // A trajectory this client predicts for itself has no meaningful world position to point at, so
                     // it stays a stack at the crosshair instead of becoming an indicator.
-                    TrajectoryInfoRenderer.Type.HYPOTHETICAL -> ShowAt.LANDING.apply(renderer, result)
+                    TrajectoryInfoRenderer.Type.HYPOTHETICAL -> ShowAt.LANDING.apply(renderer, result, event.tickDelta)
                     else -> {
                         val centerX = mc.window.guiScaledWidth * 0.5F
                         val centerY = mc.window.guiScaledHeight * 0.5F
@@ -166,7 +167,7 @@ object TrajectoryDetailedInfoRenderer : ToggleableValueGroup(ModuleTrajectories,
                     }
                 }
 
-                else -> showAt.apply(renderer, result)
+                else -> showAt.apply(renderer, result, event.tickDelta)
             }
 
             IndicatorRenderer.submit(TrajectoryIndicatorState(

@@ -19,9 +19,11 @@
 package net.ccbluex.liquidbounce.utils.aiming.data
 
 import net.ccbluex.liquidbounce.annotations.ValueClassCandidate
+import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec2
 
+@AddonApi
 @ValueClassCandidate
 @JvmRecord
 data class RotationDelta(val deltaYaw: Float, val deltaPitch: Float) {

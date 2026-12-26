@@ -58,7 +58,6 @@ object ModuleESP : ClientModule("ESP", ModuleCategories.RENDER) {
         EspBoxMode,
         Esp2DMode,
         EspLegacy2DMode,
-//        EspOutlineMode,
         EspGlowMode
     ))
 

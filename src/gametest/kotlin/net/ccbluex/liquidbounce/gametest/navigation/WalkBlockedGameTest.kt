@@ -23,13 +23,11 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
-import net.ccbluex.liquidbounce.gametest.onClient
 import net.ccbluex.liquidbounce.gametest.playerPosition
 import net.ccbluex.liquidbounce.utils.math.horizontalDistanceTo
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
-private const val GOAL_RADIUS = 0.8
 private const val CLOSE_X = 7.0
 private const val STANDING = 0.03
 
@@ -44,12 +42,7 @@ private const val DETOUR_TICKS = 400
  * other gap right away instead of standing in front of the block until the step times out.
  */
 class WalkBlockedGameTest : ServerGameTest({
-    lateinit var walker: TestWalker
-    context.onClient {
-        walker = TestWalker("TestWalker", GOAL_RADIUS)
-    }
-
-    try {
+    withWalker("TestWalker", WALK_GOAL_RADIUS) { walker ->
         val y = origin.y
         fill(BlockPos(0, y, -14), BlockPos(24, y + 4, 14), "minecraft:air")
         fill(BlockPos(0, y - 1, -14), BlockPos(24, y - 1, 14), "minecraft:stone")
@@ -69,8 +62,6 @@ class WalkBlockedGameTest : ServerGameTest({
         }
 
         check(standing <= MAX_STANDING_TICKS) { "Stood $standing ticks in front of the closed gap" }
-    } finally {
-        walker.stop(context)
     }
 })
 
@@ -84,7 +75,7 @@ private fun GameTestScope.standingTicks(goal: Vec3): Int {
             standing++
         }
         last = position
-        position.arrivedAt(goal, GOAL_RADIUS)
+        position.arrivedAt(goal, WALK_GOAL_RADIUS)
     }
     return standing
 }
