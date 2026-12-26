@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.clicking
 
+import com.google.gson.JsonObject
 import com.mojang.blaze3d.platform.InputConstants
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.config.types.Value
@@ -71,8 +72,14 @@ open class Clicker<T>(
         clickers.getOrPut(keyBinding) { ArrayList() }.add(this)
     }
 
-    private val technique by enumChoice("Technique", ClickTechnique.HUMAN)
-    private val cps by intRange("CPS", 11..14, 1..maxCps, "clicks")
+    private val technique = modes(this, "Technique") {
+        arrayOf(
+            ClickTechnique(it, "Human", HumanClickTiming(), maxCps),
+            ClickTechnique(it, "Constant", ConstantClickTiming, maxCps),
+            ClickTechnique(it, "Butterfly", ModelClickTiming.BUTTERFLY),
+            ClickTechnique(it, "Jitter", ModelClickTiming.JITTER),
+        )
+    }
     private val maxPerTick by int("MaxPerTick", 2, 1..5, "clicks")
 
     init {
@@ -95,14 +102,7 @@ open class Clicker<T>(
     private val passesMissCooldown
         get() = !(missCooldown?.get() == true && mc.missTime > 0)
 
-    private val human = HumanClickTiming()
-
-    private val plan = ClickPlan({ recent, comboMs, cps, random ->
-        when (technique) {
-            ClickTechnique.HUMAN -> human
-            ClickTechnique.CONSTANT -> ConstantClickTiming
-        }.nextInterval(recent, comboMs, cps, random)
-    }).apply {
+    private val plan = ClickPlan(technique.activeMode).apply {
         // Once, on the tick the cooldown fills up; one that is always ready would otherwise click every tick
         enforced = { tick ->
             val cooldown = itemCooldown
@@ -220,12 +220,15 @@ open class Clicker<T>(
         ticksSinceLastClick++
         clickAmount = null
 
-        plan.cps = cps
+        plan.timing = technique.activeMode
+        technique.activeMode.cps?.let { plan.cps = it.get() }
         plan.maxPerTick = maxPerTick
         plan.tick(Util.getMillis())
     }
 
     override fun parent() = parent
+
+    override fun prepareDeserialize(jsonObject: JsonObject) = technique.migrateFrom(jsonObject)
 
 }
 

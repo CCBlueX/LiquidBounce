@@ -112,6 +112,10 @@ class ClickPlanTest {
         cps(620, 640)
         val fast = cps(640, 840)
         assertTrue(fast >= 24.0, "$fast cps after raising the cap")
+
+        plan.timing = ClickTiming { _, _, _, _ -> 200L }
+        val retimed = cps(840, 1040)
+        assertTrue(retimed <= 5.5, "$retimed cps after changing the timing")
     }
 
     @Test

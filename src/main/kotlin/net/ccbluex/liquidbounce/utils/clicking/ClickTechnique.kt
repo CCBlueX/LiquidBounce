@@ -18,13 +18,28 @@
  */
 package net.ccbluex.liquidbounce.utils.clicking
 
-import net.ccbluex.liquidbounce.config.types.list.Tagged
+import com.google.gson.JsonObject
+import net.ccbluex.liquidbounce.config.gson.fileGson
+import net.ccbluex.liquidbounce.config.gson.util.string
+import net.ccbluex.liquidbounce.config.types.group.Mode
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 
-enum class ClickTechnique(override val tag: String) : Tagged {
-    HUMAN("Human"),
+internal class ClickTechnique(
+    override val parent: ModeValueGroup<*>,
+    name: String,
+    timing: ClickTiming,
+    maxCps: Int? = null,
+) : Mode(name), ClickTiming by timing {
 
-    /**
-     * Evenly spaced at the top of the CPS range, for anticheats that only look at the time since the last attack.
-     */
-    CONSTANT("Constant"),
+    val cps = maxCps?.let { intRange("CPS", 11..14, 1..it, "clicks") }
+
+}
+
+internal fun ModeValueGroup<ClickTechnique>.migrateFrom(clicker: JsonObject) {
+    val values = clicker.getAsJsonArray("value")
+    fun take(name: String) = values.map { it.asJsonObject }.find { it.string("name") == name }?.also(values::remove)
+
+    val cps = take("CPS") ?: return
+    modes.forEach { it.cps?.deserializeFrom(fileGson, cps["value"]) }
+    setByString(if (take("Technique")?.string("value") == "Constant") "Constant" else "Human")
 }
