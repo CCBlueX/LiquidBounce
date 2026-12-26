@@ -45,11 +45,11 @@ private const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 private const val MAX_AUTH_HOPS = 10
 
-private val FORM_REGEX = Regex("<form\\b[^>]*>([\\s\\S]*?)</form>", RegexOption.IGNORE_CASE)
-private val ACTION_REGEX = Regex("\\saction=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
-private val METHOD_REGEX = Regex("\\smethod=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
-private val INPUT_REGEX = Regex("<input\\b[^>]*>", RegexOption.IGNORE_CASE)
-private val ATTR_REGEX = Regex("\\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)=[\"']([^\"']*)[\"']")
+private val FORM_REGEX = Regex("""<form\b[^>]*>([\s\S]*?)</form>""", RegexOption.IGNORE_CASE)
+private val ACTION_REGEX = Regex("""\saction=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+private val METHOD_REGEX = Regex("""\smethod=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+private val INPUT_REGEX = Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val ATTR_REGEX = Regex("""\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)=["']([^"']*)["']""")
 
 internal class CookieMsaAuthService(
     httpClient: MinecraftAuthHttpClient,

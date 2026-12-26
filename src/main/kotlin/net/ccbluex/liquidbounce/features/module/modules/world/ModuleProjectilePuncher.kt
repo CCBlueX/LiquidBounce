@@ -147,12 +147,8 @@ object ModuleProjectilePuncher : ClientModule(
             target = entity
 
             // aim at target
-            RotationManager.setRotationTarget(
-                spot.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                Priority.IMPORTANT_FOR_USER_SAFETY,
-                this@ModuleProjectilePuncher
+            rotations.rotateTo(
+                spot.rotation, Priority.IMPORTANT_FOR_USER_SAFETY, considerInventory = !ignoreOpenInventory
             )
             break
         }

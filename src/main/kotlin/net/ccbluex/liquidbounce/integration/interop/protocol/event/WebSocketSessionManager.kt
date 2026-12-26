@@ -22,6 +22,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import java.util.Collections
 
@@ -44,7 +45,7 @@ object WebSocketSessionManager {
         val snapshot = sessions.toTypedArray().ifEmpty { return }
         val messageBytes = message.toByteArray(Charsets.UTF_8)
         for (session in snapshot) {
-            session.launch {
+            session.launch(start = CoroutineStart.UNDISPATCHED) {
                 val frame = Frame.Text(fin = true, messageBytes)
                 try {
                     session.send(frame)

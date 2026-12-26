@@ -86,7 +86,7 @@ object ClientStringArgumentType {
     }
 
     private object QuotedOrUnquoted : ArgumentType<String> {
-        private val examples = listOf("word", "\"quoted phrase\"", "\"escaped \\\"phrase\\\"\"")
+        private val examples = listOf("word", "\"quoted phrase\"", """"escaped \"phrase\""""")
 
         @Throws(CommandSyntaxException::class)
         override fun parse(reader: StringReader): String = reader.readClientString()

@@ -30,6 +30,8 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.render.clearColor
 import net.minecraft.client.renderer.fog.FogData
 import net.minecraft.client.renderer.state.LightmapRenderState
+import org.joml.Vector3fc
+import org.joml.Vector4f
 import org.joml.Vector4fc
 
 /**
@@ -42,7 +44,7 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
     val weather = enumChoice("Weather", WeatherType.SNOWY)
     private val time = enumChoice("Time", TimeType.NIGHT)
 
-    object Precipitation : ToggleableValueGroup(this, "ModifyPrecipitation", true) {
+    private object Precipitation : ToggleableValueGroup(this, "ModifyPrecipitation", true) {
         val gradient by float("Gradient", 0.7f, 0.1f..1f)
 //        val layers by int("Layers", 3, 1..14)
     }
@@ -50,7 +52,7 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
     /**
      * @see FogData
      */
-    object FogValueGroup : ToggleableValueGroup(this, "Fog", true) {
+    private object FogValueGroup : ToggleableValueGroup(this, "Fog", true) {
 
         val disableWorldFog by boolean("DisableWorldFog", false)
 
@@ -97,7 +99,7 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
     /**
      * @see net.ccbluex.liquidbounce.injection.mixins.minecraft.render.MixinLightmap
      */
-    object CustomLightmap : ToggleableValueGroup(this, "CustomLightmap", true) {
+    private object CustomLightmap : ToggleableValueGroup(this, "CustomLightmap", true) {
         val mode = choices("Mode", 0) {
             arrayOf(EditorMode.SingleColor, EditorMode.Custom)
         }
@@ -144,9 +146,40 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
         }
     }
 
-    object SkyColor : ToggleableValueGroup(this, "SkyColor", false) {
+    private object SkyColor : ToggleableValueGroup(this, "SkyColor", false) {
         val color by color("Color", Color4b.LIQUID_BOUNCE)
     }
+
+    @JvmStatic
+    fun shouldDisableWorldFog() = FogValueGroup.running && FogValueGroup.disableWorldFog
+
+    @JvmStatic
+    fun applyFogColorOverride(dest: Vector4f): Boolean {
+        if (!FogValueGroup.FogColorOverride.running) {
+            return false
+        }
+
+        FogValueGroup.FogColorOverride.color.toVector4f(dest)
+        return true
+    }
+
+    @JvmStatic
+    fun modifyFogData(fogData: FogData) = FogValueGroup.modifyFogData(fogData)
+
+    @JvmStatic
+    fun modifyClearColor(original: Vector4fc) = FogValueGroup.modifyClearColor(original)
+
+    @JvmStatic
+    fun applyCustomLightmap(texture: GpuTexture, renderState: LightmapRenderState) =
+        CustomLightmap.running && CustomLightmap.mode.activeMode.edit(texture, renderState)
+
+    @JvmStatic
+    fun modifySkyColor(original: Vector3fc) =
+        if (SkyColor.running) SkyColor.color.toRgbVector3f() else original
+
+    @JvmStatic
+    fun modifyPrecipitationGradient(original: Float) =
+        if (Precipitation.running && original != 0f) Precipitation.gradient else original
 
     init {
         tree(Precipitation)

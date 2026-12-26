@@ -99,7 +99,7 @@ object GlobalSettingsRichPresence : ToggleableValueGroup(
 
     private val buttons = listOf(
         DiscordActivity.Button("Website", "https://liquidbounce.net"),
-        DiscordActivity.Button("LiquidProxy", "https://liquidproxy.net"),
+        DiscordActivity.Button("LiquidProxy", "https://liquidproxy.net/?ref=discord"),
     )
 
     // IPC Client

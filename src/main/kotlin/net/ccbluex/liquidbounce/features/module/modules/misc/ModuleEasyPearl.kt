@@ -38,12 +38,15 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.markAsError
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
@@ -51,12 +54,14 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toBlockPos
 import net.ccbluex.liquidbounce.utils.math.toFixed
 import net.ccbluex.liquidbounce.utils.render.WorldToScreen
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.text.withFormat
 import net.minecraft.core.Direction
 import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.RenderShape
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
@@ -67,7 +72,6 @@ import net.minecraft.world.phys.Vec3
  */
 object ModuleEasyPearl :
     ClientModule("EasyPearl", ModuleCategories.MISC, aliases = listOf("PearlHelper", "PearlAssist", "PearlTP")) {
-    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
     private val reachableCheck by boolean("ReachableCheck", true)
     private val rotation = tree(RotationsValueGroup(this))
 
@@ -100,19 +104,20 @@ object ModuleEasyPearl :
         val hitResult = getPositionPlayerLookAt()
         // While reachable check is enabled, we will check if the player
         // is looking at a block father than pearl can reach
-        if (reachableCheck && getTargetRotation(hitResult.location) == null
+        val aim = aimAt(hitResult.location)
+        if (reachableCheck && aim == null
             && hitResult.type != HitResult.Type.MISS) {
             chat(markAsError(message("noInReachWarning")))
             event.cancelEvent()
             targetPosition = null
             return@handler
         }
-        targetPosition = hitResult.location
 
         // check if we are rotating to the target position correctly
-        if (isRotationDone(targetPosition!!)) {
+        if (aim == null || aim.isMetByServer) {
             targetPosition = null
         } else {
+            targetPosition = hitResult.location
             event.cancelEvent()
         }
     }
@@ -122,10 +127,14 @@ object ModuleEasyPearl :
         /**
          * handler for rotation update event,and rotate to the target rotation
          */
-        val finalTargetRotation = getTargetRotation(targetPosition ?: return@handler) ?: return@handler
+        val aim = aimAt(targetPosition ?: return@handler)
+        if (aim == null) {
+            targetPosition = null
+            return@handler
+        }
 
         RotationManager.setRotationTarget(
-            rotation.toRotationTarget(finalTargetRotation),
+            aim,
             Priority.IMPORTANT_FOR_PLAYER_LIFE,
             this@ModuleEasyPearl,
         )
@@ -136,9 +145,10 @@ object ModuleEasyPearl :
         /**
          * handler for tick event,and check if we are rotating to the target rotation correctly,if yes,throw the pearl
          */
-        currentTargetRotation = targetPosition?.let(::getTargetRotation) ?: return@handler
+        val aim = targetPosition?.let(::aimAt)
+        currentTargetRotation = aim?.rotation(otherwise = player.rotation) ?: return@handler
 
-        if (isRotationDone(targetPosition ?: return@handler)) {
+        if (aim.isMetByServer) {
             useHotbarSlotOrOffhand(
                 enderPearlSlot ?: return@handler,
                 0,
@@ -225,22 +235,16 @@ object ModuleEasyPearl :
         player.mainHandItem.item == Items.ENDER_PEARL || player.offhandItem.item == Items.ENDER_PEARL
 
     private fun targetColor(pos: Vec3) =
-        if (getTargetRotation(pos) != null) {
+        if (aimAt(pos) != null) {
             Color4b(0x20, 0xC2, 0x06)
         } else {
             Color4b(0xD7, 0x09, 0x09)
         }
 
-    /**
-     * check if we are rotating to the target rotation correctly
-     * @param targetPosition the target position
-     * @return true if we are rotating to the target rotation correctly, false otherwise
-     */
-    @Suppress("ReturnCount")
-    private fun isRotationDone(targetPosition: Vec3): Boolean {
-        return RotationManager.serverRotation.directionAngleTo(
-            getTargetRotation(targetPosition) ?: return true,
-        ) <= aimOffThreshold
+    private fun aimAt(targetPosition: Vec3): RotationTarget? {
+        val landing = ProjectileSurface(AABB.ofSize(targetPosition, 2.0, 2.0, 2.0), TrajectoryDescriptor.ENDER_PEARL)
+        val aim = getTargetRotation(targetPosition)?.takeIf { landing.isHitBy(player.eyePosition, it) } ?: return null
+        return rotation.toRotationTarget(aim, surface = landing)
     }
 
     /**
@@ -248,7 +252,7 @@ object ModuleEasyPearl :
      * @return the position player look at
      */
     private fun getPositionPlayerLookAt(partialTicks: Float = 0f) =
-        player.pick(1000.0, partialTicks, false)
+        player.pick(1000.0, partialTicks, !player.isUnderWater)
 
     /**
      * get the target rotation for the target position
@@ -258,7 +262,7 @@ object ModuleEasyPearl :
     private fun getTargetRotation(targetPosition: Vec3): Rotation? =
         SituationalProjectileAngleCalculator.calculateAngleFor(
             TrajectoryInfo.GENERIC,
-            sourcePos = player.position(),
+            sourcePos = player.eyePosition,
             targetPosFunction = PositionExtrapolation.constant(targetPosition),
             targetShape = EntityDimensions.fixed(1.0F, 0.0F),
         )

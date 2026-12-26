@@ -24,8 +24,10 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
+import java.util.concurrent.ConcurrentLinkedDeque
 
 /**
  * Executes code right after the client sent the normal movement packet or at the start of the next tick.
@@ -50,12 +52,12 @@ object PostRotationExecutor : EventListener {
     /**
      * All other actions that should be executed on post-move.
      */
-    private val postMoveTasks = ArrayDeque<ModuleAction>()
+    private val postMoveTasks = ConcurrentLinkedDeque<ModuleAction>()
 
     /**
      * All other actions that should be executed on tick.
      */
-    private val normalTasks = ArrayDeque<ModuleAction>()
+    private val normalTasks = ConcurrentLinkedDeque<ModuleAction>()
 
     @Suppress("unused")
     private val worldChangeHandler = handler<WorldChangeEvent> {
@@ -130,6 +132,14 @@ object PostRotationExecutor : EventListener {
             postMoveTasks.add(moduleAction)
         } else {
             normalTasks.add(moduleAction)
+        }
+    }
+
+    fun useItem(eventListener: EventListener, task: Runnable) {
+        if (isOlderThan1_21) {
+            addTask(eventListener, postMove = true, priority = true, task)
+        } else {
+            task.run()
         }
     }
 

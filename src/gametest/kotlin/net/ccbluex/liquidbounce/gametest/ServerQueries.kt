@@ -73,9 +73,9 @@ fun GameTestScope.matchingBlocks(from: BlockPos, to: BlockPos, reference: BlockP
     throw AssertionError("The server never finished '$command', see ${server.log}")
 }
 
-/** How many items of [item] the player carries as the server has it. */
-fun GameTestScope.carried(item: String): Int {
-    val id = run("execute if items entity $playerName container.* $item")
+/** How many items of [item] the player carries in [slot], as the server has it. */
+fun GameTestScope.carried(item: String, slot: String = "container.*"): Int {
+    val id = run("execute if items entity $playerName $slot $item")
     repeat(DEFAULT_TIMEOUT) {
         server.result(id)?.let { return it }
         ticks(1)

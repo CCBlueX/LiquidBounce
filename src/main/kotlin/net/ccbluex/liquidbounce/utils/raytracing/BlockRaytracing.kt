@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.utils.raytracing
 
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.rotation
@@ -52,7 +53,7 @@ fun raytraceBlock(
     range: Double,
     rotation: Rotation = RotationManager.currentRotation ?: player.rotation,
     pos: BlockPos,
-    state: BlockState,
+    state: BlockState = pos.stateOrEmpty,
 ): BlockHitResult? {
     val entity: Entity = mc.cameraEntity ?: return null
 

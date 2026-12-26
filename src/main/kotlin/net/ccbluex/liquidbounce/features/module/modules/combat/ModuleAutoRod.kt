@@ -96,7 +96,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         itemSortedSetOf(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FIRE_CHARGE, Items.ENDER_PEARL)
     )
     private val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE))
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { rotations.aim })
 
     private val rotations = tree(RotationsValueGroup(this))
     private val aimOffThreshold by float("AimOffThreshold", 5f, 2f..10f)
@@ -157,11 +157,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         } ?: return@handler
 
         val rotation = gravityType.apply(target) ?: return@handler
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, considerInventory = false),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1)
     }
 
     @Suppress("unused")

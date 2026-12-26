@@ -63,9 +63,10 @@ inline fun <reified T> MutableCollection<T>.drainToArray(): Array<T> {
 }
 
 fun <T> MutableCollection<T>.drainToList(): List<T> {
-    val r = this.toList()
+    val r = (this as JavaCollection<*>).toArray()
     this.clear()
-    return r
+    @Suppress("UNCHECKED_CAST")
+    return ObjectImmutableList(r) as List<T>
 }
 
 inline fun <T : Any> Array<T?>.getOrSet(index: Int, defaultValue: () -> T): T {
