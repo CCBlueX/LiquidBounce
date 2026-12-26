@@ -521,7 +521,6 @@
   "liquidbounce.module.reach.description": "Увеличивает ваш радиус атаки.",
   "liquidbounce.module.replenish.description": "Автоматически восполняет хотбар при снижении количества предметов.",
   "liquidbounce.module.reportHelper.description": "Автоматически начинает жалобу и подтверждает её за вас.",
-  "liquidbounce.module.resetVL.description": "Сбрасывает уровень нарушений на устаревших античитах.",
   "liquidbounce.module.resourceSpoof.description": "Создает видимость, что вы приняли набор ресурсов на сервере.",
   "liquidbounce.module.reverseStep.description": "Позволяет быстрее спускаться с блоков.",
   "liquidbounce.module.richPresence.description": "Отображает информацию о клиенте в вашем Discord Rich Presence.",
