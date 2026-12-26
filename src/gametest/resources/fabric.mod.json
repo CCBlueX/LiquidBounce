@@ -63,6 +63,7 @@
       "net.ccbluex.liquidbounce.gametest.server.SurroundGameTest",
       "net.ccbluex.liquidbounce.gametest.server.SurroundServerGameTest",
       "net.ccbluex.liquidbounce.gametest.navigation.NavigationGameTests",
+      "net.ccbluex.liquidbounce.gametest.NukerGameTest",
       "net.ccbluex.liquidbounce.gametest.CrystalAuraCrosshairGameTest",
       "net.ccbluex.gametest.harness.ResultsGameTest"
     ]
