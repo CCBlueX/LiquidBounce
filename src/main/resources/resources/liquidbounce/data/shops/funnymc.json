@@ -25,7 +25,7 @@
 		"price": {"id": "emerald", "minAmount": 2}
     },
     {
-		"item": {"id": "diamond_sword:tier:3"},
+		"item": {"id": "sword:tier:3"},
 		"categorySlot": 1, "itemSlot": 20,
 		"price": {"id": "emerald", "minAmount": 4}
     },
