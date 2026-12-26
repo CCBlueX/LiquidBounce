@@ -10,6 +10,7 @@
     export let selected: string[];
     export let sortable: boolean;
     export let expanded: boolean;
+    export let grayscale = true;
 
     const dispatch = createEventDispatcher<{
         expand: void,
@@ -35,7 +36,7 @@
 </script>
 
 <div class="group">
-    <ListItem value={group.value} name={group.name} icon={group.icon} grayscale enabled={false}
+    <ListItem value={group.value} name={group.name} icon={group.icon} {grayscale} enabled={false}
               showEnabledState={false} on:toggle={() => dispatch("expand")}>
         <span class="detail">{(expanded && hovered?.name) || `${ticked.length}/${members.length}`}</span>
         <ExpandArrow {expanded}/>
