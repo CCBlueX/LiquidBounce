@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.movement.avoidhazards.AvoidHazardInputPlanner
 import net.ccbluex.liquidbounce.features.module.modules.movement.avoidhazards.isLadderClimbState
+import net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes.NoFallMLG
 import net.ccbluex.liquidbounce.utils.block.getBlock
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.entity.fromClientPlayer
@@ -167,7 +168,7 @@ object ModuleAvoidHazards : ClientModule("AvoidHazards", ModuleCategories.MOVEME
 
     private fun isLadderClimbStateAt(pos: BlockPos): Boolean {
         val currentState = pos.state ?: return false
-        return isLadderClimbState(currentState, pos.below().state)
+        return isLadderClimbState(currentState, pos.below().state) && !NoFallMLG.isCatchingOnLadder(pos)
     }
 
     @Suppress("CognitiveComplexMethod")
