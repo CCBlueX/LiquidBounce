@@ -76,6 +76,8 @@ open class Clicker<T>(
         arrayOf(
             ClickTechnique(it, "Human", HumanClickTiming(), maxCps),
             ClickTechnique(it, "Constant", ConstantClickTiming, maxCps),
+            ClickTechnique(it, "Butterfly", ModelClickTiming.BUTTERFLY),
+            ClickTechnique(it, "Jitter", ModelClickTiming.JITTER),
         )
     }
     private val maxPerTick by int("MaxPerTick", 2, 1..5, "clicks")
