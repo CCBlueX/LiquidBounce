@@ -36,6 +36,12 @@ import kotlin.io.path.createDirectory
 import kotlin.io.path.outputStream
 import kotlin.io.path.readAttributes
 
+fun ByteArray.isZipArchive(): Boolean = size >= 4 &&
+    this[0] == 0x50.toByte() &&
+    this[1] == 0x4B.toByte() &&
+    this[2] == 0x03.toByte() &&
+    this[3] == 0x04.toByte()
+
 @Suppress("ThrowsCount")
 private fun Path.createDirectoryNoFollow(relative: Path) {
     fun Path.readAttrsNoFollow(): BasicFileAttributes? =

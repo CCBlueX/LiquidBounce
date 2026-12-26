@@ -23,7 +23,6 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.entity.warp
-import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.minecraft.world.item.Items
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -77,7 +76,7 @@ object ModuleMaceKill : ClientModule("MaceKill", ModuleCategories.COMBAT) {
             val newBoundingBox = boundingBox.move(0.0, i.toDouble(), 0.0)
 
             // Check if the player would collide with a block
-            if (world.getBlockCollisions(player, newBoundingBox).allEmpty()) {
+            if (world.noBlockCollision(player, newBoundingBox)) {
                 return i
             }
         }

@@ -52,6 +52,7 @@ sealed class PostStyle(
 ) : ShaderStyle(name, parent) {
 
     private val opacity by float("Opacity", 1f, 0f..1f)
+    private val brightness by float("Brightness", 1f, 1f..4f)
     protected val fill by float("Fill", fill, 0f..1f)
 
     val pipeline = StyleChain.pipeline(shader, usesView)
@@ -77,6 +78,7 @@ sealed class PostStyle(
             UniformValue.Vec4Uniform(accent.toVector4f()),
             UniformValue.FloatUniform(range.coerceIn(1f, MAX_RANGE)),
             UniformValue.FloatUniform(opacity),
+            UniformValue.FloatUniform(brightness),
         )
     }
 

@@ -40,8 +40,8 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.newEventHook
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
+import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.entity.getMovementDirectionOfInput
@@ -296,7 +296,7 @@ object ModuleFreeCam : ClientModule("FreeCam", ModuleCategories.RENDER, disableO
         val lookAt = if (Navigation.shouldBeGoing) {
             // Look at target position
             Navigation.getMovementRotation()
-        } else if (CameraInteract.running && CameraInteract.lookAt) {
+        } else if (CameraInteract.running && CameraInteract.lookAt && !ModuleAutoWalk.running) {
             // Aim at crosshair target
             val crosshairTarget = mc.hitResult ?: return@handler
             Rotation.lookingAt(crosshairTarget.location, player.eyePosition)
@@ -304,8 +304,7 @@ object ModuleFreeCam : ClientModule("FreeCam", ModuleCategories.RENDER, disableO
             return@handler
         }
 
-        RotationManager.setRotationTarget(rotations.toRotationTarget(lookAt),
-            Priority.NOT_IMPORTANT, ModuleFreeCam)
+        rotations.rotateTo(lookAt, Priority.NOT_IMPORTANT)
     }
 
     fun applyCameraPosition(entity: Entity?, partialTicks: Float) {

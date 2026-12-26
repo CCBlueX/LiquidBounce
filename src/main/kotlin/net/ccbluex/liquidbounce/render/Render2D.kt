@@ -101,19 +101,20 @@ inline fun ScreenRectangle.ifEmpty(defaultValue: () -> ScreenRectangle): ScreenR
 /**
  * @see net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState.getBounds
  */
-fun GuiGraphicsExtractor.getBounds(left: Float, top: Float, right: Float, bottom: Float): ScreenRectangle {
+fun GuiGraphicsExtractor.getBounds(left: Float, top: Float, right: Float, bottom: Float): ScreenRectangle? {
     val rect = this.pose().transformMaxBounds(left, top, right, bottom)
-    return this.scissorStack.peek()?.intersection(rect) ?: rect
+    val scissor = this.scissorStack.peek() ?: return rect
+    return scissor.intersection(rect)
 }
 
 /**
  * @see net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState.getBounds
  */
-fun GuiGraphicsExtractor.getBoundsXYWH(x: Float, y: Float, w: Float, h: Float): ScreenRectangle {
+fun GuiGraphicsExtractor.getBoundsXYWH(x: Float, y: Float, w: Float, h: Float): ScreenRectangle? {
     return getBounds(x, y, x + w, y + h)
 }
 
-fun GuiGraphicsExtractor.getBounds(box: BoundingBox2f): ScreenRectangle =
+fun GuiGraphicsExtractor.getBounds(box: BoundingBox2f): ScreenRectangle? =
     getBounds(box.xMin, box.yMin, box.xMax, box.yMax)
 
 inline fun GuiGraphicsExtractor.copyPosePooled(): Matrix3x2f = Pools.Mat3x2f.borrow().set(this.pose())
@@ -170,7 +171,7 @@ inline fun GuiGraphicsExtractor.drawCustomElement(
 fun GuiGraphicsExtractor.drawLines(
     points: FloatArray,
     argb: Int,
-    bounds: ScreenRectangle,
+    bounds: ScreenRectangle?,
     cull: Boolean = true,
 ) {
     this.guiRenderState.addGuiElement(

@@ -56,6 +56,7 @@ import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.notification
 import net.ccbluex.liquidbounce.utils.client.regular
+import net.ccbluex.liquidbounce.utils.kotlin.CommonCoroutineExceptionHandler
 import net.ccbluex.liquidbounce.utils.kotlin.handleUnrecoverable
 import net.minecraft.ChatFormatting
 import java.net.URI
@@ -87,7 +88,7 @@ object LiquidChatClient {
 
     private val backoff = Backoff()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CommonCoroutineExceptionHandler.Default)
 
     private var connection: Job? = null
 

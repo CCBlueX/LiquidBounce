@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.ints.IntCollection
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.SubmoduleBasePlace
+import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.findBlockInCrosshair
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.getMaxRange
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.oldVersion
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.conditions.AirAboveCondition
@@ -58,21 +59,18 @@ object CrystalAuraPlaceTargetFactory : MinecraftShortcuts {
         sphere = BlockPos.ZERO.getSortedSphere(getMaxRange())
     }
 
-    /**
-     * Finds the best placement, considering only [only] when it is given.
-     */
-    fun updateTarget(excludeIds: IntCollection?, only: BlockPos? = null) {
+    fun updateTarget(excludeIds: IntCollection?) {
         // Reset current target
         previousTarget = placementTarget
         placementTarget = null
 
-        val basePlace = only == null && SubmoduleBasePlace.shouldBasePlaceRun()
-        val currentBasePlaceTarget = if (basePlace || only != null) null else SubmoduleBasePlace.currentTarget
+        val basePlace = SubmoduleBasePlace.shouldBasePlaceRun()
+        val currentBasePlaceTarget = if (basePlace) null else SubmoduleBasePlace.currentTarget
 
         val positions = mutableListOf<PlacementPositionCandidate>()
 
         // find all valid positions
-        if (evaluateCandidatePositions(basePlace, excludeIds, positions, only)) {
+        if (evaluateCandidatePositions(basePlace, excludeIds, positions)) {
             // return if the crystal aura doesn't target anything
             return
         }
@@ -101,8 +99,7 @@ object CrystalAuraPlaceTargetFactory : MinecraftShortcuts {
     private fun evaluateCandidatePositions(
         basePlace: Boolean,
         excludeIds: IntCollection?,
-        positions: MutableList<PlacementPositionCandidate>,
-        only: BlockPos?
+        positions: MutableList<PlacementPositionCandidate>
     ): Boolean {
         val target = ModuleCrystalAura.targetTracker.target ?: return true
         val expectedCrystal = if (oldVersion) FULL_BOX.setMaxY(2.0) else FULL_BOX
@@ -113,7 +110,12 @@ object CrystalAuraPlaceTargetFactory : MinecraftShortcuts {
 
         val playerPos = player.blockPosition()
         val pos = BlockPos.MutableBlockPos()
-        val offsets = if (only != null) arrayOf(only.subtract(playerPos)) else sphere
+        val offsets = if (ModuleCrystalAura.isCrosshairOnly) {
+            val aimed = findBlockInCrosshair() ?: return true
+            arrayOf(aimed.blockPos.subtract(playerPos))
+        } else {
+            sphere
+        }
         offsets.forEach {
             // conditionChain
             pos.set(playerPos).move(it)

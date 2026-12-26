@@ -18,79 +18,57 @@
  */
 package net.ccbluex.liquidbounce.utils.aiming.data
 
+import net.ccbluex.fastutil.mapToArray
+import net.ccbluex.fastutil.mapToFloatArray
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
+import net.ccbluex.liquidbounce.utils.math.firstHit
 import net.ccbluex.liquidbounce.utils.math.fma
+import net.ccbluex.liquidbounce.utils.math.vertices
 import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 
-/**
- * What a view has to meet for its target to count as hit: a ray from the eyes into [box], entering through [face] if
- * one is given, with no block in the way unless [throughWalls].
- */
 @AddonApi
-class Surface @JvmOverloads constructor(
+open class Surface @JvmOverloads constructor(
     val box: AABB,
-    val face: Direction? = null,
     val throughWalls: Boolean = false,
 ) {
 
-    /** Whether the ray of [rotation] from [eyes] meets this surface. */
-    fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
+    @AddonApi
+    open fun isHitBy(eyes: Vec3, rotation: Rotation): Boolean {
         if (box.contains(eyes)) {
-            return face == null
+            return true
         }
 
-        // The vector a click is traced with. directionVector is a few 1e-4 off it and passes an edge on the other side
-        val direction = rotation.viewVector
-        val reach = eyes.distanceTo(box.center) + box.xsize + box.ysize + box.zsize
-        val hit = AABB.clip(listOf(box), eyes, eyes.fma(reach, direction), BlockPos.ZERO) ?: return false
-        if (face != null && hit.direction != face) {
-            return false
-        }
-        // Checked 1e-3 short of the surface, so a block's own face is not in the way
-        return throughWalls || hasLineOfSight(eyes, hit.location.fma(-1e-3, direction))
+        val end = eyes.fma(eyes.distanceTo(box.center) + box.size * 3, rotation.viewVector)
+        val hit = box.firstHit(eyes, end) ?: return false
+        return throughWalls || hasLineOfSight(eyes, hit.fma(-1e-3, rotation.viewVector))
     }
 
-    /** The corners of what has to be hit: [face] of [box], or all of it. */
-    val corners: List<Vec3>
-        get() = buildList {
-            for (x in sides(Direction.Axis.X, box.minX, box.maxX)) {
-                for (y in sides(Direction.Axis.Y, box.minY, box.maxY)) {
-                    for (z in sides(Direction.Axis.Z, box.minZ, box.maxZ)) {
-                        add(Vec3(x, y, z))
-                    }
-                }
-            }
+    internal fun sizeFrom(eyes: Vec3): RotationDelta {
+        if (box.contains(eyes)) {
+            return RotationDelta(180f, 180f)
         }
 
-    private fun sides(axis: Direction.Axis, min: Double, max: Double) = when {
-        face?.axis != axis -> doubleArrayOf(min, max)
-        face.axisDirection == Direction.AxisDirection.POSITIVE -> doubleArrayOf(max)
-        else -> doubleArrayOf(min)
+        val center = Rotation.lookingAt(box.center, eyes)
+        val corners = box.vertices.mapToArray { Rotation.lookingAt(it, eyes) }
+        val height = corners.maxOf { it.pitch } - corners.minOf { it.pitch }
+        if (eyes.x in box.minX..box.maxX && eyes.z in box.minZ..box.maxZ) {
+            val pole = if (box.minY > eyes.y) corners.maxOf { it.pitch } + 90f else 90f - corners.minOf { it.pitch }
+            return RotationDelta(360f, pole)
+        }
+
+        val yaws = corners.mapToFloatArray { angleDifference(it.yaw, center.yaw) }
+        return RotationDelta(yaws.max() - yaws.min(), height)
     }
 
     @AddonApi
     companion object {
 
-        /** The box an attack on [entity] has to hit. */
         @JvmStatic
-        @JvmOverloads
-        fun of(entity: Entity, throughWalls: Boolean = false) =
-            Surface(entity.boundingBox.inflate(entity.pickRadius.toDouble()), throughWalls = throughWalls)
-
-        /** The outline of the block at [pos], or its [face] of it; a full block where it has no outline. */
-        @JvmStatic
-        @JvmOverloads
-        fun of(pos: BlockPos, face: Direction? = null, throughWalls: Boolean = false): Surface {
-            val shape = world.getBlockState(pos).getShape(world, pos)
-            val box = if (shape.isEmpty) AABB(pos) else shape.bounds().move(pos)
-            return Surface(box, face, throughWalls)
-        }
+        fun of(entity: Entity) = Surface(entity.boundingBox.inflate(entity.pickRadius.toDouble()))
 
     }
 

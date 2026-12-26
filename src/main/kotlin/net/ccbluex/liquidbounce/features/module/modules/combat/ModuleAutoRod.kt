@@ -19,7 +19,6 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
-import kotlinx.coroutines.Job
 import net.ccbluex.fastutil.complement
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -27,9 +26,10 @@ import net.ccbluex.liquidbounce.event.computedOn
 import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
 import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickConditional
+import net.ccbluex.liquidbounce.event.tickHandler
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
@@ -40,8 +40,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleSca
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -98,7 +96,7 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         itemSortedSetOf(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FIRE_CHARGE, Items.ENDER_PEARL)
     )
     private val targetTracker = tree(TargetTracker(TargetPriority.DISTANCE))
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { rotations.aim })
 
     private val rotations = tree(RotationsValueGroup(this))
     private val aimOffThreshold by float("AimOffThreshold", 5f, 2f..10f)
@@ -143,112 +141,77 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         } ?: Slots.OffhandWithHotbar.findSlot(Items.FISHING_ROD)
     }
 
-    /**
-     * The rotation to throw with at the target, planned once per tick.
-     */
-    private var throwing: Pair<Rotation, Surface?>? = null
-    private var rodUse: Job? = null
-
-    /** Whether our hook is out and still has to be pulled. */
-    private var thrown = false
-
-    /** Ticks of [cooldown] left after the last pull before the next throw. */
-    private var cooldownLeft = 0
-
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
-        debugParameter("fishingBobberEntity.hookedEntity") { fishingBobberEntity?.hookedIn }
-        throwing = null
-
         if (!requirementsMet) {
             targetTracker.reset()
-        } else {
-            planThrow()
+            return@handler
         }
 
-        if (thrown) {
-            rodUse = launchSequence(rodUse) { pullRod() }
-        } else if (cooldownLeft > 0) {
-            cooldownLeft--
-        } else if (throwing != null) {
-            // A cast of the player's own is pulled like one of ours
-            val manualCast = fishingBobberEntity != null
-            rodUse = launchSequence(rodUse) { if (manualCast) pullRod() else throwRod() }
-        }
-    }
-
-    private fun planThrow() {
         val maxRangeSq = (range.endInclusive + currentScanExtraRange).sq()
         val minRangeSq = range.start.sq()
 
         val target = targetTracker.selectFirst { enemy ->
             player.distanceToSqr(enemy) in minRangeSq..maxRangeSq && player.hasLineOfSight(enemy)
                 && enemy.getActualHealth() > minTargetHealth
-        } ?: return
+        } ?: return@handler
 
-        val (rotation, surface) = gravityType.apply(target)?.also { throwing = it } ?: return
-
-        // Keeps aiming while the hook flies and during the cooldown
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(
-                rotation,
-                // Only a straight throw has a surface; without one the entity's box would become it
-                entity = target.takeIf { surface != null },
-                considerInventory = false,
-                surface = surface,
-            ),
-            Priority.IMPORTANT_FOR_USAGE_1,
-            this
-        )
+        val rotation = gravityType.apply(target) ?: return@handler
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1)
     }
 
-    private suspend fun throwRod() {
-        val planned by requires { throwing }
-        val slot by requires { availableRodSlot }
+    @Suppress("unused")
+    private val handleAutoRod = tickHandler {
+        debugParameter("fishingBobberEntity.hookedEntity") { fishingBobberEntity?.hookedIn }
 
-        lookAt(Priority.IMPORTANT_FOR_USAGE_1, {
-            val (rotation, surface) = planned
-            rotations.toRotationTarget(
-                rotation,
-                entity = targetTracker.target.takeIf { surface != null },
-                considerInventory = false,
-                surface = surface,
-            )
-        }) { going -> going.takeIf { it.directionAngleTo(planned.first) <= aimOffThreshold } }
+        if (!requirementsMet) {
+            return@tickHandler
+        }
 
-        // 1. select rod
-        // 2. push, holding the rod until the pull
-        if (useHotbarSlotOrOffhand(slot, slotResetDelay.last + hitTimeout, swingMode = swingMode).consumesAction()) {
-            thrown = true
+        val slot = availableRodSlot ?: return@tickHandler
+
+        val target = targetTracker.target ?: return@tickHandler
+
+        val rotation = gravityType.apply(target) ?: return@tickHandler
+        val rotationDifference = RotationManager.serverRotation.directionAngleTo(rotation)
+        if (rotationDifference > aimOffThreshold) return@tickHandler
+
+        // If the player used rod manually, skip use
+        if (fishingBobberEntity == null) {
+            // 1. select rod
+            // 2. push
+            if (!useHotbarSlotOrOffhand(
+                    slot,
+                    // The player should hold the rod util pulling
+                    ticksUntilReset = slotResetDelay.last + hitTimeout,
+                    swingMode = swingMode
+                ).consumesAction()
+            ) {
+                // Action failed
+                return@tickHandler
+            }
             currentScanExtraRange = scanExtraRange.random()
         }
-    }
 
-    private suspend fun pullRod() {
-        val slot by requires { availableRodSlot }
-        val target = targetTracker.target
         val maxRangeSq = (range.endInclusive + currentScanExtraRange).sq()
         val minRangeSq = range.start.sq()
 
+        requires { slot.itemStack.`is`(Items.FISHING_ROD) }
+
         // 3. timeout / hit entity / no movement / out of range
         tickConditional(hitTimeout) {
-            val hook = fishingBobberEntity
-            hook?.hookedIn != null || hook?.knownMovement == Vec3.ZERO || pullOnOutOfRange &&
-                (target == null || player.distanceToSqr(target) !in minRangeSq..maxRangeSq)
+            fishingBobberEntity?.hookedIn != null ||
+                fishingBobberEntity?.knownMovement == Vec3.ZERO ||
+                pullOnOutOfRange && player.distanceToSqr(target) !in minRangeSq..maxRangeSq
         }
 
         // 4. pull
         // 5. reset slot (this ticksUntilReset will override prev action)
-        if (fishingBobberEntity != null) {
-            useHotbarSlotOrOffhand(slot, slotResetDelay.random(), swingMode = swingMode)
-        }
-        thrown = false
-        cooldownLeft = cooldown.random()
+        useHotbarSlotOrOffhand(slot, slotResetDelay.random(), swingMode = swingMode)
+        waitTicks(cooldown.random())
     }
 
     override fun onDisabled() {
-        thrown = false
-        cooldownLeft = 0
         targetTracker.reset()
         fishingBobberEntity?.let {
             interaction.releaseUsingItemInTickLoop()
@@ -262,18 +225,17 @@ object ModuleAutoRod : ClientModule("AutoRod", ModuleCategories.COMBAT) {
         LINEAR("Linear"),
         PROJECTILE("Projectile");
 
-        /** The rotation to throw the rod with, and the box it meets when the throw flies straight. */
-        fun apply(target: LivingEntity): Pair<Rotation, Surface?>? = when (this) {
+        fun apply(target: LivingEntity): Rotation? = when (this) {
             LINEAR -> {
                 val eyes = player.eyePosition
                 val point = pointTracker.findPoint(eyes, target, 1)
-                Rotation.lookingAt(point.pos, eyes) to Surface(point.box)
+                Rotation.lookingAt(point.pos, eyes)
             }
 
             PROJECTILE -> {
                 SituationalProjectileAngleCalculator.calculateAngleForEntity(
                     TrajectoryInfo.FISHING_ROD, target
-                )?.let { it to null }
+                )
             }
         }
     }

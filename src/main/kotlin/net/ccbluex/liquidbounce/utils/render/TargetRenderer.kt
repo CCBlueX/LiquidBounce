@@ -43,6 +43,7 @@ import net.ccbluex.liquidbounce.render.drawCustomMesh
 import net.ccbluex.liquidbounce.render.drawGradientCircle
 import net.ccbluex.liquidbounce.render.drawSquareTexture
 import net.ccbluex.liquidbounce.render.drawTexQuad
+import net.ccbluex.liquidbounce.render.drawTorus
 import net.ccbluex.liquidbounce.render.drawTriangle
 import net.ccbluex.liquidbounce.render.engine.font.HorizontalAnchor
 import net.ccbluex.liquidbounce.render.engine.font.VerticalAnchor
@@ -100,6 +101,7 @@ class TargetRenderer(
             TargetRenderAppearance.World.GlowingCircle(owner, it),
             TargetRenderAppearance.World.Ghost(it),
             TargetRenderAppearance.World.Hearts(it),
+            TargetRenderAppearance.World.Torus(owner, it),
             TargetRenderAppearance.Gui.Text(owner, it),
             TargetRenderAppearance.Gui.Arrow(it),
         )
@@ -250,15 +252,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
                 }
             })
 
-            private val heightMode = modes(owner, "HeightMode") {
-                arrayOf(
-                    HeightMode.Feet(it),
-                    HeightMode.Top(it),
-                    HeightMode.Relative(it),
-                    HeightMode.Health(it),
-                    HeightMode.Animated(it),
-                )
-            }
+            private val heightMode = modes(owner, "HeightMode") { HeightMode.choices(it) }
 
             private enum class PresetTexture(override val tag: String, val path: String) : TextureMode.Builtin.Preset {
                 MARKER1("Marker1", "target_renderer/target.png"),
@@ -294,15 +288,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
             private val innerRadius by float("InnerRadius", 0f, 0f..2f)
                 .onChange { min(radius, it) }
 
-            private val heightMode = modes(owner, "HeightMode") {
-                arrayOf(
-                    HeightMode.Feet(it),
-                    HeightMode.Top(it),
-                    HeightMode.Relative(it),
-                    HeightMode.Health(it),
-                    HeightMode.Animated(it),
-                )
-            }
+            private val heightMode = modes(owner, "HeightMode") { HeightMode.choices(it) }
 
             private val outerColor by color("OuterColor", defaultColor)
             private val innerColor by color("InnerColor", defaultColor)
@@ -325,15 +311,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
             World("GlowingCircle") {
             private val radius by float("Radius", 0.85f, 0.1f..2f)
 
-            private val heightMode = modes(owner, "HeightMode") {
-                arrayOf(
-                    HeightMode.Feet(it),
-                    HeightMode.Top(it),
-                    HeightMode.Relative(it),
-                    HeightMode.Health(it),
-                    HeightMode.Animated(it),
-                )
-            }
+            private val heightMode = modes(owner, "HeightMode") { HeightMode.choices(it) }
 
             private val color by color("OuterColor", defaultColor)
             private val glowColor by color("GlowColor", Color4b.LIQUID_BOUNCE.alpha(0))
@@ -590,6 +568,25 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
             }
         }
 
+        class Torus(owner: ToggleableValueGroup, override val parent: ModeValueGroup<*>) : World("Torus") {
+
+            private val radius by float("Radius", 0.8f, 0.2f..2f)
+            private val thickness by float("Thickness", 0.07f, 0.01f..0.5f)
+            private val color by color("Color", Color4b.LIQUID_BOUNCE)
+            private val reflectivity by float("Reflectivity", 0.85f, 0f..1f)
+
+            private val heightMode = modes(owner, "HeightMode", 4) { HeightMode.choices(it) }
+
+            override fun WorldRenderEnvironment.render(entity: Entity, partialTicks: Float) {
+                val height = heightMode.activeMode.getHeight(entity, partialTicks)
+                val pos = entity.interpolateCurrentPosition(partialTicks).add(0.0, height, 0.0)
+
+                withPositionRelativeToCamera(pos) {
+                    drawTorus(radius, thickness, color, reflectivity)
+                }
+            }
+        }
+
     }
 
     sealed class Gui(name: String) : TargetRenderAppearance<GuiGraphicsExtractor>(name) {
@@ -602,15 +599,7 @@ private sealed class TargetRenderAppearance<Ctx : Any>(name: String) : Mode(name
 
             private val texts by textList("Text", mutableListOf("TARGET"))
 
-            private val heightMode = modes(owner, "HeightMode") {
-                arrayOf(
-                    HeightMode.Feet(it),
-                    HeightMode.Top(it),
-                    HeightMode.Relative(it),
-                    HeightMode.Health(it),
-                    HeightMode.Animated(it),
-                )
-            }
+            private val heightMode = modes(owner, "HeightMode") { HeightMode.choices(it) }
 
             private val fontRenderer get() = FontManager.FONT_RENDERER
 
@@ -721,5 +710,10 @@ private sealed class HeightMode(name: String) : Mode(name) {
 
         private fun calculateHeight(time: Float) =
             (sin(time.toDouble()) * heightMultiplier + heightOffset)
+    }
+
+    companion {
+        fun choices(parent: ModeValueGroup<*>) =
+            arrayOf(Feet(parent), Top(parent), Relative(parent), Health(parent), Animated(parent))
     }
 }

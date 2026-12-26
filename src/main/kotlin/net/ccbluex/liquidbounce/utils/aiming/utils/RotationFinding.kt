@@ -26,18 +26,16 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeomet
 import net.ccbluex.liquidbounce.render.FULL_BOX
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.preference.RotationPreference
 import net.ccbluex.liquidbounce.utils.block.state
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.center
 import net.ccbluex.liquidbounce.utils.math.firstHit
 import net.ccbluex.liquidbounce.utils.math.fma
@@ -104,32 +102,31 @@ fun raytraceBlockRotation(
 }
 
 /**
- * The first block from [candidates] whose face is reachable within the given ranges, with the target that aims at it,
- * or null if none is reachable. [throughWalls] lets the view meet the block behind others.
+ * Aims at the first block from [candidates] whose face is reachable within the given ranges and
+ * returns its position, or null if none is reachable. Skips setting the rotation target when
+ * [rotate] is false, e.g. when another module owns the rotation.
  */
-fun selectBlockTarget(
-    eyePosition: Vec3,
+fun RotationsValueGroup.selectBlockTarget(
     range: Float,
     wallsRange: Float,
     candidates: Iterable<Pair<BlockPos, BlockState>>,
-    valueGroup: RotationsValueGroup,
     considerInventory: Boolean = true,
-    throughWalls: Boolean = wallsRange > 0f,
-): Pair<BlockPos, RotationTarget>? {
+    rotate: Boolean = true,
+): BlockPos? {
     for ((blockPos, state) in candidates) {
         val (rotation, _) = raytraceBlockRotation(
-            eyePosition,
+            player.eyePosition,
             blockPos,
             state,
             range = range.toDouble(),
             wallsRange = wallsRange.toDouble()
         ) ?: continue
 
-        return blockPos to valueGroup.toRotationTarget(
-            rotation,
-            considerInventory = considerInventory,
-            surface = Surface.of(blockPos, throughWalls = throughWalls),
-        )
+        if (rotate) {
+            rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = considerInventory)
+        }
+
+        return blockPos
     }
 
     return null
@@ -702,16 +699,8 @@ private fun checkCurrentRotation(
     predictedCrystal: AABB,
     eyes: Vec3
 ): Pair<RotationWithVector, Direction>? {
-    val currentHit = raytraceBlock(
-        max(range, wallsRange),
-        RotationManager.serverRotation,
-        expectedTarget,
-        expectedTarget.stateOrEmpty,
-    )
-
-    if (currentHit == null || currentHit.type != HitResult.Type.BLOCK || currentHit.blockPos != expectedTarget) {
-        return null
-    }
+    val currentHit = raytraceBlock(max(range, wallsRange), RotationManager.serverRotation, expectedTarget)
+        ?: return null
 
     val pos = currentHit.location
     val intersects = predictedCrystal.isHitByLine(eyes, pos)

@@ -18,14 +18,12 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.killaura
 
-import kotlinx.coroutines.Job
+import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.SprintEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
@@ -36,6 +34,7 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAura
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRotationsValueGroup.KillAuraRotationTiming.SNAP
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_ALL
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_NONE
+import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.ModuleKillAura.RaycastMode.TRACE_ONLYENEMY
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraAutoBlock
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraFailSwing
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraFailSwing.dealWithFakeSwing
@@ -45,24 +44,15 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraNotifyWhenFail.renderFailedHits
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRange
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.features.KillAuraRangeIndicator
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
+import net.ccbluex.liquidbounce.features.module.modules.misc.debugrecorder.modes.GenericDebugRecorder
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
-import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
-import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager.isInventoryOpen
@@ -70,7 +60,6 @@ import net.ccbluex.liquidbounce.utils.inventory.isInContainerScreen
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
-import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.world.entity.Entity
@@ -93,12 +82,12 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
     // Rotation
     private val rotations = tree(KillAuraRotationsValueGroup)
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { rotations.aim })
 
-    private val requirements by multiEnumChoice<KillAuraRequirements>("Requires")
+    private val requires by multiEnumChoice<KillAuraRequirements>("Requires")
 
     private val requirementsMet
-        get() = requirements.all { it.asBoolean }
+        get() = requires.all { it.asBoolean }
 
     // Bypass techniques
     internal val raycast by enumChoice("Raycast", TRACE_ALL)
@@ -115,12 +104,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
      * such as KillAura. So back to the basics.
      */
     internal var waitTicks = 0
-
-    /**
-     * What the rotation update of this tick aims at. A tick with an aim fights once that rotation goes out.
-     */
-    private var aim: RotationTarget? = null
-    private var aiming: Job? = null
 
     init {
         tree(KillAuraAutoBlock)
@@ -152,8 +135,6 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             waitTicks--
         }
 
-        aim = null
-
         // Make sure killaura-logic is not running while inventory is open
         val isInInventoryScreen = isInventoryOpen || mc.gui.screen() is ContainerScreen
         val shouldResetTarget = player.isSpectator || player.isDeadOrDying || !requirementsMet
@@ -171,31 +152,10 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         ModuleAutoWeapon.onTarget(targetTracker.target)
     }
 
-    /**
-     * Fights on ticks without an aim, and on those no rotation went out to [fightWithAim], which fights on the others.
-     */
     @Suppress("unused")
     private val gameHandler = tickHandler {
-        if (aim == null || aiming?.isActive == true) {
-            fight(aimed = false, aimedHit = null)
-        }
-    }
-
-    private suspend fun fightWithAim() {
-        val planned by requires { aim }
-        // Resumes on the next rotation going out, whatever it hits
-        val going = lookAt(Priority.IMPORTANT_FOR_USAGE_2, { planned }) { it }
-
-        fight(aimed = true, aimedHit = planned.entity?.let { attackHit(it, going) })
-    }
-
-    /**
-     * [aimed] tells whether this tick's rotation was asked for, and [aimedHit] is what the rotation going out attacks.
-     */
-    @Suppress("CognitiveComplexMethod")
-    private fun fight(aimed: Boolean, aimedHit: EntityHitResult?) {
         if (player.isDeadOrDying || player.isSpectator) {
-            return
+            return@tickHandler
         }
 
         // Check if there is target to attack
@@ -203,7 +163,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
 
         if (CombatManager.shouldPauseCombat) {
             KillAuraAutoBlock.stopBlocking()
-            return
+            return@tickHandler
         }
 
         if (target == null) {
@@ -217,34 +177,30 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                     dealWithFakeSwing(null)
                 }
             }
-            return
+            return@tickHandler
         }
 
         // Check if the module should (not) continue after the blocking state is updated
         if (!requirementsMet) {
-            return
+            return@tickHandler
         }
 
-        val onTickRotation = if (rotations.rotationTiming == ON_TICK) {
-            findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.first?.normalize()
+        val rotation = (if (rotations.rotationTiming == ON_TICK) {
+            findRotation(target, range.interactionRange, range.interactionThroughWallsRange)?.rotation
         } else {
             null
-        }
-        val rotation = onTickRotation ?: (RotationManager.currentRotation ?: player.rotation).normalize()
+        } ?: RotationManager.currentRotation ?: player.rotation).normalize()
 
-        val hit = when {
-            onTickRotation != null -> attackHit(target, onTickRotation)
-            aimed -> aimedHit
-            // No request this tick, e.g. Snap waiting for the clicker
-            else -> attackHit(target, rotation)
-        }
+        val hitResult = attackHit(target, rotation)
+        val crosshairTarget = hitResult?.entity ?: target
 
-        val attacked = hit?.entity ?: target
-        if (attacked is LivingEntity && attacked.shouldBeAttacked() && attacked != target) {
-            targetTracker.target = attacked
+        if (crosshairTarget is LivingEntity && targetTracker.customTargets.shouldAttack(crosshairTarget) &&
+            crosshairTarget != target
+        ) {
+            targetTracker.target = crosshairTarget
         }
 
-        attackTarget(attacked, hit, rotation)
+        attackTarget(crosshairTarget, rotation, hitResult)
     }
 
     val shouldBlockSprinting
@@ -260,12 +216,13 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
     }
 
     @Suppress("CognitiveComplexMethod", "CyclomaticComplexMethod")
-    private fun attackTarget(target: Entity, attackHitResult: EntityHitResult?, rotation: Rotation) {
+    private fun attackTarget(target: Entity, rotation: Rotation, attackHitResult: EntityHitResult?) {
         // Make it seem like we are blocking
         KillAuraAutoBlock.makeSeemBlock()
 
         debugParameter("Rotation") { rotation }
         debugParameter("Target") { target }
+
         debugParameter("Target Hit Result") { attackHitResult?.location }
 
         val isInRange = ModuleElytraTarget.canIgnoreKillAuraRotations ||
@@ -312,10 +269,27 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                 KillAuraNotifyWhenFail.failedHitsIncrement = 0
                 KillAuraAutoBlock.hasBlockedSinceAttack = false
 
+                GenericDebugRecorder.recordDebugInfo(ModuleKillAura, "attackEntity", JsonObject().apply {
+                    add("player", GenericDebugRecorder.debugObject(player))
+                    add("targetPos", GenericDebugRecorder.debugObject(target))
+                })
+
                 true
             }
         } else if (KillAuraClicker.ticksSinceLastClick >= KillAuraAutoBlock.reblockTicks) {
             KillAuraAutoBlock.startBlocking()
+        }
+    }
+
+    private fun attackHit(target: Entity, rotation: Rotation) = findEntityInCrosshair(
+        range.interactionRange.toDouble(),
+        rotation,
+        range.interactionThroughWallsRange.toDouble(),
+    ) {
+        when (raycast) {
+            TRACE_NONE -> it === target
+            TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
+            TRACE_ALL -> true
         }
     }
 
@@ -342,13 +316,10 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         } else if (KillAuraFightBot.enabled) {
             KillAuraFightBot.updateTarget()
 
-            RotationManager.setRotationTarget(
-                rotations.toRotationTarget(
-                    KillAuraFightBot.getMovementRotation(),
-                    considerInventory = !ignoreOpenInventory
-                ),
-                priority = Priority.IMPORTANT_FOR_USAGE_2,
-                provider = ModuleKillAura
+            rotations.rotateTo(
+                KillAuraFightBot.getMovementRotation(),
+                Priority.IMPORTANT_FOR_USAGE_2,
+                considerInventory = !ignoreOpenInventory
             )
         } else {
             targetTracker.reset()
@@ -361,14 +332,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
         range: Float,
         wallsRange: Float
     ): Boolean {
-        val (rotation, surface) = findRotation(entity, range, wallsRange) ?: return false
-        val target = rotations.toRotationTarget(
-            rotation,
-            entity,
-            considerInventory = !ignoreOpenInventory,
-            surface = surface,
-        )
-        val ticks = rotations.calculateTicks(target)
+        val (rotation, _) = findRotation(entity, range, wallsRange) ?: return false
+        val ticks = rotations.calculateTicks(rotation)
         debugParameter("Rotation Ticks") { ticks }
 
         when (rotations.rotationTiming) {
@@ -391,28 +356,8 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             }
         }
 
-        aim = target
-        aiming = launchSequence(aiming) { fightWithAim() }
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_2, entity, considerInventory = !ignoreOpenInventory)
         return true
-    }
-
-    /**
-     * What an attack with [rotation] hits: the entity in the crosshair as [raycast] picks it, else [target].
-     */
-    private fun attackHit(target: Entity, rotation: Rotation): EntityHitResult? {
-        val entity = when (raycast) {
-            TRACE_NONE -> null
-            else -> findEntityInCrosshair(range.interactionRange.toDouble(), rotation) {
-                raycast == TRACE_ALL || it.shouldBeAttacked()
-            }?.entity
-        } ?: target
-
-        return isLookingAtEntity(
-            toEntity = entity,
-            rotation = rotation,
-            range = range.interactionRange.toDouble(),
-            throughWallsRange = range.interactionThroughWallsRange.toDouble()
-        )
     }
 
     /**
@@ -421,61 +366,15 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
      * @param entity The entity to attack
      * @param range The range to attack the entity (NOT SQUARED)
      *
-     *  @return The best spot to attack the entity and the box it is on
+     *  @return The best spot to attack the entity
      */
-    private fun findRotation(entity: Entity, range: Float, wallsRange: Float): Pair<Rotation, Surface>? {
-        val throughWalls = wallsRange > 0f || rotations.aimThroughWalls
-        if (rotations.lazyRotation) {
-            val currentRotation = RotationManager.currentRotation ?: player.rotation
-            val currentHit = isLookingAtEntity(
-                fromEntity = player,
-                toEntity = entity,
-                rotation = currentRotation,
-                range = range.toDouble(),
-                throughWallsRange = wallsRange.toDouble(),
-            )
-
-            if (currentHit != null) {
-                debugParameter("Lazy Rotation") { true }
-                return currentRotation to Surface.of(entity, throughWalls)
-            }
-        }
-
-        debugParameter("Lazy Rotation") { false }
-        val eyes = player.eyePosition
-        val point = pointTracker.findPoint(eyes, entity)
-
-        debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
-        debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
-
-        val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
-
-        // raytrace to the point
-        val rotation = raytraceBox(
-            eyes = eyes,
-            box = point.box,
-            range = range.toDouble(),
-            wallsRange = wallsRange.toDouble(),
-            rotationPreference = rotationPreference
-        )
-
-        val found = if (rotation == null && rotations.aimThroughWalls) {
-            val rotationThroughWalls = raytraceBox(
-                eyes = eyes,
-                box = point.box,
-                // Since [range] is squared, we need to square root
-                range = range.toDouble(),
-                wallsRange = range.toDouble(),
-                rotationPreference = rotationPreference
-            )
-
-            rotationThroughWalls
-        } else {
-            rotation
-        }
-
-        return found?.let { it.rotation to Surface(point.box, throughWalls = throughWalls) }
-    }
+    private fun findRotation(entity: Entity, range: Float, wallsRange: Float) = pointTracker.findRotation(
+        entity,
+        range,
+        wallsRange,
+        keep = if (rotations.lazyRotation) RotationManager.currentRotation ?: player.rotation else null,
+        throughWalls = rotations.aimThroughWalls,
+    )
 
     /**
      * Check if we can attack the target at the current moment

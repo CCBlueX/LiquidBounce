@@ -29,12 +29,12 @@ import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
 import net.ccbluex.liquidbounce.features.module.modules.combat.criticals.ModuleCriticals.CriticalsSelectionMode
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
+import net.ccbluex.liquidbounce.utils.clicking.pressForGame
 import net.ccbluex.liquidbounce.utils.client.interaction
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.item.WeaponType
 import net.ccbluex.liquidbounce.utils.kotlin.matchesAny
-import net.minecraft.client.KeyMapping
 import net.minecraft.world.phys.EntityHitResult
 
 /**
@@ -90,8 +90,7 @@ class CrosshairAttacker<T>(
         }
 
         clicker.click {
-            KeyMapping.click(mc.options.keyAttack.key)
-            true
+            mc.options.keyAttack.pressForGame()
         }
         return true
     }

@@ -19,20 +19,21 @@
 package net.ccbluex.liquidbounce.utils.aiming
 
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.RotationProcessor
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
-import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil.angleDifference
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.minecraft.world.entity.Entity
 import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * What a module wants the view to do. An axis left null is up to the rotation system: it stays with the player's own
- * view, or with a target that does turn it.
+ * An aim plan is a plan to aim at a certain rotation.
+ * It is being used to calculate the next rotation to aim at.
  */
 @AddonApi
 @Suppress("LongParameterList")
@@ -40,84 +41,73 @@ class RotationTarget @JvmOverloads constructor(
     val yaw: Float?,
     val pitch: Float?,
     val entity: Entity? = null,
+    val aim: RotationProcessor? = null,
     /**
-     * How the view turns; null turns it at once.
-     */
-    val aim: Aim? = null,
-    /**
-     * Ticks the target stays after the module stopped asking for it, before the view turns back to the player's.
+     * The ticks until reset defines the amount of ticks until we are rotating back.
      */
     val ticksUntilReset: Int = 1,
     /**
-     * Holds the view while the inventory is open.
+     * The reset threshold defines the threshold at which we are going to reset the aim plan.
+     * The threshold is being calculated by the distance between the current rotation and the rotation we want to aim.
+     *
+     * TODO: Replace this with a fixed check that checks if our current mouse movement
+     *   outperforms the threshold.
+     */
+    val resetThreshold: Float = 1f,
+    /**
+     * Consider if the inventory is open or not. If the inventory is open, we might not want to continue updating.
      */
     val considerInventory: Boolean = false,
     val movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    /**
-     * What the view has to meet, with [yaw] and [pitch] as the point on it the module recommends. Defaults to the box
-     * of [entity].
-     */
-    val surface: Surface? = null,
-    /**
-     * Degrees [yaw] and [pitch] may be missed by, when there is no [surface].
-     */
+    surface: Surface? = null,
     val tolerance: Float = 0f,
-    /**
-     * Whether the player has rehearsed the turn onto it, as a telly bridger his turns round: it starts at once, and
-     * goes quickly to where it will be.
-     */
-    val isRehearsed: Boolean = false,
 ) {
 
-    init {
-        require(yaw != null || pitch != null) { "A rotation target has to turn at least one axis" }
-    }
+    val surface: Surface? = surface ?: entity?.let(Surface::of)
 
-    @JvmOverloads
-    constructor(
-        rotation: Rotation,
-        entity: Entity? = null,
-        aim: Aim? = null,
-        ticksUntilReset: Int = 1,
-        considerInventory: Boolean = false,
-        movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-        surface: Surface? = null,
-        tolerance: Float = 0f,
-        isRehearsed: Boolean = false,
-    ) : this(
-        rotation.yaw,
-        rotation.pitch,
-        entity,
-        aim,
-        ticksUntilReset,
-        considerInventory,
-        movementCorrection,
-        surface,
-        tolerance,
-        isRehearsed,
-    )
+    internal var onGoing: ((going: Rotation) -> Boolean)? = null
 
-    /** The surface to hit, if there is one. */
-    val hitSurface: Surface?
-        get() = surface ?: entity?.let(Surface::of)
+    @AddonApi
+    val isMetByServer: Boolean
+        get() = isMetBy(RotationManager.serverRotation)
 
-    /** This target's angles, with [otherwise] on an axis it leaves free. */
     fun rotation(otherwise: Rotation) = Rotation(yaw ?: otherwise.yaw, pitch ?: otherwise.pitch)
 
-}
+    @AddonApi
+    fun isMetBy(rotation: Rotation): Boolean {
+        surface?.let { return it.isHitBy(player.eyePosition, rotation) }
 
-/**
- * Whether [rotation] meets this target: the ray from the player's eyes meets [RotationTarget.hitSurface], or else the
- * turned axes are within [RotationTarget.tolerance], at least half a mouse step.
- */
-internal fun RotationTarget.isMetBy(rotation: Rotation): Boolean {
-    hitSurface?.let { surface ->
-        return surface.isHitBy(player.eyePosition, rotation)
+        val margin = max(tolerance, RotationUtil.gcd.toFloat() / 2)
+        val delta = rotation.rotationDeltaTo(rotation(otherwise = rotation))
+        return abs(delta.deltaYaw) <= margin && abs(delta.deltaPitch) <= margin
     }
 
-    val margin = max(tolerance, RotationUtil.gcd.toFloat() / 2)
-    val yaw = yaw
-    val pitch = pitch
-    return (yaw == null || abs(angleDifference(rotation.yaw, yaw)) <= margin) &&
-        (pitch == null || abs(rotation.pitch - pitch) <= margin)
+    internal fun going(rotation: Rotation) {
+        if (onGoing?.invoke(rotation) == true) {
+            onGoing = null
+        }
+    }
+
+    /**
+     * Calculates the next rotation to aim at.
+     * [currentRotation] is the current rotation or rather last rotation we aimed at. It is being used to calculate the
+     * next rotation.
+     */
+    fun towards(currentRotation: Rotation, isResetting: Boolean, isFresh: Boolean): Rotation {
+        val camera = player.rotation
+        val goal = if (isResetting) AimGoal(camera) else goal(camera)
+        val turn = (aim ?: return goal.rotation).turn(currentRotation, goal, isFresh)
+        return currentRotation.add(y = turn.deltaYaw, x = turn.deltaPitch)
+    }
+
+    private fun goal(camera: Rotation): AimGoal {
+        val size = surface?.sizeFrom(player.eyePosition)
+        return AimGoal(
+            rotation(otherwise = camera),
+            width = size?.deltaYaw ?: (tolerance * 2),
+            height = size?.deltaPitch ?: (tolerance * 2),
+            entity = entity,
+        )
+    }
+
 }

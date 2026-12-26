@@ -18,43 +18,74 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
-import net.ccbluex.gametest.harness.ClientGameTest
+import net.ccbluex.gametest.harness.SingleplayerGameTest
+import net.ccbluex.gametest.harness.action.awaitAnswer
+import net.ccbluex.gametest.harness.action.awaitServer
+import net.ccbluex.gametest.harness.action.fill
+import net.ccbluex.gametest.harness.action.setBlock
+import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
-import net.ccbluex.liquidbounce.gametest.CrystalAuraArena.Companion.TIMEOUT
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.phys.Vec3
+import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.destroy.SubmoduleCrystalDestroyer
+import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.CrystalAuraPlaceTargetFactory
+import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.utils.client.player
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+import net.minecraft.world.item.Items
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.HitResult
 
-/**
- * Looking at an obsidian block beside the husk, the CrystalAura Crosshair rotation mode places and breaks a crystal
- * there without rotating, although the block in front of the husk would deal more damage.
- */
-class CrystalAuraCrosshairGameTest : ClientGameTest({ context ->
-    context.inCrystalAuraArena {
-        cmd("setblock ${pos(right)} obsidian")
-        context.waitFor({ client -> client.level!!.getBlockState(right).`is`(Blocks.OBSIDIAN) }, TIMEOUT)
+class CrystalAuraCrosshairGameTest : SingleplayerGameTest({
+    context.restoring(ModuleCrystalAura) {
+        val step = origin.offset(0, 0, 3)
+        run("difficulty easy")
+        run("gamemode adventure $playerName")
+        run("effect give $playerName resistance infinite 4")
+        fill(origin.offset(-8, -1, -8), origin.offset(8, -1, 8), "crying_obsidian")
+        setBlock(origin.offset(0, -1, 4), "obsidian")
+        setBlock(origin.offset(3, -1, 2), "obsidian")
+        summon("husk", origin.offset(2, 0, 3), "{NoAI:1b,Silent:1b}")
+        stock(Items.END_CRYSTAL)
 
-        val view = context.fromClient { client ->
-            Rotation.lookingAt(Vec3.upFromBottomCenterOf(right, 1.0), client.player!!.eyePosition)
+        configure(ModuleCrystalAura, "RotationMode" to "Crosshair")
+        configure(SubmoduleCrystalDestroyer, "Enabled" to false)
+        enable(ModuleCrystalAura)
+        input.lookAt(0f, 22f)
+        awaitClient("a highlight on the aimed block") { CrystalAuraPlaceTargetFactory.placementTarget != null }
+        input.lookAt(0f, -22f)
+        awaitClient("no highlight in the air") { CrystalAuraPlaceTargetFactory.placementTarget == null }
+
+        configure(SubmoduleCrystalPlacer, "Range" to 4f, "OnlyAbove" to true)
+        setBlock(step, "obsidian")
+        run("gamemode survival $playerName")
+        input.lookAt(0f, 22f)
+        ticks(2)
+        countingPackets(::isUnaimed) { unaimed ->
+            ticks(20)
+            awaitAnswer("execute unless entity @e[type=end_crystal]", "Test passed")
+            setBlock(step, "air")
+            ticks(20)
+            awaitAnswer("execute unless entity @e[type=end_crystal]", "Test passed")
+
+            configure(SubmoduleCrystalPlacer, "Range" to 4.5f)
+            awaitServer("entity @e[type=end_crystal]")
+            configure(SubmoduleCrystalDestroyer, "Enabled" to true)
+            awaitAnswer("execute unless entity @e[type=husk]", "Test passed")
+            check(unaimed.get() == 0) { "sent ${unaimed.get()} rotations or clicks off the crosshair" }
         }
-        context.input.lookAt(view.yaw, view.pitch)
-        context.waitTicks(2)
-        val before = serverRotation()
-
-        configure("RotationMode" to "Crosshair")
-        context.onClient { ModuleCrystalAura.enabled = true }
-
-        // the next crystal can replace a broken one before a tick samples the gap, so follow the first one
-        var first: Int? = null
-        val broken = context.ticksUntil(TIMEOUT) {
-            check(crystalsOn(a) == 0) { "Crosshair mode placed on a block the player does not look at" }
-            check(serverRotation().isCloseTo(before)) { "Crosshair mode rotated: $before -> ${serverRotation()}" }
-
-            val ids = crystalIdsOn(right)
-            first = first ?: ids.firstOrNull()
-            first != null && first !in ids
-        }
-
-        check(first != null && broken) { "Crosshair mode placed=${first != null} broken=$broken on that block" }
     }
 })
+
+private fun isUnaimed(packet: Packet<*>) = when (packet) {
+    is ServerboundMovePlayerPacket -> packet.hasRot
+    is ServerboundUseItemOnPacket -> {
+        val crosshair = player.raycastHitResult(1f, player) as? BlockHitResult
+        val hit = packet.hitResult
+        crosshair?.type != HitResult.Type.BLOCK ||
+            crosshair.location != hit.location || crosshair.direction != hit.direction
+    }
+    else -> false
+}

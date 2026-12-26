@@ -32,11 +32,16 @@ import net.ccbluex.liquidbounce.config.types.CurveValue
 import net.ccbluex.liquidbounce.config.types.CurveValue.Axis
 import net.ccbluex.liquidbounce.config.types.FileDialogMode
 import net.ccbluex.liquidbounce.config.types.FileValue
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.config.types.InventoryLayoutValue
 import net.ccbluex.liquidbounce.config.types.RangedValue
 import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.ValueType
 import net.ccbluex.liquidbounce.config.types.Vec3Value
 import net.ccbluex.liquidbounce.config.types.list.ChoiceListValue
+import net.ccbluex.liquidbounce.config.types.list.ElementGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement
+import net.ccbluex.liquidbounce.config.types.list.GroupedRegistryListValue
 import net.ccbluex.liquidbounce.config.types.list.ItemListValue
 import net.ccbluex.liquidbounce.config.types.list.ListValue
 import net.ccbluex.liquidbounce.config.types.list.MultiChoiceListValue
@@ -345,6 +350,16 @@ open class ValueGroup @JvmOverloads constructor(
         valueType: ValueType,
     ) = registryMutableList(name, defaultValue, valueType, E::class.java)
 
+    inline fun <T : MutableCollection<GroupOrElement<G, E>>, G : ElementGroup, reified E : Any> registryList(
+        name: String,
+        defaultValue: T,
+        valueType: ValueType,
+        groups: Collection<G>,
+    ) = value(GroupedRegistryListValue(name, defaultValue, valueType, E::class.java, groups))
+
+    inline fun <reified G> inventoryLayout(name: String, default: InventoryLayout<G>)
+        where G : Enum<G>, G : ElementGroup = value(InventoryLayoutValue(name, default, G::class.java))
+
     private fun <T : Any> rangedValue(
         name: String,
         defaultValue: T,
@@ -619,19 +634,8 @@ open class ValueGroup @JvmOverloads constructor(
         name: String,
         activeCallback: ToIntFunction<List<T>>,
         modesCallback: (ModeValueGroup<T>) -> Array<T>,
-    ): ModeValueGroup<T> = modes(eventListener, name, emptyList(), activeCallback, modesCallback)
-
-    /**
-     * Like the other overload; [aliases] are the names the group was saved under before.
-     */
-    fun <T : Mode> modes(
-        eventListener: EventListener?,
-        name: String,
-        aliases: List<String>,
-        activeCallback: ToIntFunction<List<T>>,
-        modesCallback: (ModeValueGroup<T>) -> Array<T>,
     ): ModeValueGroup<T> {
-        return value(ModeValueGroup(eventListener, name, activeCallback, modesCallback, aliases).apply {
+        return value(ModeValueGroup(eventListener, name, activeCallback, modesCallback).apply {
             this.base = this@ValueGroup
         })
     }

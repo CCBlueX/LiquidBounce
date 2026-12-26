@@ -21,17 +21,11 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.event.EventState
-import net.ccbluex.liquidbounce.event.events.PlayerNetworkMovementTickEvent
-import net.ccbluex.liquidbounce.event.waitMatches
-import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.entity.rotation
-import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
+import java.util.function.BooleanSupplier
 
 sealed class RotationMode(
     name: String,
@@ -55,25 +49,15 @@ sealed class RotationMode(
      */
     val instant by boolean("Instant", false)
 
-    /**
-     * Turns to the rotation [plan] gives on each tick, aimed at [surface], and suspends until the action may go out.
-     * Returns what [hit] makes of the rotation it goes out with, or null when this mode acts without one that hits.
-     */
-    abstract suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T?
+    abstract fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable)
 
-    /**
-     * With [postMove], waits for the movement packet, which is enough while nothing rotates. Otherwise waits for the
-     * next tick.
-     */
-    protected suspend fun afterMovementPacket() {
-        if (postMove) {
-            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
-            if (RotationManager.currentRotation == null) {
-                return
-            }
+    protected fun afterMovementPacket(task: Runnable) {
+        if (instant) {
+            task.run()
+            return
         }
 
-        waitTicks(1)
+        PostRotationExecutor.addTask(eventListener, postMove, task = task)
     }
 
     override val parent: ModeValueGroup<*>
@@ -94,24 +78,23 @@ class NormalRotationMode(
     val rotations = tree(RotationsValueGroup(this))
     val ignoreOpenInventory by boolean("IgnoreOpenInventory", true)
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        fun target() = rotations.toRotationTarget(plan(), considerInventory = !ignoreOpenInventory, surface = surface)
-
-        // Sent at once, so the server judges it with the rotation it already has
-        if (instant) {
-            hit(RotationManager.serverRotation)?.let { found ->
-                if (aimAfterInstantAction) {
-                    RotationManager.setRotationTarget(target(), priority, eventListener)
-                }
-                return found
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
+        if (instant && isFinished.asBoolean) {
+            onFinished.run()
+            if (aimAfterInstantAction) {
+                rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory)
             }
+
+            return
         }
 
-        val found = eventListener.lookAt(priority, ::target) { going -> hit(going) }
-        if (postMove) {
-            eventListener.waitMatches<PlayerNetworkMovementTickEvent>(FIRST_PRIORITY) { it.state == EventState.POST }
+        rotations.rotateTo(rotation, priority, considerInventory = !ignoreOpenInventory) {
+            val isReached = isFinished.asBoolean
+            if (isReached) {
+                PostRotationExecutor.addTask(eventListener, postMove, task = onFinished, priority = true)
+            }
+            isReached
         }
-        return found
     }
 
 }
@@ -121,40 +104,29 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener
 
     val send by boolean("SendRotationPacket", false)
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        if (!instant) {
-            afterMovementPacket()
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) {
+        fun task() {
+            if (send) {
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(rotation.normalize()))
+            }
+
+            onFinished.run()
         }
 
-        val rotation = plan()
-        if (send) {
-            val fixedRotation = rotation.normalize()
-            network.send(
-                ServerboundMovePlayerPacket.Rot(
-                    fixedRotation.yaw, fixedRotation.pitch, player.onGround(),
-                    player.horizontalCollision
-                )
-            )
-        }
-
-        return hit(rotation)
+        afterMovementPacket(::task)
     }
 
 }
 
-/**
- * Never rotates. The action only goes out when [look]'s hit holds for the rotation the player already has, so the
- * player's own crosshair decides what gets hit.
- */
 class CrosshairRotationMode(modeValueGroup: ModeValueGroup<RotationMode>, eventListener: EventListener)
     : RotationMode("Crosshair", modeValueGroup, eventListener) {
 
-    override suspend fun <T : Any> look(plan: () -> Rotation, surface: Surface?, hit: (Rotation) -> T?): T? {
-        if (!instant) {
-            afterMovementPacket()
+    override fun rotate(rotation: Rotation, isFinished: BooleanSupplier, onFinished: Runnable) = afterMovementPacket {
+        if (isFinished.asBoolean) {
+            onFinished.run()
         }
-
-        return hit(player.rotation)
     }
 
 }
+
+

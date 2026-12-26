@@ -19,10 +19,11 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.autoclicker
 
 import net.ccbluex.liquidbounce.event.tickHandler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.minecraft.world.phys.EntityHitResult
 
 /**
@@ -34,9 +35,11 @@ object ModuleTriggerBot : ClientModule("TriggerBot", ModuleCategories.COMBAT) {
 
     val clicker = tree(Clicker(this, mc.options.keyAttack, simulateAttackKeyDown = true))
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
+
     private val attacker = CrosshairAttacker(this, clicker) {
         val crosshair = mc.hitResult
-        crosshair is EntityHitResult && crosshair.entity.shouldBeAttacked()
+        crosshair is EntityHitResult && customTargets.shouldAttack(crosshair.entity)
     }
 
     @Suppress("unused")

@@ -31,6 +31,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -67,7 +68,8 @@ public abstract class MixinBlockEntityRenderDispatcher {
         if (outlineColor.isTransparent()) {
             original.call(renderer, state, poseStack, submitNodeCollector, camera);
         } else {
-            StorageEspOutlineContext.render(OutlineGlow.outlineColor(ModuleStorageESP.GlowMode.INSTANCE, outlineColor.argb()), () -> original.call(renderer, state, poseStack, submitNodeCollector, camera));
+            var alpha = ModuleStorageESP.INSTANCE.getDistanceFade().alphaAt(Vec3.atCenterOf(state.blockPos));
+            StorageEspOutlineContext.render(OutlineGlow.outlineColor(ModuleStorageESP.GlowMode.INSTANCE, outlineColor.argb(), alpha), () -> original.call(renderer, state, poseStack, submitNodeCollector, camera));
         }
     }
 

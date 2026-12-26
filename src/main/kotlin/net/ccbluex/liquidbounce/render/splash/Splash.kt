@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.render.splash
 import com.mojang.blaze3d.systems.RenderSystem
 import kotlinx.coroutines.runBlocking
 import net.ccbluex.liquidbounce.LiquidBounce
+import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.gui.MixinLoadingOverlayAccessor
 import net.ccbluex.liquidbounce.integration.theme.Theme
 import net.ccbluex.liquidbounce.render.withPush
@@ -152,7 +153,7 @@ object Splash {
     val contentY get() = active?.renderer?.content?.y ?: Float.NaN
 
     private val gameDirectory get() = Minecraft.getInstance().gameDirectory
-    private val savedTheme get() = File(gameDirectory, "LiquidBounce/splash-theme.txt")
+    private val savedTheme get() = ConfigSystem.rootFolder.resolve("splash-theme.txt")
 
     /**
      * Starts reading the splash in the background.
@@ -284,7 +285,7 @@ object Splash {
     /**
      * Lets go of the splash in use or on its way, closing what it holds.
      */
-    private fun release() {
+    internal fun release() {
         val active = active
         if (active != null) {
             active.close()

@@ -55,6 +55,10 @@ object DeepLearningEngine {
         mkdirs()
     }
 
+    val modelsFolder = deepLearningFolder.resolve("models").apply {
+        mkdirs()
+    }
+
     init {
         System.setProperty("DJL_CACHE_DIR", djlCacheFolder.absolutePath)
         System.setProperty("ENGINE_CACHE_DIR", enginesCacheFolder.absolutePath)
@@ -66,6 +70,8 @@ object DeepLearningEngine {
         System.setProperty("DJL_DEFAULT_ENGINE", "PyTorch")
         // Enforce CPU pytorch flavor (CUDA often conflicts with NVIDIA CUDA and is too large for our use case)
         System.setProperty("PYTORCH_FLAVOR", "cpu")
+
+        ModelManager
     }
 
     @JvmStatic
@@ -86,7 +92,14 @@ object DeepLearningEngine {
 
         logger.info("Initializing engine...")
         val engine = withContext(Dispatchers.IO) {
-            Engine.getInstance()
+            val thread = Thread.currentThread()
+            val contextClassLoader = thread.contextClassLoader
+            thread.contextClassLoader = DeepLearningEngine::class.java.classLoader
+            try {
+                Engine.getInstance()
+            } finally {
+                thread.contextClassLoader = contextClassLoader
+            }
         }
         val name = engine.engineName
         val version = engine.version

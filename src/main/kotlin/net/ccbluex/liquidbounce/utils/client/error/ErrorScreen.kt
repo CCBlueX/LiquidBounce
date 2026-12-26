@@ -226,6 +226,11 @@ class ErrorScreen private constructor(
         @JvmStatic
         fun keeps(screen: Any?) = current.let { it != null && it !== screen }
 
+        internal fun dismiss() {
+            current = null
+            fallback = null
+        }
+
         /**
          * Shows the error instead of the game and never returns, unless the game loop is not running yet
          * or the screen does not come up in time.

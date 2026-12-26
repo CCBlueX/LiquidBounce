@@ -23,17 +23,13 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 
 object KillAuraRotationsValueGroup : RotationsValueGroup(ModuleKillAura, combatSpecific = true) {
 
-    private val rotationTimingChoice by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
+    val rotationTiming by enumChoice("RotationTiming", KillAuraRotationTiming.NORMAL)
     val aimThroughWalls by boolean("ThroughWalls", false)
 
     /**
      * When enabled, if current rotation can still raytrace the target, skip rotating.
      */
-    private val lazyRotationChoice by boolean("LazyRotation", false)
-
-    // The AI turns every tick, like the players it learned from
-    val rotationTiming get() = if (usesAiAim) KillAuraRotationTiming.NORMAL else rotationTimingChoice
-    val lazyRotation get() = lazyRotationChoice && !usesAiAim
+    val lazyRotation by boolean("LazyRotation", false)
 
     enum class KillAuraRotationTiming(override val tag: String) : Tagged {
         NORMAL("Normal"),

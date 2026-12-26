@@ -50,7 +50,6 @@ export type ModuleSetting =
     | ListSetting
     | RegistryListSetting
     | ItemListSetting
-    | RegistryMutableListSetting
     | ConfigurableSetting
     | TogglableSetting
     | ColorSetting
@@ -60,7 +59,27 @@ export type ModuleSetting =
     | Vec3Setting
     | KeySetting
     | FileSetting
-    | CurveSetting;
+    | CurveSetting
+    | InventoryLayoutSetting;
+
+export interface LayoutSlot {
+    items: string[];
+    ignored: boolean;
+}
+
+export interface LayoutLimit {
+    count: number;
+    items: string[];
+}
+
+export interface InventoryLayout {
+    hotbar: LayoutSlot[];
+    limits: LayoutLimit[];
+}
+
+export interface InventoryLayoutSetting extends Setting<InventoryLayout> {
+    groups: { value: string, name: string, icon: string }[];
+}
 
 export type File = string;
 
@@ -167,10 +186,7 @@ export interface ListSetting extends Setting<string[]> {
 
 export interface RegistryListSetting extends ListSetting {
     registry: string;
-}
-
-export interface RegistryMutableListSetting extends Setting<string[]> {
-    registry: string;
+    groups?: { value: string, name: string, icon: string }[];
 }
 
 export interface ItemListSetting extends ListSetting {
@@ -181,6 +197,9 @@ export interface NamedItem {
     name: string;
     value: string;
     icon: string | undefined;
+    group?: boolean;
+    declared?: boolean;
+    members?: NamedItem[];
 }
 
 export interface ConfigurableSetting extends Setting<ModuleSetting[]> {
@@ -340,6 +359,7 @@ export interface Account {
     avatar: string;
     favorite: boolean;
     id: number;
+    invalid: boolean;
     type: string;
     username: string;
     uuid: string;
@@ -516,6 +536,11 @@ export interface ClientUser {
 export interface RegistryItem {
     name: string;
     icon: string | undefined;
+}
+
+export interface RegistryRelation {
+    relation: "group" | "parent";
+    relative: string;
 }
 
 export interface Range {

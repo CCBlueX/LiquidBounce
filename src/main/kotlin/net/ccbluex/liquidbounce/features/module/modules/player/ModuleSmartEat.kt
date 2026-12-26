@@ -32,6 +32,8 @@ import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
+import net.ccbluex.liquidbounce.utils.inventory.heldSlotForUse
+import net.ccbluex.liquidbounce.utils.inventory.takesUseKey
 import net.ccbluex.liquidbounce.utils.item.foodComponent
 import net.ccbluex.liquidbounce.utils.item.getPotionEffects
 import net.ccbluex.liquidbounce.utils.item.isMiningTool
@@ -80,6 +82,7 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
 
         fun findBestFood(): HotbarItemSlot? {
             return Slots.OffhandWithHotbar
+                .filter { it.heldSlotForUse != null }
                 .mapNotNull { slot -> getFoodEstimationData(slot.itemStack)?.let { slot to it } }
                 .maxWithOrNull(comparator)?.first
         }
@@ -215,7 +218,7 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
     private object AutoEat : ToggleableValueGroup(this, "AutoEat", true) {
 
         private val minHunger by int("MinHunger", 15, 0..20)
-        private var forceUseKey = false
+        private var usedSlot: HotbarItemSlot? = null
 
         @Suppress("unused")
         private val tickHandler = tickHandler {
@@ -230,13 +233,13 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
                     player.foodData.foodLevel > minHunger
                 }
 
-                forceUseKey = false
+                usedSlot = null
             }
         }
 
         @Suppress("unused")
         private val keyBindIsPressedHandler = handler<KeybindIsPressedEvent> { event ->
-            if (event.keyBinding == mc.options.keyUse && forceUseKey) {
+            if (event.keyBinding == mc.options.keyUse && usedSlot?.takesUseKey == true) {
                 CombatManager.pauseCombatForAtLeast(combatPauseTime)
                 event.isPressed = true
             }
@@ -247,10 +250,11 @@ object ModuleSmartEat : ClientModule("SmartEat", ModuleCategories.PLAYER) {
         }
 
         fun eat() {
-            val currentBestFood = Estimator.findBestFood() ?: return
+            val currentBestFood = Estimator.findBestFood()
+            usedSlot = currentBestFood
 
-            SilentHotbar.selectSlotSilently(AutoEat, currentBestFood, swapBackDelay)
-            forceUseKey = true
+            val heldSlot = currentBestFood?.heldSlotForUse ?: return
+            SilentHotbar.selectSlotSilently(AutoEat, heldSlot, swapBackDelay)
         }
 
     }

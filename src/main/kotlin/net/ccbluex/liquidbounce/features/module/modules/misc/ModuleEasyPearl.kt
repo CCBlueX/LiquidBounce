@@ -18,15 +18,13 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.misc
 
-import kotlinx.coroutines.Job
 import net.ccbluex.agent.simulation.PositionExtrapolation
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.OverlayRenderEvent
 import net.ccbluex.liquidbounce.event.events.PlayerInteractItemEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.events.WorldRenderEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.launchSequence
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.render.FULL_BOX
@@ -39,13 +37,16 @@ import net.ccbluex.liquidbounce.render.engine.font.VerticalAnchor
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.render.renderEnvironment
 import net.ccbluex.liquidbounce.render.withPositionRelativeToCamera
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
+import net.ccbluex.liquidbounce.utils.aiming.projectiles.ProjectileSurface
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.block.state
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.markAsError
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
@@ -53,12 +54,14 @@ import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.math.toBlockPos
 import net.ccbluex.liquidbounce.utils.math.toFixed
 import net.ccbluex.liquidbounce.utils.render.WorldToScreen
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryDescriptor
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.ccbluex.liquidbounce.utils.text.withFormat
 import net.minecraft.core.Direction
 import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.RenderShape
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
@@ -69,17 +72,12 @@ import net.minecraft.world.phys.Vec3
  */
 object ModuleEasyPearl :
     ClientModule("EasyPearl", ModuleCategories.MISC, aliases = listOf("PearlHelper", "PearlAssist", "PearlTP")) {
-    private val aimOffThreshold by float("AimOffThreshold", 2f, 0.5f..10f)
     private val reachableCheck by boolean("ReachableCheck", true)
     private val rotation = tree(RotationsValueGroup(this))
 
     private val showDistance by boolean("ShowDistance", true)
 
     private var targetPosition: Vec3? = null
-
-    /** The rotation that throws at [targetPosition], planned once per tick. */
-    private var planned: Rotation? = null
-    private var throwing: Job? = null
 
     private val fontRenderer get() = FontManager.FONT_RENDERER
 
@@ -91,8 +89,6 @@ object ModuleEasyPearl :
 
     override fun onDisabled() {
         currentTargetRotation = null
-        targetPosition = null
-        planned = null
         super.onDisabled()
     }
 
@@ -108,7 +104,8 @@ object ModuleEasyPearl :
         val hitResult = getPositionPlayerLookAt()
         // While reachable check is enabled, we will check if the player
         // is looking at a block father than pearl can reach
-        if (reachableCheck && getTargetRotation(hitResult.location) == null
+        val aim = aimAt(hitResult.location)
+        if (reachableCheck && aim == null
             && hitResult.type != HitResult.Type.MISS) {
             chat(markAsError(message("noInReachWarning")))
             event.cancelEvent()
@@ -116,29 +113,50 @@ object ModuleEasyPearl :
             return@handler
         }
 
-        // The pearl goes once the rotation towards the target is ready
-        planned = getTargetRotation(hitResult.location) ?: return@handler
-        targetPosition = hitResult.location
-        event.cancelEvent()
-        throwing = launchSequence(throwing) { throwPearl() }
+        // check if we are rotating to the target position correctly
+        if (aim == null || aim.isMetByServer) {
+            targetPosition = null
+        } else {
+            targetPosition = hitResult.location
+            event.cancelEvent()
+        }
     }
 
     @Suppress("unused")
     private val rotationHandler = handler<RotationUpdateEvent> {
-        planned = targetPosition?.let(::getTargetRotation)?.also { currentTargetRotation = it }
+        /**
+         * handler for rotation update event,and rotate to the target rotation
+         */
+        val aim = aimAt(targetPosition ?: return@handler)
+        if (aim == null) {
+            targetPosition = null
+            return@handler
+        }
+
+        RotationManager.setRotationTarget(
+            aim,
+            Priority.IMPORTANT_FOR_PLAYER_LIFE,
+            this@ModuleEasyPearl,
+        )
     }
 
-    private suspend fun throwPearl() {
-        try {
-            val aim by requires { planned }
-            val going = lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-                rotation.toRotationTarget(aim, tolerance = aimOffThreshold)
-            })
+    @Suppress("unused")
+    private val tickHandler = handler<GameTickEvent> {
+        /**
+         * handler for tick event,and check if we are rotating to the target rotation correctly,if yes,throw the pearl
+         */
+        val aim = targetPosition?.let(::aimAt)
+        currentTargetRotation = aim?.rotation(otherwise = player.rotation) ?: return@handler
 
-            useHotbarSlotOrOffhand(enderPearlSlot ?: return, 0, going.yaw, going.pitch)
-            currentTargetRotation = null
-        } finally {
+        if (aim.isMetByServer) {
+            useHotbarSlotOrOffhand(
+                enderPearlSlot ?: return@handler,
+                0,
+                currentTargetRotation!!.yaw,
+                currentTargetRotation!!.pitch,
+            )
             targetPosition = null
+            currentTargetRotation = null
         }
     }
 
@@ -217,18 +235,24 @@ object ModuleEasyPearl :
         player.mainHandItem.item == Items.ENDER_PEARL || player.offhandItem.item == Items.ENDER_PEARL
 
     private fun targetColor(pos: Vec3) =
-        if (getTargetRotation(pos) != null) {
+        if (aimAt(pos) != null) {
             Color4b(0x20, 0xC2, 0x06)
         } else {
             Color4b(0xD7, 0x09, 0x09)
         }
+
+    private fun aimAt(targetPosition: Vec3): RotationTarget? {
+        val landing = ProjectileSurface(AABB.ofSize(targetPosition, 2.0, 2.0, 2.0), TrajectoryDescriptor.ENDER_PEARL)
+        val aim = getTargetRotation(targetPosition)?.takeIf { landing.isHitBy(player.eyePosition, it) } ?: return null
+        return rotation.toRotationTarget(aim, surface = landing)
+    }
 
     /**
      * get the position player look at
      * @return the position player look at
      */
     private fun getPositionPlayerLookAt(partialTicks: Float = 0f) =
-        player.pick(1000.0, partialTicks, false)
+        player.pick(1000.0, partialTicks, !player.isUnderWater)
 
     /**
      * get the target rotation for the target position
@@ -238,7 +262,7 @@ object ModuleEasyPearl :
     private fun getTargetRotation(targetPosition: Vec3): Rotation? =
         SituationalProjectileAngleCalculator.calculateAngleFor(
             TrajectoryInfo.GENERIC,
-            sourcePos = player.position(),
+            sourcePos = player.eyePosition,
             targetPosFunction = PositionExtrapolation.constant(targetPosition),
             targetShape = EntityDimensions.fixed(1.0F, 0.0F),
         )

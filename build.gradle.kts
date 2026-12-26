@@ -175,7 +175,6 @@ loom.runs.named("clientGameTest") {
     systemProperties.put("net.ccbluex.liquidbounce.ui.basicMode", "true")
     systemProperties.put("net.ccbluex.liquidbounce.browser.libraries", gameTestLibraries.resolve("mcef").path)
     systemProperties.put("net.ccbluex.liquidbounce.deeplearning.engines", gameTestLibraries.resolve("djl").path)
-    systemProperties.put("ai.djl.pytorch.num_threads", "1")
     systemProperties.put(
         "net.ccbluex.liquidbounce.gametest.navigation",
         providers.gradleProperty("gameTestNavigation").getOrElse("true"),
@@ -197,7 +196,7 @@ loom.runs.named("clientGameTest") {
 tasks.named("runClientGameTest") {
     // A game that cannot start may wait on an error dialog forever. The server tests wait up to two minutes for
     // a game test server that is restarting, and up to three for a free session. Building schematics takes longer.
-    timeout = Duration.ofMinutes(if (gameTestSchematics != null) 120 else 45)
+    timeout = Duration.ofMinutes(if (gameTestSchematics != null) 120 else 30)
 }
 
 dependencies {
@@ -233,6 +232,8 @@ dependencies {
     compileOnly(libs.exploitPreventer.api)
     localRuntime(libs.exploitPreventer)
 
+    compileOnly(libs.modloader.api)
+
     // Minecraft account authentication (Microsoft/Xbox Live/XSTS token chain)
     jij(libs.minecraftauth)
 
@@ -260,7 +261,7 @@ dependencies {
 
     // Ktor Server
     jij(libs.ktor.server.core)
-    jij(libs.ktor.server.cio)
+    jij(libs.ktor.server.netty)
     jij(libs.ktor.server.websockets)
     jij(libs.ktor.server.sse)
     jij(libs.ktor.server.cors)
@@ -503,7 +504,6 @@ kotlin {
         jvmToolchain(libs.versions.jdk.get().toInt())
         freeCompilerArgs.add("-Xcollection-literals")
         freeCompilerArgs.add("-Xcompanion-blocks-and-extensions")
-        optIn.add("net.ccbluex.liquidbounce.features.addon.UnstableAddonApi")
     }
 
     // Game tests check internals, as unit tests do
@@ -517,9 +517,6 @@ kotlin {
         filters {
             include {
                 annotatedWith.add("net.ccbluex.liquidbounce.features.addon.AddonApi")
-            }
-            exclude {
-                annotatedWith.add("net.ccbluex.liquidbounce.features.addon.UnstableAddonApi")
             }
         }
     }

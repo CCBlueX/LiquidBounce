@@ -22,60 +22,66 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
-import net.ccbluex.liquidbounce.features.addon.UnstableAddonApi
-import net.ccbluex.liquidbounce.utils.aiming.aim.AiAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
-import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
-import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
+import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
+import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.entity.Entity
 
 /**
- * The rotation settings of a module. [combatSpecific] also offers the AI aim, which aims at living entities.
+ * Configurable to configure the dynamic rotation engine
  */
 @AddonApi
 open class RotationsValueGroup(
-    owner: EventListener,
+    private val owner: EventListener,
     movementCorrection: MovementCorrection = MovementCorrection.SILENT,
-    combatSpecific: Boolean = false,
+    combatSpecific: Boolean = false
 ) : ValueGroup("Rotations") {
 
-    private val aim = modes<Aim>(owner, "Aim", listOf("AngleSmooth"), { 0 }) {
-        val human = HumanAim(it)
-        listOfNotNull(ConstantAim(it), human, if (combatSpecific) AiAim(it, human) else null).toTypedArray()
+    internal val angleSmooth = modes<Aim>(owner, "AngleSmooth", 0) {
+        val linearAngleSmooth = LinearAngleSmooth(it)
+        val interpolationAngleSmooth = if (combatSpecific) InterpolationAngleSmooth(it) else null
+
+        listOfNotNull(
+            linearAngleSmooth,
+            SigmoidAngleSmooth(it),
+            interpolationAngleSmooth,
+            AccelerationAngleSmooth(it),
+            if (combatSpecific) AiAngleSmooth(it, interpolationAngleSmooth ?: linearAngleSmooth) else null
+        ).toTypedArray()
     }
 
+    internal val aim
+        get() = angleSmooth.activeMode
+
     private val movementCorrection by enumChoice("MovementCorrection", movementCorrection)
+    private val resetThreshold by float("ResetThreshold", 2f, 1f..180f)
     private val ticksUntilReset by int("TicksUntilReset", 5, 1..30, "ticks")
 
-    @UnstableAddonApi
-    val aiAim: AiAim?
-        get() = aim.modes.firstNotNullOfOrNull { it as? AiAim }
-
-    internal val usesAiAim: Boolean
-        get() = aim.activeMode is AiAim
-
-    /**
-     * A target on both axes, with these settings.
-     */
     @AddonApi
     @JvmOverloads
-    @Suppress("LongParameterList")
     fun toRotationTarget(
         rotation: Rotation,
         entity: Entity? = null,
         considerInventory: Boolean = false,
         surface: Surface? = null,
         tolerance: Float = 0f,
-        isRehearsed: Boolean = false,
-    ) = toRotationTarget(rotation.yaw, rotation.pitch, entity, considerInventory, surface, tolerance, isRehearsed)
+    ) = toRotationTarget(
+        rotation.yaw,
+        rotation.pitch,
+        entity,
+        considerInventory = considerInventory,
+        surface = surface,
+        tolerance = tolerance,
+    )
 
-    /**
-     * A target with these settings; leave out the axis the module does not care about.
-     */
     @AddonApi
     @Suppress("LongParameterList")
     fun toRotationTarget(
@@ -85,35 +91,52 @@ open class RotationsValueGroup(
         considerInventory: Boolean = false,
         surface: Surface? = null,
         tolerance: Float = 0f,
-        isRehearsed: Boolean = false,
     ) = RotationTarget(
         yaw,
         pitch,
         entity,
-        aim.activeMode,
+        aim,
         ticksUntilReset,
+        resetThreshold,
         considerInventory,
         movementCorrection,
         surface,
         tolerance,
-        isRehearsed,
     )
 
-    /**
-     * Ticks it takes about to turn from [from], by default the rotation the server has, to [rotation], a goal of
-     * [kind] [size] degrees across.
-     */
-    fun calculateTicks(
+    @AddonApi
+    @JvmOverloads
+    fun rotateTo(
         rotation: Rotation,
-        kind: AimGoal.Kind = AimGoal.Kind.BLOCK,
-        from: Rotation = RotationManager.actualServerRotation,
-        size: Float = 0f,
-    ) = aim.activeMode.ticksToReach(from, AimGoal(rotation, size, size, false, kind))
+        priority: Priority,
+        entity: Entity? = null,
+        considerInventory: Boolean = false,
+        surface: Surface? = null,
+        tolerance: Float = 0f,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = toRotationTarget(rotation, entity, considerInventory, surface, tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner, onGoing) }
 
-    /** Ticks it takes about to turn from the rotation the server has onto [target], as large as it is. */
-    fun calculateTicks(target: RotationTarget): Int {
-        val from = RotationManager.actualServerRotation
-        return target.aim?.ticksToReach(from, RotationManager.aimGoal(from, target)) ?: 0
-    }
+    @AddonApi
+    fun rotateTo(
+        yaw: Float? = null,
+        pitch: Float? = null,
+        priority: Priority,
+        considerInventory: Boolean = false,
+        tolerance: Float = 0f,
+    ) = toRotationTarget(yaw, pitch, considerInventory = considerInventory, tolerance = tolerance)
+        .also { RotationManager.setRotationTarget(it, priority, owner) }
+
+    /**
+     * How long it takes to rotate to a rotation in ticks
+     *
+     * Calculates the difference from the server rotation to the target rotation and divides it by the
+     * minimum turn speed (to make sure we are always there in time)
+     *
+     * @param rotation The rotation to rotate to
+     * @return The amount of ticks it takes to rotate to the rotation
+     */
+    fun calculateTicks(rotation: Rotation) = aim
+        .ticksToReach(RotationManager.actualServerRotation, AimGoal(rotation))
 
 }

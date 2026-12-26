@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.CancelBlockBreakingEvent
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
@@ -37,10 +36,8 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParame
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoTool
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
-import net.ccbluex.liquidbounce.utils.aiming.data.Surface
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBlockRotation
 import net.ccbluex.liquidbounce.utils.block.DIRECTIONS_EXCLUDING_DOWN
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -48,6 +45,7 @@ import net.ccbluex.liquidbounce.utils.block.bed.isSelfBedChoices
 import net.ccbluex.liquidbounce.utils.block.doBreak
 import net.ccbluex.liquidbounce.utils.block.getBlock
 import net.ccbluex.liquidbounce.utils.block.isAnyChest
+import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.math.distanceToSqr
 import net.ccbluex.liquidbounce.utils.block.isNotBreakable
 import net.ccbluex.liquidbounce.utils.block.outlineBox
@@ -64,7 +62,7 @@ import net.ccbluex.liquidbounce.utils.math.forAllFaces
 import net.ccbluex.liquidbounce.utils.math.geometry.AlignedFace
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.withLength
-import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlockHit
+import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.ccbluex.liquidbounce.utils.render.BreakingProgress
 import net.ccbluex.liquidbounce.utils.render.BreakingProgressRenderer
 import net.ccbluex.liquidbounce.utils.render.placement.PlacementRenderer
@@ -168,9 +166,6 @@ object ModuleFucker : ClientModule(
     private var currentTarget: DestroyerTarget? = null
     private var oldTarget: DestroyerTarget? = null
 
-    /** Aims at [currentTarget], planned anew every tick; null while PacketMine breaks it. */
-    private var aim: RotationTarget? = null
-
     internal val hasTarget: Boolean
         get() = currentTarget != null
 
@@ -193,14 +188,11 @@ object ModuleFucker : ClientModule(
     override fun onDisabled() {
         clearCurrentTarget()
         oldTarget = null
-        cooldownLeft = 0
         targetRenderer.clearSilently()
     }
 
     @Suppress("unused")
     private val targetUpdater = handler<RotationUpdateEvent> {
-        aim = null
-
         if (!ignoreOpenInventory && mc.gui.screen() is AbstractContainerScreen<*>) {
             return@handler
         }
@@ -213,16 +205,8 @@ object ModuleFucker : ClientModule(
         updateCurrentTarget()
     }
 
-    /** Ticks of [delay] left after the last use. */
-    private var cooldownLeft = 0
-
     @Suppress("unused")
     private val breaker = tickHandler {
-        if (cooldownLeft > 0) {
-            cooldownLeft--
-            return@tickHandler
-        }
-
         if (!ignoreOpenInventory && mc.gui.screen() is AbstractContainerScreen<*>) {
             return@tickHandler
         }
@@ -242,6 +226,7 @@ object ModuleFucker : ClientModule(
         }
 
         val destroyerTarget = currentTarget ?: return@tickHandler
+        val currentRotation = RotationManager.serverRotation
         targetRenderer.addBlock(destroyerTarget.pos)
 
         if (ModulePacketMine.running && destroyerTarget.action == DestroyAction.DESTROY) {
@@ -249,15 +234,10 @@ object ModuleFucker : ClientModule(
             return@tickHandler
         }
 
-        val plan by requires { aim }
-        requires { currentTarget == destroyerTarget }
-        requires { !ModuleBlink.running }
-
-        val priority = if (prioritizeOverKillAura) Priority.IMPORTANT_FOR_USAGE_3 else Priority.IMPORTANT_FOR_USAGE_1
-        val rayTraceResult = lookAt(priority, { plan }) { going ->
-            raytraceBlockHit(max(range, wallRange).toDouble(), going, destroyerTarget.pos)
-        }
-        if (rayTraceResult.blockPos.state?.isNotBreakable(rayTraceResult.blockPos) != false) {
+        // Check if we are already looking at the block
+        val rayTraceResult = raytraceBlock(max(range, wallRange).toDouble(), currentRotation, destroyerTarget.pos)
+            ?: return@tickHandler
+        if (destroyerTarget.pos.stateOrEmpty.isNotBreakable(destroyerTarget.pos)) {
             return@tickHandler
         }
 
@@ -267,7 +247,7 @@ object ModuleFucker : ClientModule(
                 swingMode.interactSwing(InteractionHand.MAIN_HAND)
             }
 
-            cooldownLeft = delay
+            waitTicks(delay)
         } else {
             doBreak(rayTraceResult, immediate = forceImmediateBreak, swingMode)
         }
@@ -319,7 +299,6 @@ object ModuleFucker : ClientModule(
             targetRenderer.removeBlock(target.pos)
         }
         currentTarget = null
-        aim = null
     }
 
     private fun searchPossibleTargetPositions(): List<BlockPos> {
@@ -387,19 +366,17 @@ object ModuleFucker : ClientModule(
             return null
         }
 
-        val plan = if (ModulePacketMine.running) {
-            null
-        } else {
-            rotations.toRotationTarget(
-                raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                surface = Surface.of(target.pos, throughWalls = throughWallsRange > 0.0),
-            )
+        if (!ModulePacketMine.running) {
+            val priority = if (prioritizeOverKillAura) {
+                Priority.IMPORTANT_FOR_USAGE_3
+            } else {
+                Priority.IMPORTANT_FOR_USAGE_1
+            }
+            rotations.rotateTo(raytrace.rotation, priority, considerInventory = !ignoreOpenInventory)
         }
 
         clearCurrentTarget()
         ModuleFucker.currentTarget = target
-        aim = plan
 
         return true
     }

@@ -51,7 +51,11 @@ import kotlin.math.tan
  * The pipelines are built here instead of through [PostChain.load], which would create and compile new ones on every
  * change of a style value.
  */
-class StyleChain(private val styles: ModeValueGroup<out ShaderStyle>, private val target: Identifier) : AutoCloseable {
+class StyleChain(
+    private val styles: ModeValueGroup<out ShaderStyle>,
+    private val target: Identifier,
+    private val tagged: Boolean = false,
+) : AutoCloseable {
 
     private var chain: PostChain? = null
     private var chainStyle: PostStyle? = null
@@ -94,7 +98,7 @@ class StyleChain(private val styles: ModeValueGroup<out ShaderStyle>, private va
     }
 
     private fun build(style: PostStyle) = postChain(
-        stylePasses(style, target, target, views),
+        stylePasses(style, target, target, views, tagged),
         mapOf(rows to scratch, field to scratch),
         setOf(target),
     )
@@ -145,8 +149,9 @@ class StyleChain(private val styles: ModeValueGroup<out ShaderStyle>, private va
             input: Identifier,
             output: Identifier,
             views: MutableList<GpuBufferSlice>,
+            tagged: Boolean = false,
         ): List<PostPass> {
-            val uniforms = mapOf(UNIFORMS to style.uniforms())
+            val uniforms = mapOf(UNIFORMS to style.uniforms() + UniformValue.FloatUniform(if (tagged) 1f else 0f))
             val stylePass = pass(style.pipeline, field, output, uniforms)
             if (style.usesView) {
                 // The pass closes the buffer with its own

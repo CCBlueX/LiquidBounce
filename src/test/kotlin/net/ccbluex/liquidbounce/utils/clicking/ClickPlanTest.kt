@@ -112,15 +112,10 @@ class ClickPlanTest {
         cps(620, 640)
         val fast = cps(640, 840)
         assertTrue(fast >= 24.0, "$fast cps after raising the cap")
-    }
 
-    @Test
-    fun `a new timing replans the presses after this tick`() {
-        val plan = ClickPlan({ _, _, _, _ -> 50L }).apply { maxPerTick = 1 }
-        plan.run(20)
         plan.timing = ClickTiming { _, _, _, _ -> 200L }
-        val consumed = plan.run(40)
-        assertTrue(consumed.drop(2).sum() <= 11, "${consumed.sum()} presses after slowing the timing down")
+        val retimed = cps(840, 1040)
+        assertTrue(retimed <= 5.5, "$retimed cps after changing the timing")
     }
 
     @Test

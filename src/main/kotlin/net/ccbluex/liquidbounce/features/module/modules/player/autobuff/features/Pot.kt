@@ -19,11 +19,12 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.player.autobuff.features
 
-import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import kotlinx.coroutines.sync.withLock
 import net.ccbluex.liquidbounce.config.types.list.Tagged
-import net.ccbluex.liquidbounce.event.events.GameTickEvent
-import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.event.events.PlayerInteractItemEvent
 import net.ccbluex.liquidbounce.event.requires
+import net.ccbluex.liquidbounce.event.sequenceHandler
+import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.NORMAL
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff.Rotations.RotationTimingMode.ON_TICK
@@ -31,16 +32,16 @@ import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAu
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager.currentRotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.aiming.lookAt
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CombatManager
 import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.Slots
 import net.ccbluex.liquidbounce.utils.inventory.useHotbarSlotOrOffhand
+import net.ccbluex.liquidbounce.utils.item.getPotionEffects
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.MODEL_STATE
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
-import net.ccbluex.liquidbounce.utils.kotlin.random
 import net.ccbluex.liquidbounce.utils.math.yaw
 import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
@@ -48,6 +49,7 @@ import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfoRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryType
 import net.ccbluex.liquidbounce.utils.world.any
 import net.ccbluex.liquidbounce.utils.world.entityGetter
+import net.minecraft.world.InteractionResult
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.EntityTypes
 import net.minecraft.world.entity.LivingEntity
@@ -55,9 +57,11 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThr
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.LingeringPotionItem
 import net.minecraft.world.item.SplashPotionItem
+import net.minecraft.world.item.ThrowablePotionItem
 import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
+import java.util.concurrent.ThreadLocalRandom
 
 internal object Pot : StatusEffectBasedBuff("Pot") {
 
@@ -65,7 +69,7 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
     override val passesRequirements: Boolean
         get() {
-            if (ModuleAutoBuff.isInventoryBlocking) {
+            if (Trigger.NEEDED !in trigger || ModuleAutoBuff.isInventoryBlocking) {
                 return false
             }
 
@@ -74,7 +78,8 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 // This means we will only care about entities that are our enemies and are close enough to us
                 // That means we will still throw the potion if there is a friendly friend or team member nearby
                 val benefits = world.entitiesForRendering().any {
-                    it is LivingEntity && it.shouldBeAttacked() && isAffectedByPotionInRange(it)
+                    it is LivingEntity && ModuleAutoBuff.customTargets.shouldAttack(it) &&
+                        isAffectedByPotionInRange(it)
                 }
 
                 if (benefits) {
@@ -86,11 +91,6 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
                 return false
             }
 
-            // Mid-air throws follow each other after MidAir's delay instead of waiting for the ground or a splash
-            if (isMidAir) {
-                return true
-            }
-
             val collisionBlock = player.fallingPlayer().findCollision(20)?.pos
             val isCloseGround = player.y - (collisionBlock?.y ?: 0) <= tillGroundDistance
 
@@ -98,84 +98,64 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
             return isCloseGround && !isSplashNearby()
         }
 
+    private val trigger by multiEnumChoice("Trigger", Trigger.NEEDED, canBeNone = false)
     private val tillGroundDistance by float("TillGroundDistance", 2f, 1f..5f)
     private val doNotBenefitOthers by boolean("DoNotBenefitOthers", true)
 
     private val allowLingering by boolean("AllowLingering", false)
 
-    private val trigger by enumChoice("Trigger", Trigger.NEEDED)
-    private val pitch by floatRange("Pitch", 85f..90f, -90f..90f)
-
-    /**
-     * Throws potions while airborne, e.g. before a mace hit.
-     */
-    private object MidAir : ToggleableValueGroup(Pot, "MidAir", false) {
-        val pitch by float("Pitch", 90f, -90f..90f)
-        val delay by intRange("Delay", 2..3, 1..20, "ticks")
-    }
-
-    init {
-        tree(MidAir)
-    }
-
-    private val disableWhenBuffed by boolean("DisableWhenBuffed", false)
-
-    private enum class Trigger(override val tag: String) : Tagged {
-        /**
-         * Throws a potion once one of its effects is wanted.
-         */
+    enum class Trigger(override val tag: String) : Tagged {
         NEEDED("Needed"),
-
-        /**
-         * Throws the potion in the selected slot, whether or not its effect is wanted.
-         */
-        HELD("Held"),
+        USE_KEY("UseKey"),
     }
-
-    private val isMidAir
-        get() = MidAir.enabled && !player.onGround() && !player.isFallFlying && !player.isInLiquid
-
-    override fun findBuffSlot(): HotbarItemSlot? = if (trigger == Trigger.HELD) {
-        Slots.OffhandWithHotbar.find { it.isSelected && isValidPotion(it.itemStack) }
-    } else {
-        super.findBuffSlot()
-    }
-
-    override fun isUsable(slot: HotbarItemSlot) =
-        if (trigger == Trigger.HELD) isValidPotion(slot.itemStack) else super.isUsable(slot)
 
     @Suppress("unused")
-    private val buffedHandler = handler<GameTickEvent> {
-        if (disableWhenBuffed && hasAllWantedEffects) {
-            ModuleAutoBuff.enabled = false
+    private val useHandler = sequenceHandler<PlayerInteractItemEvent>(priority = MODEL_STATE) { event ->
+        if (event.isCancelled || Trigger.USE_KEY !in trigger
+            || !isBeneficial(event.player.getItemInHand(event.hand))) {
+            return@sequenceHandler
+        }
+
+        event.cancelEvent()
+        event.cancelResult = InteractionResult.CONSUME
+
+        if (ModuleAutoBuff.buffMutex.isLocked) {
+            return@sequenceHandler
+        }
+
+        ModuleAutoBuff.buffMutex.withLock {
+            val slot = Slots.OffhandWithHotbar.first { it.useHand == event.hand && it.isSelected }
+            requires { mc.gui.screen() == null && slot.isSelected && isBeneficial(slot.itemStack) }
+
+            CombatManager.pauseCombatForAtLeast(ModuleAutoBuff.combatPauseTime)
+            throwDown(slot)
+            ModuleAutoBuff.waitBeforeNextBuff(5)
         }
     }
 
     override suspend fun execute(slot: HotbarItemSlot) {
-        val midAir = isMidAir
-        var rotation = if (midAir) Rotation(player.yRot, MidAir.pitch) else calculateSplashRotation()
+        requires { isUsable(slot) }
+        throwDown(slot)
+    }
+
+    private suspend fun throwDown(slot: HotbarItemSlot) {
+        var rotation = calculateSplashRotation()
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             NORMAL -> {
-                // The yaw only turns when the throw was led for a moving player
-                requires { isUsable(slot) }
-                val yaw = rotation.yaw.takeIf { it != player.yRot }
-                rotation = ModuleAutoBuff.lookAt(Priority.IMPORTANT_FOR_PLAYER_LIFE, {
-                    ModuleAutoBuff.Rotations.toRotationTarget(
-                        yaw = yaw,
-                        pitch = rotation.pitch,
-                        considerInventory = true,
-                        tolerance = 3f,
+                do {
+                    ModuleAutoBuff.Rotations.rotateTo(
+                        rotation, Priority.IMPORTANT_FOR_PLAYER_LIFE, considerInventory = true
                     )
-                })
+                    waitTicks(1)
+                } while ((currentRotation ?: player.rotation).pitch < rotation.pitch - 1)
+
+                rotation = rotation.normalize()
             }
 
             ON_TICK -> {
                 rotation = rotation.normalize()
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = rotation.yaw
-                    xRot = rotation.pitch
-                })
+                network.send(MovePacketType.FULL.generatePacket(rotation))
             }
 
             ON_USE -> {
@@ -191,18 +171,15 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
         when (ModuleAutoBuff.Rotations.rotationTiming) {
             ON_TICK -> {
-                network.send(MovePacketType.FULL.generatePacket().apply {
-                    yRot = player.withFixedYaw(currentRotation ?: player.rotation)
-                    xRot = currentRotation?.pitch ?: player.xRot
-                })
+                val held = currentRotation ?: player.rotation
+                network.send(MovePacketType.FULL.generatePacket(Rotation(player.withFixedYaw(held), held.pitch)))
             }
 
             else -> {}
         }
 
-        // The next buff waits at least a tick so we do not continue with something else too early, mid-air throws
-        // follow each other after MidAir's delay
-        ModuleAutoBuff.waitBeforeNextBuff(if (midAir) MidAir.delay.random() else 1)
+        // The next buff waits at least a tick, so we do not continue with something else too early
+        ModuleAutoBuff.waitBeforeNextBuff(1)
     }
 
     /**
@@ -211,11 +188,11 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
      * The potion inherits the player's velocity, so while moving the landing point drifts. We simulate the
      * exact potion trajectory and iteratively adjust the yaw towards the predicted landing spot.
      *
-     * ponytail: only the yaw is adjusted; the pitch is the configured one and relies on the splash's large
-     *   radius to cover the player; precise landing control / throwing against walls (see #2051) is deferred.
+     * ponytail: pitch stays near vertical and relies on the splash's large radius to cover the player;
+     *   precise landing control / throwing against walls (see #2051) is deferred.
      */
     private fun calculateSplashRotation(): Rotation {
-        var rotation = Rotation(player.yRot, pitch.random())
+        var rotation = Rotation(player.yRot, ThreadLocalRandom.current().nextFloat(85f, 90f))
 
         repeat(4) { _ ->
             val sim = TrajectoryInfoRenderer.getHypotheticalTrajectory(
@@ -249,6 +226,9 @@ internal object Pot : StatusEffectBasedBuff("Pot") {
 
     override fun isValidPotion(stack: ItemStack) =
         stack.item is SplashPotionItem || stack.item is LingeringPotionItem && allowLingering
+
+    private fun isBeneficial(stack: ItemStack) =
+        stack.item is ThrowablePotionItem && stack.getPotionEffects().any { it.effect.value().isBeneficial }
 
     private fun isAffectedByPotionInRange(entity: LivingEntity): Boolean {
         if (!entity.isAffectedByPotions) {

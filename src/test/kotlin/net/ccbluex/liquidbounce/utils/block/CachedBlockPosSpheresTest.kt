@@ -52,4 +52,24 @@ class CachedBlockPosSpheresTest {
         }
     }
 
+    @Suppress("NestedBlockDepth")
+    @Test
+    fun `range covers exactly the requested radii`() {
+        for (fromRadius in 0..RADIUS) {
+            val expected = LongOpenHashSet()
+            for (x in -RADIUS..RADIUS) {
+                for (y in -RADIUS..RADIUS) {
+                    for (z in -RADIUS..RADIUS) {
+                        val radiusSq = x * x + y * y + z * z
+                        if (radiusSq < fromRadius * fromRadius || radiusSq > RADIUS * RADIUS) {
+                            continue
+                        }
+                        expected.add(BlockPos.asLong(x, y, z))
+                    }
+                }
+            }
+            assertEquals(expected, LongOpenHashSet(CachedBlockPosSpheres.rangeLong(fromRadius, RADIUS)))
+        }
+    }
+
 }

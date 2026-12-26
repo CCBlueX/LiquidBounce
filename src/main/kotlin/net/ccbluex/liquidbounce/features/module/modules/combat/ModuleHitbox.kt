@@ -20,9 +20,11 @@ package net.ccbluex.liquidbounce.features.module.modules.combat
 
 import net.ccbluex.liquidbounce.event.events.EntityMarginEvent
 import net.ccbluex.liquidbounce.event.handler
+import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.utils.combat.shouldBeAttacked
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
+import net.minecraft.world.entity.Entity
 
 /**
  * Hitbox module
@@ -40,9 +42,13 @@ object ModuleHitbox : ClientModule("Hitbox", ModuleCategories.COMBAT) {
      */
     val applyToComponent by boolean("ApplyToComponent", true)
 
+    private val customTargets = tree(CustomTargets(this, GlobalSettingsTarget.combat))
+
+    fun shouldAttack(entity: Entity) = customTargets.shouldAttack(entity)
+
     @Suppress("unused")
     private val marginHandler = handler<EntityMarginEvent> { event ->
-        if (event.entity.shouldBeAttacked()) {
+        if (shouldAttack(event.entity)) {
             event.margin = size
         }
     }

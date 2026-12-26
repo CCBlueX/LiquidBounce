@@ -6,6 +6,8 @@ layout(std140) uniform EffectData {
     vec4 Accent;
     float Range;
     float Opacity;
+    float Brightness;
+    float Tagged;
 };
 
 // Seconds of game time, wrapping with the day
@@ -31,6 +33,10 @@ vec3 packSilhouette(vec4 silhouette) {
     ivec3 color = ivec3(clamp(silhouette.rgb / silhouette.a, 0.0, 1.0) * vec3(31.0, 63.0, 31.0) + 0.5);
     // Antialiased edges of thin shapes only half cover their pixels and would weaken the effect drawn from them
     float strength = min(silhouette.a * 2.0, 1.0);
+    ivec3 bits = ivec3(silhouette.rgb * 255.0 + 0.5);
+    if (Tagged > 0.0 && (bits.b & 7) != 0) {
+        strength *= float(((bits.r & 7) << 2) | (bits.g & 3)) / 31.0;
+    }
     return vec3(vec2((color.r << 3) | (color.g >> 3), ((color.g & 7) << 5) | color.b) / 255.0, strength);
 }
 
@@ -65,7 +71,8 @@ float band(float edge, float width, float softness) {
 
 // The game blends the outline target onto the scene with straight alpha
 vec4 glow(vec3 color, float alpha) {
-    return vec4(color, clamp(alpha * Opacity, 0.0, 1.0));
+    vec3 lit = mix(color, vec3(1.0), clamp(min(alpha, 1.0) * Brightness - 1.0, 0.0, 1.0));
+    return vec4(lit, clamp(alpha * Brightness * Opacity, 0.0, 1.0));
 }
 
 vec3 hsv2rgb(vec3 c) {

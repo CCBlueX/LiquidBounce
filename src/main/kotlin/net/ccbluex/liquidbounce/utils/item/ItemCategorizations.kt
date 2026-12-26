@@ -121,3 +121,13 @@ val DataComponentGetter.armorKnockbackResistance
  */
 val DataComponentGetter.blocksAttacksComponent
     get() = this.get(DataComponents.BLOCKS_ATTACKS)
+
+internal val ItemStack.hasUse: Boolean
+    get() = !isEmpty && (
+        item.javaClass != Item::class.java
+            || has(DataComponents.CONSUMABLE)
+            || has(DataComponents.BLOCKS_ATTACKS)
+            || has(DataComponents.KINETIC_WEAPON)
+            || has(DataComponents.BLOCK_TRANSFORMER)
+            || get(DataComponents.EQUIPPABLE)?.swappable == true
+        )

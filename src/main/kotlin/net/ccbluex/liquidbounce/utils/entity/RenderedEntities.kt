@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.utils.entity
 
+import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import net.ccbluex.liquidbounce.event.EventListener
@@ -25,11 +26,10 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.PerspectiveEvent
 import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
-import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleCombineMobs
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.ccbluex.liquidbounce.utils.combat.Targets
+import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.combat.shouldBeShown
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 import net.minecraft.world.entity.LivingEntity
@@ -44,6 +44,7 @@ private val entities = ReferenceArrayList<LivingEntity>()
  */
 object RenderedEntities : Collection<LivingEntity> by entities, EventListener {
     private val registry = ReferenceOpenHashSet<EventListener>()
+    private val custom = Reference2ReferenceOpenHashMap<CustomTargets, ReferenceArrayList<LivingEntity>>()
 
     private val onUpdate = ReferenceArrayList<Pair<EventListener, Runnable>>()
 
@@ -70,8 +71,17 @@ object RenderedEntities : Collection<LivingEntity> by entities, EventListener {
         registry.add(subscriber)
     }
 
+    internal fun subscribe(subscriber: EventListener, targets: CustomTargets) {
+        subscribe(subscriber)
+        custom.computeIfAbsent(targets) { ReferenceArrayList() }
+    }
+
+    internal fun of(targets: CustomTargets): Collection<LivingEntity> =
+        if (targets.enabled) custom[targets].orEmpty() else this
+
     fun unsubscribe(subscriber: EventListener) {
         registry.remove(subscriber)
+        custom.keys.removeIf { it.parent() === subscriber }
         onUpdate.removeIf { (listener, _) -> listener === subscriber }
         if (registry.isEmpty()) {
             entities.clear()
@@ -81,17 +91,31 @@ object RenderedEntities : Collection<LivingEntity> by entities, EventListener {
 
     private fun refresh() {
         entities.clear()
+        custom.values.forEach { it.clear() }
 
         val shouldCheckCombineMobs = ModuleCombineMobs.running
+        val shownIn = ReferenceArrayList<ReferenceArrayList<LivingEntity>>()
 
         for (entity in mc.level?.entitiesForRendering() ?: return) {
-            if (entity is LivingEntity && entity.shouldBeShown()) {
-                if (shouldCheckCombineMobs && ModuleCombineMobs.trackEntity(entity, true)) {
-                    continue
-                }
-
-                entities += entity
+            if (entity !is LivingEntity) {
+                continue
             }
+
+            shownIn.clear()
+            if (entity.shouldBeShown()) {
+                shownIn.add(entities)
+            }
+            custom.forEach { (targets, shown) ->
+                if (targets.enabled && targets.shouldShow(entity)) {
+                    shownIn.add(shown)
+                }
+            }
+
+            if (shownIn.isEmpty || shouldCheckCombineMobs && ModuleCombineMobs.trackEntity(entity, true)) {
+                continue
+            }
+
+            shownIn.forEach { it.add(entity) }
         }
 
         update()
@@ -106,14 +130,13 @@ object RenderedEntities : Collection<LivingEntity> by entities, EventListener {
 
     @Suppress("unused")
     private val perspectiveChangeHandler = handler<PerspectiveEvent> {
-        if (GlobalSettingsTarget.visual.contains(Targets.SELF)) {
-            refresh()
-        }
+        refresh()
     }
 
     @Suppress("unused")
     private val worldHandler = handler<WorldChangeEvent> {
         entities.clear()
+        custom.values.forEach { it.clear() }
         update()
     }
 

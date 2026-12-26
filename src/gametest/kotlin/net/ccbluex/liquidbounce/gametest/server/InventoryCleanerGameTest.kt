@@ -20,25 +20,37 @@
 
 package net.ccbluex.liquidbounce.gametest.server
 
+import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.setBlock
+import net.ccbluex.liquidbounce.config.types.InventoryLayout
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Limit
+import net.ccbluex.liquidbounce.config.types.InventoryLayout.Slot
+import net.ccbluex.liquidbounce.config.types.Value
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
-import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Element
+import net.ccbluex.liquidbounce.config.types.list.GroupOrElement.Group
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.PacketEvent
 import net.ccbluex.liquidbounce.event.events.TransferOrigin
-import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.modules.combat.autoarmor.ModuleAutoArmor
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.ModuleAutoBuff
 import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner
+import net.ccbluex.liquidbounce.features.module.modules.player.invcleaner.ModuleInventoryCleaner.ItemGroup
+import net.ccbluex.liquidbounce.gametest.awaitCondition
 import net.ccbluex.liquidbounce.gametest.carried
+import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.restoring
+import net.ccbluex.liquidbounce.utils.combat.CombatManager
+import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
+import net.ccbluex.liquidbounce.utils.inventory.InventoryRequirements
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.core.BlockPos
@@ -85,6 +97,25 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         run("gamemode survival $playerName")
         awaitClient("survival mode") { checkNotNull(it.player).hasInfiniteMaterials().not() }
 
+        client {
+            setLayout {
+                InventoryLayout(
+                    listOf(
+                        Slot(listOf(Group(ItemGroup.SHIELD))),
+                        Slot(listOf(Group(ItemGroup.WEAPON))),
+                        Slot(listOf(Element(Items.BOW))),
+                        Slot(listOf(Group(ItemGroup.PICKAXE))),
+                        Slot(listOf(Group(ItemGroup.AXE))),
+                        Slot(),
+                        Slot(listOf(Group(ItemGroup.POTION))),
+                        Slot(listOf(Group(ItemGroup.FOOD))),
+                        Slot(listOf(Group(ItemGroup.BLOCK))),
+                        Slot(listOf(Group(ItemGroup.BLOCK))),
+                    ),
+                )
+            }
+        }
+
         sortsGearMergesBlocksAndCleansJunk()
         autoBuffRefillFullHotbarDoesNotStarveCleaner()
         autoArmorRawDefenseConsistencyCleansInferiorDiamond()
@@ -95,6 +126,9 @@ class InventoryCleanerGameTest : SingleplayerGameTest({
         staleResyncIsNotCountedAsRejection()
         rejectionsWhileMovingDoNotLock()
         inventoryScreenWaitsForPendingContainer()
+        fillsSlotAlternativesAndKeepsLayoutLimits()
+        startedMergeFinishesWhenCombatStarts()
+        cursorStackFromServerPutDownWithInventoryOpen()
     }
 })
 
@@ -102,8 +136,7 @@ private fun GameTestScope.sortsGearMergesBlocksAndCleansJunk() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("false")
-        ModuleInventoryCleaner.settings.getValue("SlotItem-6").setByString("Potion")
+        ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false")
     }
 
     setSlot("hotbar.0", "minecraft:stone_sword")
@@ -141,7 +174,7 @@ private fun GameTestScope.sortsGearMergesBlocksAndCleansJunk() {
     }) { "arrows were not moved from the hotbar into the inventory" }
     check(carried("minecraft:rail") == 1) { "unknown item was thrown while ThrowUnknownItems was disabled" }
 
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
     awaitCondition("unknown item thrown when ThrowUnknownItems is enabled") { carried("minecraft:rail") == 0 }
     ticks(10)
     check(carried("minecraft:paper") == 1) { "unknown item with a custom name was thrown" }
@@ -152,9 +185,11 @@ private fun GameTestScope.autoBuffRefillFullHotbarDoesNotStarveCleaner() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
     client {
-        ModuleInventoryCleaner.settings.getValue("SlotItem-6").setByString("None")
-        (ModuleAutoBuff.settings.getValue("Pot") as ToggleableValueGroup).enabled = true
-        (ModuleAutoBuff.settings.getValue("Refill") as ToggleableValueGroup).enabled = true
+        setLayout { layout ->
+            InventoryLayout(layout.hotbar.withSlot(HotbarItemSlot.SLOT_5, Slot()), layout.limits)
+        }
+        (ModuleAutoBuff.setting<Any>("Pot") as ToggleableValueGroup).enabled = true
+        (ModuleAutoBuff.setting<Any>("Refill") as ToggleableValueGroup).enabled = true
     }
 
     setSlot("hotbar.0", "minecraft:iron_sword")
@@ -231,7 +266,7 @@ private fun GameTestScope.autoArmorUseItemDoesNotDesyncCleanerSwap() {
     useFastConstraints(ModuleAutoArmor)
     client {
         ModuleAutoArmor.modes.setByString("Smart")
-        (ModuleAutoArmor.settings.getValue("Hotbar") as ToggleableValueGroup).enabled = true
+        (ModuleAutoArmor.setting<Any>("Hotbar") as ToggleableValueGroup).enabled = true
     }
 
     setSlot("hotbar.0", "minecraft:stone_sword")
@@ -335,7 +370,7 @@ private fun GameTestScope.strayCursorItemRecoveredBeforeCleaning() {
 private fun GameTestScope.serverRevertedItemLocksWithoutBlockingOtherCleanup() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
 
     setSlot("hotbar.0", "minecraft:diamond_sword")
     setSlot("hotbar.4", "minecraft:compass")
@@ -432,7 +467,7 @@ private fun GameTestScope.staleResyncIsNotCountedAsRejection() {
 private fun GameTestScope.rejectionsWhileMovingDoNotLock() {
     resetInventory()
     useFastConstraints(ModuleInventoryCleaner)
-    client { ModuleInventoryCleaner.settings.getValue("ThrowUnknownItems").setByString("true") }
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("true") }
 
     // The compass is still locked from the test before.
     setSlot("hotbar.4", "minecraft:clock")
@@ -567,51 +602,122 @@ private fun GameTestScope.waitMillis(millis: Long) {
     }
 }
 
-private fun GameTestScope.resetInventory() {
-    run("kill @e[type=item]")
-    run("clear $playerName")
-    run("kill @e[type=item]")
-    repeat(200) {
-        if (client { checkNotNull(it.player).inventory.isEmpty }) {
-            return
-        }
-        ticks(1)
-    }
-    val remaining = client { mc ->
-        val inv = checkNotNull(mc.player).inventory
-        (0 until inv.containerSize).mapNotNull { slot ->
-            inv.getItem(slot).takeUnless { it.isEmpty }?.let { "$slot=${it.item}:${it.count}" }
-        }
-    }
-    val serverBottles = carried("minecraft:glass_bottle")
-    val menuInfo = client { mc ->
-        val p = checkNotNull(mc.player)
-        "screen=${mc.gui.screen()} menu=${p.containerMenu.containerId}"
-    }
-    throw AssertionError(
-        "Inventory did not clear after /clear; client=$remaining serverBottles=$serverBottles $menuInfo"
-    )
-}
-
-private fun GameTestScope.setSlot(slot: String, item: String, count: Int = 1) {
-    run("item replace entity $playerName $slot with $item $count")
-}
-
-private fun GameTestScope.useFastConstraints(module: ClientModule) {
+private fun GameTestScope.fillsSlotAlternativesAndKeepsLayoutLimits() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
     client {
-        val constraints = module.settings.getValue("Constraints") as ValueGroup
-        constraints.inner.first { it.name == "StartDelay" }.setByString("0..0")
-        constraints.inner.first { it.name == "ClickDelay" }.setByString("50..50")
-        constraints.inner.first { it.name == "CloseDelay" }.setByString("0..0")
+        setLayout { layout ->
+            InventoryLayout(
+                layout.hotbar.withSlot(
+                    HotbarItemSlot.SLOT_4,
+                    Slot(listOf(Element(Items.ENDER_PEARL), Group(ItemGroup.THROWABLE))),
+                ),
+                listOf(
+                    Limit(16, listOf(Element(Items.ENDER_PEARL))),
+                    Limit(64, listOf(Group(ItemGroup.ARROWS))),
+                ),
+            )
+        }
+    }
+
+    setSlot("inventory.0", "minecraft:snowball", 16)
+    awaitClient("snowballs in the inventory") { checkNotNull(it.player).inventory.countItem(Items.SNOWBALL) == 16 }
+
+    enable(ModuleInventoryCleaner)
+    awaitServer("items entity $playerName hotbar.4 minecraft:snowball")
+
+    setSlot("inventory.1", "minecraft:ender_pearl", 16)
+    setSlot("inventory.2", "minecraft:ender_pearl", 16)
+    setSlot("inventory.3", "minecraft:ender_pearl", 16)
+    setSlot("inventory.4", "minecraft:arrow", 64)
+    setSlot("inventory.5", "minecraft:arrow", 64)
+    awaitServer("items entity $playerName hotbar.4 minecraft:ender_pearl")
+    awaitCondition("items above the layout limits thrown") {
+        carried("minecraft:ender_pearl") == 16 && carried("minecraft:arrow") == 64
+    }
+    check(carried("minecraft:snowball") == 16) { "the alternative of the slot was thrown once the preferred item came" }
+    disable(ModuleInventoryCleaner)
+}
+
+private fun GameTestScope.startedMergeFinishesWhenCombatStarts() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
+    val constraints = constraintsOf(ModuleInventoryCleaner)
+    configure(
+        constraints,
+        "ClickDelay" to "300..300",
+        "Requires" to enumSetOf(InventoryRequirements.NOT_DURING_COMBAT),
+    )
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false") }
+
+    setSlot("inventory.0", "minecraft:string", 20)
+    setSlot("inventory.1", "minecraft:string", 30)
+    awaitClient("two string stacks") { checkNotNull(it.player).inventory.countItem(Items.STRING) == 50 }
+    client { it.gui.setScreen(InventoryScreen(checkNotNull(it.player))) }
+
+    try {
+        enable(ModuleInventoryCleaner)
+        awaitClient("a stack on the cursor") { !checkNotNull(it.player).containerMenu.carried.isEmpty }
+        client { CombatManager.duringCombat = CombatManager.PAUSE_COMBAT }
+        awaitCondition("the merged string put down") {
+            client { mc ->
+                val player = checkNotNull(mc.player)
+                val inventory = player.inventory
+                player.containerMenu.carried.isEmpty &&
+                    (0 until inventory.containerSize).count { inventory.getItem(it).`is`(Items.STRING) } == 1
+            }
+        }
+        awaitCondition("the server holding all string") { carried("minecraft:string") == 50 }
+    } finally {
+        client { CombatManager.duringCombat = 0 }
+        client { it.gui.setScreen(null) }
+        configure(constraints, "Requires" to enumSetOf<InventoryRequirements>())
+        disable(ModuleInventoryCleaner)
     }
 }
 
-private fun GameTestScope.awaitCondition(description: String, maxTicks: Int = 120, condition: () -> Boolean) {
-    repeat(maxTicks) {
-        if (condition()) {
-            return
-        }
-        ticks(1)
+private fun GameTestScope.cursorStackFromServerPutDownWithInventoryOpen() {
+    resetInventory()
+    useFastConstraints(ModuleInventoryCleaner)
+    client { ModuleInventoryCleaner.setting<Any>("ThrowUnknownItems").setByString("false") }
+
+    setSlot("inventory.0", "minecraft:string", 32)
+    awaitClient("string in the inventory") { checkNotNull(it.player).inventory.countItem(Items.STRING) == 32 }
+    client { it.gui.setScreen(InventoryScreen(checkNotNull(it.player))) }
+    client { mc ->
+        checkNotNull(mc.gameMode).handleContainerInput(0, 9, 0, ContainerInput.PICKUP, checkNotNull(mc.player))
     }
-    throw AssertionError("Timed out waiting for $description")
+
+    try {
+        enable(ModuleInventoryCleaner)
+        ticks(20)
+        check(client { !checkNotNull(it.player).containerMenu.carried.isEmpty }) {
+            "the stack the player picked up was put down"
+        }
+        client { mc ->
+            checkNotNull(mc.gameMode).handleContainerInput(0, 9, 0, ContainerInput.PICKUP, checkNotNull(mc.player))
+        }
+        awaitCondition("the string put back") { carried("minecraft:string") == 32 }
+
+        setSlot("player.cursor", "minecraft:string", 16)
+        awaitCondition("the stack the server put on the cursor put down") {
+            client { mc ->
+                val player = checkNotNull(mc.player)
+                player.containerMenu.carried.isEmpty && player.inventory.countItem(Items.STRING) == 48
+            }
+        }
+        awaitCondition("the server holding all string") { carried("minecraft:string") == 48 }
+    } finally {
+        client { it.gui.setScreen(null) }
+        disable(ModuleInventoryCleaner)
+    }
 }
+
+private fun setLayout(change: (InventoryLayout<ItemGroup>) -> InventoryLayout<ItemGroup>) {
+    @Suppress("UNCHECKED_CAST")
+    val value = ModuleInventoryCleaner.setting<Any>("Layout") as Value<InventoryLayout<ItemGroup>>
+    value.set(change(value.get()))
+}
+
+private fun List<Slot<ItemGroup>>.withSlot(slot: HotbarItemSlot, target: Slot<ItemGroup>) =
+    toMutableList().also { it[slot.ordinal] = target }

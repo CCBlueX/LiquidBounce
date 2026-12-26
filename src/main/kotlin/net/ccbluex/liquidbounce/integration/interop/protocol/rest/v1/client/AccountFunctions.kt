@@ -23,7 +23,9 @@ package net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.client
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -32,30 +34,39 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.ApiConfig
 import net.ccbluex.liquidbounce.config.gson.interopGson
 import net.ccbluex.liquidbounce.event.EventManager
+import net.ccbluex.liquidbounce.event.events.AccountManagerAdditionResultEvent
 import net.ccbluex.liquidbounce.event.events.AccountManagerMessageEvent
 import net.ccbluex.liquidbounce.features.account.AccountManager
 import net.ccbluex.liquidbounce.utils.client.browseUrl
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.randomUsername
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 
 // GET /api/v1/client/accounts
 private fun Route.getAccounts() = get {
-    val accounts = JsonArray()
-    for ((i, account) in AccountManager.accounts.withIndex()) {
-        val profile = account.profile ?: continue
+    val accounts = withContext(Dispatchers.Main) {
+        JsonArray().apply {
+            for ((i, account) in AccountManager.accounts.withIndex()) {
+                val profile = account.profile ?: continue
 
-        accounts.add(JsonObject().apply {
-            addProperty("id", i)
-            addProperty("username", profile.name)
-            addProperty("uuid", profile.id.toString())
-            addProperty("avatar", ApiConfig.formatAvatarUrl(profile.id, profile.name))
-            add("bans", interopGson.toJsonTree(account.bans))
-            addProperty("type", account.service.tag)
-            addProperty("favorite", account.favorite)
-        })
+                add(JsonObject().apply {
+                    addProperty("id", i)
+                    addProperty("username", profile.name)
+                    addProperty("uuid", profile.id.toString())
+                    addProperty("avatar", ApiConfig.formatAvatarUrl(profile.id, profile.name))
+                    add("bans", interopGson.toJsonTree(account.bans))
+                    addProperty("type", account.service.tag)
+                    addProperty("favorite", account.favorite)
+                    addProperty("invalid", account.isInvalid)
+                })
+            }
+        }
     }
     call.respond(accounts)
 }
@@ -95,6 +106,29 @@ private fun Route.postCredentialsMicrosoftAccount() = post("/credentials") {
 
     AccountManager.newMicrosoftAccountViaCredentials(accountForm.email, accountForm.password)
     call.respond(HttpStatusCode.NoContent)
+}
+
+// POST /api/v1/client/accounts/new/microsoft/cookie
+private fun Route.postCookieMicrosoftAccount() = post("/cookie") {
+    if (call.request.contentType().match(ContentType.Application.Json)) {
+        data class FilePathRequest(val filePath: String)
+        val filePath = call.receive<FilePathRequest>().filePath
+        val path = try {
+            Path.of(filePath)
+        } catch (_: InvalidPathException) {
+            EventManager.callEvent(AccountManagerAdditionResultEvent(error = "Invalid cookie file path!"))
+            call.respond(HttpStatusCode.NoContent)
+            return@post
+        }
+        AccountManager.newMicrosoftAccountViaCookieFile(path)
+        call.respond(HttpStatusCode.NoContent)
+    } else {
+        AccountManager.newMicrosoftAccountViaCookies(
+            call.parameters["fileName"] ?: "cookies.txt",
+            call.receive<ByteArray>(),
+        )
+        call.respond(HttpStatusCode.NoContent)
+    }
 }
 
 // POST /api/v1/client/accounts/new/cracked
@@ -247,6 +281,7 @@ internal fun Route.accountRoutes() {
                 postClipboardMicrosoftAccount()
                 postWebViewMicrosoftAccount()
                 postCredentialsMicrosoftAccount()
+                postCookieMicrosoftAccount()
             }
             postNewCrackedAccount()
             postNewSessionAccount()

@@ -8,6 +8,10 @@ on:
   release:
     types: [ published ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   extract-versions:
     runs-on: ubuntu-latest
@@ -257,15 +261,15 @@ jobs:
     name: gametest (${{ matrix.run }})
     runs-on: ubuntu-latest
     needs: extract-versions
-    # A run with the navigation tests takes about 27 minutes; the Gradle task gives up after 45
-    timeout-minutes: 55
+    # A run with the navigation tests takes about 15 minutes; the Gradle task gives up after 30
+    timeout-minutes: 40
     if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
         # `local` runs the client-only tests, the others the server tests against this anticheat:
         # https://github.com/CCBlueX/gametest/blob/main/docs/anticheats.md
-        run: [local, vanilla, grim]
+        run: [local, vanilla, grim, 'intave,mx']
     steps:
       - name: Checkout repository and submodules
         uses: actions/checkout@v7

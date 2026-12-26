@@ -33,9 +33,8 @@ private val POSITION = Regex("""\[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d]""
 // The session's max_block_modifications
 private const val FILL_LIMIT = 32768
 
-/** The health of [entity], the player unless another one is selected, as the server has it. */
-fun GameTestScope.health(entity: String = playerName) =
-    query("data get entity $entity Health", HEALTH).groupValues[1].toFloat()
+/** The player's health as the server has it. */
+fun GameTestScope.health() = query("data get entity $playerName Health", HEALTH).groupValues[1].toFloat()
 
 fun GameTestScope.serverPosition(): Vec3 {
     val (x, y, z) = query("data get entity $playerName Pos", POSITION).destructured
@@ -74,9 +73,9 @@ fun GameTestScope.matchingBlocks(from: BlockPos, to: BlockPos, reference: BlockP
     throw AssertionError("The server never finished '$command', see ${server.log}")
 }
 
-/** How many items of [item] the player carries as the server has it. */
-fun GameTestScope.carried(item: String): Int {
-    val id = run("execute if items entity $playerName container.* $item")
+/** How many items of [item] the player carries in [slot], as the server has it. */
+fun GameTestScope.carried(item: String, slot: String = "container.*"): Int {
+    val id = run("execute if items entity $playerName $slot $item")
     repeat(DEFAULT_TIMEOUT) {
         server.result(id)?.let { return it }
         ticks(1)

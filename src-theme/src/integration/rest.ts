@@ -25,6 +25,7 @@ import type {
     Protocol,
     Proxy,
     RegistryItem,
+    RegistryRelation,
     Server,
     Session,
     Theme,
@@ -32,7 +33,7 @@ import type {
     World
 } from "./types";
 import type {PlayerInventory} from "./events";
-import {isLoggingIn} from "../routes/menu/altmanager/altmanager_store";
+import {trackLogin} from "../routes/menu/altmanager/altmanager_store";
 import {replace} from "svelte-spa-router";
 
 const API_BASE = `${REST_BASE}/api/v1`;
@@ -223,6 +224,12 @@ export async function getRegistryItems(name: string): Promise<Record<string, Reg
     return data;
 }
 
+export async function getRegistryGroups(name: string): Promise<Record<string, RegistryRelation>> {
+    const response = await fetch(`${API_BASE}/client/registry/${name}/groups`);
+
+    return response.ok ? await response.json() : {};
+}
+
 export async function getSession(): Promise<Session> {
     const response = await fetch(`${API_BASE}/client/session`);
     const data: Session = await response.json();
@@ -388,10 +395,9 @@ export async function setSelectedProtocol(protocol: Protocol) {
 }
 
 export async function restoreSession() {
-    isLoggingIn.set(true);
-    await fetch(`${API_BASE}/client/account/restore`, {
+    await trackLogin(fetch(`${API_BASE}/client/account/restore`, {
         method: "POST",
-    }).finally(() => isLoggingIn.set(false));
+    }));
 }
 
 export async function orderAccounts(order: number[]) {
@@ -463,6 +469,23 @@ export async function addMicrosoftAccountCredentials(email: string, password: st
     });
 }
 
+export async function addMicrosoftAccountCookieFile(filePath: string) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({filePath})
+    });
+}
+
+export async function addMicrosoftAccountCookieContent(fileName: string, content: Blob) {
+    await fetch(`${API_BASE}/client/accounts/new/microsoft/cookie?fileName=${encodeURIComponent(fileName)}`, {
+        method: "POST",
+        body: content
+    });
+}
+
 export async function setAccountFavorite(id: number, favorite: boolean) {
     if (favorite) {
         await fetch(`${API_BASE}/client/account/favorite`, {
@@ -494,36 +517,33 @@ export async function removeAccount(id: number) {
 }
 
 export async function loginToAccount(id: number) {
-    isLoggingIn.set(true);
-    await fetch(`${API_BASE}/client/account/login`, {
+    await trackLogin(fetch(`${API_BASE}/client/account/login`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({id})
-    }).finally(() => isLoggingIn.set(false));
+    }));
 }
 
 export async function directLoginToCrackedAccount(username: string, online: boolean) {
-    isLoggingIn.set(true);
-    await fetch(`${API_BASE}/client/account/login/cracked`, {
+    await trackLogin(fetch(`${API_BASE}/client/account/login/cracked`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({username, online})
-    }).finally(() => isLoggingIn.set(false));
+    }));
 }
 
 export async function directLoginToSessionAccount(token: string) {
-    isLoggingIn.set(true);
-    await fetch(`${API_BASE}/client/account/login/session`, {
+    await trackLogin(fetch(`${API_BASE}/client/account/login/session`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
         body: JSON.stringify({token})
-    }).finally(() => isLoggingIn.set(false));
+    }));
 }
 
 export async function getAccounts(): Promise<Account[]> {
