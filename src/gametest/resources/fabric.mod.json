@@ -27,6 +27,7 @@
       "net.ccbluex.liquidbounce.gametest.SmartEatGameTest",
       "net.ccbluex.liquidbounce.gametest.ProjectileAimPointGameTest",
       "net.ccbluex.liquidbounce.gametest.LocalConfigTrackingGameTest",
+      "net.ccbluex.liquidbounce.gametest.LanguageGameTest",
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
       "net.ccbluex.liquidbounce.gametest.ItemScrollerGameTest",

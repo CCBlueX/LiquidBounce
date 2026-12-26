@@ -49,7 +49,7 @@ import net.ccbluex.liquidbounce.event.events.ClientChatStateChange
 import net.ccbluex.liquidbounce.event.events.NotificationEvent
 import net.ccbluex.liquidbounce.features.cosmetic.ClientAccountManager
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsClientChat
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.utils.client.env
 import net.ccbluex.liquidbounce.utils.client.logger
@@ -314,7 +314,7 @@ private fun chatGroupOf(channel: Channel) = when (channel) {
 private fun translateError(error: Clientbound.Error): String {
     val code = error.code.code
     val key = "liquidbounce.liquidchat.error.${code.replaceFirstChar(Char::lowercaseChar)}"
-    return if (LanguageManager.hasFallbackTranslation(key)) {
+    return if (TranslationManager.hasFallbackTranslation(key)) {
         translation(key, error.details ?: "").string
     } else {
         listOfNotNull(code, error.details).joinToString(": ")
