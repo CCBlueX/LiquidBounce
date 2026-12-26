@@ -32,8 +32,10 @@ import net.ccbluex.liquidbounce.event.events.PlayerSafeWalkEvent
 import net.ccbluex.liquidbounce.event.events.PlayerSneakMultiplier
 import net.ccbluex.liquidbounce.event.events.PlayerUseMultiplier
 import net.ccbluex.liquidbounce.features.module.modules.movement.noslow.ModuleNoSlow
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.ccbluex.liquidbounce.utils.movement.transformed
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.phys.Vec3
 import net.ccbluex.agent.math.Vec3 as AgentVec3
@@ -58,6 +60,17 @@ object LocalPlayerHooks : SimulationHooks {
 /** A simulation of the local player holding [input]. */
 fun SimulatedPlayer.Companion.fromClientPlayer(input: SimulatedInput): SimulatedPlayer =
     fromPlayer(player, input, PlayerSimulationCache.isLocalPlayerMoving, LocalPlayerHooks)
+
+fun SimulatedPlayer.Companion.fromClientPlayer(
+    keys: DirectionalInput,
+    jump: Boolean,
+    sprint: Boolean = player.isSprinting,
+): SimulatedPlayer {
+    val input = keys.transformed().toInput(jump = jump, sprint = sprint)
+    val simulation = fromClientPlayer(SimulatedInput(input.toAgent()))
+    simulation.yRot = RotationManager.movementYaw
+    return simulation
+}
 
 /** The local player's keys with [directionalInput], held back at ledges while a module makes it safe walk. */
 fun SimulatedInput.Companion.fromClientPlayer(
