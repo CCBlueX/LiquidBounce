@@ -28,45 +28,32 @@ import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.gametest.fillArea
 import net.ccbluex.liquidbounce.gametest.fromClient
 import net.ccbluex.liquidbounce.gametest.matchingBlocks
-import net.ccbluex.liquidbounce.gametest.onClient
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.Vec3
-
-private const val GOAL_RADIUS = 0.8
 
 /**
  * A survival player walks through a course with the walking navigation, unhurt: around a wall, into a closed room,
  * across a gap, up a cliff, over soul sand and ice and through a door and a fence gate.
  */
 class WalkNavigationGameTest : ServerGameTest({
-    lateinit var walker: TestWalker
-    lateinit var builder: TestWalker
-    context.onClient {
-        walker = TestWalker("TestWalker", GOAL_RADIUS)
-        builder = TestWalker("TestBuilder", GOAL_RADIUS, build = true)
-    }
+    withWalker("TestWalker", WALK_GOAL_RADIUS) { walker ->
+        withWalker("TestBuilder", WALK_GOAL_RADIUS, build = true) { builder ->
+            val y = origin.y
+            buildCourse(y)
+            give("minecraft:diamond_pickaxe")
+            give("minecraft:cobblestone", 64)
+            walker.start(context)
+            builder.start(context)
 
-    try {
-        val y = origin.y
-        buildCourse(y)
-        give("minecraft:diamond_pickaxe")
-        give("minecraft:cobblestone", 64)
-        context.onClient {
-            walker.active = true
-            builder.active = true
+            checkDetour(walker, y)
+            checkTunnel(builder, y)
+            checkBridge(builder, y)
+            checkPillar(builder, y)
+            checkSurfaces(walker, y)
+            checkDoors(walker, y)
         }
-
-        checkDetour(walker, y)
-        checkTunnel(builder, y)
-        checkBridge(builder, y)
-        checkPillar(builder, y)
-        checkSurfaces(walker, y)
-        checkDoors(walker, y)
-    } finally {
-        walker.stop(context)
-        builder.stop(context)
     }
 })
 
@@ -142,13 +129,8 @@ private fun GameTestScope.checkDoors(walker: TestWalker, y: Int) {
     awaitServer("block 32 $y 30 minecraft:oak_fence_gate[open=true]")
 }
 
-private fun GameTestScope.walk(walker: TestWalker, goal: Vec3, ticks: Int, what: String) = unhurt("Walking $what") {
-    walker.walk(context, goal, ticks, "Walking $what", "Did not walk $what", acting = { walker.isActing })
-}
+private fun GameTestScope.walk(walker: TestWalker, goal: Vec3, ticks: Int, what: String) =
+    walkUnhurt(walker, goal, ticks, what, acting = { walker.isActing })
 
-private fun ClientGameTestContext.cobblestone(): Int = fromClient { mc ->
-    val inventory = checkNotNull(mc.player).inventory
-    (0 until inventory.containerSize).sumOf { slot ->
-        inventory.getItem(slot).takeIf { it.`is`(Items.COBBLESTONE) }?.count ?: 0
-    }
-}
+private fun ClientGameTestContext.cobblestone(): Int =
+    fromClient { checkNotNull(it.player).inventory.countItem(Items.COBBLESTONE) }

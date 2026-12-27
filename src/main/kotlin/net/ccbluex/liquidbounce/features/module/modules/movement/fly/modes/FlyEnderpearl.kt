@@ -28,8 +28,6 @@ import net.ccbluex.liquidbounce.event.requires
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.ModuleFly
-import net.ccbluex.liquidbounce.features.module.modules.player.ModuleFastUse
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.isBlockAtPosition
@@ -90,11 +88,10 @@ internal object FlyEnderpearl : Mode("Enderpearl") {
         val slot by requires { Slots.OffhandWithHotbar.findSlot(Items.ENDER_PEARL) }
 
         if (player.xRot <= 80) {
-            RotationManager.setRotationTarget(
+            rotations.rotateTo(
                 Rotation(player.yRot, ThreadLocalRandom.current().nextFloat(80f, 90f)),
-                valueGroup = rotations,
-                provider = ModuleFastUse,
-                priority = Priority.IMPORTANT_FOR_USAGE_2
+                Priority.IMPORTANT_FOR_USAGE_2,
+                considerInventory = true
             )
         }
 

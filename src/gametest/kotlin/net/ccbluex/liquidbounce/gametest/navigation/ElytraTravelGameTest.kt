@@ -25,7 +25,7 @@ import net.ccbluex.gametest.harness.action.awaitAnswer
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleElytraRecast
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.gametest.fromClient
-import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.minecraft.core.BlockPos
@@ -84,7 +84,7 @@ private fun GameTestScope.checkEndCruise() {
 private fun GameTestScope.checkRoofBounce() {
     run("clear $playerName minecraft:firework_rocket")
     travel(BlockPos(0, ROOF, 0), yaw = -90f, dimension = Level.NETHER)
-    context.onClient { ModuleElytraRecast.enabled = true }
+    enable(ModuleElytraRecast)
 
     val goal = Vec3(BOUNCE_DISTANCE + 0.5, ROOF.toDouble(), 0.5)
     val began = context.fromClient { checkNotNull(it.level).gameTime }

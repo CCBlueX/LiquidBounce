@@ -24,6 +24,7 @@ package net.ccbluex.liquidbounce.utils.entity
 import net.ccbluex.agent.simulation.SimulatedInput
 import net.ccbluex.agent.simulation.SimulatedPlayer
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.interfaces.ClientInputAddition
 import net.ccbluex.liquidbounce.interfaces.LocalPlayerAddition
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -32,14 +33,13 @@ import net.ccbluex.liquidbounce.utils.block.isBlastResistant
 import net.ccbluex.liquidbounce.utils.block.raycast
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.item.getEnchantment
 import net.ccbluex.liquidbounce.utils.item.isSword
-import net.ccbluex.liquidbounce.utils.math.allEmpty
-import net.ccbluex.liquidbounce.utils.math.anyNotEmpty
 import net.ccbluex.liquidbounce.utils.math.copy
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.intersects
@@ -47,6 +47,7 @@ import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.findEdgeCollision
 import net.ccbluex.liquidbounce.utils.world.anyMatched
+import net.minecraft.SharedConstants
 import net.minecraft.client.player.ClientInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -194,6 +195,16 @@ val ClientInput.initial: Input
 val Player.ping: Int
     get() = mc.connection?.getPlayerInfo(uuid)?.latency ?: 0
 
+val Entity.lag: Double
+    get() {
+        if (this === player) {
+            return 0.0
+        }
+
+        val sendDelay = if (this is Player) 0 else 1
+        return type.updateInterval() + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+    }
+
 /**
  * @see Entity.getDisplayName
  */
@@ -308,9 +319,7 @@ fun LocalPlayer.isCloseToEdge(
 }
 
 /**
- * Check if the player can step up by [height] blocks.
- *
- * TODO: Use Minecraft Step logic instead of this basic collision check.
+ * Check if the player can step up by [height] blocks, using the step check of [Entity.collide].
  */
 fun LocalPlayer.canStep(height: Double = 1.0): Boolean {
     if (!horizontalCollision || isDescending || !onGround()) {
@@ -318,21 +327,18 @@ fun LocalPlayer.canStep(height: Double = 1.0): Boolean {
         return false
     }
 
-    val box = this.boundingBox
-
     val angle = Math.toRadians(this.yRot.toDouble())
-    val xOffset = -sin(angle) * 0.1
-    val zOffset = cos(angle) * 0.1
+    val movement = Vec3(-sin(angle) * 0.1, 0.0, cos(angle) * 0.1)
 
-    val offsetBox = box.move(xOffset, 0.0, zOffset)
-    val stepBox = offsetBox.move(0.0, height, 0.0)
+    fun horizontalProgress(step: Double) = Entity.collideBoundingBox(
+        this, movement, this.boundingBox.move(0.0, step, 0.0), this.level(), []
+    ).horizontalDistanceSqr()
 
-    return this.level().getBlockCollisions(this, stepBox).allEmpty()
-        && this.level().getBlockCollisions(this, offsetBox).anyNotEmpty()
+    return horizontalProgress(height) > horizontalProgress(0.0)
 }
 
 fun LocalPlayer.isGroundWithin(height: Double): Boolean =
-    level().getBlockCollisions(this, boundingBox.move(0.0, -height, 0.0)).anyNotEmpty()
+    !this.level().noBlockCollision(this, boundingBox.move(0.0, -height, 0.0))
 
 /** Effect amplifier plus one, 0 without the effect. */
 fun LivingEntity.effectLevel(effect: Holder<MobEffect>): Int = getEffect(effect)?.amplifier?.plus(1) ?: 0
@@ -389,6 +395,18 @@ fun Vec3.withStrafe(
 
 val Entity.lastPos: Vec3
     get() = Vec3(xo, yo, zo)
+
+val Entity.throwMomentum: Vec3
+    get() {
+        //In Freeze, this momentum is the residual value before freezing.
+        if (ModuleFreeze.running || isOlderThanOrEqual1_8) {
+            return Vec3.ZERO
+        }
+
+        val isGliding = this is LivingEntity && isFallFlying
+        val horizontal = if (isOlderThan1_21 && !isGliding) 0.0 else 1.0
+        return position().subtract(lastPos).multiply(horizontal, if (onGround()) 0.0 else 1.0, horizontal)
+    }
 
 val Entity.rotation: Rotation
     get() = Rotation(this.yRot, this.xRot, true)
@@ -792,14 +810,14 @@ fun Entity.doesNotCollideBelow(until: Double = -64.0): Boolean {
     }
 
     val offsetBb = boundingBox.setMinY(until)
-    return this.level().getBlockCollisions(this, offsetBb).allEmpty()
+    return this.level().noBlockCollision(this, offsetBb)
 }
 
 /**
  * Check if the entity box collides with any block in the world at the given [pos].
  */
 fun Entity.doesCollideAt(pos: Vec3 = this.position()): Boolean {
-    return !this.level().getBlockCollisions(this, getBoundingBoxAt(pos)).allEmpty()
+    return !this.level().noBlockCollision(this, getBoundingBoxAt(pos))
 }
 
 /**
@@ -818,7 +836,7 @@ fun Entity.wouldFallIntoVoid(pos: Vec3, voidLevel: Double = -64.0, safetyExpand:
         .setMinY(voidLevel)
         // Expand the bounding box to check if there might be blocks to safely land on
         .inflate(safetyExpand, 0.0, safetyExpand)
-    return this.level().getBlockCollisions(this, boundingBox).allEmpty()
+    return this.level().noBlockCollision(this, boundingBox)
 }
 
 

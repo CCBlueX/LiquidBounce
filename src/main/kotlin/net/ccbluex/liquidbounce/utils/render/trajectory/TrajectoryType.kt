@@ -20,6 +20,7 @@
 package net.ccbluex.liquidbounce.utils.render.trajectory
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21_2
 
 /**
  * @see net.minecraft.world.entity.projectile.ThrowableProjectile.tick
@@ -42,6 +43,8 @@ enum class TrajectoryType(
     EXP_BOTTLE("ExpBottle", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     FIREWORK_ROCKET("FireworkRocket", InitialTickBehavior.NONE),
     FIREBALL("Fireball", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
+    DRAGON_FIREBALL("DragonFireball", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
+    WITHER_SKULL("WitherSkull", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     WIND_CHARGE("WindCharge", InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE),
     ;
 
@@ -51,5 +54,6 @@ enum class TrajectoryType(
     }
 
     val requiresInitialTickCorrection: Boolean
-        get() = initialTickBehavior == InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE
+        get() = initialTickBehavior == InitialTickBehavior.APPLY_VELOCITY_ONLY_BEFORE_FIRST_MOVE &&
+            (this == FISHING_BOBBER || !isOlderThan1_21_2)
 }

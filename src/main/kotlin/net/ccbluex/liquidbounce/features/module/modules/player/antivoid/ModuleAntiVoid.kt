@@ -34,7 +34,6 @@ import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.notification
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.math.allEmpty
 import net.minecraft.world.phys.Vec3
 
 /**
@@ -97,9 +96,7 @@ object ModuleAntiVoid : ClientModule("AntiVoid", ModuleCategories.PLAYER) {
 
         // If no collision is detected within a threshold beyond which falling
         // into void is likely, take the necessary action.
-        val collisions = world.getBlockCollisions(player, boundingBox)
-
-        if (collisions.allEmpty()) {
+        if (world.noBlockCollision(player, boundingBox)) {
             if (mode.activeMode.rescue()) {
                 notification(
                     "AntiVoid", "Action taken to prevent void fall",
@@ -131,8 +128,7 @@ object ModuleAntiVoid : ClientModule("AntiVoid", ModuleCategories.PLAYER) {
 
         // If no collision is detected within a threshold beyond which falling
         // into void is likely, take the necessary action.
-        val collisions = world.getBlockCollisions(player, boundingBox)
-        val hasCollision = collisions.allEmpty()
+        val hasCollision = world.noBlockCollision(player, boundingBox)
         debugGeometry("BoundingBox") {
             DebuggedBox(
                 boundingBox, if (hasCollision) {

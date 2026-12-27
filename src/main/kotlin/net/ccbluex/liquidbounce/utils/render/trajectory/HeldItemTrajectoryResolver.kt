@@ -32,6 +32,7 @@ import net.minecraft.world.item.FireChargeItem
 import net.minecraft.world.item.FishingRodItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.LingeringPotionItem
 import net.minecraft.world.item.SnowballItem
 import net.minecraft.world.item.ThrowablePotionItem
 import net.minecraft.world.item.TridentItem
@@ -121,6 +122,21 @@ object HeldItemTrajectoryResolver {
         return resolveHeldItemShots(player, stack, alwaysShowBow, includeMultiShot = false)
             ?.firstOrNull()
             ?.let { TrajectoryDescriptor(it.trajectoryInfo, it.trajectoryType) }
+    }
+
+    @JvmStatic
+    fun resolveHeldItemAreaEffect(stack: ItemStack): TrajectoryAreaEffect? = when (stack.item) {
+        is ThrowablePotionItem -> TrajectoryAreaEffect.potion(stack.item is LingeringPotionItem)
+        is WindChargeItem -> TrajectoryAreaEffect.WIND_CHARGE
+        is CrossbowItem -> {
+            val chargedProjectiles = stack[DataComponents.CHARGED_PROJECTILES]
+            if (chargedProjectiles != null && isCrossbowFirework(chargedProjectiles)) {
+                chargedProjectiles.items.firstOrNull()?.let { TrajectoryAreaEffect.firework(it) }
+            } else {
+                null
+            }
+        }
+        else -> null
     }
 
     private fun isCrossbowFirework(chargedProjectiles: ChargedProjectiles?): Boolean {

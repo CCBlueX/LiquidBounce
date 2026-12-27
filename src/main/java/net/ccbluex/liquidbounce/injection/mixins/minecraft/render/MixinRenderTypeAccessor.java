@@ -30,9 +30,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface MixinRenderTypeAccessor {
 
     @Accessor
-    String getName();
-
-    @Accessor
     RenderSetup getState();
 
 }

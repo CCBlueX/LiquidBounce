@@ -23,7 +23,6 @@ import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAngleCalculator
 import net.ccbluex.liquidbounce.utils.combat.TargetSelector
@@ -58,13 +57,7 @@ object ModuleProjectileAimbot : ClientModule("ProjectileAimbot", ModuleCategorie
             )
         } ?: return@handler
 
-        RotationManager.setRotationTarget(
-            rotation,
-            considerInventory = false,
-            rotations,
-            Priority.IMPORTANT_FOR_USAGE_1,
-            ModuleProjectileAimbot
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1)
     }
 
 

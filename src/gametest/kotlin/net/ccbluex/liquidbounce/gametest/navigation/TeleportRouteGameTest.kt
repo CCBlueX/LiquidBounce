@@ -35,13 +35,16 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
-import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.gametest.harness.action.teleport
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.module.modules.combat.tpaura.ModuleTpAura
 import net.ccbluex.liquidbounce.gametest.awaitServerAt
 import net.ccbluex.liquidbounce.gametest.fromClient
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.onClient
 import net.ccbluex.liquidbounce.gametest.playerPosition
 import net.ccbluex.liquidbounce.gametest.restoring
@@ -70,7 +73,7 @@ class TeleportRouteGameTest : ServerGameTest({
     context.restoring(ModuleTpAura) {
         val y = origin.y
         buildArena(y)
-        run("gamerule minecraft:natural_health_regeneration false")
+        disableNaturalRegeneration()
         // Peaceful has no husks
         run("difficulty easy")
         moveTo(Vec3(2.5, y.toDouble(), 0.5))
@@ -132,8 +135,8 @@ private fun GameTestScope.checkClimbHoldAndUndo(y: Int) {
 
 private fun GameTestScope.checkSetback(y: Int) {
     val slow = StepsValueGroup().apply {
-        containedValues.first { it.name == "Length" }.setByString(SLOW_STEP.toString())
-        containedValues.first { it.name == "PerTick" }.setByString("1")
+        setting<Any>("Length").setByString(SLOW_STEP.toString())
+        setting<Any>("PerTick").setByString("1")
     }
     val far = found(context.route(BlockPos(2, y, 0), stepLength = SLOW_STEP))
     val run = context.fromClient {
@@ -182,9 +185,9 @@ private fun GameTestScope.checkTpAura(y: Int) {
     fill(BlockPos(32, y + 12, -12), BlockPos(36, y + 12, -8), "minecraft:air")
 
     // Every packet in one tick, and a single one to the end, reach a husk within one packet's range
-    val steps = ModuleTpAura.containedValues.first { it.name == "Steps" } as ValueGroup
+    val steps = ModuleTpAura.setting<Any>("Steps") as ValueGroup
     for (pacing in listOf("Burst", "Instant", "Batches")) {
-        context.onClient { steps.containedValues.first { it.name == "Pacing" }.setByString(pacing) }
+        configure(steps, "Pacing" to pacing)
         checkTpAuraAttack(Vec3(2.5, y.toDouble(), -10.5), BlockPos(10, y, -11))
     }
 }
@@ -192,22 +195,22 @@ private fun GameTestScope.checkTpAura(y: Int) {
 /** Starts TpAura at [origin] until it hits a husk standing at [target], then checks that the player came back. */
 private fun GameTestScope.checkTpAuraAttack(origin: Vec3, target: BlockPos) {
     moveTo(origin)
-    summon("minecraft:husk", target, "{NoAI:1b,PersistenceRequired:1b}")
+    summonHusk(target)
     awaitClient("the husk", WAIT_TICKS) { client ->
         client.level?.entitiesForRendering()?.any { it is Husk && it.isAlive } == true
     }
 
-    context.onClient { ModuleTpAura.enabled = true }
+    enable(ModuleTpAura)
     awaitHuskHurt(TPAURA_TICKS)
 
-    context.onClient { ModuleTpAura.enabled = false }
+    disable(ModuleTpAura)
     awaitClient("TpAura to let go", WAIT_TICKS) {
         !TeleportManager.teleports.holds(TeleportManager.owner(ModuleTpAura)) && !TeleportManager.teleports.isMoving
     }
     check(context.playerPosition().near(origin)) { "TpAura moved the client from $origin" }
     awaitServerAt(origin, timeout = WAIT_TICKS)
 
-    run("kill @e[type=minecraft:husk]")
+    removeHusks()
     awaitClient("the husk gone", WAIT_TICKS) { client ->
         client.level?.entitiesForRendering()?.none { it is Husk } == true
     }

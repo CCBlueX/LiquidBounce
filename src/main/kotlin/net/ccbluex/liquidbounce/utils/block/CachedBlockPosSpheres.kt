@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.utils.block
 import it.unimi.dsi.fastutil.longs.LongArrayList
 import it.unimi.dsi.fastutil.longs.LongImmutableList
 import it.unimi.dsi.fastutil.longs.LongList
-import net.ccbluex.liquidbounce.utils.block.CachedBlockPosSpheres.RADIUS
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.minecraft.core.BlockPos
 
@@ -29,12 +28,12 @@ internal object CachedBlockPosSpheres {
 
     const val RADIUS = 10
 
-    private val table: LongArray
+    private val table: LongImmutableList
     private val indices: IntArray
 
     init {
         val size = RADIUS * RADIUS + 1
-        val temp = Array<LongList>(size) { LongArrayList() }
+        val temp = Array(size) { LongArrayList() }
         for (x in -RADIUS..RADIUS) {
             for (y in -RADIUS..RADIUS) {
                 for (z in -RADIUS..RADIUS) {
@@ -54,15 +53,18 @@ internal object CachedBlockPosSpheres {
             cumulativeLength += temp[i - 1].size
             indices[i] = cumulativeLength
         }
-        table = LongArray(temp.sumOf { it.size })
-        // Flat temp into table
-        var index = 0
-        for (list in temp) {
-            with(list.longIterator()) {
-                while (hasNext()) {
-                    table[index++] = nextLong()
+        table = run {
+            val arr = LongArray(temp.sumOf { it.size })
+            // Flat temp into table
+            var index = 0
+            for (list in temp) {
+                with(list.longIterator()) {
+                    while (hasNext()) {
+                        arr[index++] = nextLong()
+                    }
                 }
             }
+            LongImmutableList(arr)
         }
     }
 
@@ -80,10 +82,9 @@ internal object CachedBlockPosSpheres {
             throw IndexOutOfBoundsException("fromRadius=$fromRadius toRadius=$toRadius")
         }
 
-        return LongImmutableList(
-            table,
+        return table.subList(
             indices[fromRadius.sq()],
-            indices[toRadius.sq() + 1] - indices[fromRadius.sq()],
+            indices[toRadius.sq() + 1],
         )
     }
 

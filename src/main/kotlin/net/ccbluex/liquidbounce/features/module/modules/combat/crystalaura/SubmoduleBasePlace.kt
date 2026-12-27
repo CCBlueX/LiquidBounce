@@ -161,7 +161,7 @@ object SubmoduleBasePlace : ToggleableValueGroup(ModuleCrystalAura, "BasePlace",
      * Returns whether base place should be calculated.
      */
     fun shouldBasePlaceRun(): Boolean {
-        if (!enabled) {
+        if (!enabled || ModuleCrystalAura.isCrosshairOnly) {
             return false
         }
 

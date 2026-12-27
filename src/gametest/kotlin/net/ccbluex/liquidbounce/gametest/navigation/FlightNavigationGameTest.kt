@@ -27,14 +27,14 @@ import net.ccbluex.liquidbounce.features.module.modules.movement.fly.ModuleFly
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
 import net.ccbluex.liquidbounce.gametest.command
 import net.ccbluex.liquidbounce.gametest.fromClient
-import net.ccbluex.liquidbounce.gametest.onClient
-import net.ccbluex.liquidbounce.gametest.playerPosition
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
 private const val GOTO_TICKS = 900
-private const val ARRIVAL = 1.1
 private const val LAND_TICKS = 20
 
 /**
@@ -80,21 +80,16 @@ private fun GameTestScope.checkFlyModule(y: Int) {
     moveTo(Vec3(54.5, y.toDouble(), 11.5), yaw = -90f)
 
     unhurt("Flying onto the pillar") {
-        context.onClient {
-            ModuleFly.containedValues.first { it.name == "Mode" }.setByString("Vanilla")
-            ModuleFly.enabled = true
-        }
+        configure(ModuleFly, "Mode" to "Vanilla")
+        enable(ModuleFly)
         try {
             goto(Vec3(61.5, y + 9.0, 11.5), "onto the pillar")
         } finally {
-            context.onClient { ModuleFly.enabled = false }
+            disable(ModuleFly)
         }
 
         ticks(LAND_TICKS)
-        val (position, onGround) = context.fromClient { mc ->
-            val player = checkNotNull(mc.player)
-            player.position() to player.onGround()
-        }
+        val (position, onGround) = context.playerPositionAndGround()
         check(onGround && position.y >= y + 9.0) { "Did not land on the pillar, but at $position" }
     }
 }
@@ -114,12 +109,11 @@ private fun GameTestScope.checkElytra(y: Int) {
             glided = glided || gliding
             arrived
         }
-        val position = context.playerPosition()
-        check(position.distanceTo(destination) <= ARRIVAL) { "AutoWalk stopped at $position" }
+        checkAutoWalkArrived(destination)
         check(glided) { "Got down from the tower without gliding" }
     }
     run("item replace entity $playerName armor.chest with minecraft:air")
 }
 
 private fun GameTestScope.goto(destination: Vec3, what: String): Boolean =
-    goto(context, destination, what, GOTO_TICKS, ARRIVAL) { it.abilities.flying || !it.onGround() }
+    goto(context, destination, what, GOTO_TICKS, GOTO_ARRIVAL) { it.abilities.flying || !it.onGround() }

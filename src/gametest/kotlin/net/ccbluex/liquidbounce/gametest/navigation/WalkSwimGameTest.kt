@@ -23,7 +23,6 @@ import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
-import net.ccbluex.liquidbounce.gametest.onClient
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import kotlin.math.min
@@ -31,37 +30,24 @@ import kotlin.math.min
 // Above the thin superflat ground, so the pools fit into the stone below the rooms
 private const val COURSE_HEIGHT = 10
 private const val ARRIVAL_TICKS = 800
-private const val GOAL_RADIUS = 0.8
 
 /** A survival player walks between two rooms joined only under water, unhurt and without running out of air. */
 class WalkSwimGameTest : ServerGameTest({
-    lateinit var walker: TestWalker
-    context.onClient {
-        walker = TestWalker("TestSwimWalker", GOAL_RADIUS)
-    }
-
-    try {
+    withWalker("TestSwimWalker", WALK_GOAL_RADIUS) { walker ->
         val y = origin.y + COURSE_HEIGHT
         buildCourse(y)
-        run("gamerule minecraft:natural_health_regeneration false")
+        disableNaturalRegeneration()
         walker.start(context)
 
         moveTo(Vec3(2.5, y.toDouble(), 0.5))
         var swam = false
         var minAir = Int.MAX_VALUE
-        unhurt("Swimming through the tunnel") {
-            walker.walk(
-                context, Vec3(24.5, y.toDouble(), 0.5), ARRIVAL_TICKS,
-                title = "Swimming through the tunnel", failure = "Did not swim through the tunnel",
-            ) {
-                swam = swam || it.isSwimming
-                minAir = min(minAir, it.airSupply)
-            }
-        }
+        walkUnhurt(walker, Vec3(24.5, y.toDouble(), 0.5), ARRIVAL_TICKS, "through the tunnel", observe = {
+            swam = swam || it.isSwimming
+            minAir = min(minAir, it.airSupply)
+        })
         check(minAir > 0) { "The player ran out of air in the tunnel" }
         check(swam) { "Went through the tunnel without the swimming pose" }
-    } finally {
-        walker.stop(context)
     }
 })
 

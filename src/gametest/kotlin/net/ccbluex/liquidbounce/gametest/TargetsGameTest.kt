@@ -36,69 +36,64 @@ import net.ccbluex.liquidbounce.utils.combat.targetCategories
 import net.minecraft.world.entity.EntityTypes
 
 class TargetsGameTest : SingleplayerGameTest({
-    val savedTargets = client { ConfigSystem.serializeValueGroup(GlobalSettingsTarget) }
-    context.restoring(ModuleESP) {
-        try {
-            run("difficulty easy")
-            summon("minecraft:creeper", origin.offset(2, 0, 4), "{NoAI:1b,Silent:1b}")
-            summon("minecraft:husk", origin.offset(-2, 0, 4), "{NoAI:1b,Silent:1b}")
-            enable(ModuleESP)
-            awaitClient("both mobs to be targets") {
-                EntityTypes.CREEPER in espTypes() && EntityTypes.HUSK in espTypes()
+    context.restoring(GlobalSettingsTarget, ModuleESP) {
+        run("difficulty easy")
+        summon("minecraft:creeper", origin.offset(2, 0, 4), "{NoAI:1b,Silent:1b}")
+        summon("minecraft:husk", origin.offset(-2, 0, 4), "{NoAI:1b,Silent:1b}")
+        enable(ModuleESP)
+        awaitClient("both mobs to be targets") {
+            EntityTypes.CREEPER in espTypes() && EntityTypes.HUSK in espTypes()
+        }
+
+        client { GlobalSettingsTarget.visual.criteria.entities.setByString("#players,minecraft:creeper") }
+        awaitClient("the creeper to be the only visual target") { espTypes() == setOf(EntityTypes.CREEPER) }
+
+        val customTargets = ModuleESP.setting<Any>("CustomTargets") as ValueGroup
+        configure(customTargets, "Entities" to "minecraft:husk", "Enabled" to true)
+        awaitClient("the husk to be the only target of ESP") { espTypes() == setOf(EntityTypes.HUSK) }
+
+        run("team add allies")
+        run("team join allies @a")
+        run("team join allies @e[type=minecraft:husk]")
+        configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE))
+        awaitClient("the husk in the player's team to be hidden") { espTypes().isEmpty() }
+        configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE, Targets.TEAMMATES))
+        awaitClient("the allowed teammate to be shown") { espTypes() == setOf(EntityTypes.HUSK) }
+        run("team remove allies")
+
+        client { minecraft ->
+            val level = checkNotNull(minecraft.level)
+            val categories = level.targetCategories().toMap()
+            for ((type, category) in listOf(
+                EntityTypes.PLAYER to Targets.PLAYERS,
+                EntityTypes.ZOMBIFIED_PIGLIN to Targets.HOSTILE,
+                EntityTypes.SLIME to Targets.HOSTILE,
+                EntityTypes.HOGLIN to Targets.HOSTILE,
+                EntityTypes.IRON_GOLEM to Targets.ANGERABLE,
+                EntityTypes.COD to Targets.WATER_CREATURE,
+                EntityTypes.SQUID to Targets.WATER_CREATURE,
+                EntityTypes.AXOLOTL to Targets.WATER_CREATURE,
+                EntityTypes.COW to Targets.PASSIVE,
+            )) {
+                check(categories[type] == category) { "$type is listed under ${categories[type]}" }
             }
 
-            client { GlobalSettingsTarget.visual.criteria.entities.setByString("#players,minecraft:creeper") }
-            awaitClient("the creeper to be the only visual target") { espTypes() == setOf(EntityTypes.CREEPER) }
+            val husk = level.entitiesForRendering().first { it.type === EntityTypes.HUSK }
+            check(husk.shouldBeAttacked()) { "the husk is no combat target" }
+            GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
+            check(!husk.shouldBeAttacked()) { "the husk is still a combat target" }
+            GlobalSettingsTarget.combat.criteria.entities.setByString("#players,minecraft:husk")
+            check(husk.shouldBeAttacked()) { "the listed husk is no combat target" }
 
-            val customTargets = ModuleESP.setting<Any>("CustomTargets") as ValueGroup
-            configure(customTargets, "Entities" to "minecraft:husk", "Enabled" to true)
-            awaitClient("the husk to be the only target of ESP") { espTypes() == setOf(EntityTypes.HUSK) }
-
-            run("team add allies")
-            run("team join allies @a")
-            run("team join allies @e[type=minecraft:husk]")
-            configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE))
-            awaitClient("the husk in the player's team to be hidden") { espTypes().isEmpty() }
-            configure(customTargets, "Allow" to enumSetOf(Targets.INVISIBLE, Targets.TEAMMATES))
-            awaitClient("the allowed teammate to be shown") { espTypes() == setOf(EntityTypes.HUSK) }
-            run("team remove allies")
-
-            client { minecraft ->
-                val level = checkNotNull(minecraft.level)
-                val categories = level.targetCategories().toMap()
-                for ((type, category) in listOf(
-                    EntityTypes.PLAYER to Targets.PLAYERS,
-                    EntityTypes.ZOMBIFIED_PIGLIN to Targets.HOSTILE,
-                    EntityTypes.SLIME to Targets.HOSTILE,
-                    EntityTypes.HOGLIN to Targets.HOSTILE,
-                    EntityTypes.IRON_GOLEM to Targets.ANGERABLE,
-                    EntityTypes.COD to Targets.WATER_CREATURE,
-                    EntityTypes.SQUID to Targets.WATER_CREATURE,
-                    EntityTypes.AXOLOTL to Targets.WATER_CREATURE,
-                    EntityTypes.COW to Targets.PASSIVE,
-                )) {
-                    check(categories[type] == category) { "$type is listed under ${categories[type]}" }
-                }
-
-                val husk = level.entitiesForRendering().first { it.type === EntityTypes.HUSK }
-                check(husk.shouldBeAttacked()) { "the husk is no combat target" }
-                GlobalSettingsTarget.combat.criteria.entities.setByString("#players")
-                check(!husk.shouldBeAttacked()) { "the husk is still a combat target" }
-                GlobalSettingsTarget.combat.criteria.entities.setByString("#players,minecraft:husk")
-                check(husk.shouldBeAttacked()) { "the listed husk is no combat target" }
-
-                ConfigSystem.deserializeValueGroup(
-                    GlobalSettingsTarget,
-                    """{"name":"Targets","value":[{"name":"Visual","value":["Passive","Invisible"]}]}""",
-                )
-                val criteria = GlobalSettingsTarget.visual.criteria
-                val entities = criteria.entities.get()
-                check(entities == setOf(GroupOrElement.Group(Targets.PASSIVE))) { "the categories became $entities" }
-                val allow = criteria.allow.get()
-                check(allow == setOf(Targets.INVISIBLE, Targets.TEAMMATES)) { "the old states became $allow" }
-            }
-        } finally {
-            client { ConfigSystem.deserializeValueGroup(GlobalSettingsTarget, savedTargets) }
+            ConfigSystem.deserializeValueGroup(
+                GlobalSettingsTarget,
+                """{"name":"Targets","value":[{"name":"Visual","value":["Passive","Invisible"]}]}""",
+            )
+            val criteria = GlobalSettingsTarget.visual.criteria
+            val entities = criteria.entities.get()
+            check(entities == setOf(GroupOrElement.Group(Targets.PASSIVE))) { "the categories became $entities" }
+            val allow = criteria.allow.get()
+            check(allow == setOf(Targets.INVISIBLE, Targets.TEAMMATES)) { "the old states became $allow" }
         }
     }
 })

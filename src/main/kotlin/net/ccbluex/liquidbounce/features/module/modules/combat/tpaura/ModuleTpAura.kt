@@ -166,11 +166,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val rotation = raytraceBox(eyes, box, range = reach, wallsRange = 0.0)?.rotation
             ?: Rotation.lookingAt(box.center, eyes)
 
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation, engagement.target),
-            priority = Priority.IMPORTANT_FOR_USAGE_2,
-            provider = this@ModuleTpAura
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_2, engagement.target)
     }
 
     private fun engage() {

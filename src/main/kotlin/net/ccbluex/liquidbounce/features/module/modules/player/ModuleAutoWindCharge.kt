@@ -142,11 +142,7 @@ object ModuleAutoWindCharge : ClientModule("AutoWindCharge", ModuleCategories.PL
 
     private fun aim(rotation: Rotation) {
         CombatManager.pauseCombatForAtLeast(combatPauseTime)
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation),
-            Priority.IMPORTANT_FOR_USAGE_3,
-            this
-        )
+        rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3)
     }
 
 }

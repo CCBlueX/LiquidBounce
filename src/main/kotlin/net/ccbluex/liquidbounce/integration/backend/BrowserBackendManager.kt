@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.BrowserReadyEvent
+import net.ccbluex.liquidbounce.event.events.FileDropEvent
 import net.ccbluex.liquidbounce.event.events.GameRenderEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.addon.AddonApi
@@ -213,6 +214,16 @@ object BrowserBackendManager : EventListener {
                 logger.error("Failed to update tab of '${browser.url}'", e)
             }
         }
+    }
+
+    @Suppress("unused")
+    private val fileDropHandler = handler<FileDropEvent> { event ->
+        val browsers = backend?.browsers ?: return@handler
+        val window = mc.window
+        val x = event.x * window.width / window.screenWidth
+        val y = event.y * window.height / window.screenHeight
+        val target = browsers.firstOrNull { it.inputListener?.acceptsInputAt(x, y) == true }
+        target?.inputListener?.dropFiles(event.paths, x, y)
     }
 
     @Suppress("unused")

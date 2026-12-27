@@ -30,6 +30,7 @@ import java.util.function.Predicate
 fun Entity.findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
 ): EntityHitResult? {
     val cameraVec = eyePosition
@@ -45,31 +46,23 @@ fun Entity.findEntityInCrosshair(
         box,
         if (predicate != null) EntitySelector.CAN_BE_PICKED.and(predicate) else EntitySelector.CAN_BE_PICKED,
         range.sq()
-    )
+    ) ?: return null
 
-    return hitResult
+    val distance = cameraVec.distanceToSqr(hitResult.location)
+
+    // Either within through-walls range, or within normal range and has line of sight
+    return hitResult.takeIf {
+        distance <= throughWallsRange.sq()
+            || distance <= range.sq() && hasLineOfSight(cameraVec, hitResult.location, this)
+    }
 }
 
 fun findEntityInCrosshair(
     range: Double,
     rotation: Rotation,
+    throughWallsRange: Double = range,
     predicate: Predicate<Entity>? = null,
-): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, predicate)
-
-/**
- * Ray-traces from the current camera entity and returns a hit result when the traced entity equals [toEntity].
- *
- * @param toEntity target entity that must be hit by the ray.
- * @param range maximum ray-trace distance.
- * @param rotation yaw/pitch used to build the ray direction.
- */
-fun isLookingAtEntity(
-    toEntity: Entity,
-    range: Double,
-    rotation: Rotation,
-) = findEntityInCrosshair(range, rotation) { entity ->
-    !entity.isSpectator && entity.isPickable && entity == toEntity
-}
+): EntityHitResult? = mc.cameraEntity?.findEntityInCrosshair(range, rotation, throughWallsRange, predicate)
 
 /**
  * Ray-traces from [fromEntity] and validates whether [toEntity] is hit with the given [rotation].
@@ -81,22 +74,11 @@ fun isLookingAtEntity(
  * @param throughWallsRange distance that is allowed without line-of-sight.
  */
 fun isLookingAtEntity(
-    fromEntity: Entity = mc.cameraEntity!!,
+    fromEntity: Entity? = mc.cameraEntity,
     toEntity: Entity,
     rotation: Rotation,
     range: Double,
-    throughWallsRange: Double,
-): EntityHitResult? {
-    val cameraVec = fromEntity.eyePosition
-    val entityHitResult = fromEntity.findEntityInCrosshair(range, rotation) { entity ->
-        entity === toEntity
-    } ?: return null
-
-    val distance = cameraVec.distanceToSqr(entityHitResult.location)
-
-    // Either within through-walls range, or within normal range and has line of sight
-    return entityHitResult.takeIf {
-        distance <= throughWallsRange.sq()
-            || distance <= range.sq() && hasLineOfSight(cameraVec, entityHitResult.location, fromEntity)
-    }
+    throughWallsRange: Double = range,
+): EntityHitResult? = fromEntity?.findEntityInCrosshair(range, rotation, throughWallsRange) { entity ->
+    entity === toEntity
 }

@@ -185,10 +185,10 @@ object ModuleAntiAFK : ClientModule("AntiAFK", ModuleCategories.PLAYER) {
                 waitTicks(Rotate.delay)
                 val currentRotation = RotationManager.serverRotation
                 val pitchRandomization = Random.nextDouble(-5.0, 5.0).toFloat()
-                RotationManager.setRotationTarget(
+                rotations.rotateTo(
                     Rotation(
                         currentRotation.yaw + angle, (currentRotation.pitch + pitchRandomization).coerceIn(-90f, 90f)
-                    ), ignoreOpenInventory, rotations, Priority.IMPORTANT_FOR_USAGE_1, ModuleAntiAFK
+                    ), Priority.IMPORTANT_FOR_USAGE_1, considerInventory = ignoreOpenInventory
                 )
             }
 

@@ -24,13 +24,18 @@ import net.minecraft.world.entity.projectile.FireworkRocketEntity
 import net.minecraft.world.entity.projectile.FishingHook
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball
 import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball
-import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull
+import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge
+import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.BreezeWindCharge
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion
 import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownExperienceBottle
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownLingeringPotion
 
 object EntityTrajectoryResolver {
     @JvmStatic
@@ -62,8 +67,22 @@ object EntityTrajectoryResolver {
             is FishingHook -> if (entity.hookedIn != null) null else TrajectoryDescriptor.FISHING_BOBBER
             is FireworkRocketEntity -> TrajectoryDescriptor.FIREWORK_ROCKET
             is Fireball -> TrajectoryDescriptor.FIREBALL
-            is WindCharge -> TrajectoryDescriptor.WIND_CHARGE
+            is DragonFireball -> TrajectoryDescriptor.DRAGON_FIREBALL
+            is WitherSkull -> TrajectoryDescriptor.WITHER_SKULL
+            is AbstractWindCharge -> TrajectoryDescriptor.WIND_CHARGE
             else -> null
         }
+    }
+
+    @JvmStatic
+    fun resolveEntityAreaEffect(entity: Entity): TrajectoryAreaEffect? = when (entity) {
+        is AbstractThrownPotion -> TrajectoryAreaEffect.potion(entity is ThrownLingeringPotion)
+        is FireworkRocketEntity -> TrajectoryAreaEffect.firework(entity.item)
+        is LargeFireball -> TrajectoryAreaEffect.LARGE_FIREBALL
+        is DragonFireball -> TrajectoryAreaEffect.DRAGON_FIREBALL
+        is WitherSkull -> TrajectoryAreaEffect.WITHER_SKULL
+        is BreezeWindCharge -> TrajectoryAreaEffect.BREEZE_WIND_CHARGE
+        is AbstractWindCharge -> TrajectoryAreaEffect.WIND_CHARGE
+        else -> null
     }
 }

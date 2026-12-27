@@ -39,8 +39,10 @@ import net.ccbluex.liquidbounce.features.module.modules.world.fucker.ModuleFucke
 import net.ccbluex.liquidbounce.gametest.command
 import net.ccbluex.liquidbounce.gametest.fillArea
 import net.ccbluex.liquidbounce.gametest.fromClient
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.matchingBlocks
-import net.ccbluex.liquidbounce.gametest.onClient
 import net.ccbluex.liquidbounce.gametest.playerPosition
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
@@ -49,7 +51,6 @@ import net.minecraft.world.phys.Vec3
 
 private const val DIRECTION_TICKS = 600
 private const val DIRECTION_END = 38.0
-private const val STILL = 0.02
 private const val MAX_STOPS = 3
 private const val SPRINT_TICKS = 200
 private const val FOLLOW_TICKS = 300
@@ -111,23 +112,16 @@ private fun GameTestScope.buildCourse(y: Int) {
 /** Bumping into a stair while jumping up the next is how the game moves; only standing on ground is a stop. */
 private fun GameTestScope.checkDirection(y: Int) {
     moveTo(Vec3(2.5, y.toDouble(), -15.5), yaw = -90f)
-    context.onClient {
-        ModuleAutoWalk.containedValues.first { it.name == "Mode" }.setByString("Direction")
-        ModuleAutoWalk.enabled = true
-    }
+    configure(ModuleAutoWalk, "Mode" to "Direction")
+    enable(ModuleAutoWalk)
 
-    var stops = 0
+    var last = context.playerPosition()
+    val stops = WalkStops(last)
     watched("walking the way it faces") {
-        var last = context.playerPosition()
         repeat(DIRECTION_TICKS) {
             ticks(1)
-            val (position, onGround) = context.fromClient { mc ->
-                val player = checkNotNull(mc.player)
-                player.position() to player.onGround()
-            }
-            if (onGround && position.subtract(last).horizontalDistance() < STILL) {
-                stops++
-            }
+            val (position, onGround) = context.playerPositionAndGround()
+            stops.observe(position, onGround)
             last = position
             if (position.x > DIRECTION_END) {
                 return@watched
@@ -135,8 +129,8 @@ private fun GameTestScope.checkDirection(y: Int) {
         }
         error("Did not walk the lane within $DIRECTION_TICKS ticks, stopped at $last")
     }
-    context.onClient { ModuleAutoWalk.enabled = false }
-    check(stops <= MAX_STOPS) { "Stood still on the ground for $stops ticks" }
+    disable(ModuleAutoWalk)
+    check(stops.count <= MAX_STOPS) { "Stood still on the ground for ${stops.count} ticks" }
     check(matchingBlocks(BlockPos(27, y, -20), BlockPos(27, y + 2, -11), BlockPos(27, y + 40, -20)) == 10 * 3) {
         "The wall was changed"
     }
@@ -146,13 +140,12 @@ private fun GameTestScope.checkGoto(y: Int) {
     moveTo(Vec3(18.5, y.toDouble(), 0.5))
     val destination = Vec3(31.5, y.toDouble(), 0.5)
     context.command("goto ${destination.x} ${destination.y} ${destination.z}")
-    check(context.fromClient { ModuleAutoWalk.enabled }) { ".goto did not turn AutoWalk on" }
+    checkGotoStarted()
 
     watched("going around the room") {
         awaitPlayer(context, 600, "Did not arrive behind the closed room") { !ModuleAutoWalk.enabled }
     }
-    val position = context.playerPosition()
-    check(position.distanceTo(destination) <= 1.1) { "AutoWalk turned off at $position, not at $destination" }
+    checkAutoWalkArrived(destination)
 
     // Exactly the radius away the navigator stops walking, so the walk has to end there too
     moveTo(Vec3(30.5, y.toDouble(), 0.5))
@@ -217,7 +210,7 @@ private fun GameTestScope.checkFollow(y: Int) {
             }
         }
     } finally {
-        context.onClient { ModuleAutoWalk.enabled = false }
+        disable(ModuleAutoWalk)
         context.command("fakeplayer clear")
     }
 }
@@ -229,10 +222,8 @@ private fun GameTestScope.checkFarmItem(y: Int) {
         BlockPos(7, y, 12),
         """{Item:{id:"minecraft:wheat_seeds",count:1},PickupDelay:0s,Motion:[0d,0d,0d]}""",
     )
-    context.onClient {
-        AutoFarmAutoWalk.enabled = true
-        ModuleAutoFarm.enabled = true
-    }
+    client { AutoFarmAutoWalk.enabled = true }
+    enable(ModuleAutoFarm)
 
     try {
         watched("walking to an item") {
@@ -241,18 +232,16 @@ private fun GameTestScope.checkFarmItem(y: Int) {
             }
         }
     } finally {
-        context.onClient { ModuleAutoFarm.enabled = false }
+        disable(ModuleAutoFarm)
     }
 }
 
 private fun GameTestScope.checkFuckerTargets(y: Int) {
     moveTo(Vec3(33.5, y + 9.0, 0.5))
-    context.onClient {
-        // Anticheats allow no more than the reach of the game
-        ModuleFucker.containedValues.first { it.name == "Range" }.setByString("4.5")
-        FuckerAutoWalk.enabled = true
-        ModuleFucker.enabled = true
-    }
+    // Anticheats allow no more than the reach of the game
+    configure(ModuleFucker, "Range" to "4.5")
+    client { FuckerAutoWalk.enabled = true }
+    enable(ModuleFucker)
 
     try {
         // The bed first, being closer; hitting the egg teleports it away. Fucker aims at what it mines.
@@ -265,7 +254,7 @@ private fun GameTestScope.checkFuckerTargets(y: Int) {
             awaitServer("block 49 ${y + 9} 0 minecraft:air", FUCKER_TICKS)
         }
     } finally {
-        context.onClient { ModuleFucker.enabled = false }
+        disable(ModuleFucker)
         fill(BlockPos(30, y - 1, -20), BlockPos(60, y + 14, 20), "minecraft:air replace minecraft:dragon_egg")
     }
 }
@@ -275,20 +264,18 @@ private fun GameTestScope.checkFightBot(y: Int) {
     // Peaceful has no husks
     run("difficulty easy")
     fill(BlockPos(50, y, 4), BlockPos(50, y, 12), "minecraft:oak_fence")
-    summon("minecraft:husk", BlockPos(56, y, 8), "{NoAI:1b,PersistenceRequired:1b}")
+    summonHusk(BlockPos(56, y, 8))
     moveTo(Vec3(44.5, y.toDouble(), 8.5))
-    context.onClient {
-        // Anticheats allow no more than the reach of the game
-        ModuleKillAura.range.containedValues.first { it.name == "RangeIncrease" }.setByString("0")
-        KillAuraFightBot.enabled = true
-        ModuleKillAura.enabled = true
-    }
+    // Anticheats allow no more than the reach of the game
+    configure(ModuleKillAura.range, "RangeIncrease" to "0")
+    client { KillAuraFightBot.enabled = true }
+    enable(ModuleKillAura)
 
     try {
         awaitHuskHurt(FIGHT_TICKS)
     } finally {
-        context.onClient { ModuleKillAura.enabled = false }
-        run("kill @e[type=minecraft:husk]")
+        disable(ModuleKillAura)
+        removeHusks()
     }
 }
 

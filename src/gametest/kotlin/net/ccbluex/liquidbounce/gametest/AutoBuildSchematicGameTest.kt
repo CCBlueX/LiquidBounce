@@ -29,6 +29,8 @@ import net.ccbluex.gametest.harness.action.query
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.features.module.modules.world.autobuild.ModuleAutoBuild
 import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
@@ -107,7 +109,7 @@ private fun GameTestScope.buildSchematic(file: Path) {
         stock(blocks)
         val started = System.nanoTime()
         val startTick = context.fromClient { checkNotNull(it.level).gameTime }
-        client { ModuleAutoBuild.enabled = true }
+        enable(ModuleAutoBuild)
         val budget = minOf(MAX_BUILD_TICKS, 20 * 60 + TICKS_PER_BLOCK * blocks.size)
         awaitClient("AutoBuild to build ${file.name}", budget) { !ModuleAutoBuild.enabled }
         val ticks = context.fromClient { checkNotNull(it.level).gameTime } - startTick
@@ -122,10 +124,8 @@ private fun GameTestScope.buildSchematic(file: Path) {
         // Only the farms have composters to make bone meal with
         if (blocks.values.any { it.`is`(Blocks.COMPOSTER) }) checkWorks(blocks, setup)
     } finally {
-        client {
-            ModuleAutoBuild.enabled = false
-            removeSchematics()
-        }
+        disable(ModuleAutoBuild)
+        client { removeSchematics() }
     }
 }
 

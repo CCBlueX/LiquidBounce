@@ -26,7 +26,6 @@ import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
-import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
@@ -63,8 +62,7 @@ object ModuleDerp : ClientModule("Derp", ModuleCategories.FUN) {
             }
         }
 
-        RotationManager.setRotationTarget(rotations.toRotationTarget(Rotation(yaw, pitch)),
-            Priority.NOT_IMPORTANT, this@ModuleDerp)
+        rotations.rotateTo(Rotation(yaw, pitch), Priority.NOT_IMPORTANT)
     }
 
     private object YawStatic : YawMode("Static") {

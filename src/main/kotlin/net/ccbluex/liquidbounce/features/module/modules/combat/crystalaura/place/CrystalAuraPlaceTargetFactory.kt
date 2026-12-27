@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.ints.IntCollection
 import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.ModuleCrystalAura
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.SubmoduleBasePlace
+import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.findBlockInCrosshair
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.getMaxRange
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.SubmoduleCrystalPlacer.oldVersion
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.place.conditions.AirAboveCondition
@@ -109,7 +110,13 @@ object CrystalAuraPlaceTargetFactory : MinecraftShortcuts {
 
         val playerPos = player.blockPosition()
         val pos = BlockPos.MutableBlockPos()
-        sphere.forEach {
+        val offsets = if (ModuleCrystalAura.isCrosshairOnly) {
+            val aimed = findBlockInCrosshair() ?: return true
+            arrayOf(aimed.blockPos.subtract(playerPos))
+        } else {
+            sphere
+        }
+        offsets.forEach {
             // conditionChain
             pos.set(playerPos).move(it)
 

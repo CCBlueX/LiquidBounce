@@ -33,7 +33,9 @@ import net.ccbluex.liquidbounce.features.module.modules.exploit.ModuleTeleportRe
 import net.ccbluex.liquidbounce.gametest.awaitServerAt
 import net.ccbluex.liquidbounce.gametest.command
 import net.ccbluex.liquidbounce.gametest.fromClient
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.restoring
 import net.ccbluex.liquidbounce.gametest.suggest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.world.phys.Vec3
@@ -46,10 +48,7 @@ private const val ARRIVAL_TICKS = 20
 class TeleportCommandGameTest : ServerGameTest({
     check(context.fromClient { ModuleManager["Teleport"] == null }) { "The Teleport module is still registered" }
 
-    val savedTeleport = context.fromClient { ConfigSystem.serializeValueGroup(GlobalSettingsTeleport) }
-    val savedTpAura = context.fromClient { ConfigSystem.serializeValueGroup(ModuleTpAura) }
-
-    try {
+    context.restoring(GlobalSettingsTeleport, ModuleTpAura) {
         assertStaleConfigLoads(context)
 
         val groundY = origin.y.toDouble()
@@ -61,11 +60,6 @@ class TeleportCommandGameTest : ServerGameTest({
         checkHighTeleport(groundY + 5.0)
         checkVclip()
         checkPlayerTeleport(groundY)
-    } finally {
-        context.onClient {
-            ConfigSystem.deserializeValueGroup(GlobalSettingsTeleport, savedTeleport)
-            ConfigSystem.deserializeValueGroup(ModuleTpAura, savedTpAura)
-        }
     }
 })
 
@@ -85,7 +79,7 @@ private fun GameTestScope.checkTeleport(target: Vec3) {
 
 private fun GameTestScope.checkHighTeleport(highY: Double) {
     val highTpY = context.fromClient { mc ->
-        val amount = GlobalSettingsTeleport.containedValues.first { it.name == "HighTPAmount" }
+        val amount = GlobalSettingsTeleport.setting<Any>("HighTPAmount")
         amount.setByString(highY.toString())
         CommandManager.execute("teleport 9.5 ~ 9.5 true")
         checkNotNull(mc.player).y

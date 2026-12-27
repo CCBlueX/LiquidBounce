@@ -8,6 +8,10 @@ on:
   release:
     types: [ published ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   extract-versions:
     runs-on: ubuntu-latest
@@ -265,7 +269,7 @@ jobs:
       matrix:
         # `local` runs the client-only tests, the others the server tests against this anticheat:
         # https://github.com/CCBlueX/gametest/blob/main/docs/anticheats.md
-        run: [local, vanilla, grim]
+        run: [local, vanilla, grim, 'intave,mx']
     steps:
       - name: Checkout repository and submodules
         uses: actions/checkout@v7

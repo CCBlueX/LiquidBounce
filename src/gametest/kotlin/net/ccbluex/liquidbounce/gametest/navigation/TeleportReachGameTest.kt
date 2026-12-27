@@ -26,12 +26,13 @@ import net.ccbluex.gametest.harness.action.aim
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.setBlock
-import net.ccbluex.gametest.harness.action.summon
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.exploit.ModuleTeleportReach
 import net.ccbluex.liquidbounce.gametest.awaitServerAt
 import net.ccbluex.liquidbounce.gametest.fromClient
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.gametest.onClient
 import net.ccbluex.liquidbounce.gametest.playerPosition
 import net.ccbluex.liquidbounce.gametest.restoring
@@ -65,10 +66,10 @@ class TeleportReachGameTest : ServerGameTest({
         fill(BlockPos(0, y - 1, -12), BlockPos(30, y - 1, 12), "minecraft:stone")
         fill(BlockPos(0, y, -12), BlockPos(30, y + 10, 12), "minecraft:air")
         awaitServer("block 30 ${y - 1} 12 minecraft:stone")
-        run("gamerule minecraft:natural_health_regeneration false")
+        disableNaturalRegeneration()
         // Peaceful has no husks
         run("difficulty easy")
-        context.onClient { ModuleTeleportReach.enabled = true }
+        enable(ModuleTeleportReach)
 
         unhurt("Reaching") {
             checkTeleport(y)
@@ -91,7 +92,7 @@ private fun checkOldNameLoads(context: ClientGameTestContext) = context.onClient
 
     ConfigSystem.deserializeValueGroup(ModuleManager.modulesConfig, json)
 
-    val range = ModuleTeleportReach.containedValues.first { it.name == "Range" }.get()
+    val range = ModuleTeleportReach.setting<Any>("Range").get()
     check(range == OLD_RANGE) { "A ClickTp config set the range to $range instead of $OLD_RANGE" }
 }
 
@@ -113,11 +114,11 @@ private fun GameTestScope.checkTeleport(y: Int) {
 
 private fun GameTestScope.checkHit(y: Int) {
     moveTo(origin(y), yaw = -90f)
-    summon("minecraft:husk", BlockPos(16, y, 0), "{NoAI:1b,PersistenceRequired:1b}")
+    summonHusk(BlockPos(16, y, 0))
     awaitClient("the husk") { mc -> checkNotNull(mc.level).entitiesForRendering().any { it is Husk } }
 
     click(y, BlockPos(16, y + 1, 0), { it.keyAttack }) { awaitHuskHurt(WAIT_TICKS) }
-    run("kill @e[type=minecraft:husk]")
+    removeHusks()
 }
 
 private fun GameTestScope.checkBreak(y: Int) {

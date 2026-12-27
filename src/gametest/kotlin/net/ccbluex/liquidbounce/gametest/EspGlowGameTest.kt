@@ -67,8 +67,11 @@ class EspGlowGameTest : SingleplayerGameTest({
             }
 
             val registered = client { client ->
-                val ours = EspGlowMode.styles.modes.filterIsInstance<PostStyle>().map { it.pipeline } +
-                    StyleChain.FieldRows + StyleChain.FieldColumns
+                val ours = buildSet {
+                    EspGlowMode.styles.modes.filterIsInstance<PostStyle>().mapTo(this) { it.pipeline }
+                    add(StyleChain.FieldRows)
+                    add(StyleChain.FieldColumns)
+                }
                 val pipelines = (RenderPipelines.requiredPipelines() + RenderPipelines.optionalPipelines())
                     .filter { it in ours }
                     .map { it.location }

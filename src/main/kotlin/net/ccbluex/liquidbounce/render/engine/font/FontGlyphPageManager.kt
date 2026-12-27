@@ -21,15 +21,7 @@ package net.ccbluex.liquidbounce.render.engine.font
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.annotations.ValueClassCandidate
-import net.ccbluex.liquidbounce.api.core.ioScope
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.GameRenderEvent
 import net.ccbluex.liquidbounce.event.handler
@@ -37,13 +29,17 @@ import net.ccbluex.liquidbounce.render.FontFace
 import net.ccbluex.liquidbounce.render.engine.font.dynamic.DynamicFontCacheManager
 import net.ccbluex.liquidbounce.render.engine.font.dynamic.DynamicGlyphPage
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.client.mc
+import net.minecraft.util.Util
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.ceil
 
-class FontGlyphPageManager(
+class FontGlyphPageManager internal constructor(
     private val registeredFonts: Set<FontFace>,
     internal val primaryFace: FontFace,
-    private val fallbackFonts: List<FontFace> = emptyList()
+    private val fallbackFonts: List<FontFace>,
+    eagerPages: List<PreparedStaticGlyphPage>,
 ) : EventListener, AutoCloseable {
 
     init {
@@ -62,11 +58,9 @@ class FontGlyphPageManager(
     private val dynamicallyLoadedGlyphs = Object2ObjectOpenHashMap<FontGlyph, GlyphDescriptor>()
     private val closed = AtomicBoolean(false)
     private val staticPagesLock = Any()
-    private var commonHanWarmupJob: Job? = null
 
     init {
-        val eagerGlyphs = FontCharacterSet.createEagerGlyphs(registeredFonts, primaryFace, fallbackFonts)
-        registerStaticPages(StaticGlyphPage.createGlyphPages(eagerGlyphs))
+        registerStaticPages(eagerPages.map(PreparedStaticGlyphPage::materialize))
 
         val primaryFallback = requireNotNull(staticGlyphs[primaryFace.plainStyle]?.get('?'.code)) {
             "Primary font $primaryFace has no fallback glyph"
@@ -112,52 +106,29 @@ class FontGlyphPageManager(
         true
     }
 
-    private fun startCommonHanWarmup() {
-        commonHanWarmupJob = ioScope.launch(Dispatchers.Default) {
-            try {
-                warmCommonHanGlyphs()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Throwable) {
-                logger.error("Failed to warm common Han glyphs", exception)
+    private fun startCommonHanWarmup() =
+        CompletableFuture.supplyAsync({
+            val glyphs = FontCharacterSet.createCommonHanGlyphs(primaryFace, fallbackFonts)
+            if (glyphs.isEmpty()) {
+                logger.info("Skipping common Han warmup because no configured font can display it")
+                return@supplyAsync null
             }
-        }
-    }
 
-    private suspend fun warmCommonHanGlyphs() {
-        val glyphs = FontCharacterSet.createCommonHanGlyphs(primaryFace, fallbackFonts)
-        if (glyphs.isEmpty()) {
-            logger.info("Skipping common Han warmup because no configured font can display it")
-            return
-        }
+            StaticGlyphPage.prepareGlyphPages(glyphs)
+        }, Util.backgroundExecutor()).thenApplyAsync({ preparedPages ->
+            if (closed.get() || preparedPages.isNullOrEmpty()) {
+                return@thenApplyAsync
+            }
 
-        val preparedPages = StaticGlyphPage.prepareGlyphPages(glyphs)
-        currentCoroutineContext().ensureActive()
-        if (closed.get()) {
-            return
+            val pages = preparedPages.map(PreparedStaticGlyphPage::materialize)
+            if (registerStaticPages(pages)) {
+                logger.info("Finished warming common Han glyphs")
+            } else {
+                pages.forEach { it.texture.close() }
+            }
+        }, mc).exceptionally {
+            logger.error("Failed to warm common Han glyphs", it)
         }
-
-        val registered = withContext(Dispatchers.Main) {
-            materializeAndRegister(preparedPages)
-        }
-        if (registered) {
-            logger.info("Finished warming ${glyphs.size} common Han glyphs")
-        }
-    }
-
-    private fun materializeAndRegister(preparedPages: List<PreparedStaticGlyphPage>): Boolean {
-        if (closed.get()) {
-            return false
-        }
-
-        val pages = preparedPages.map(PreparedStaticGlyphPage::materialize)
-        if (registerStaticPages(pages)) {
-            return true
-        }
-
-        pages.forEach { it.texture.close() }
-        return false
-    }
 
     fun requestGlyph(font: FontFace, style: @FontStyle Int, codepoint: Int): GlyphDescriptor? {
         check(font in registeredFonts) { "Font $font is not registered" }
@@ -211,8 +182,6 @@ class FontGlyphPageManager(
         if (!closed.compareAndSet(false, true)) {
             return
         }
-        commonHanWarmupJob?.cancel()
-        commonHanWarmupJob = null
         unregister()
         this.dynamicFontManager.close()
         this.dynamicPage.texture.close()
@@ -224,6 +193,18 @@ class FontGlyphPageManager(
         this.resolvedFonts.clear()
     }
 
+}
+
+internal class PreparedFontGlyphPageManager(
+    private val registeredFonts: Set<FontFace>,
+    private val primaryFace: FontFace,
+    private val fallbackFonts: List<FontFace>,
+) {
+    private val eagerPages = StaticGlyphPage.prepareGlyphPages(
+        FontCharacterSet.createEagerGlyphs(registeredFonts, primaryFace, fallbackFonts)
+    )
+
+    fun materialize() = FontGlyphPageManager(registeredFonts, primaryFace, fallbackFonts, eagerPages)
 }
 
 @ValueClassCandidate

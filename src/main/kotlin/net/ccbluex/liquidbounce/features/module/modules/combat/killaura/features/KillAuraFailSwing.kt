@@ -33,6 +33,8 @@ import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.squaredBoxedDistanceTo
 import net.ccbluex.liquidbounce.utils.kotlin.random
+import net.ccbluex.liquidbounce.utils.raytracing.findEntityInCrosshair
+import net.ccbluex.liquidbounce.utils.raytracing.traceFromPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
@@ -70,11 +72,16 @@ internal object KillAuraFailSwing : ToggleableValueGroup(ModuleKillAura, "FailSw
 
         val range = ModuleKillAura.range.interactionRange + currentAdditionalRange
         val entity = target ?: ModuleKillAura.targetTracker.customTargets.findEnemy(0f..range) ?: return
-        val hitResult = mc.hitResult
+        val rotation = RotationManager.currentRotation ?: player.rotation
+        val hitResult = findEntityInCrosshair(
+            ModuleKillAura.range.interactionRange.toDouble(),
+            rotation,
+            ModuleKillAura.range.interactionThroughWallsRange.toDouble(),
+        ) ?: traceFromPlayer(rotation)
         val block = (hitResult as? BlockHitResult)?.takeIf { !world.getBlockState(it.blockPos).isAir }
 
         if (entity.isRemoved || entity.squaredBoxedDistanceTo(player) > range.pow(2)
-            || hitResult?.type == HitResult.Type.ENTITY || block == null && hitResult?.type != HitResult.Type.MISS) {
+            || hitResult.type == HitResult.Type.ENTITY || block == null && hitResult.type != HitResult.Type.MISS) {
             return
         }
 
@@ -93,8 +100,7 @@ internal object KillAuraFailSwing : ToggleableValueGroup(ModuleKillAura, "FailSw
             SwingMode.DO_NOT_HIDE.attackSwing()
 
             // Notify the user about the failed hit
-            KillAuraNotifyWhenFail.notifyForFailedHit(entity, RotationManager.currentRotation
-                ?: player.rotation)
+            KillAuraNotifyWhenFail.notifyForFailedHit(entity, rotation)
             true
         }
     }

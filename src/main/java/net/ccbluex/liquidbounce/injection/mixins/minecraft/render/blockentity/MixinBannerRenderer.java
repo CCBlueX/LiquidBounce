@@ -31,7 +31,7 @@ public abstract class MixinBannerRenderer {
     @ModifyArg(method = "submitPatternLayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/OrderedSubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V"), index = 6)
     private static int hookFirstPersonShieldPatternTint(int tintedColor) {
         return FirstPersonShieldTint.isRendering()
-            ? ModuleItemChams.Shield.INSTANCE.applyTint(tintedColor)
+            ? ModuleItemChams.shieldTint(tintedColor)
             : tintedColor;
     }
 

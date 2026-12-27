@@ -20,9 +20,9 @@ package net.ccbluex.liquidbounce.api.services.auth
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -110,7 +110,7 @@ object OAuthClient : EventListener {
     }
 
     private fun startKtorServer(state: String, code: CompletableDeferred<String>): EmbeddedServer<*, *> {
-        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
+        val server = embeddedServer(Netty, host = "127.0.0.1", port = 0) {
             routing {
                 get("/") {
                     val parameters = call.request.queryParameters

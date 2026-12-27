@@ -64,6 +64,9 @@ class MouseScrollEvent(val horizontal: Double, val vertical: Double) : Cancellab
 @Tag("mouseScrollInHotbar")
 class MouseScrollInHotbarEvent(val speed: Int) : CancellableEvent()
 
+@Tag("fileDrop")
+class FileDropEvent(val paths: List<String>, val x: Double, val y: Double) : Event()
+
 @Tag("mouseCursor")
 class MouseCursorEvent(val x: Double, val y: Double) : Event()
 

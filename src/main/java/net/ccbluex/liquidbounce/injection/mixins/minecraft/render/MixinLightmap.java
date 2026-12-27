@@ -61,8 +61,7 @@ public abstract class MixinLightmap {
         cancellable = true
     )
     private void injectCustomClearColor(LightmapRenderState renderState, CallbackInfo ci) {
-        ModuleCustomAmbience.CustomLightmap customLightmap = ModuleCustomAmbience.CustomLightmap.INSTANCE;
-        if (customLightmap.getRunning() && customLightmap.getMode().getActiveMode().edit(this.texture, renderState)) {
+        if (ModuleCustomAmbience.applyCustomLightmap(this.texture, renderState)) {
             ci.cancel();
         }
     }

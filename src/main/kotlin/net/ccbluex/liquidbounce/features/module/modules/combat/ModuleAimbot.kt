@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.MouseRotationEvent
@@ -27,21 +28,15 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedBox
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
-import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
-import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
-import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.point.PointTracker
-import net.ccbluex.liquidbounce.utils.aiming.preference.LeastDifferencePreference
 import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
-import net.ccbluex.liquidbounce.utils.aiming.utils.raytraceBox
 import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
 import net.ccbluex.liquidbounce.utils.client.Timer
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
@@ -50,7 +45,6 @@ import net.ccbluex.liquidbounce.utils.combat.getEntitiesBoxInRange
 import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.input.InputTracker.isPressedOnAny
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
-import net.ccbluex.liquidbounce.utils.raytracing.isLookingAtEntity
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.entity.Entity
@@ -75,7 +69,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     init {
         tree(TargetRenderer(this, targetTracker))
     }
-    private val pointTracker = tree(PointTracker(this))
+    private val pointTracker = tree(PointTracker(this) { angleSmooth.activeMode })
     private val lazyRotation by boolean("LazyRotation", false)
 
     /**
@@ -112,7 +106,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     private val requirementsMet
         get() = mc.gui.screen() == null && requires.all { it.asBoolean }
 
-    private var angleSmooth = modes(this, "AngleSmooth") {
+    private var angleSmooth: ModeValueGroup<Aim> = modes(this, "AngleSmooth") {
         arrayOf(
             InterpolationAngleSmooth(it),
             SigmoidAngleSmooth(it),
@@ -138,19 +132,12 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
         }
 
         targetRotation = findNextTargetRotation()?.let { (target, rotation) ->
-            angleSmooth.activeMode.process(
-                RotationTarget(
-                    rotation = rotation.rotation,
-                    entity = target,
-                    processors = listOf(angleSmooth.activeMode),
-                    ticksUntilReset = 1,
-                    resetThreshold = 1f,
-                    considerInventory = true,
-                    movementCorrection = MovementCorrection.CHANGE_LOOK
-                ),
-                player.rotation,
-                rotation.rotation
-            )
+            RotationTarget(
+                yaw = rotation.rotation.yaw,
+                pitch = rotation.rotation.pitch,
+                entity = target,
+                aim = angleSmooth.activeMode,
+            ).towards(player.rotation, isResetting = false, isFresh = targetRotation == null)
         }
 
         // Update Auto Weapon
@@ -211,35 +198,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
         for (entity in targets()) {
-            if (lazyRotation) {
-                val currentRotation = player.rotation
-                val currentHit = isLookingAtEntity(
-                    fromEntity = player,
-                    toEntity = entity,
-                    rotation = currentRotation,
-                    range = targetTracker.maxRange.toDouble(),
-                    throughWallsRange = wallRange.toDouble(),
-                )
-
-                if (currentHit != null) {
-                    targetTracker.target = entity as? LivingEntity
-                    return entity to RotationWithVector(currentRotation, currentHit.location)
-                }
-            }
-
-            val eyes = player.eyePosition
-            val point = pointTracker.findPoint(eyes, entity)
-
-            debugGeometry("Box") { DebuggedBox(point.box, Color4b.ORANGE.with(a = 90)) }
-            debugGeometry("Point") { DebuggedPoint(point.pos, Color4b.WHITE, size = 0.1) }
-
-            val rotationPreference = LeastDifferencePreference.leastDifferenceToLastPoint(eyes, point.pos)
-            val rotation = raytraceBox(
-                eyes = eyes,
-                box = point.box,
-                range = targetTracker.maxRange.toDouble(),
-                wallsRange = wallRange.toDouble(),
-                rotationPreference = rotationPreference
+            val rotation = pointTracker.findRotation(
+                entity, targetTracker.maxRange, wallRange, keep = player.rotation.takeIf { lazyRotation }
             ) ?: continue
 
             targetTracker.target = entity as? LivingEntity

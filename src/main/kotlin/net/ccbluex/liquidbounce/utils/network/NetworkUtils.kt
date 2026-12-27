@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.features.module.modules.combat.crystalaura.SwitchMode
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModulePacketLogger
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.interaction
@@ -36,6 +37,7 @@ import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.usesViaFabricPlus
 import net.ccbluex.liquidbounce.utils.client.world
+import net.ccbluex.liquidbounce.utils.entity.rotation
 import net.ccbluex.liquidbounce.utils.entity.shouldSwingHand
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl
@@ -254,25 +256,25 @@ fun sendPacketSilently(packet: Packet<*>) {
 
 enum class MovePacketType(override val tag: String) : Tagged {
     ON_GROUND_ONLY("OnGroundOnly") {
-        override fun generatePacket() =
+        override fun generatePacket(rotation: Rotation) =
             ServerboundMovePlayerPacket.StatusOnly(player.onGround(), player.horizontalCollision)
     },
     POSITION_AND_ON_GROUND("PositionAndOnGround") {
-        override fun generatePacket() =
+        override fun generatePacket(rotation: Rotation) =
             ServerboundMovePlayerPacket.Pos(
                 player.x, player.y, player.z,
                 player.onGround(), player.horizontalCollision)
     },
     LOOK_AND_ON_GROUND("LookAndOnGround") {
-        override fun generatePacket() =
-            ServerboundMovePlayerPacket.Rot(player.yRot, player.xRot, player.onGround(), player.horizontalCollision)
+        override fun generatePacket(rotation: Rotation) =
+            ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(), player.horizontalCollision)
     },
     FULL("Full") {
-        override fun generatePacket() =
+        override fun generatePacket(rotation: Rotation) =
             ServerboundMovePlayerPacket.PosRot(
                 player.x, player.y, player.z,
-                player.yRot, player.xRot, player.onGround(), player.horizontalCollision)
+                rotation.yaw, rotation.pitch, player.onGround(), player.horizontalCollision)
     };
 
-    abstract fun generatePacket(): ServerboundMovePlayerPacket
+    abstract fun generatePacket(rotation: Rotation = player.rotation): ServerboundMovePlayerPacket
 }

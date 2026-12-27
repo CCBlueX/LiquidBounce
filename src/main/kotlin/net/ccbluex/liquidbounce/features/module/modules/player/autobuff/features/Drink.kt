@@ -21,17 +21,20 @@ package net.ccbluex.liquidbounce.features.module.modules.player.autobuff.feature
 
 import net.ccbluex.liquidbounce.features.module.modules.player.autobuff.StatusEffectBasedBuff
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
+import net.ccbluex.liquidbounce.utils.inventory.heldSlotForUse
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.PotionItem
-import net.minecraft.world.item.SplashPotionItem
+import net.minecraft.world.item.ThrowablePotionItem
 
 internal object Drink : StatusEffectBasedBuff("Drink") {
+
+    override fun heldSlotFor(slot: HotbarItemSlot) = slot.heldSlotForUse
 
     override suspend fun execute(slot: HotbarItemSlot) {
         holdUse(slot)
     }
 
     override fun isValidPotion(stack: ItemStack) =
-        stack.item is PotionItem && stack.item !is SplashPotionItem
+        stack.item is PotionItem && stack.item !is ThrowablePotionItem
 
 }

@@ -118,12 +118,12 @@ object CommandServerInfo : EventListener, CommandRegistrar {
      *
      * @param detections Optional list of active detections that were run
      */
-    private fun CmdI18n.printInformation(detections: Collection<DetectionType> = emptyList()) {
+    private suspend fun CmdI18n.printInformation(detections: Collection<DetectionType> = emptyList()) {
         // Gather basic server information
         val serverInfo = network.serverData
         val resolvedServerAddress = ServerObserver.serverAddress?.toString()
         val tps = ServerObserver.tps
-        val ping = network.getPlayerInfo(player.uuid)?.latency ?: 0
+        val ping = ServerObserver.measurePing() ?: network.getPlayerInfo(player.uuid)?.latency ?: 0
         val advertisedVersion = "${serverInfo?.version?.string} (${serverInfo?.protocol})"
         val detectedServerVersion = ServerObserver.serverVersion ?: "<= 1.20.4"
 

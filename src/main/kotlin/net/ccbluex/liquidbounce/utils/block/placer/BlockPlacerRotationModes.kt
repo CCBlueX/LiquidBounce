@@ -25,13 +25,10 @@ import net.ccbluex.liquidbounce.utils.aiming.PostRotationExecutor
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
+import net.ccbluex.liquidbounce.utils.network.MovePacketType
 import net.ccbluex.liquidbounce.utils.raytracing.raytraceBlock
 import net.minecraft.core.BlockPos
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 sealed class BlockPlacerRotationMode(
@@ -64,32 +61,23 @@ class NormalRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>
 
     override fun invoke(isSupport: Boolean, pos: BlockPos, placementTarget: BlockPlacementTarget): Boolean {
         val interactedBlockPos = placementTarget.interactedBlockPos
-        RotationManager.setRotationTarget(
-            placementTarget.rotation,
-            considerInventory = !placer.ignoreOpenInventory,
-            valueGroup = rotations,
-            provider = placer.parent,
-            priority = placer.priority,
-            whenReached = RestrictedSingleUseAction({
-                val raytraceResult = raytraceBlock(
-                    max(placer.range, placer.wallRange).toDouble(),
-                    RotationManager.currentRotation ?: return@RestrictedSingleUseAction false,
-                    interactedBlockPos,
-                    interactedBlockPos.stateOrEmpty
-                ) ?: return@RestrictedSingleUseAction false
+        rotations.rotateTo(
+            placementTarget.rotation, placer.priority, considerInventory = !placer.ignoreOpenInventory
+        ) { going ->
+            if (raytraceBlock(max(placer.range, placer.wallRange).toDouble(), going, interactedBlockPos) == null) {
+                return@rotateTo false
+            }
 
-                raytraceResult.type == HitResult.Type.BLOCK && raytraceResult.blockPos == interactedBlockPos
-            }, {
-                PostRotationExecutor.addTask(placer.parent, postMove, priority = true) {
-                    if (placer.ticksToWait > 0) {
-                        return@addTask
-                    }
-
-                    placer.doPlacement(isSupport, pos, placementTarget)
-                    placer.ranAction = true
+            PostRotationExecutor.addTask(placer.parent, postMove, priority = true) {
+                if (placer.ticksToWait > 0) {
+                    return@addTask
                 }
-            })
-        )
+
+                placer.doPlacement(isSupport, pos, placementTarget)
+                placer.ranAction = true
+            }
+            true
+        }
 
         return true
     }
@@ -120,11 +108,7 @@ class NoRotationMode(modeValueGroup: ModeValueGroup<BlockPlacerRotationMode>, pl
             }
 
             if (send) {
-                val rotation = placementTarget.rotation.normalize()
-                network.send(
-                    ServerboundMovePlayerPacket.Rot(rotation.yaw, rotation.pitch, player.onGround(),
-                        player.horizontalCollision)
-                )
+                network.send(MovePacketType.LOOK_AND_ON_GROUND.generatePacket(placementTarget.rotation.normalize()))
             }
 
             placer.doPlacement(isSupport, pos, placementTarget)

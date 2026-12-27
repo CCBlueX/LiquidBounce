@@ -25,6 +25,7 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
 import com.mojang.blaze3d.platform.InputConstants
+import net.ccbluex.liquidbounce.config.types.FileValue
 import net.minecraft.resources.Identifier
 import java.io.File
 import java.util.function.Function
@@ -54,7 +55,10 @@ class SimpleStringTypeAdapter<T : Any>(
 
     companion object {
         @JvmField
-        val FILE = SimpleStringTypeAdapter(::File, File::getPath)
+        val FILE = SimpleStringTypeAdapter(
+            { path -> FileValue.toAbsoluteFile(File(path)) },
+            { file -> FileValue.toStoredPath(file) },
+        )
 
         @JvmField
         val KT_REGEX = SimpleStringTypeAdapter(::Regex) { it.pattern }

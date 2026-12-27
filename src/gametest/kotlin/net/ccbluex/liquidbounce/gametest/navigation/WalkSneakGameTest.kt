@@ -24,11 +24,8 @@ import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.gametest.fillArea
-import net.ccbluex.liquidbounce.gametest.onClient
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
-
-private const val GOAL_RADIUS = 0.8
 
 /** Any lower below the bridge's top, the player has stepped off it. */
 private const val BRIDGE_TOLERANCE = 0.5
@@ -38,15 +35,10 @@ private const val BRIDGE_TOLERANCE = 0.5
  * which holds it at the edges by sneaking there; unhurt and without falling off.
  */
 class WalkSneakGameTest : ServerGameTest({
-    lateinit var walker: TestWalker
-    context.onClient {
-        walker = TestWalker("TestSneakWalker", GOAL_RADIUS)
-    }
-
-    try {
+    withWalker("TestSneakWalker", WALK_GOAL_RADIUS) { walker ->
         val y = origin.y
         buildCourse(y)
-        run("gamerule minecraft:natural_health_regeneration false")
+        disableNaturalRegeneration()
         walker.start(context)
 
         moveTo(Vec3(6.5, y.toDouble(), 0.5))
@@ -57,8 +49,6 @@ class WalkSneakGameTest : ServerGameTest({
 
         moveTo(Vec3(31.5, y + 21.0, -9.5))
         crossBridge(walker, Vec3(45.5, y + 21.0, -9.5), 1200, "along the straight bridge")
-    } finally {
-        walker.stop(context)
     }
 })
 
@@ -87,11 +77,7 @@ private fun GameTestScope.buildCourse(y: Int) {
 
 private fun GameTestScope.sneak(walker: TestWalker, goal: Vec3, ticks: Int, what: String) {
     var sneaked = false
-    unhurt("Walking $what") {
-        walker.walk(context, goal, ticks, "Walking $what", "Did not walk $what") {
-            sneaked = sneaked || it.isShiftKeyDown
-        }
-    }
+    walkUnhurt(walker, goal, ticks, what, observe = { sneaked = sneaked || it.isShiftKeyDown })
     check(sneaked) { "Walked $what without sneaking" }
 }
 
@@ -99,12 +85,10 @@ private fun GameTestScope.sneak(walker: TestWalker, goal: Vec3, ticks: Int, what
 private fun GameTestScope.crossBridge(walker: TestWalker, goal: Vec3, ticks: Int, what: String) {
     var safeWalked = false
     var lowest = Double.MAX_VALUE
-    unhurt("Walking $what") {
-        walker.walk(context, goal, ticks, "Walking $what", "Did not walk $what") {
-            safeWalked = safeWalked || walker.isSafeWalking
-            lowest = minOf(lowest, it.y)
-        }
-    }
+    walkUnhurt(walker, goal, ticks, what, observe = {
+        safeWalked = safeWalked || walker.isSafeWalking
+        lowest = minOf(lowest, it.y)
+    })
     check(safeWalked) { "Walked $what without safe walk" }
     check(lowest > goal.y - BRIDGE_TOLERANCE) { "Fell off the bridge walking $what, down to y $lowest" }
 }

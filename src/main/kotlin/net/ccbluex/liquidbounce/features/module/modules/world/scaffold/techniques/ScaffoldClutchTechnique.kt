@@ -24,7 +24,6 @@ import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleSca
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.block.canStandOn
-import net.ccbluex.liquidbounce.utils.block.stateOrEmpty
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockOffsetOptions
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTarget
 import net.ccbluex.liquidbounce.utils.block.targetfinding.BlockPlacementTargetFindingOptions
@@ -134,8 +133,7 @@ internal object ScaffoldClutchTechnique : ScaffoldTechnique("Clutch") {
         verifyClick(rotation)?.let { return it }
 
         val facesPlayer = (player.eyePosition - interactionPoint).dot(direction.unitVec3) > 0.0
-        val state = interactedBlockPos.stateOrEmpty
-        val pointedAt = raytraceBlock(player.blockInteractionRange(), rotation, interactedBlockPos, state) != null
+        val pointedAt = raytraceBlock(player.blockInteractionRange(), rotation, interactedBlockPos) != null
 
         return blockHitResult.takeIf { facesPlayer && pointedAt }
     }

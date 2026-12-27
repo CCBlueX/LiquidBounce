@@ -95,7 +95,7 @@ class OptionalAdapterTest {
 
     @Test
     fun `deserialize a raw Optional using the object adapter`() {
-        val optional = gson.fromJson("{\"message\":\"Hello\"}", Optional::class.java)
+        val optional = gson.fromJson("""{"message":"Hello"}""", Optional::class.java)
 
         assertEquals(mapOf("message" to "Hello"), optional.get())
     }

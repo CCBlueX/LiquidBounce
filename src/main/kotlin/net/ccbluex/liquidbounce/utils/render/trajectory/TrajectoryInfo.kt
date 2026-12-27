@@ -72,7 +72,12 @@ data class TrajectoryInfo(
          * @see net.minecraft.world.entity.projectile.FishingHook.tick
          */
         @JvmField
-        val FISHING_ROD = GENERIC.copy(gravity = 0.04, drag = 0.92, dragInWater = 0.92)
+        val FISHING_ROD = GENERIC.copy(
+            gravity = 0.04,
+            drag = 0.92,
+            dragInWater = 0.92,
+            copiesPlayerVelocity = false
+        )
         @JvmField
         val TRIDENT = PERSISTENT.copy(initialVelocity = 2.5, gravity = 0.05, dragInWater = 0.99)
         @JvmField

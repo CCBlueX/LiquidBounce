@@ -46,7 +46,6 @@ import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
 import net.ccbluex.liquidbounce.utils.aiming.utils.setRotation
 import net.ccbluex.liquidbounce.utils.aiming.utils.withFixedYaw
 import net.ccbluex.liquidbounce.utils.client.RequestHandler
-import net.ccbluex.liquidbounce.utils.client.RestrictedSingleUseAction
 import net.ccbluex.liquidbounce.utils.client.inGame
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
@@ -187,30 +186,32 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
     )
 
     @AddonApi
-    @Suppress("LongParameterList")
+    @JvmOverloads
     fun setRotationTarget(
-        rotation: Rotation,
-        considerInventory: Boolean = true,
-        valueGroup: RotationsValueGroup,
+        plan: RotationTarget,
         priority: Priority,
         provider: EventListener,
-        whenReached: RestrictedSingleUseAction? = null
+        onGoing: ((going: Rotation) -> Boolean)? = null,
+    ) = setRotationTarget(plan, priority.priority, provider, onGoing)
+
+    @AddonApi
+    @JvmOverloads
+    fun setRotationTarget(
+        plan: RotationTarget,
+        priority: Int,
+        provider: EventListener,
+        onGoing: ((going: Rotation) -> Boolean)? = null,
     ) {
-        setRotationTarget(valueGroup.toRotationTarget(
-            rotation, considerInventory = considerInventory, whenReached = whenReached
-        ), priority, provider)
-    }
+        if (!mc.isSameThread) {
+            mc.execute { setRotationTarget(plan, priority, provider, onGoing) }
+            return
+        }
 
-    @AddonApi
-    fun setRotationTarget(plan: RotationTarget, priority: Priority, provider: EventListener) =
-        setRotationTarget(plan, priority.priority, provider)
-
-    @AddonApi
-    fun setRotationTarget(plan: RotationTarget, priority: Int, provider: EventListener) {
         if (!allowedToUpdate()) {
             return
         }
 
+        plan.onGoing = onGoing
         rotationTargetHandler.request(
             RequestHandler.Request(
                 if (plan.movementCorrection == MovementCorrection.CHANGE_LOOK) 1 else plan.ticksUntilReset,
@@ -251,14 +252,22 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         // Prevents any rotation changes when inventory is opened
         if (isRotatingAllowed(activeRotationTarget)) {
             val fromRotation = currentRotation ?: playerRotation
-            val rotation = activeRotationTarget.towards(fromRotation, rotationTarget == null)
+            val isResetting = rotationTarget == null
+            val isFresh = activeRotationTarget.aim !== previousRotationTarget?.aim
+            val turned = activeRotationTarget.towards(fromRotation, isResetting, isFresh)
                 // After generating the next rotation, we need to normalize it
                 .normalize()
+            val rotation = if (isResetting && turned.rotationDeltaLengthSqrTo(fromRotation) == 0f) {
+                val step = RotationUtil.gcd.toFloat()
+                fromRotation.towardsLinear(playerRotation, step, step).normalize()
+            } else {
+                turned
+            }
 
             val diffSqr = rotation.rotationDeltaLengthSqrTo(playerRotation)
 
-            if (rotationTarget == null && (activeRotationTarget.movementCorrection == MovementCorrection.CHANGE_LOOK
-                    || activeRotationTarget.processors.isEmpty()
+            if (isResetting && (activeRotationTarget.movementCorrection == MovementCorrection.CHANGE_LOOK
+                    || activeRotationTarget.aim == null
                     || diffSqr <= activeRotationTarget.resetThreshold.sq())) {
                 currentRotation?.let { currentRotation ->
                     player.yRot = player.withFixedYaw(currentRotation)
@@ -271,8 +280,6 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
             } else {
                 currentRotation = rotation
                 previousRotationTarget = activeRotationTarget
-
-                rotationTarget?.whenReached?.invoke()
             }
         }
 
@@ -345,7 +352,12 @@ object RotationManager : ValueGroup("RotationManager"), EventListener {
         priority = FIRST_PRIORITY
     ) { event ->
         EventManager.callEvent(RotationUpdateEvent)
+        val target = rotationTarget
         update()
+
+        if (target != null && isRotatingAllowed(target)) {
+            currentRotation?.let(target::going)
+        }
     }
 
     /**

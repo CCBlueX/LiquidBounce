@@ -68,6 +68,13 @@ fun traceFromPlayer(
     )
 }
 
+fun findHitInCrosshair(range: Double): HitResult {
+    val rotation = RotationManager.currentRotation ?: player.rotation
+    val blockHit = traceFromPlayer(rotation, range)
+
+    return player.findEntityInCrosshair(blockHit.location.distanceTo(player.eyePosition), rotation) ?: blockHit
+}
+
 fun traceFromPoint(
     range: Double = max(player.blockInteractionRange(), player.entityInteractionRange()),
     block: ClipContext.Block = ClipContext.Block.OUTLINE,

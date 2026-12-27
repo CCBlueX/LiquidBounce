@@ -25,8 +25,9 @@ import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleParkour
-import net.ccbluex.liquidbounce.gametest.fromClient
-import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 
@@ -41,8 +42,8 @@ private val COURSE = listOf(
 
 /** With Assist off, Parkour still jumps at the very edge: holding forward and sprint gets across gaps over a lake. */
 class ParkourEdgeGameTest : ServerGameTest({
-    val assist = context.fromClient {
-        ModuleParkour.containedValues.first { it.name == "Assist" } as ToggleableValueGroup
+    val assist = client {
+        ModuleParkour.setting<Any>("Assist") as ToggleableValueGroup
     }
     try {
         val ground = origin.y
@@ -57,10 +58,8 @@ class ParkourEdgeGameTest : ServerGameTest({
 
         val goal = last.above()
         moveTo(Vec3.atBottomCenterOf(start.above()), yaw = -90f)
-        context.onClient {
-            assist.enabled = false
-            ModuleParkour.enabled = true
-        }
+        client { assist.enabled = false }
+        enable(ModuleParkour)
         input.holdKey { it.keyUp }
         input.holdKey { it.keySprint }
         val failure = try {
@@ -73,9 +72,7 @@ class ParkourEdgeGameTest : ServerGameTest({
         }
         check(failure == null) { "With Assist off the run failed: $failure" }
     } finally {
-        context.onClient {
-            ModuleParkour.enabled = false
-            assist.enabled = true
-        }
+        disable(ModuleParkour)
+        client { assist.enabled = true }
     }
 })

@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.integration.backend.browser
 
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.integration.backend.BrowserTexture
+import net.ccbluex.liquidbounce.integration.backend.input.InputListener
 
 /**
  * Browser interface for web content rendering and interaction
@@ -36,6 +37,7 @@ interface Browser : AutoCloseable {
 
     val state: BrowserState
     var viewport: BrowserViewport
+    val inputListener: InputListener? get() = null
     var visible: Boolean
     var priority: Short
 

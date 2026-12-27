@@ -88,6 +88,25 @@ class GlyphAtlasTextureTest {
         }
     }
 
+    @Test
+    fun testCopyFullByteGrayImageToLuminanceImage() {
+        val source = BufferedImage(2, 2, BufferedImage.TYPE_BYTE_GRAY)
+        source.raster.setSample(0, 0, 0, 0x10)
+        source.raster.setSample(1, 0, 0, 0x50)
+        source.raster.setSample(0, 1, 0, 0x90)
+        source.raster.setSample(1, 1, 0, 0xD0)
+
+        NativeImage(NativeImage.Format.LUMINANCE, 2, 2, true).use { target ->
+            val returnedScratch = source.copyCoverageToNativeImage(target)
+
+            assertEquals(0, returnedScratch.size)
+            assertLuminanceEquals(target, 0, 0, 0x10)
+            assertLuminanceEquals(target, 1, 0, 0x50)
+            assertLuminanceEquals(target, 0, 1, 0x90)
+            assertLuminanceEquals(target, 1, 1, 0xD0)
+        }
+    }
+
     private fun assertLuminanceEquals(image: NativeImage, x: Int, y: Int, expected: Int) {
         assertEquals(expected, image.getLuminanceOrAlpha(x, y).toUByte().toInt())
     }

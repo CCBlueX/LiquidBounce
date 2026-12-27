@@ -23,6 +23,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
+import net.ccbluex.fastutil.enumSetOf
+import net.ccbluex.liquidbounce.config.gson.util.toJsonArray
 import net.ccbluex.liquidbounce.config.types.ValueType
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
@@ -33,11 +35,10 @@ import net.ccbluex.liquidbounce.utils.client.player
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.LivingEntity
-import java.util.EnumSet
 
 internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices: Set<Targets>) {
 
-    private val targets = EnumSet.noneOf(Targets::class.java)
+    private val targets = enumSetOf<Targets>()
     private val entityTypes = ReferenceOpenHashSet<EntityType<*>>()
 
     val entities = group.registryList(
@@ -50,8 +51,8 @@ internal class TargetCriteria(group: ValueGroup, default: Set<Targets>, choices:
 
     val allow = group.multiEnumChoice(
         "Allow",
-        default.filterNotTo(EnumSet.noneOf(Targets::class.java), Targets::isCategory),
-        choices.filterNotTo(EnumSet.noneOf(Targets::class.java), Targets::isCategory),
+        default.filterNotTo(enumSetOf(), Targets::isCategory),
+        choices.filterNotTo(enumSetOf(), Targets::isCategory),
     )
 
     init {
@@ -117,7 +118,7 @@ internal class TargetsValueGroup(
 
     private fun storedValue(name: String, values: List<String>) = JsonObject().apply {
         addProperty("name", name)
-        add("value", JsonArray().apply { values.forEach { add(it) } })
+        add("value", values.toJsonArray())
     }
 }
 

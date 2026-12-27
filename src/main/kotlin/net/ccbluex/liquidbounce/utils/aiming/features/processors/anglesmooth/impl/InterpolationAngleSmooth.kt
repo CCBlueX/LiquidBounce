@@ -21,7 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.im
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugParameter
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.FactorAngleSmooth
 import net.minecraft.world.phys.Vec2
@@ -58,7 +58,7 @@ class InterpolationAngleSmooth(
      * @param targetRotation The target rotation
      */
     override fun calculateFactors(
-        rotationTarget: RotationTarget?,
+        goal: AimGoal?,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Vec2 {
@@ -66,19 +66,19 @@ class InterpolationAngleSmooth(
         debugParameter("Yaw Diff") { yawDiff }
         debugParameter("Pitch Diff") { pitchDiff }
 
-        val directionChange = RotationManager.previousRotationTarget.takeIf { rotationTarget != null }?.run {
-            normalizeDirectionChange(rotation.rotationDeltaLengthTo(targetRotation)) *
+        val directionChange = RotationManager.previousRotationTarget.takeIf { goal != null }?.run {
+            normalizeDirectionChange(rotation(currentRotation).rotationDeltaLengthTo(targetRotation)) *
                 (directionChangeFactor.random().toFloat() / 100.0f)
         } ?: 0f
         debugParameter("Direction Change") { directionChange }
 
-        val horizontalSpeed = if (rotationTarget != null) {
+        val horizontalSpeed = if (goal != null) {
             horizontalSpeed.random()
         } else {
             horizontalSpeed.first
         }.toFloat() / 100.0f
 
-        val verticalSpeed = if (rotationTarget != null) {
+        val verticalSpeed = if (goal != null) {
             verticalSpeed.random()
         } else {
             verticalSpeed.first

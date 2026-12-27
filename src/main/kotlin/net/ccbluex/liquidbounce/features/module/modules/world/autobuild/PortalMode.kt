@@ -124,7 +124,7 @@ object PortalMode : ModuleAutoBuild.AutoBuildMode("Portal") {
     private fun getPortal(): NetherPortal? {
         var result: NetherPortal? = null
         val pos = BlockPos.containing(player.position())
-        for (direction in Direction.BY_2D_DATA) {
+        for (direction in Direction.Plane.HORIZONTAL) {
             for (yOffset in -1..0) {
                 for (dirOffset in 0 downTo  -1) {
                     val portalOrigin = pos.mutable().move(direction)

@@ -400,14 +400,17 @@ object KillAuraAutoBlock : ToggleableValueGroup(ModuleKillAura, "AutoBlocking", 
      * @return if successfully started blocking
      */
     private fun interactWithFacing(rotation: Rotation, blockHand: InteractionHand): Boolean {
-        val entityHitResult =
-            findEntityInCrosshair(range.interactionRange.toDouble(), rotation, predicate = {
-                when (raycast) {
-                    TRACE_NONE -> false
-                    TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
-                    TRACE_ALL -> true
-                }
-            })
+        val entityHitResult = findEntityInCrosshair(
+            range.interactionRange.toDouble(),
+            rotation,
+            range.interactionThroughWallsRange.toDouble(),
+        ) {
+            when (raycast) {
+                TRACE_NONE -> false
+                TRACE_ONLYENEMY -> targetTracker.customTargets.shouldAttack(it)
+                TRACE_ALL -> true
+            }
+        }
         val entity = entityHitResult?.entity
 
         if (entity != null) {

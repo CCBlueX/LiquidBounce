@@ -83,7 +83,7 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
     private val pointTracker = tree(
         PointTracker(
             this
-        )
+        ) { rotations.aim }
     )
 
     /**
@@ -166,9 +166,8 @@ object ModuleAutoShoot : ClientModule("AutoShoot", ModuleCategories.COMBAT) {
         val rotation = getRotation(target, slot)
 
         // Set the rotation with the usage priority of 2.
-        RotationManager.setRotationTarget(
-            rotations.toRotationTarget(rotation ?: return@handler, considerInventory = considerInventory),
-            Priority.IMPORTANT_FOR_USAGE_2, this
+        rotations.rotateTo(
+            rotation ?: return@handler, Priority.IMPORTANT_FOR_USAGE_2, considerInventory = considerInventory
         )
     }
 

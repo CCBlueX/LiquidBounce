@@ -57,7 +57,6 @@ import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import kotlin.math.max
 
 /**
@@ -203,12 +202,8 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
         }
 
         if (rotate) {
-            RotationManager.setRotationTarget(
-                raytrace.rotation,
-                considerInventory = !ignoreOpenInventory,
-                valueGroup = rotations,
-                Priority.IMPORTANT_FOR_USAGE_2,
-                ModulePacketMine
+            rotations.rotateTo(
+                raytrace.rotation, Priority.IMPORTANT_FOR_USAGE_2, considerInventory = !ignoreOpenInventory
             )
         }
 
@@ -219,22 +214,16 @@ object ModulePacketMine : ClientModule("PacketMine", ModuleCategories.WORLD), Br
     private fun handleBreaking(mineTarget: MineTarget) {
         // are we looking at the target?
         val hit = raytraceBlock(
-            max(range, wallsRange).toDouble(),
-            RotationManager.serverRotation,
-            mineTarget.targetPos,
-            mineTarget.blockState
+            max(range, wallsRange).toDouble(), RotationManager.serverRotation, mineTarget.targetPos
         )
-
-        val invalidHit = hit == null || hit.type != HitResult.Type.BLOCK || hit.blockPos != mineTarget.targetPos
-        if (invalidHit && rotationMode.getFailProcedure(mineTarget).execute(mineTarget)) {
+        if (hit == null && rotationMode.getFailProcedure(mineTarget).execute(mineTarget)) {
             return
         }
 
         mineTarget.direction = raytraceBlock(
             max(range, wallsRange).toDouble() + 1.0,
-            rotation = rotation ?: return,
-            pos = mineTarget.targetPos,
-            state = mineTarget.blockState
+            rotation ?: return,
+            mineTarget.targetPos
         )?.direction ?: run {
             // wrong rotations?? this should not happen!
             FailProcedure.ABORT.execute(mineTarget)

@@ -21,7 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.im
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
+import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.AngleSmooth
@@ -115,7 +115,7 @@ class AccelerationAngleSmooth(parent: ModeValueGroup<*>) : AngleSmooth("Accelera
     }
 
     override fun process(
-        rotationTarget: RotationTarget,
+        goal: AimGoal,
         currentRotation: Rotation,
         targetRotation: Rotation
     ): Rotation {
@@ -124,10 +124,10 @@ class AccelerationAngleSmooth(parent: ModeValueGroup<*>) : AngleSmooth("Accelera
         val prevDiff = prevRotation.rotationDeltaTo(currentRotation)
         val diff = currentRotation.rotationDeltaTo(targetRotation)
 
-        val entity = rotationTarget.entity
+        val entity = goal.entity
         val distance = entity?.let { entity -> player.boxedDistanceTo(entity) } ?: 0.0
         val crosshair = entity?.let {
-            isLookingAtEntity(entity, max(3.0, distance), currentRotation) != null
+            isLookingAtEntity(toEntity = entity, rotation = currentRotation, range = max(3.0, distance)) != null
         } == true
 
         val (newYawDiff, newPitchDiff) = computeTurnSpeed(

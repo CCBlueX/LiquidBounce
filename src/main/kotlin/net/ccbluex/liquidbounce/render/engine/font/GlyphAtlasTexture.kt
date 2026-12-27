@@ -26,7 +26,6 @@ import com.mojang.renderpearl.api.textures.GpuTexture
 import it.unimi.dsi.fastutil.ints.IntArrays
 import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.render.createGpuTexture
-import net.ccbluex.liquidbounce.utils.render.writeRows
 import net.minecraft.client.gui.render.TextureSetup
 import net.minecraft.client.renderer.texture.AbstractTexture
 import org.lwjgl.system.MemoryUtil
@@ -43,6 +42,8 @@ class GlyphAtlasTexture(
     pixels: NativeImage,
     retainPixels: Boolean,
 ) : AbstractTexture() {
+
+    private val pixelLock = Any()
 
     var pixels: NativeImage? = pixels
         private set
@@ -67,25 +68,61 @@ class GlyphAtlasTexture(
         this.textureSetup = TextureSetup.singleTexture(getTextureView(), getSampler())
     }
 
-    fun upload() = upload(requireNotNull(pixels) { "Glyph atlas has no retained pixel data" })
-
-    fun uploadRows(
-        mipLevel: Int,
-        y: Int,
-        height: Int,
-    ) {
-        val pixels = requireNotNull(pixels) { "Glyph atlas has no retained pixel data" }
-        getTexture().writeRows(pixels, y, height, mipLevel)
+    fun upload() = synchronized(pixelLock) {
+        gpuDevice.createCommandEncoder()
+            .writeToTexture(getTexture(), requireNotNull(pixels) { "Glyph atlas has no retained pixel data" })
     }
 
-    private fun upload(source: NativeImage) {
-        gpuDevice.createCommandEncoder().writeToTexture(getTexture(), source)
+    fun uploadRows(rowRanges: List<IntRange>) = synchronized(pixelLock) {
+        val pixels = requireNotNull(pixels) { "Glyph atlas has no retained pixel data" }
+        val texture = getTexture()
+        val width = texture.getWidth(0)
+        require(pixels.width == width) {
+            "Source image width (${pixels.width}) must match the texture width ($width)"
+        }
+
+        val bytes = pixels.pixelBytes
+        val rowStride = bytes.capacity() / pixels.height
+        val encoder = gpuDevice.createCommandEncoder()
+        for (rowRange in rowRanges) {
+            bytes.position(rowRange.first * rowStride)
+            encoder.writeToTexture(
+                texture,
+                bytes,
+                0,
+                0,
+                0,
+                rowRange.first,
+                width,
+                rowRange.last - rowRange.first + 1,
+            )
+        }
+    }
+
+    fun writeCoverage(
+        image: BufferedImage,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        scratchBuffer: IntArray,
+    ): IntArray = synchronized(pixelLock) {
+        image.copyCoverageToNativeImage(
+            target = requireNotNull(pixels) { "Glyph atlas has no retained pixel data" },
+            sourceX = x,
+            sourceY = y,
+            targetX = x,
+            targetY = y,
+            width = width,
+            height = height,
+            scratchBuffer = scratchBuffer,
+        )
     }
 
     /**
      * Zeroes a rectangle of the retained pixels. [uploadRows] sends it to the GPU.
      */
-    fun clearPixels(x: Int, y: Int, width: Int, height: Int) {
+    fun clearPixels(x: Int, y: Int, width: Int, height: Int) = synchronized(pixelLock) {
         val pixels = requireNotNull(pixels) { "Glyph atlas has no retained pixel data" }
         require(x >= 0 && y >= 0 && width <= pixels.width - x && height <= pixels.height - y) {
             "Rectangle is outside the glyph atlas"
@@ -223,12 +260,15 @@ private fun copyCoverageRows(
     width: Int,
     height: Int,
 ) {
+    if (sourceStride == width && targetStride == width) {
+        target.put(targetOffset, source, sourceOffset, width * height)
+        return
+    }
+
     for (y in 0 until height) {
         val sourceRow = sourceOffset + y * sourceStride
         val targetRow = targetOffset + y * targetStride
-        for (x in 0 until width) {
-            target.put(targetRow + x, source[sourceRow + x])
-        }
+        target.put(targetRow, source, sourceRow, width)
     }
 }
 

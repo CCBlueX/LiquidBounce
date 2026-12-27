@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.features.command
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.tree.LiteralCommandNode
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
-import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandPing
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandTps
 import net.ccbluex.liquidbounce.features.command.commands.ingame.CommandUsername
 import net.ccbluex.liquidbounce.features.command.commands.ingame.creative.CommandItemEnchant
@@ -53,7 +52,6 @@ class CommandRegistrationTest {
     }
 
     private val registrars: List<Pair<String, CommandRegistrar>> = listOf(
-        "ping" to CommandPing,
         "tps" to CommandTps,
         "username" to CommandUsername,
         "autoaccount" to CommandAutoAccount,

@@ -37,9 +37,6 @@ class StaticGlyphPage(
     val glyphs: Set<Pair<FontId, RasterizedGlyph>>
 ): GlyphPage() {
     companion {
-        fun createGlyphPages(chars: List<FontGlyph>): List<StaticGlyphPage> =
-            prepareGlyphPages(chars).map(PreparedStaticGlyphPage::materialize)
-
         internal fun prepareGlyphPages(chars: List<FontGlyph>): List<PreparedStaticGlyphPage> = buildList {
             var remainingChars = chars
 

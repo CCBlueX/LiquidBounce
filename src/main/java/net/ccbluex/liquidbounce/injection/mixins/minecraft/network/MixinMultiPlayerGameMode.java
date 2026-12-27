@@ -91,7 +91,7 @@ public abstract class MixinMultiPlayerGameMode {
     @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
     private void hookItemInteractAtHead(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         final var event = EventManager.INSTANCE.callEvent(new PlayerInteractItemEvent(player, hand));
-        if (event.isCancelled()) cir.setReturnValue(InteractionResult.PASS);
+        if (event.isCancelled()) cir.setReturnValue(event.getCancelResult());
     }
 
     @Inject(method = "releaseUsingItem", at = @At("HEAD"))

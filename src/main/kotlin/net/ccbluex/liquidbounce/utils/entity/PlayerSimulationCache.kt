@@ -111,6 +111,13 @@ object PlayerSimulationCache: EventListener {
     /** Where [target] will be: by its forecast for players, else in a straight line. */
     fun extrapolate(target: Entity): PositionExtrapolation = PositionExtrapolation.of(target, otherPlayers)
 
+    fun extrapolate(target: Entity, delay: Int): PositionExtrapolation {
+        val motion = if (target.y == target.yo) PositionExtrapolation.linear(target) else extrapolate(target)
+        val lead = target.lag + delay
+
+        return PositionExtrapolation { ticks -> motion.getPositionInTicks(ticks + lead) }
+    }
+
     fun getSimulationForLocalPlayer(): Forecast =
         localPlayerCache ?: localForecast(DirectionalInput(player.input)).also { localPlayerCache = it }
 

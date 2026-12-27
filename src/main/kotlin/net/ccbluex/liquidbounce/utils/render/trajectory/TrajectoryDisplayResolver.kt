@@ -54,6 +54,8 @@ object TrajectoryDisplayResolver {
             TrajectoryType.EXP_BOTTLE -> Color4b(120, 230, 120, 220)
             TrajectoryType.FIREWORK_ROCKET -> Color4b.ORANGE.alpha(220)
             TrajectoryType.FIREBALL -> Color4b.ORANGE.alpha(220)
+            TrajectoryType.DRAGON_FIREBALL -> Color4b.PURPLE.alpha(220)
+            TrajectoryType.WITHER_SKULL -> Color4b.DARK_GRAY.alpha(220)
             TrajectoryType.WIND_CHARGE -> Color4b(180, 235, 255, 220)
         }
     }

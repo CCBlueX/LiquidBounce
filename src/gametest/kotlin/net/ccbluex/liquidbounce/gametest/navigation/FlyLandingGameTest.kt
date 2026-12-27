@@ -25,7 +25,8 @@ import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.features.module.modules.movement.fly.ModuleFly
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
-import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.harness.configure
+import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
@@ -47,10 +48,8 @@ class FlyLandingGameTest : SingleplayerGameTest(TestWorld.VOID, {
         awaitServer("block 21 ${y - 4} 1 minecraft:stone")
         moveTo(Vec3(0.5, y.toDouble(), 0.5), yaw = -90f)
 
-        context.onClient {
-            ModuleFly.containedValues.first { it.name == "Mode" }.setByString("CubeCraft-2024-03-10")
-            ModuleFly.enabled = true
-        }
+        configure(ModuleFly, "Mode" to "CubeCraft-2024-03-10")
+        enable(ModuleFly)
         goto(context, Vec3(20.5, y - 3.0, 0.5), "down to the platform", GOTO_TICKS, ARRIVAL) { !it.onGround() }
     }
 })

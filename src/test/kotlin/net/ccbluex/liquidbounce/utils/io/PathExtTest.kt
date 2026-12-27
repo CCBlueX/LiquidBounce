@@ -22,9 +22,14 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
+import java.security.MessageDigest
+import kotlin.io.path.inputStream
 import kotlin.io.path.readText
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
@@ -96,6 +101,66 @@ class PathExtTest {
 
         assertEquals("old settings", target.readText())
         assertEquals(1L, Files.list(folder).use { it.count() })
+    }
+
+    @Test
+    fun `digest matches a streaming hash of the whole file (small)`() {
+        val file = folder.resolve("payload.bin")
+        file.writeBytes(Random(1337).nextBytes(5525))
+
+        for (algorithm in arrayOf("MD5", "SHA-256", "SHA-512")) {
+            assertContentEquals(file.streamDigest(algorithm), file.digest(algorithm), algorithm)
+        }
+    }
+
+    @Test
+    fun `digest matches a streaming hash of the whole file`() {
+        val file = folder.resolve("payload.bin")
+        file.writeBytes(Random(42).nextBytes(32 * 1024 + 123))
+
+        for (algorithm in arrayOf("MD5", "SHA-256", "SHA-512")) {
+            assertContentEquals(file.streamDigest(algorithm), file.digest(algorithm), algorithm)
+        }
+    }
+
+    @Test
+    fun `digest matches a streaming hash for a mapped file`() {
+        val file = folder.resolve("payload.bin")
+        file.writeBytes(Random(7).nextBytes(128 * 1024 + 123))
+
+        assertContentEquals(
+            file.streamDigest("SHA-256"),
+            file.digest("SHA-256"),
+        )
+    }
+
+    @Test
+    fun `digest matches a streaming hash when a mapped file spans several chunks`() {
+        val file = folder.resolve("payload.bin")
+        file.writeBytes(Random(7).nextBytes(128 * 1024 + 123))
+
+        assertContentEquals(
+            file.streamDigest("SHA-256"),
+            file.digest("SHA-256", chunkSize = 4096),
+        )
+    }
+
+    /**
+     * traditional code
+     */
+    private fun Path.streamDigest(algorithm: String): ByteArray {
+        val digest = MessageDigest.getInstance(algorithm)
+        inputStream().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) {
+                    break
+                }
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest()
     }
 
 }

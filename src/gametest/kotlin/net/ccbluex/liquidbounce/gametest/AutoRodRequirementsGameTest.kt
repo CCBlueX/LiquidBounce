@@ -27,6 +27,8 @@ import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoRod
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleBlink
 import net.ccbluex.liquidbounce.features.module.modules.world.scaffold.ModuleScaffold
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemStack
@@ -42,15 +44,17 @@ class AutoRodRequirementsGameTest : SingleplayerGameTest({
         run("gamemode creative $playerName")
         awaitClient("creative mode") { it.player?.hasInfiniteMaterials() == true }
         client {
-            ModuleAutoRod.settings.getValue("Requires").deserializeFrom(GSON_DEFAULT, JsonArray())
-            ModuleAutoRod.settings.getValue("Ignore").deserializeFrom(GSON_DEFAULT, JsonArray())
-            ModuleAutoRod.settings.getValue("MinHealth").setByString("10")
-            ModuleAutoRod.enabled = true
+            ModuleAutoRod.setting<Any>("Requires").deserializeFrom(GSON_DEFAULT, JsonArray())
+            ModuleAutoRod.setting<Any>("Ignore").deserializeFrom(GSON_DEFAULT, JsonArray())
+            ModuleAutoRod.setting<Any>("MinHealth").setByString("10")
+        }
+        enable(ModuleAutoRod)
+        client {
             check(ModuleAutoRod.running)
 
             // Exercise both the default cap and the unlimited setting.
             for (limit in listOf(1, 0)) {
-                ModuleAutoRod.settings.getValue("MaxEnemiesNearby").setByString(limit.toString())
+                ModuleAutoRod.setting<Any>("MaxEnemiesNearby").setByString(limit.toString())
                 prepareInventory()
                 assertAllowed(true, "healthy player with a rod, limit $limit")
                 assertHealthGuard()
@@ -93,14 +97,14 @@ private fun assertInventoryGuards() {
 
 private fun assertConfiguredGuards() {
     val player = checkNotNull(mc.player)
-    val requires = ModuleAutoRod.settings.getValue("Requires")
+    val requires = ModuleAutoRod.setting<Any>("Requires")
     requires.deserializeFrom(GSON_DEFAULT, JsonArray().apply { add("Weapon") })
     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.STONE))
     assertAllowed(false, "the configured Weapon requirement")
     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.DIAMOND_SWORD))
     requires.deserializeFrom(GSON_DEFAULT, JsonArray())
 
-    val ignores = ModuleAutoRod.settings.getValue("Ignore")
+    val ignores = ModuleAutoRod.setting<Any>("Ignore")
     ignores.deserializeFrom(GSON_DEFAULT, JsonArray().apply { add("HoldingConsumable") })
     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack(Items.APPLE))
     assertAllowed(false, "the configured HoldingConsumable ignore")

@@ -21,7 +21,7 @@ package net.ccbluex.liquidbounce.utils.aiming.projectiles
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.entity.lastPos
+import net.ccbluex.liquidbounce.utils.entity.throwMomentum
 import net.ccbluex.liquidbounce.utils.math.withLength
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.minecraft.world.entity.EntityDimensions
@@ -39,7 +39,7 @@ object LinearProjectileAngleCalculator : ProjectileAngleCalculator {
         val speed = projectileInfo.initialVelocity
         val margin = ProjectileUtil.DEFAULT_ENTITY_HIT_RESULT_MARGIN.toDouble()
         val inherited = if (projectileInfo.copiesPlayerVelocity) {
-            player.position().subtract(player.lastPos).multiply(1.0, if (player.onGround()) 0.0 else 1.0, 1.0)
+            player.throwMomentum
         } else {
             Vec3.ZERO
         }

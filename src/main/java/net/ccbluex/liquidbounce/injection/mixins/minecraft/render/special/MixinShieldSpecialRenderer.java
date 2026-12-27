@@ -49,8 +49,8 @@ public abstract class MixinShieldSpecialRenderer {
             return;
         }
 
-        int shieldTint = ModuleItemChams.Shield.INSTANCE.applyTint(tintedColor);
-        if (ModuleItemChams.Shield.INSTANCE.usesTranslucentTint(tintedColor)) {
+        int shieldTint = ModuleItemChams.shieldTint(tintedColor);
+        if (ModuleItemChams.usesTranslucentShieldTint(tintedColor)) {
             instance.submitModel(
                 model, state, poseStack, RenderTypes.entityTranslucentCull(sprite.atlasLocation()),
                 lightCoords, overlayCoords, shieldTint, sprites.get(sprite), outlineColor
@@ -66,7 +66,7 @@ public abstract class MixinShieldSpecialRenderer {
     @ModifyArg(method = "submit(Lnet/minecraft/core/component/DataComponentMap;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IIZI)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/UvMapping;I)V"), index = 6)
     private int hookFirstPersonShieldBaseGlintTint(int tintedColor) {
         return FirstPersonShieldTint.isRendering()
-            ? ModuleItemChams.Shield.INSTANCE.applyTint(tintedColor)
+            ? ModuleItemChams.shieldTint(tintedColor)
             : tintedColor;
     }
 

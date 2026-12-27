@@ -65,6 +65,7 @@ import net.ccbluex.liquidbounce.event.events.DisconnectEvent
 import net.ccbluex.liquidbounce.event.events.EntityEquipmentChangeEvent
 import net.ccbluex.liquidbounce.event.events.EntityHealthUpdateEvent
 import net.ccbluex.liquidbounce.event.events.EntityMarginEvent
+import net.ccbluex.liquidbounce.event.events.FileDropEvent
 import net.ccbluex.liquidbounce.event.events.FluidPushEvent
 import net.ccbluex.liquidbounce.event.events.FpsChangeEvent
 import net.ccbluex.liquidbounce.event.events.FpsLimitEvent
@@ -177,6 +178,7 @@ internal val ALL_EVENT_CLASSES: Array<Class<out Event>> = arrayOf(
     WindowTitleEvent::class.java,
     MouseButtonEvent::class.java,
     MouseScrollEvent::class.java,
+    FileDropEvent::class.java,
     MouseCursorEvent::class.java,
     KeyboardKeyEvent::class.java,
     KeyboardCharEvent::class.java,

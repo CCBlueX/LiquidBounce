@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.register
 import net.ccbluex.liquidbounce.utils.client.MessageMetadata
+import net.ccbluex.liquidbounce.utils.client.ServerObserver
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.regular
 import net.ccbluex.liquidbounce.utils.client.variable
@@ -36,13 +37,13 @@ object CommandPing : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("ping") {
             requires { it.isIngame }
-            exec {
-                val ping = requireNotNull(it.source.playerOrNull?.playerInfo?.latency) { "Player Info Is Null" }
+            execSuspend {
+                val ping = ServerObserver.measurePing()
+                    ?: requireNotNull(it.source.playerOrNull?.playerInfo?.latency) { "Player Info Is Null" }
                 chat(
                     regular(t("pingCheck", variable(ping.toString()))),
                     metadata = MessageMetadata(id = "Cping#info")
                 )
-                1
             }
         }
     }

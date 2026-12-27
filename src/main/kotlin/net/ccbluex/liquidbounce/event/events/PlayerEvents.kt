@@ -102,7 +102,9 @@ class PlayerSneakMultiplier(var multiplier: Double) : Event()
  * Warning: UseHotbarSlotOrOffHand won't stimulate this event
  */
 @Tag("playerInteractItem")
-class PlayerInteractItemEvent(val player: Player, val hand: InteractionHand) : CancellableEvent()
+class PlayerInteractItemEvent(val player: Player, val hand: InteractionHand) : CancellableEvent() {
+    var cancelResult: InteractionResult = InteractionResult.PASS
+}
 
 @Tag("playerInteractedItem")
 class PlayerInteractedItemEvent(

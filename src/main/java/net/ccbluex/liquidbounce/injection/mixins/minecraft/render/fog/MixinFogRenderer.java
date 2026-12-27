@@ -38,9 +38,7 @@ public abstract class MixinFogRenderer {
 
     @Inject(method = "computeFogColor", at = @At("HEAD"), cancellable = true)
     private void editFogColor(Camera camera, float partialTicks, ClientLevel level, int renderDistance, float darkenWorldAmount, Vector4f dest, CallbackInfo ci) {
-        var fogColorOverride = ModuleCustomAmbience.FogValueGroup.FogColorOverride.INSTANCE;
-        if (fogColorOverride.getRunning()) {
-            fogColorOverride.getColor().toVector4f(dest);
+        if (ModuleCustomAmbience.applyFogColorOverride(dest)) {
             ci.cancel();
         }
     }
@@ -50,7 +48,7 @@ public abstract class MixinFogRenderer {
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/fog/FogData;renderDistanceEnd:F", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER)
     )
     private void editFogData(CallbackInfoReturnable<FogData> cir, @Local FogData fog) {
-        ModuleCustomAmbience.FogValueGroup.INSTANCE.modifyFogData(fog);
+        ModuleCustomAmbience.modifyFogData(fog);
     }
 
 }

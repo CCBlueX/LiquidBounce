@@ -26,8 +26,9 @@ import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.gametest.harness.action.setBlock
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleParkour
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleSprint
-import net.ccbluex.liquidbounce.gametest.fromClient
-import net.ccbluex.liquidbounce.gametest.onClient
+import net.ccbluex.liquidbounce.gametest.harness.disable
+import net.ccbluex.liquidbounce.gametest.harness.enable
+import net.ccbluex.liquidbounce.gametest.playerPosition
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.math.yaw
 import net.minecraft.core.BlockPos
@@ -142,7 +143,7 @@ class ParkourAssistGameTest : ServerGameTest({
         val bedFailure = runCourse(bedStart, BED_COURSE, assist = true)
         check(bedFailure == null) { "With Parkour the run over the bed failed: $bedFailure" }
     } finally {
-        context.onClient { ModuleParkour.enabled = false }
+        disable(ModuleParkour)
     }
 })
 
@@ -163,7 +164,7 @@ private fun GameTestScope.runCourse(
     val first = Vec3.atBottomCenterOf(origin.offset(course.first()).above())
     val yaw = if (facesGoal) Vec3.atBottomCenterOf(goal).subtract(first).yaw else -90f
     moveTo(if (carpet) first.add(0.0, CARPET_HEIGHT, 0.0) else first, yaw = yaw)
-    context.onClient { ModuleParkour.enabled = assist }
+    if (assist) enable(ModuleParkour) else disable(ModuleParkour)
 
     input.holdKey { it.keyUp }
     input.holdKey { it.keySprint }
@@ -173,7 +174,7 @@ private fun GameTestScope.runCourse(
     } finally {
         input.releaseKey { it.keyUp }
         input.releaseKey { it.keySprint }
-        context.onClient { ModuleParkour.enabled = false }
+        disable(ModuleParkour)
     }
 }
 
@@ -183,19 +184,14 @@ private fun GameTestScope.runAlongWall(origin: BlockPos): String? {
     val lowest = path.minOf { it.y }
 
     moveTo(Vec3.atBottomCenterOf(path.first().above()), yaw = -90f + LOOK_OFF)
-    context.onClient {
-        ModuleParkour.enabled = true
-        ModuleSprint.enabled = true
-    }
+    enable(ModuleParkour)
+    enable(ModuleSprint)
 
     var reached = 0
     input.holdKey { it.keyUp }
     try {
         for (tick in 0 until TIMEOUT) {
-            val (position, onGround) = context.fromClient { mc ->
-                val player = checkNotNull(mc.player)
-                player.position() to player.onGround()
-            }
+            val (position, onGround) = context.playerPositionAndGround()
             if (position.y < lowest) {
                 return "fell at $position after $tick ticks"
             }
@@ -211,19 +207,17 @@ private fun GameTestScope.runAlongWall(origin: BlockPos): String? {
 
             val next = path[minOf(reached + 1, path.lastIndex)]
             val look = Vec3.atBottomCenterOf(next).subtract(position).yaw + LOOK_OFF
-            context.onClient { mc ->
+            client { mc ->
                 val player = checkNotNull(mc.player)
                 val turn = Mth.clamp(Mth.wrapDegrees(look - player.yRot), -MAX_TURN, MAX_TURN)
                 player.yRot += turn
             }
             context.waitTick()
         }
-        return "not done within $TIMEOUT ticks, stopped at ${context.fromClient { checkNotNull(it.player).position() }}"
+        return "not done within $TIMEOUT ticks, stopped at ${context.playerPosition()}"
     } finally {
         input.releaseKey { it.keyUp }
-        context.onClient {
-            ModuleParkour.enabled = false
-            ModuleSprint.enabled = false
-        }
+        disable(ModuleParkour)
+        disable(ModuleSprint)
     }
 }

@@ -27,7 +27,6 @@ import net.ccbluex.liquidbounce.render.engine.font.GlyphAtlasTexture
 import net.ccbluex.liquidbounce.render.engine.font.GlyphPage
 import net.ccbluex.liquidbounce.render.engine.font.GlyphPage.Companion
 import net.ccbluex.liquidbounce.render.engine.font.RasterizedGlyph
-import net.ccbluex.liquidbounce.render.engine.font.copyCoverageToNativeImage
 import net.ccbluex.liquidbounce.render.engine.font.toLuminanceNativeImage
 import java.awt.Dimension
 import kotlin.math.min
@@ -111,12 +110,10 @@ class DynamicGlyphPage(val atlasSize: Dimension = DEFAULT_ATLAS_SIZE, fontHeight
     private fun updateNativeTexture(pending: Companion.PendingGlyph) {
         val location = pending.atlasLocation
         val dimension = pending.atlasDimension
-        copyScratchBuffer = image.copyCoverageToNativeImage(
-            target = texture.pixels!!,
-            sourceX = location.x,
-            sourceY = location.y,
-            targetX = location.x,
-            targetY = location.y,
+        copyScratchBuffer = texture.writeCoverage(
+            image = image,
+            x = location.x,
+            y = location.y,
             width = dimension.width,
             height = dimension.height,
             scratchBuffer = copyScratchBuffer,
