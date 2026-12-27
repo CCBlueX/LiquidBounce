@@ -18,8 +18,10 @@
  */
 package net.ccbluex.liquidbounce.gametest.server
 
+import com.mojang.authlib.GameProfile
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
+import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace
@@ -27,9 +29,19 @@ import net.ccbluex.liquidbounce.gametest.carried
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.harness.setting
+import net.ccbluex.liquidbounce.gametest.restoring
+import net.fabricmc.fabric.api.entity.FakePlayer
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.monster.zombie.Husk
 import net.minecraft.world.item.Items
+import net.minecraft.world.level.GameType
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 private const val TARGET = "@e[type=minecraft:husk,tag=automace_test,limit=1]"
@@ -46,21 +58,121 @@ class AutoMaceGameTest : ServerGameTest({
         SETTINGS.associateWith { ModuleAutoMace.setting<Boolean>(it).get() }
     }
     try {
-        Pursuit.entries.forEach { testSmash(it) }
+        listOf(Pursuit.WIND, Pursuit.SPEAR, Pursuit.ELYTRA, Pursuit.PEARL).forEach { testSmash(it) }
     } finally {
         disable(ModuleAutoMace)
         client { settings.forEach { (name, value) -> ModuleAutoMace.setting<Boolean>(name).set(value) } }
     }
 })
 
-private enum class Pursuit(val distance: Double, val height: Int, val setting: String? = null) {
+class AutoMacePearlBoostGameTest : ServerGameTest({ testPearlBoost(Pursuit.PEARL_BOOST) })
+
+class AutoMaceHighAltitudeGameTest : ServerGameTest({ testPearlBoost(Pursuit.HIGH_ALTITUDE) })
+
+class AutoMaceShieldSmashGameTest : SingleplayerGameTest({
+    val server = client { checkNotNull(it.singleplayerServer) }
+    val y = origin.y
+    val shieldSmash = AtomicBoolean()
+    server.execute {
+        val level = server.overworld()
+        val defender = object : FakePlayer(level, GameProfile(UUID.randomUUID(), SHIELD_TARGET)) {
+            private var shieldDisabled = false
+
+            override fun tick() {
+                super.tick()
+                // Fake players have no connection ticking their active item.
+                if (isUsingItem) updateUsingItem(useItem)
+            }
+
+            override fun isInvulnerableTo(level: ServerLevel, source: DamageSource) = false
+
+            override fun hurtServer(level: ServerLevel, source: DamageSource, amount: Float): Boolean {
+                val weapon = source.weaponItem?.item
+                val wasBlocking = isBlocking
+                val previousHealth = health
+                val hurt = super.hurtServer(level, source, amount)
+                if (weapon == Items.IRON_AXE && wasBlocking && !isBlocking && health == previousHealth) {
+                    shieldDisabled = true
+                }
+                if (shieldDisabled && weapon == Items.MACE && health < previousHealth) {
+                    shieldSmash.set(true)
+                }
+                return hurt
+            }
+        }
+        defender.setGameMode(GameType.SURVIVAL)
+        defender.snapTo(0.5, y.toDouble(), 2.3, 180f, 0f)
+        defender.yHeadRot = 180f
+        defender.setItemSlot(EquipmentSlot.OFFHAND, Items.SHIELD.defaultInstance)
+        checkNotNull(defender.getAttribute(Attributes.MAX_HEALTH)).baseValue = TARGET_HEALTH.toDouble()
+        defender.health = TARGET_HEALTH.toFloat()
+        server.playerList.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(listOf(defender)))
+        level.addNewPlayer(defender)
+        defender.startUsingItem(InteractionHand.OFF_HAND)
+    }
+    testShieldSmash(shieldSmash)
+})
+
+private const val SHIELD_TARGET = "AutoMaceShield"
+private const val AXE_SLOT = 3
+
+private fun GameTestScope.testShieldSmash(shieldSmash: AtomicBoolean) {
+    context.restoring(ModuleAutoMace) {
+        val y = origin.y
+        run("fill -4 ${y - 1} -4 4 ${y - 1} 6 minecraft:stone")
+        run("clear $playerName")
+        run("gamemode survival $playerName")
+        run("tp $playerName 0.5 $y 0.5 0 0")
+        run("item replace entity $playerName hotbar.0 with minecraft:iron_sword")
+        run("item replace entity $playerName hotbar.1 with minecraft:wind_charge 1")
+        run("item replace entity $playerName hotbar.$MACE_SLOT with minecraft:mace")
+        run("item replace entity $playerName hotbar.$AXE_SLOT with minecraft:iron_axe")
+        awaitClient("the defender to raise its shield") { mc ->
+            checkNotNull(mc.level).players().any { it.name.string == SHIELD_TARGET && it.isBlocking }
+        }
+        ticks(20)
+        client {
+            val enabled = setOf("AutoSwap", "SilentRotation", "ShieldSmash")
+            for (name in SETTINGS) ModuleAutoMace.setting<Boolean>(name).set(name in enabled)
+        }
+        enable(ModuleAutoMace)
+        awaitClient("an axe hit against the shield followed by mace damage", timeout = 120) {
+            shieldSmash.get()
+        }
+    }
+}
+
+private enum class Pursuit(
+    val distance: Double,
+    val height: Int,
+    val setting: String? = null,
+    val interceptHeight: Int = 0,
+) {
     WIND(2.4, 0),
     SPEAR(7.4, 0, "SpearChase"),
     ELYTRA(10.0, 0, "ElytraChase"),
     PEARL(7.0, 5, "AirPearlStrike"),
+    PEARL_BOOST(5.8, 0, "PearlBoost", 6),
+    HIGH_ALTITUDE(5.8, 0, "HighAltitude", 20),
 }
 
-private fun GameTestScope.testSmash(pursuit: Pursuit) {
+private fun GameTestScope.testPearlBoost(pursuit: Pursuit) {
+    val settings = client {
+        SETTINGS.associateWith { ModuleAutoMace.setting<Boolean>(it).get() }
+    }
+    try {
+        startPursuit(pursuit)
+        val minY = origin.y + pursuit.interceptHeight
+        awaitServer("entity @a[name=$playerName,x=-16,y=$minY,z=-16,dx=32,dy=64,dz=32]", timeout = 120)
+        check(carried("minecraft:ender_pearl") == 0) { "expected the ender pearl to be thrown" }
+        check(carried("minecraft:wind_charge") == 0) { "expected the wind charge to intercept the pearl" }
+    } finally {
+        disable(ModuleAutoMace)
+        client { settings.forEach { (name, value) -> ModuleAutoMace.setting<Boolean>(name).set(value) } }
+    }
+}
+
+private fun GameTestScope.startPursuit(pursuit: Pursuit) {
     prepareArena(pursuit)
     client {
         val enabled = setOf("AutoMove", "AutoSwap", "SilentRotation", pursuit.setting)
@@ -69,6 +181,10 @@ private fun GameTestScope.testSmash(pursuit: Pursuit) {
         }
     }
     enable(ModuleAutoMace)
+}
+
+private fun GameTestScope.testSmash(pursuit: Pursuit) {
+    startPursuit(pursuit)
     if (pursuit == Pursuit.ELYTRA) {
         awaitClient("AutoMace to start gliding") { mc ->
             val player = checkNotNull(mc.player)
@@ -105,12 +221,15 @@ private fun GameTestScope.prepareArena(pursuit: Pursuit) {
     run("tp $playerName 0.5 $y 0.5 90 0")
     run("effect give $playerName instant_health 1 5 true")
     give("minecraft:iron_sword")
-    if (pursuit == Pursuit.PEARL) {
-        give("minecraft:ender_pearl", 2)
-    } else {
-        give("minecraft:wind_charge", CHARGES)
+    when {
+        pursuit == Pursuit.PEARL -> give("minecraft:ender_pearl", 2)
+        pursuit.interceptHeight > 0 -> {
+            give("minecraft:wind_charge")
+            run("item replace entity $playerName hotbar.3 with minecraft:ender_pearl")
+        }
+        else -> give("minecraft:wind_charge", CHARGES)
     }
-    give("minecraft:mace")
+    run("item replace entity $playerName hotbar.$MACE_SLOT with minecraft:mace")
     if (pursuit == Pursuit.SPEAR) {
         give("minecraft:iron_spear[enchantments={lunge:3}]")
     }
