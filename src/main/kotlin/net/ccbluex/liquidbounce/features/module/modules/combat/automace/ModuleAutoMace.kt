@@ -78,6 +78,7 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
         AIR_PEARL,
         STRIKE_PEARL,
         TRACK,
+        GLIDE_PREPARE,
         GLIDE,
         SHIELD_SMASH,
         HIT,
@@ -91,6 +92,8 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal val CHEST_SLOT: Int = checkNotNull(ArmorItemSlot.CHEST.getIdForServer(null))
     internal var chestSource: Int = -1
     internal var savedChest: ItemStack = ItemStack.EMPTY
+    internal var wingsStorage: Int = -1
+    internal var wingsHotbar: Int = -1
     internal var glideUsed: Boolean = false
     internal var rebound: Boolean = false
     internal var burstHit: Boolean = false
@@ -136,7 +139,8 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
             waitMatches(RotationUpdateEvent::class.java, 0) { true }
             context(this) { tick() }
         }
-    private val movementHandler = handler<MovementInputEvent> { move(it) }
+    private val movementHandler = handler<MovementInputEvent> { event -> mc.player?.let { move(it, event) } }
+    private val glideRotation = handler<RotationUpdateEvent> { mc.player?.let { updateGlideRotation(it) } }
     private val worldHandler = handler<WorldChangeEvent> { reset(null) }
     private val teleportHandler =
         handler<PacketEvent> { event ->
@@ -212,58 +216,6 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
             Math.abs(p.getJumpPower() - LivingEntity.BASE_JUMP_POWER) < 0.001
     }
 
-    internal fun move(event: MovementInputEvent) {
-        val p = mc.player
-        if (p == null) return
-        if (jumpAt >= 0 && p.tickCount >= jumpAt) {
-            if (p.onGround()) event.jump = true
-            jumpAt = -1
-        }
-        if (!autoMove || event.directionalInput.isMoving || !valid(target) || event.sneak) return
-        val pearlFollow: Boolean =
-            phase == Phase.STRIKE_PEARL &&
-                arrivalTick >= 0 &&
-                ticks - arrivalTick <= PEARL_STRIKE_WINDOW &&
-                inRange(p, checkNotNull(target), p.entityInteractionRange() + 1.5, false)
-        if (
-            phase != Phase.TRACK &&
-                !pearlFollow &&
-                !((phase == Phase.AIM || phase == Phase.LAUNCH) &&
-                    !boostPending &&
-                    wings(p) >= 0 &&
-                    checkNotNull(target).position().subtract(p.position()).horizontalDistance() > 6)
-        ) {
-            return
-        }
-
-        if (
-            rebound &&
-                chain &&
-                p.getDeltaMovement().y > 0 &&
-                wantsAirPearl(
-                    p,
-                    checkNotNull(target).position().subtract(p.position()).horizontalDistance(),
-                )
-        ) {
-            return
-        }
-
-        val offset: Vec3 =
-            checkNotNull(target)
-                .position()
-                .add(checkNotNull(target).getDeltaMovement().scale(2.0))
-                .subtract(p.position())
-                .subtract(p.getDeltaMovement().scale(5.0))
-        if (offset.horizontalDistance() < 0.45) return
-        val yaw: Double = Math.toRadians(p.getYRot().toDouble())
-        val forward: Double =
-            (offset.z * Math.cos(yaw) - offset.x * Math.sin(yaw)) / offset.horizontalDistance()
-        val left: Double =
-            (offset.x * Math.cos(yaw) + offset.z * Math.sin(yaw)) / offset.horizontalDistance()
-        event.directionalInput =
-            DirectionalInput(forward > 0.38, forward < -0.38, left > 0.38, left < -0.38)
-    }
-
     internal fun valid(e: LivingEntity?): Boolean {
         return e != null &&
             e.isAlive() &&
@@ -275,27 +227,8 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal fun reset(p: LocalPlayer?) {
         queueChestRestore(p)
         glideUsed = false
-        if (p != null && mc.gameMode != null) releaseHand(p)
         if (p != null && mc.gameMode != null) {
-            if (
-                axeSource >= 0 &&
-                    (p.getInventory().getItem(axeHotbar).`is`(ItemTags.AXES) ||
-                        p.getInventory().getItem(axeHotbar).isEmpty())
-            ) {
-                queueSwapRestore(p, axeSource, axeHotbar)
-            }
-            if (canRestoreMace(p)) queueSwapRestore(p, maceSource, maceHotbar)
-            if (
-                borrowed >= 0 &&
-                    (if (borrowedWeapon.isEmpty()) {
-                        p.getInventory().getItem(heldSlot).isEmpty()
-                    } else {
-                        p.getInventory().getItem(heldSlot).`is`(borrowedWeapon.getItem())
-                    })
-            ) {
-                queueSwapRestore(p, borrowed, heldSlot)
-            }
-            if (original >= 0 && p.getInventory().getSelectedSlot() == heldSlot) select(p, original)
+            restoreEquipment(p)
         }
         borrowedWeapon = ItemStack.EMPTY
         axeHotbar = -1
@@ -330,6 +263,22 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
         rebound = false
         lastAirEye = null
         enter(Phase.READY)
+    }
+
+    private fun restoreEquipment(p: LocalPlayer) {
+        releaseHand(p)
+        val inventory = p.inventory
+        if (axeSource >= 0) {
+            val axe = inventory.getItem(axeHotbar)
+            if (axe.`is`(ItemTags.AXES) || axe.isEmpty) queueSwapRestore(p, axeSource, axeHotbar)
+        }
+        if (canRestoreMace(p)) queueSwapRestore(p, maceSource, maceHotbar)
+        if (borrowed >= 0) {
+            val current = inventory.getItem(heldSlot)
+            val matching = if (borrowedWeapon.isEmpty) current.isEmpty else current.`is`(borrowedWeapon.item)
+            if (matching) queueSwapRestore(p, borrowed, heldSlot)
+        }
+        if (original >= 0 && inventory.selectedSlot == heldSlot) select(p, original)
     }
 
     override fun onDisabled() {

@@ -109,8 +109,8 @@ internal fun hitCost(v: Vec3, target: Vec3, jump: JumpShot, close: Boolean): Dou
     val age: Int = jump.shot.age
     val offset: Vec3 = position(v, age).subtract(target)
 
-    return age + Math.sqrt(25 * (offset.y - 3)) + 2 * offset.horizontalDistance()
-    +(if (close) 120 else 40) * Math.max(0.0, 1 + jump.shot.error)
+    val spreadPenalty = (if (close) 120 else 40) * Math.max(0.0, 1 + jump.shot.error)
+    return age + Math.sqrt(25 * (offset.y - 3)) + 2 * offset.horizontalDistance() + spreadPenalty
 }
 
 internal fun atTick(
@@ -121,29 +121,20 @@ internal fun atTick(
     t: Int,
     close: Boolean,
 ): JumpShot? {
+    val end = position(v, t)
+    if (end.y < maxOf(4.0, target.y + 5) || end.subtract(target).horizontalDistance() >= 2) return null
+    val mid = position(v, t - 1).lerp(end, 0.5)
     var origin = initialOrigin
-    val end: Vec3 = position(v, t)
-    if (end.y < Math.max(4.0, target.y + 5) || end.subtract(target).horizontalDistance() >= 2) {
-        return null
-    }
-    val mid: Vec3 = position(v, t - 1).lerp(end, 0.5)
+    var motion = Vec3.ZERO
     var best: JumpShot? = null
-    var motion: Vec3 = Vec3.ZERO
-    for (j in 0..5) {
-        if (j > 0) {
-            motion = if (j == 1) Vec3(0.0, 0.42f.toDouble(), 0.0) else nextMotion(motion, false)
-            origin = origin.add(motion)
-        }
-        val aim: Vec3 = mid.subtract(origin)
-        val dot: Double = aim.dot(motion)
-        val a: Double = 2.25 - motion.lengthSqr()
-        val steps: Int =
-            (Math.round((Math.sqrt(dot * dot + a * aim.lengthSqr()) - dot) / a)).toInt()
-        val fire: Int = t - steps - 1
-        if (fire - j < elapsed || close && !closeRelease(fire)) continue
-        val shot = entryAt(v, fire, origin, motion, t, t)
-        if (shot != null && (best == null || shot.error < best.shot.error)) {
-            best = JumpShot(if (j == 0) -1 else fire - j, fire, origin, motion, shot)
+    for (jumpTicks in 0..5) {
+        motion = jumpMotion(jumpTicks, motion)
+        origin = origin.add(motion)
+        val fire = t - shotTravelTicks(mid.subtract(origin), motion) - 1
+        if (fire - jumpTicks < elapsed || close && !closeRelease(fire)) continue
+        val shot = entryAt(v, fire, origin, motion, t, t) ?: continue
+        if (best == null || shot.error < best.shot.error) {
+            best = JumpShot(if (jumpTicks == 0) -1 else fire - jumpTicks, fire, origin, motion, shot)
         }
     }
     return best

@@ -104,52 +104,75 @@ internal fun entryAt(
     first: Int,
     last: Int,
 ): Intercept? {
-    val peak: Int = (first + last) / 2
+    val peak = (first + last) / 2
     var best: Intercept? = null
-    for (t in first..last) {
-        val steps: Int = t - elapsed - 1
+    for (tick in first..last) {
+        val steps = tick - elapsed - 1
         if (steps <= 0) continue
-        val start: Vec3 = position(velocity, t - 1)
-        val end: Vec3 = position(velocity, t)
-        val mid: Vec3 = start.lerp(end, 0.5)
-        val diff: Vec3 = end.subtract(start)
-        val base: Vec3 = windOrigin.add(inherited.scale(steps.toDouble()))
-        val radius: Double = 1.5 * steps
-        if (Math.abs(mid.distanceTo(base) - radius) > 0.85) continue
-        for (axis in AXES) {
-            val delta: Double = diff.get(axis)
-            if (Math.abs(delta) < 0.001) continue
-
-            val relative: Vec3 = mid.subtract(base)
-            val fixed: Double = relative.get(axis) + Math.copySign(HALF, delta)
-            -(if (axis == Axis.Y) CENTER_Y else 0.0)
-            val perpendicular: Vec3 = relative.with(axis, 0.0)
-            val radiusSq: Double = radius * radius - fixed * fixed
-            if (radiusSq < 0 || perpendicular.lengthSqr() < 1e-9) continue
-
-            val side: Axis = if (axis == Axis.X) Axis.Z else Axis.X
-            val samples: Int = if (axis != Axis.Y && Math.abs(diff.get(side)) > 0.04) 3 else 1
-            val closest: Vec3 =
-                perpendicular.normalize().scale(Math.sqrt(radiusSq)).with(axis, fixed)
-            for (k in 0..<samples) {
-                var wind: Vec3 = closest
-                if (k > 0) {
-                    val across: Double =
-                        relative.get(side) + Math.copySign(0.15 * k, diff.get(side))
-                    if (across * across >= radiusSq) continue
-                    wind =
-                        wind.with(side, across).with(Axis.Y, Math.sqrt(radiusSq - across * across))
-                }
-                val center: Vec3 = base.add(wind).add(0.0, CENTER_Y, 0.0)
-                val box = AABB.ofSize(center, 2 * HALF, 2 * HALF, 2 * HALF)
-                if (box.clip(start, end).isEmpty()) continue
-                val chance: Double = entryChance(mid.subtract(center), diff, SPREAD * steps)
-                val error: Double = 0.25 * Math.abs(t - peak) - chance
-                if (best == null || error < best.error) {
-                    best = Intercept(wind.scale(1 / radius), t, error)
-                }
-            }
-        }
+        val start = position(velocity, tick - 1)
+        val end = position(velocity, tick)
+        val base = windOrigin.add(inherited.scale(steps.toDouble()))
+        val window = AutoMaceEntryWindow(start, end, base, steps)
+        val candidate = window.intercept(tick, peak) ?: continue
+        if (best == null || candidate.error < best.error) best = candidate
     }
     return best
+}
+
+private class AutoMaceEntryWindow(val start: Vec3, val end: Vec3, val base: Vec3, val steps: Int) {
+    private val mid = start.lerp(end, 0.5)
+    private val diff = end.subtract(start)
+    private val relative = mid.subtract(base)
+    private val radius = 1.5 * steps
+
+    fun intercept(tick: Int, peak: Int): Intercept? {
+        if (Math.abs(mid.distanceTo(base) - radius) > 0.85) return null
+        var best: Vec3? = null
+        var chance = Double.NEGATIVE_INFINITY
+        for (axis in AXES) {
+            val candidate = sampleFace(axis) ?: continue
+            if (candidate.second > chance) {
+                best = candidate.first
+                chance = candidate.second
+            }
+        }
+        return best?.let { Intercept(it.scale(1 / radius), tick, 0.25 * Math.abs(tick - peak) - chance) }
+    }
+
+    private fun sampleFace(axis: Axis): Pair<Vec3, Double>? {
+        val delta = diff.get(axis)
+        if (Math.abs(delta) < 0.001) return null
+        val centerY = if (axis == Axis.Y) CENTER_Y else 0.0
+        val fixed = relative.get(axis) + Math.copySign(HALF, delta) - centerY
+        val perpendicular = relative.with(axis, 0.0)
+        val radiusSq = radius * radius - fixed * fixed
+        if (radiusSq < 0 || perpendicular.lengthSqr() < 1e-9) return null
+        val side = if (axis == Axis.X) Axis.Z else Axis.X
+        val samples = if (axis != Axis.Y && Math.abs(diff.get(side)) > 0.04) 3 else 1
+        val closest = perpendicular.normalize().scale(Math.sqrt(radiusSq)).with(axis, fixed)
+        var best: Vec3? = null
+        var chance = Double.NEGATIVE_INFINITY
+        for (k in 0..<samples) {
+            val wind = if (k == 0) closest else sideSample(side, k, radiusSq, closest) ?: continue
+            val score = chanceAt(wind)
+            if (score > chance) {
+                chance = score
+                best = wind
+            }
+        }
+        return best?.let { it to chance }
+    }
+
+    private fun sideSample(side: Axis, sample: Int, radiusSq: Double, closest: Vec3): Vec3? {
+        val across = relative.get(side) + Math.copySign(0.15 * sample, diff.get(side))
+        if (across * across >= radiusSq) return null
+        return closest.with(side, across).with(Axis.Y, Math.sqrt(radiusSq - across * across))
+    }
+
+    private fun chanceAt(wind: Vec3): Double {
+        val center = base.add(wind).add(0.0, CENTER_Y, 0.0)
+        val box = AABB.ofSize(center, 2 * HALF, 2 * HALF, 2 * HALF)
+        if (box.clip(start, end).isEmpty()) return Double.NEGATIVE_INFINITY
+        return entryChance(mid.subtract(center), diff, SPREAD * steps)
+    }
 }

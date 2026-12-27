@@ -80,6 +80,18 @@ internal suspend fun ModuleAutoMace.prepareLaunch(p: LocalPlayer) {
         reset(p)
         return
     }
+    planLaunch(p, enemy, weaponSlot, pearlSlot, glider, spear)
+}
+
+context(_: InventoryPlan)
+private suspend fun ModuleAutoMace.planLaunch(
+    p: LocalPlayer,
+    enemy: LivingEntity,
+    weaponSlot: Int,
+    pearlSlot: Int,
+    glider: Boolean,
+    spear: Boolean,
+) {
     launchY = p.y
     val offset = enemy.position().subtract(p.position())
     val gap = offset.horizontalDistance()
@@ -92,15 +104,18 @@ internal suspend fun ModuleAutoMace.prepareLaunch(p: LocalPlayer) {
     highFlight = pearlSlot >= 0 && highAltitude
     closeBoost =
         !highFlight && pearlSlot >= 0 && inRange(p, enemy, p.entityInteractionRange(), false)
-    val skipPearl =
-        !highFlight && !closeBoost && (glider || inReach || closing || spear && gap <= 8)
+    val canCloseWithoutPearl = glider || inReach || closing || spear && gap <= 8
+    val skipPearl = !highFlight && !closeBoost && canCloseWithoutPearl
     if (preparePearlLaunch(p, if (skipPearl) -1 else pearlSlot, weaponSlot, gap)) return
-    if (!closing && !boostPending && !glider && !spear && !inReach) {
+    val hasAlternative = closing || boostPending || glider || spear || inReach
+    if (!hasAlternative) {
         reset(p)
         return
     }
     val waitForGlide = glider && !boostPending && autoMove && gap > 6 && ticks < 3
-    if (!waitForGlide || movement(p).horizontalDistance() >= 0.15) launchWindCharge(p, weaponSlot)
+    if (waitForGlide && movement(p).horizontalDistance() < 0.15) return
+    prepareLaunchWings(p, glider, gap)
+    launchWindCharge(p, weaponSlot)
 }
 
 context(_: InventoryPlan)
@@ -147,14 +162,8 @@ context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.tickHop(p: LocalPlayer) {
     val enemy = target
     val hasGear = pearl(p) >= 0 && weapon(p) >= 0 && charge(p) >= 0 && mace(p) >= 0
-    if (
-        enemy == null ||
-            !valid(enemy) ||
-            !p.hasLineOfSight(enemy) ||
-            !hasGear ||
-            ticks > 7 ||
-            !canJumpAgain(p)
-    ) {
+    val hasTarget = enemy != null && valid(enemy) && p.hasLineOfSight(enemy)
+    if (!hasTarget || !hasGear || ticks > 7 || !canJumpAgain(p)) {
         reset(p)
         return
     }

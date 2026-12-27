@@ -72,45 +72,36 @@ internal fun airShot(
 }
 
 internal fun highCatch(v: Vec3, landingAge: Int, floor: Vec3): JumpShot? {
-    val peak: Int = apex(v.y)
-
-    val peakRise: Double = position(v, peak).y - floor.y
-    val minY: Double =
-        floor.y + (if (floor.y < -2) 41 * MIN_HEIGHT - 1.62 else MIN_HEIGHT * peakRise)
+    val peak = apex(v.y)
+    val peakRise = position(v, peak).y - floor.y
+    val minY = floor.y + (if (floor.y < -2) 41 * MIN_HEIGHT - 1.62 else MIN_HEIGHT * peakRise)
     var best: JumpShot? = null
-    for (t in Math.max(landingAge + 2, 2)..peak + 65) {
-        val start: Vec3 = position(v, t - 1)
-        val end: Vec3 = position(v, t)
-        if (t > peak && end.y < minY) break
-        if (start.y < minY || Math.abs(end.y - start.y) < 0.18) continue
-        var origin: Vec3 = floor
-        var motion: Vec3 = Vec3.ZERO
-        for (j in 0..5) {
-            if (j > 0) {
-                motion =
-                    if (j == 1) {
-                        Vec3(0.0, 0.42f.toDouble(), 0.0)
-                    } else {
-                        nextMotion(motion, false)
-                    }
-                origin = origin.add(motion)
-            }
-            val aim: Vec3 =
-                start
-                    .lerp(end, 0.5)
-                    .add(0.0, Math.copySign(HALF, end.y - start.y) - CENTER_Y, 0.0)
-                    .subtract(origin)
+    for (tick in maxOf(landingAge + 2, 2)..peak + 65) {
+        val start = position(v, tick - 1)
+        val end = position(v, tick)
+        if (tick > peak && end.y < minY) break
+        val dy = end.y - start.y
+        if (start.y < minY || Math.abs(dy) < 0.18) continue
+        val aim = start.lerp(end, 0.5).add(0.0, Math.copySign(HALF, dy) - CENTER_Y, 0.0)
+        val candidate = highCatchAtTick(v, tick, landingAge, floor, aim) ?: continue
+        if (best == null || candidate.shot.error < best.shot.error) best = candidate
+    }
+    return best
+}
 
-            val dot: Double = aim.dot(motion)
-            val a: Double = 2.25 - motion.lengthSqr()
-            val n: Int =
-                (Math.round((Math.sqrt(dot * dot + a * aim.lengthSqr()) - dot) / a)).toInt()
-            val fire: Int = t - n - 1
-            if (n < 1 || fire - j < landingAge) continue
-            val shot = verticalEntry(v, t, fire, origin, motion)
-            if (shot != null && (best == null || shot.error < best.shot.error)) {
-                best = JumpShot(if (j == 0) -1 else fire - j, fire, origin, motion, shot)
-            }
+private fun highCatchAtTick(v: Vec3, tick: Int, landingAge: Int, floor: Vec3, aim: Vec3): JumpShot? {
+    var origin = floor
+    var motion = Vec3.ZERO
+    var best: JumpShot? = null
+    for (jumpTicks in 0..5) {
+        motion = jumpMotion(jumpTicks, motion)
+        origin = origin.add(motion)
+        val duration = shotTravelTicks(aim.subtract(origin), motion)
+        val fire = tick - duration - 1
+        if (duration < 1 || fire - jumpTicks < landingAge) continue
+        val shot = verticalEntry(v, tick, fire, origin, motion) ?: continue
+        if (best == null || shot.error < best.shot.error) {
+            best = JumpShot(if (jumpTicks == 0) -1 else fire - jumpTicks, fire, origin, motion, shot)
         }
     }
     return best

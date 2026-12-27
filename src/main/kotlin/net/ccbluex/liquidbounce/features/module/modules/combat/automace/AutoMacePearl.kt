@@ -195,39 +195,10 @@ internal suspend fun ModuleAutoMace.launchPearl(
     inherited: Vec3,
     next: Phase,
 ): Boolean {
-    val eye: Vec3 = p.getEyePosition()
-
-    val direction: Rotation = Rotation.fromRotationVec(plan.pearl).normalize()
-    val initial: Vec3 =
-        direction.directionVector.scale(TrajectoryInfo.GENERIC.initialVelocity).add(inherited)
-    val strike: Boolean = next == Phase.STRIKE_PEARL
-    val destination: Vec3 = eye.add(plan.destination)
-    var previous: Vec3 = eye.add(0.0, -0.1, 0.0)
-    for (t in 1..plan.tick) {
-        val point: Vec3 =
-            if (strike && t == plan.tick) {
-                destination
-            } else {
-                eye.add(position(initial, t))
-            }
-        if (!clear(p, previous, point)) return false
-        if (t < plan.tick || !strike) previous = point
-    }
-
-    if (strike) {
-        if (!p.level().noCollision(p, p.getBoundingBox().move(previous.subtract(p.position())))) {
-            return false
-        }
-    } else if (
-        !clear(p, eye, destination) ||
-            !p.level()
-                .noCollision(
-                    p,
-                    p.getBoundingBox().move(destination.subtract(p.position())).inflate(0.4),
-                )
-    ) {
-        return false
-    }
+    val eye = p.eyePosition
+    val direction = Rotation.fromRotationVec(plan.pearl).normalize()
+    val initial = direction.directionVector.scale(TrajectoryInfo.GENERIC.initialVelocity).add(inherited)
+    if (!canLaunchPearl(p, plan, eye, initial, next == Phase.STRIKE_PEARL)) return false
     if (!projectile(p, slot, direction)) return false
     pearlEye = eye
     pearlVelocity = initial
@@ -239,4 +210,28 @@ internal suspend fun ModuleAutoMace.launchPearl(
     flight = plan
     enter(next)
     return true
+}
+
+private fun ModuleAutoMace.canLaunchPearl(
+    p: LocalPlayer,
+    plan: AutoMaceFlightPlan,
+    eye: Vec3,
+    velocity: Vec3,
+    strike: Boolean,
+): Boolean {
+    val destination = eye.add(plan.destination)
+    var previous = eye.add(0.0, -0.1, 0.0)
+    for (tick in 1..plan.tick) {
+        val lastStrikeStep = strike && tick == plan.tick
+        val point = if (lastStrikeStep) destination else eye.add(position(velocity, tick))
+        if (!clear(p, previous, point)) return false
+        if (!lastStrikeStep) previous = point
+    }
+    val bounds = p.boundingBox
+    return if (strike) {
+        p.level().noCollision(p, bounds.move(previous.subtract(p.position())))
+    } else {
+        clear(p, eye, destination) &&
+            p.level().noCollision(p, bounds.move(destination.subtract(p.position())).inflate(0.4))
+    }
 }

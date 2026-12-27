@@ -20,6 +20,7 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
 import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantments
@@ -27,25 +28,35 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
-internal fun ModuleAutoMace.steerGlide(p: LocalPlayer) {
-    val yaw: Float = Rotation.lookingAt(checkNotNull(target).position(), p.position()).yaw
-    aim(Rotation(yaw, -45f))
+private const val GLIDE_PITCH = -45f
+
+private fun glideRotation(p: LocalPlayer, enemy: LivingEntity): Rotation =
+    Rotation(Rotation.lookingAt(enemy.position(), p.position()).yaw, GLIDE_PITCH)
+
+internal fun ModuleAutoMace.updateGlideRotation(p: LocalPlayer) {
+    val enemy = target ?: return
+    if (phase == Phase.GLIDE_PREPARE && canOpenWings(p, enemy)) {
+        val look = glideRotation(p, enemy)
+        aim(look)
+        if (p.deltaMovement.y <= 0) startGlide(p, look)
+    } else if (phase == Phase.GLIDE && valid(enemy)) {
+        aim(glideRotation(p, enemy))
+    }
 }
 
+internal fun ModuleAutoMace.canOpenWings(p: LocalPlayer, enemy: LivingEntity): Boolean =
+    elytraChase && valid(enemy) && p.hasLineOfSight(enemy) && !p.onGround() && p.y - enemy.y >= 2.5 &&
+        !inRange(p, enemy, p.entityInteractionRange(), true)
+
 context(plan: InventoryPlan)
-internal suspend fun ModuleAutoMace.startGlide(p: LocalPlayer, reach: Double): Boolean {
-    if (
-        !elytraChase ||
-            glideUsed ||
-            protectedFall ||
-            p.onGround() ||
-            p.getDeltaMovement().y > 0 ||
-            p.getY() - checkNotNull(target).getY() < 2.5 ||
-            !p.hasLineOfSight(checkNotNull(target))
-    ) {
+internal suspend fun ModuleAutoMace.prepareGlide(p: LocalPlayer, reach: Double): Boolean {
+    val enemy = target ?: return false
+    val canDeploy = elytraChase && !glideUsed && !protectedFall && !p.onGround()
+    if (!canDeploy || p.deltaMovement.y > LivingEntity.BASE_JUMP_POWER ||
+        p.y - enemy.y < 2.5 || !p.hasLineOfSight(enemy)) {
         return false
     }
-    val offset: Vec3 = checkNotNull(target).position().subtract(p.position())
+    val offset = enemy.position().subtract(p.position())
     if (
         offset.horizontalDistance() <= reach ||
             offset.subtract(p.getDeltaMovement().scale(5.0)).horizontalDistance() <= reach
@@ -56,6 +67,14 @@ internal suspend fun ModuleAutoMace.startGlide(p: LocalPlayer, reach: Double): B
     if (source < 0) return false
     glideUsed = true
     releaseHand(p)
+    enter(Phase.GLIDE_PREPARE)
+    equipGlideChest(p, source)
+    return true
+}
+
+context(_: InventoryPlan)
+internal suspend fun ModuleAutoMace.equipGlideChest(p: LocalPlayer, source: Int) {
+    if (chestSource >= 0) return
     val wearing: Boolean = usableWings(p.getItemBySlot(EquipmentSlot.CHEST))
     chestSource = source
     savedChest =
@@ -66,10 +85,14 @@ internal suspend fun ModuleAutoMace.startGlide(p: LocalPlayer, reach: Double): B
             })
             .copy()
     if (!wearing) swapChest(source)
-    if (!usableWings(p.getItemBySlot(EquipmentSlot.CHEST)) || !p.tryToStartFallFlying()) {
-        restoreChest(p)
-        return false
+}
+
+private fun ModuleAutoMace.startGlide(p: LocalPlayer, look: Rotation) {
+    if (!usableWings(p.getItemBySlot(EquipmentSlot.CHEST)) ||
+        RotationManager.actualServerRotation.directionAngleTo(look) > 0.5f || !p.tryToStartFallFlying()) {
+        return
     }
+
     p.connection.send(
         ServerboundPlayerCommandPacket(
             p,
@@ -77,23 +100,16 @@ internal suspend fun ModuleAutoMace.startGlide(p: LocalPlayer, reach: Double): B
         )
     )
     enter(Phase.GLIDE)
-    steerGlide(p)
-    return true
 }
 
 internal fun ModuleAutoMace.continueGlide(p: LocalPlayer): Boolean {
-    if (
-        !elytraChase ||
-            !valid(target) ||
-            !p.isFallFlying() ||
-            p.onGround() ||
-            p.horizontalCollision ||
-            !usableWings(p.getItemBySlot(EquipmentSlot.CHEST)) ||
-            !p.hasLineOfSight(checkNotNull(target)) ||
-            ticks >= 100
-    ) {
+    val enemy = target ?: return false
+    val airborne = p.isFallFlying && !p.onGround() && !p.horizontalCollision
+    val wings = usableWings(p.getItemBySlot(EquipmentSlot.CHEST))
+    if (!elytraChase || !airborne || !wings || ticks >= 100) {
         return false
     }
+    if (!valid(enemy) || !p.hasLineOfSight(enemy)) return false
     peakY = Math.max(peakY, p.getY())
     val offset: Vec3 = checkNotNull(target).position().subtract(p.position())
     val gap: Double = offset.horizontalDistance()
@@ -107,43 +123,47 @@ internal fun ModuleAutoMace.continueGlide(p: LocalPlayer): Boolean {
     ) {
         return false
     }
-    steerGlide(p)
     return true
 }
 
-context(plan: InventoryPlan)
+context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.tryLunge(p: LocalPlayer, reach: Double): Boolean {
-    val slot: Int = spear(p)
-    val delta: Vec3 = checkNotNull(target).position().subtract(p.position())
-    val distance: Double = delta.horizontalDistance()
-    if (
-        slot < 0 ||
-            distance <= reach ||
-            DirectionalInput(mc.options).isMoving ||
-            !p.hasLineOfSight(checkNotNull(target))
-    ) {
+    val slot = spear(p)
+    val enemy = target ?: return false
+    val delta = enemy.position().subtract(p.position())
+    if (slot < 0 || delta.horizontalDistance() <= reach || DirectionalInput(mc.options).isMoving ||
+        !p.hasLineOfSight(enemy)) {
         return false
     }
+    if (chaseAtApex && p.deltaMovement.y > 0.65) return false
+    val item = p.inventory.getItem(slot)
+    val rotation = lungeRotation(delta, p.deltaMovement, item.getEnchantment(Enchantments.LUNGE)) ?: return false
+    return executeLunge(p, slot, item, rotation)
+}
 
-    var height: Double = Math.max(0.0, -delta.y - 2)
-    var vy: Double = p.getDeltaMovement().y
-    var time: Int = 0
+private fun lungeRotation(delta: Vec3, motion: Vec3, level: Int): Rotation? {
+    var height = maxOf(0.0, -delta.y - 2)
+    var speed = motion.y
+    var time = 0
     while (height > 0 && time < 24) {
-        height += vy
-        vy = (vy - 0.08) * 0.98
+        height += speed
+        speed = (speed - 0.08) * 0.98
         time++
     }
-    val travel: Double = (1 - Math.pow(0.91, (Math.max(4, time)).toDouble())) / 0.09
-    val need: Vec3 = delta.scale(1 / travel).subtract(p.getDeltaMovement())
-    if (need.x * delta.x + need.z * delta.z <= 0.08 * distance) {
-        return false
-    }
-    val level: Int = p.getInventory().getItem(slot).getEnchantment(Enchantments.LUNGE)
-    val pitch: Float =
-        (Math.toDegrees(Math.acos(Math.min(1.0, need.horizontalDistance() / (0.458 * level)))))
-            .toFloat()
-    val rotation: Rotation = Rotation(Rotation.fromRotationVec(need).yaw, pitch)
-    if (chaseAtApex && p.getDeltaMovement().y > 0.65) return false
+    val travel = (1 - Math.pow(0.91, maxOf(4, time).toDouble())) / 0.09
+    val need = delta.scale(1 / travel).subtract(motion)
+    if (need.x * delta.x + need.z * delta.z <= 0.08 * delta.horizontalDistance()) return null
+    val pitch = Math.toDegrees(Math.acos(minOf(1.0, need.horizontalDistance() / (0.458 * level))))
+    return Rotation(Rotation.fromRotationVec(need).yaw, pitch.toFloat())
+}
+
+context(_: InventoryPlan)
+private suspend fun ModuleAutoMace.executeLunge(
+    p: LocalPlayer,
+    slot: Int,
+    item: ItemStack,
+    rotation: Rotation,
+): Boolean {
     if (chargeSlot < 0) {
         chargeSlot = fastHotbar(p)
         if (chargeSlot < 0) return false
@@ -152,28 +172,20 @@ internal suspend fun ModuleAutoMace.tryLunge(p: LocalPlayer, reach: Double): Boo
         return true
     }
     aim(rotation)
-    if (
-        chaseAtApex ||
-            p.tickCount < nextStab ||
-            p.getAttackStrengthScale(0.5f) < 0.99f ||
-            RotationManager.serverRotation.directionAngleTo(rotation) > 8
-    ) {
+    if (chaseAtApex || p.tickCount < nextStab || p.getAttackStrengthScale(0.5f) < 0.99f ||
+        RotationManager.serverRotation.directionAngleTo(rotation) > 8) {
         return true
     }
-    val item: ItemStack = p.getInventory().getItem(slot)
     val piercing = item.get(DataComponents.PIERCING_WEAPON)
-    val animation = item.getAttackAnimation()
-    if (piercing == null) return false
-    withItem(
-        p,
-        slot,
-        {
+    if (piercing != null) {
+        val animation = item.attackAnimation
+        withItem(p, slot) {
             checkNotNull(mc.gameMode).piercingAttack(animation, piercing)
             true
-        },
-    )
-    nextStab = p.tickCount + 5
-    return true
+        }
+        nextStab = p.tickCount + 5
+    }
+    return piercing != null
 }
 
 context(plan: InventoryPlan)

@@ -15,48 +15,8 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
-import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-
-internal fun ModuleAutoMace.planHighCatch(
-    p: LocalPlayer,
-    elapsed: Int,
-): AutoMaceFlightPlan.JumpShot? {
-    if (!canJumpAgain(p) || observedPearl == null) return null
-    if (p.onGround()) {
-        return highCatch(
-            checkNotNull(pearlVelocity),
-            elapsed,
-            p.getEyePosition().subtract(checkNotNull(pearlEye)),
-        )
-    }
-    val feet: Vec3 = p.position()
-    val floor =
-        p.level()
-            .clip(
-                ClipContext(
-                    feet,
-                    feet.add(0.0, -16.0, 0.0),
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.ANY,
-                    p,
-                )
-            )
-    if (floor.getType() != HitResult.Type.BLOCK) return null
-    val landing =
-        landing(
-            p.getEyePosition().subtract(checkNotNull(pearlEye)),
-            p.getDeltaMovement(),
-            feet.y - floor.getLocation().y,
-            elapsed,
-        )
-    return if (landing == null) {
-        null
-    } else {
-        highCatch(checkNotNull(pearlVelocity), landing.age, landing.eye)
-    }
-}
+import kotlin.math.abs
 
 internal fun ModuleAutoMace.observePearl(p: LocalPlayer, elapsed: Int) {
     if (observedPearl != null || elapsed > 8) return
@@ -93,8 +53,9 @@ private suspend fun ModuleAutoMace.performBoost(p: LocalPlayer): Boolean {
         return false
     }
     val pearlSlot = pearl(p)
-    if (pearlSlot >= 0 && movement(p).y > 0 && waitOrLaunchBoost(p, enemy.position(), pearlSlot))
+    if (pearlSlot >= 0 && movement(p).y > 0 && waitOrLaunchBoost(p, enemy.position(), pearlSlot)) {
         return true
+    }
     enter(Phase.TRACK)
     return false
 }
@@ -132,84 +93,34 @@ private suspend fun ModuleAutoMace.followPearl(p: LocalPlayer, elapsed: Int): Bo
     observePearl(p, elapsed)
     val slot = charge(p)
     if (slot < 0 || elapsed <= 2 || !(if (highFlight) highAltitude else pearlBoost)) return false
-    val eye = pearlEye ?: return false
-    val velocity = pearlVelocity ?: return false
+    val eye = checkNotNull(pearlEye)
+    val velocity = checkNotNull(pearlVelocity)
     val origin = p.eyePosition.subtract(eye)
     val ordinary = if (directPearl) null else intercept(velocity, elapsed, origin, movement(p))
     planFollowJump(p, elapsed, origin, ordinary)
     val jump = followJump
-    val shot =
-        if (jump != null && elapsed == jump.fireAt && validFollowJump(p, jump)) {
-            followJump = null
-            val age = jump.shot.age
-            if (highFlight) {
-                verticalEntry(velocity, age, elapsed, origin, movement(p))
-            } else {
-                entryAt(velocity, elapsed, origin, movement(p), age, age)
-            }
-        } else if (jump != null && waitForFollowJump(p, elapsed, jump)) {
-            return true
-        } else {
-            followJump = null
-            ordinary
-        }
-    if (shot != null) {
-        if (waitForBetterShot(p, elapsed, origin, shot, velocity)) return true
-        val impact = eye.add(position(velocity, shot.age))
-        if (
-            clear(p, p.eyePosition, impact) &&
-                projectile(p, slot, Rotation.fromRotationVec(shot.direction))
-        ) {
-            enter(Phase.TELEPORT)
-        }
+    val ready = jump != null && elapsed == jump.fireAt && validFollowJump(p, jump)
+    if (jump != null && !ready && waitForFollowJump(p, elapsed, jump)) return true
+    followJump = null
+    val shot = if (jump != null && ready) jumpIntercept(p, elapsed, origin, velocity, jump.shot.age) else ordinary
+    return shot != null && launchFollowCharge(p, elapsed, slot, eye, velocity, shot)
+}
+
+context(_: InventoryPlan)
+private suspend fun ModuleAutoMace.launchFollowCharge(
+    p: LocalPlayer,
+    elapsed: Int,
+    slot: Int,
+    eye: Vec3,
+    velocity: Vec3,
+    shot: AutoMaceFlightPlan.Intercept,
+): Boolean {
+    if (waitForBetterShot(p, elapsed, p.eyePosition.subtract(eye), shot, velocity)) return true
+    val impact = eye.add(position(velocity, shot.age))
+    if (clear(p, p.eyePosition, impact) && projectile(p, slot, Rotation.fromRotationVec(shot.direction))) {
+        enter(Phase.TELEPORT)
     }
     return false
-}
-
-private fun ModuleAutoMace.planFollowJump(
-    p: LocalPlayer,
-    elapsed: Int,
-    origin: Vec3,
-    shot: AutoMaceFlightPlan.Intercept?,
-) {
-    if (highFlight && followJump == null && elapsed <= 12) {
-        val jump = planHighCatch(p, elapsed)
-        if (jump != null && (shot == null || jump.shot.error < shot.error)) followJump = jump
-    }
-    val enemy = target ?: return
-    val plan = flight ?: return
-    val observed = observedPearl != null || elapsed >= 5
-    if (!directPearl || !valid(enemy) || !p.onGround() || elapsed >= plan.tick || !observed) return
-    val canHop = canJumpAgain(p)
-    if (!canHop || followJump == null) {
-        val offset = enemy.position().subtract(checkNotNull(pearlEye))
-        followJump =
-            quickShot(
-                checkNotNull(pearlVelocity),
-                offset,
-                elapsed,
-                origin,
-                if (canHop) null else movement(p),
-                closeBoost,
-            )
-    }
-}
-
-private fun ModuleAutoMace.validFollowJump(p: LocalPlayer, jump: AutoMaceFlightPlan.JumpShot) =
-    valid(target) && (jump.jumpAt < 0 || canJumpAgain(p))
-
-private fun ModuleAutoMace.waitForFollowJump(
-    p: LocalPlayer,
-    elapsed: Int,
-    jump: AutoMaceFlightPlan.JumpShot,
-): Boolean {
-    if (!validFollowJump(p, jump)) return false
-    if (elapsed < jump.jumpAt || jump.jumpAt < 0 && elapsed < jump.fireAt) return true
-    if (elapsed == jump.jumpAt && p.onGround()) {
-        jumpAt = p.tickCount + 1
-        return true
-    }
-    return elapsed < jump.fireAt && p.deltaMovement.y > 0
 }
 
 private fun ModuleAutoMace.waitForBetterShot(
@@ -219,7 +130,7 @@ private fun ModuleAutoMace.waitForBetterShot(
     shot: AutoMaceFlightPlan.Intercept,
     velocity: Vec3,
 ): Boolean {
-    if (directPearl || kotlin.math.abs(shot.age - checkNotNull(flight).tick) > 2) return false
+    if (directPearl || abs(shot.age - checkNotNull(flight).tick) > 2) return false
     var next = p.deltaMovement
     var futureOrigin = origin
     val onGround = p.onGround()

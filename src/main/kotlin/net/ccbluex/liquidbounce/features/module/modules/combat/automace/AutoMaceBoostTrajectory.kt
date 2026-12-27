@@ -57,35 +57,20 @@ internal fun boost(
     var next = initialNext
     var height = initialHeight
     var best: Boost? = null
-    var score: Double = Double.POSITIVE_INFINITY
-    val simulateJump: Boolean = height > 0
-    for (i in 0..maxWait) {
-        if (!(movement.y > 0)) break
+    var score = Double.POSITIVE_INFINITY
+    for (delay in 0..maxWait) {
+        if (movement.y <= 0) break
         val early = search(target, movement, next, false)
-        if (early != null && early.cost < score) {
-            best = Boost(i, early.plan)
-            score = early.cost
+        val floor = if (initialHeight > 0) landing(Vec3.ZERO, next, height, 0) else null
+        val afterLanding = floor?.let { boostAfterLanding(target, movement, it) }
+        val choice = when {
+            early == null -> afterLanding
+            afterLanding != null && afterLanding.cost < early.cost -> afterLanding
+            else -> early
         }
-        val floor: Landing? = if (simulateJump) landing(Vec3.ZERO, next, height, 0) else null
-        val axis: Vec3 = Vec3(target.x, 0.0, target.z).normalize()
-        for (step in 0..26) {
-            if (!(floor != null)) break
-            val extra: Double = step * 0.25
-            val plan = solve(target.add(axis.scale(extra)), movement)
-            if (plan == null) continue
-            val v: Vec3 = plan.pearl.scale(1.5).add(movement)
-            val jump = jumpShot(v, floor.age, floor.eye)
-            if (jump == null) continue
-
-            var cost: Double = 0.5 * jump.shot.error + extra * extra * 0.0007
-            for (side in -1..1 step 2) {
-                val sample = jumpShot(v.add(0.0, side * SPREAD * 0.5, 0.0), floor.age, floor.eye)
-                if (sample != null) cost += 0.25 * sample.shot.error
-            }
-            if (cost < score) {
-                score = cost
-                best = Boost(i, plan)
-            }
+        if (choice != null && choice.cost < score) {
+            best = Boost(delay, choice.plan)
+            score = choice.cost
         }
         height += next.y
         target = target.subtract(next)
@@ -93,6 +78,33 @@ internal fun boost(
         next = nextMotion(next, false)
     }
     return best
+}
+
+private fun boostAfterLanding(target: Vec3, movement: Vec3, floor: Landing): Candidate? {
+    val axis = Vec3(target.x, 0.0, target.z).normalize()
+    var best: Candidate? = null
+    var score = Double.POSITIVE_INFINITY
+    for (step in 0..26) {
+        val extra = step * 0.25
+        val plan = solve(target.add(axis.scale(extra)), movement) ?: continue
+        val wind = plan.pearl.scale(1.5).add(movement)
+        val error = boostLandingError(wind, floor, extra) ?: continue
+        if (error < score) {
+            best = Candidate(plan, error)
+            score = error
+        }
+    }
+    return best
+}
+
+private fun boostLandingError(velocity: Vec3, floor: Landing, extra: Double): Double? {
+    val jump = jumpShot(velocity, floor.age, floor.eye) ?: return null
+    var cost = 0.5 * jump.shot.error + extra * extra * 0.0007
+    for (side in -1..1 step 2) {
+        val sample = jumpShot(velocity.add(0.0, side * SPREAD * 0.5, 0.0), floor.age, floor.eye)
+        if (sample != null) cost += 0.25 * sample.shot.error
+    }
+    return cost
 }
 
 internal fun jumpShot(velocity: Vec3, landingAge: Int, floorEye: Vec3): JumpShot? {
@@ -123,31 +135,35 @@ internal fun search(
     next: Vec3,
     grounded: Boolean,
 ): Candidate? {
-    val axis: Vec3 = Vec3(target.x, 0.0, target.z).normalize()
-    var best: AutoMaceFlightPlan? = null
-    var score: Double = Double.POSITIVE_INFINITY
+    val axis = Vec3(target.x, 0.0, target.z).normalize()
+    var best: Candidate? = null
+    var score = Double.POSITIVE_INFINITY
     for (step in -8..(if (grounded) 16 else 21)) {
-        val correction: Double = 0.25 * step
+        val correction = 0.25 * step
         if (target.horizontalDistance() + correction < 0.5) continue
-        val plan = solve(target.add(axis.scale(correction)), movement)
-        if (plan == null) continue
-        val velocity: Vec3 = plan.pearl.scale(1.5).add(movement)
-        var displacement: Vec3 = Vec3.ZERO
-        var motion: Vec3 = next
-        for (dt in 1..(if (grounded) 26 else 16)) {
-            displacement = displacement.add(motion)
-            if (dt >= 4) {
-                val shot = intercept(velocity, dt, displacement, motion)
-                if (shot != null) {
-                    val value: Double = shot.error + correction * correction * 0.0006
-                    if (value < score) {
-                        best = plan
-                        score = value
-                    }
-                }
-            }
-            motion = nextMotion(motion, grounded)
+        val plan = solve(target.add(axis.scale(correction)), movement) ?: continue
+        val velocity = plan.pearl.scale(1.5).add(movement)
+        val value = searchWindError(velocity, next, grounded, correction)
+        if (value < score) {
+            best = Candidate(plan, value)
+            score = value
         }
     }
-    return if (best == null) null else Candidate(best, score)
+    return best
+}
+
+private fun searchWindError(velocity: Vec3, next: Vec3, grounded: Boolean, correction: Double): Double {
+    var displacement = Vec3.ZERO
+    var motion = next
+    var best = Double.POSITIVE_INFINITY
+    val penalty = correction * correction * 0.0006
+    for (dt in 1..(if (grounded) 26 else 16)) {
+        displacement = displacement.add(motion)
+        if (dt >= 4) {
+            val shot = intercept(velocity, dt, displacement, motion)
+            if (shot != null && shot.error + penalty < best) best = shot.error + penalty
+        }
+        motion = nextMotion(motion, grounded)
+    }
+    return best
 }

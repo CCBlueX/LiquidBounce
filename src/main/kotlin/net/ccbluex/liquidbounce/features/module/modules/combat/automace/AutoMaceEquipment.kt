@@ -45,17 +45,17 @@ internal fun ModuleAutoMace.fastHotbar(p: LocalPlayer): Int {
 }
 
 internal fun ModuleAutoMace.fastHotbar(p: LocalPlayer, preferFood: Boolean): Int {
-    var block: Int = -1
-    var food: Int = -1
-    for (i in 0..<Inventory.SELECTION_SIZE) {
-        val stack: ItemStack = p.getInventory().getItem(i)
-        if (stack.isEmpty()) return i
-        if ((if (preferFood) food else block) >= 0 || !fastItem(stack)) continue
-        if (stack.has(DataComponents.FOOD) && food < 0) food = i
-        if (stack.getItem() is BlockItem && block < 0) block = i
+    val slots = 0..<Inventory.SELECTION_SIZE
+    slots.firstOrNull { p.inventory.getItem(it).isEmpty }?.let { return it }
+    var fallback = -1
+    for (slot in slots) {
+        val stack = p.inventory.getItem(slot)
+        if (!fastItem(stack)) continue
+        val preferred = if (preferFood) stack.has(DataComponents.FOOD) else stack.item is BlockItem
+        if (preferred) return slot
+        if (fallback < 0) fallback = slot
     }
-    if (preferFood && food >= 0) return food
-    return if (block >= 0) block else food
+    return fallback
 }
 
 context(plan: InventoryPlan)

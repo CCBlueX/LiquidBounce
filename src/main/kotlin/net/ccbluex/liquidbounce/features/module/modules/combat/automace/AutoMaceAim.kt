@@ -27,14 +27,10 @@ internal fun ModuleAutoMace.aimForStrike(p: LocalPlayer, reach: Double) {
 
     var eye: Vec3 = p.getEyePosition()
     if (p.getDeltaMovement().y < 0) eye = eye.add(p.getDeltaMovement())
-    aimForStrike(p, reach, eye)
+    aimForStrike(reach, eye, checkNotNull(target).boundingBox)
 }
 
-internal fun ModuleAutoMace.aimForStrike(p: LocalPlayer, reach: Double, eye: Vec3) {
-    aimForStrike(p, reach, eye, checkNotNull(target).getBoundingBox())
-}
-
-internal fun ModuleAutoMace.aimForStrike(p: LocalPlayer, reach: Double, eye: Vec3, box: AABB) {
+internal fun ModuleAutoMace.aimForStrike(reach: Double, eye: Vec3, box: AABB) {
     var point: Vec3 = box.getCenter()
     if (eye.distanceToSqr(point) > reach * reach) {
 

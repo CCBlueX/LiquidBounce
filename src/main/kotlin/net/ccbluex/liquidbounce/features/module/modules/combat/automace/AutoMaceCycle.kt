@@ -52,26 +52,35 @@ private fun ModuleAutoMace.hasExpectedHand(p: LocalPlayer): Boolean {
 
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.updatePreparation(p: LocalPlayer): Boolean {
-    when (phase) {
-        Phase.STRIKE_PEARL -> finishPearlStrike(p)
-        Phase.GLIDE -> {
-            if (continueGlide(p)) return true
+    if (phase == Phase.GLIDE_PREPARE) return finishGlidePreparation(p)
+    if (phase == Phase.GLIDE) {
+        val gliding = continueGlide(p)
+        if (!gliding) {
             restoreChest(p)
             enter(Phase.TRACK)
-            return false
         }
+        return gliding
+    }
+    if (phase == Phase.READY && !findStartTarget(p)) return true
+    when (phase) {
+        Phase.STRIKE_PEARL -> finishPearlStrike(p)
         Phase.SHIELD_SMASH -> finishShieldSmash(p)
-        Phase.READY -> {
-            if (findStartTarget(p)) {
-                if (phase == Phase.AIM) prepareLaunch(p) else return false
-            }
-        }
         Phase.AIM -> prepareLaunch(p)
         Phase.HOP -> tickHop(p)
         Phase.APPROACH -> waitForApproach(p)
         else -> return false
     }
     return true
+}
+
+context(_: InventoryPlan)
+private suspend fun ModuleAutoMace.finishGlidePreparation(p: LocalPlayer): Boolean {
+    val enemy = target
+    peakY = maxOf(peakY, p.y)
+    if (enemy != null && canOpenWings(p, enemy)) return true
+    restoreChest(p)
+    enter(Phase.TRACK)
+    return false
 }
 
 context(_: InventoryPlan)
@@ -144,16 +153,18 @@ private fun ModuleAutoMace.advanceAfterHit(p: LocalPlayer) {
 }
 
 private fun ModuleAutoMace.retargetAfterBurst(p: LocalPlayer) {
-    if (!rebound || protectedFall || !chain || phase != Phase.TRACK && phase != Phase.RECOVER)
+    if (!rebound || protectedFall || !chain || phase != Phase.TRACK && phase != Phase.RECOVER) {
         return
+    }
     val enemy = target
     if (
         enemy != null &&
             valid(enemy) &&
             inRange(p, enemy, targetRange, true) &&
             p.hasLineOfSight(enemy)
-    )
+    ) {
         return
+    }
     selectNextTarget(p)
     if (target != null && phase == Phase.RECOVER) enter(Phase.TRACK)
 }

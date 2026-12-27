@@ -13,6 +13,18 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.Landing
 import net.minecraft.world.phys.Vec3
 
+internal fun jumpMotion(ticks: Int, previous: Vec3): Vec3 = when (ticks) {
+    0 -> Vec3.ZERO
+    1 -> Vec3(0.0, 0.42f.toDouble(), 0.0)
+    else -> nextMotion(previous, false)
+}
+
+internal fun shotTravelTicks(offset: Vec3, motion: Vec3): Int {
+    val dot = offset.dot(motion)
+    val a = 2.25 - motion.lengthSqr()
+    return Math.round((Math.sqrt(dot * dot + a * offset.lengthSqr()) - dot) / a).toInt()
+}
+
 internal fun travel(t: Int): Double {
     return DRAG * (1 - Math.pow(DRAG, (t).toDouble())) / (1 - DRAG)
 }

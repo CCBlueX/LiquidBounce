@@ -39,7 +39,8 @@ internal suspend fun ModuleAutoMace.trackTarget(p: LocalPlayer): Boolean {
     }
     val reach = p.entityInteractionRange()
     if (airPearlStrike && elevated(p, enemy) && throwAtTarget(p, enemy)) return true
-    if (startGlide(p, reach)) return true
+    if (prepareGlide(p, reach)) return true
+    if (chestSource >= 0 && p.deltaMovement.y <= 0) restoreChest(p)
     aimForStrike(p, reach)
 
     val fall = minOf(p.fallDistance, peakY - p.y)
@@ -72,21 +73,35 @@ private suspend fun ModuleAutoMace.finishTracking(
         } else {
             -1
         }
+    val ready = canHit && !p.onGround()
     if (axe >= 0) {
-        if (canHit && !p.onGround() && canStrike(p, reach)) {
-            breakShield(p, axe, slot)
-            return true
-        }
-        if (chargeSlot < 0) {
-            chargeSlot = fastHotbar(p, true)
-            if (chargeSlot >= 0) select(p, chargeSlot)
-        }
+        if (trackShield(p, axe, slot, reach, ready)) return true
     } else {
         prepareSmashHand(p, reach, p.getAttackStrengthScale(0.5f))
-        if (canHit && !p.onGround() && attackMace(p, slot)) return true
+        if (ready && attackMace(p, slot)) return true
     }
-    if (p.deltaMovement.y < 0 && p.y < enemy.y + 1.5 && !p.hasLineOfSight(enemy))
+    if (p.deltaMovement.y < 0 && p.y < enemy.y + 1.5 && !p.hasLineOfSight(enemy)) {
         enter(Phase.RECOVER)
+    }
+    return false
+}
+
+context(_: InventoryPlan)
+private suspend fun ModuleAutoMace.trackShield(
+    p: LocalPlayer,
+    axe: Int,
+    mace: Int,
+    reach: Double,
+    ready: Boolean,
+): Boolean {
+    if (ready && canStrike(p, reach)) {
+        breakShield(p, axe, mace)
+        return true
+    }
+    if (chargeSlot < 0) {
+        chargeSlot = fastHotbar(p, true)
+        if (chargeSlot >= 0) select(p, chargeSlot)
+    }
     return false
 }
 
