@@ -195,6 +195,9 @@ val ClientInput.initial: Input
 val Player.ping: Int
     get() = mc.connection?.getPlayerInfo(uuid)?.latency ?: 0
 
+val Player.pingTicks: Double
+    get() = ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+
 val Entity.lag: Double
     get() {
         if (this === player) {
@@ -202,7 +205,7 @@ val Entity.lag: Double
         }
 
         val sendDelay = if (this is Player) 0 else 1
-        return type.updateInterval() + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+        return type.updateInterval() + sendDelay + player.pingTicks
     }
 
 /**

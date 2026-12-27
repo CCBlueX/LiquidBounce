@@ -23,6 +23,7 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowAimbotFeature
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowAutoShootFeature
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowFastChargeFeature
+import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowPrediction
 import net.ccbluex.liquidbounce.utils.client.Chronometer
 import net.minecraft.world.item.BowItem
 import java.util.Random
@@ -45,6 +46,7 @@ object ModuleAutoBow : ClientModule("AutoBow", ModuleCategories.COMBAT, aliases 
     fun onStopUsingItem() {
         if (player.useItem.item is BowItem) {
             lastShotTimer.reset()
+            AutoBowPrediction.onShot()
         }
     }
 

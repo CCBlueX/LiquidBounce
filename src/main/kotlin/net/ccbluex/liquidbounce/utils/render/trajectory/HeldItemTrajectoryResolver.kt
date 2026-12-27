@@ -19,6 +19,8 @@
 
 package net.ccbluex.liquidbounce.utils.render.trajectory
 
+import net.ccbluex.liquidbounce.utils.client.InteractionTracker
+import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.item.getEnchantment
 import net.minecraft.core.component.DataComponentGetter
 import net.minecraft.core.component.DataComponents
@@ -65,7 +67,8 @@ object HeldItemTrajectoryResolver {
         return when (stack.item) {
             is BowItem -> {
                 val drawing = player.activeItem === stack
-                val useTime = bowUsageDuration(alwaysShowBow, drawing, player.ticksUsingItem) ?: return null
+                val ticksUsed = if (player === mc.player) InteractionTracker.ticksUsingItem else player.ticksUsingItem
+                val useTime = bowUsageDuration(alwaysShowBow, drawing, ticksUsed) ?: return null
 
                 val trajectoryInfo = TrajectoryInfo.bowWithUsageDuration(useTime) ?: return null
                 singleShot(
