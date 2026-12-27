@@ -162,7 +162,7 @@ internal class AutoBowAiModeProjection(
 internal object AutoBowAiMixtureProjection {
 
     fun buildFrame(targetHeight: Double, impactDir: Vec3, flightTicks: Double): AutoBowAiPlaneFrame {
-        val uH = AutoBowArrowSolver.horizontalRight(impactDir)
+        val uH = AutoBowAiBallistics.horizontalRight(impactDir)
         val margin = ((flightTicks - 2.0) / 20.0).coerceIn(0.0, 0.3)
         val halfH = 0.30 + 0.85 * margin
         val horizCos = sqrt((1.0 - impactDir.y * impactDir.y).coerceAtLeast(0.0))

@@ -211,7 +211,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
         ((tickCount - 2) / 20.0F).coerceIn(0.0F, 0.3F)
 
     private fun shouldShootTarget(target: Entity): Boolean =
-        if (AutoBowAiPrediction.hasPrediction(target)) {
+        if (AutoBowAiPrediction.targetMotion(target) != null) {
             AutoBowAiPrediction.shouldShoot(target)
         } else {
             AutoBowPrediction.shouldShoot(target)

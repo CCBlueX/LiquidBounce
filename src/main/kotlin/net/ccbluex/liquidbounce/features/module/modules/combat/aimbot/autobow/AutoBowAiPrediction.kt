@@ -45,7 +45,6 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoi
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.InteractionTracker
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.logger
@@ -135,7 +134,23 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
 
         val start = tick
         val startPos = target.serverPosition
-        val scene = scene(target)
+        val arrows = shots.filter { it.value == target.uuid }
+        val scene = MotionScene(
+            target = target.uuid,
+            ticks = history.ticks,
+            surroundings = history.surroundings(world, target.uuid),
+            gameMode = gameMode.ordinal,
+            shot = ShotState(
+                shooter = player.position(),
+                secondsSinceArrow = (SHOT_TTL - (arrows.lastOrNull()?.let(shots::timeToDie) ?: 0)) /
+                    SharedConstants.TICKS_PER_SECOND.toDouble(),
+                arrows = arrows.size,
+                drawLeft = drawLeft,
+                tick = tick,
+                delay = history.packetAge(target.uuid) + AutoBowAimbotFeature.AIM_DELAY + player.pingTicks,
+            ),
+            memory = targetMotion?.takeIf { it.target == target.uuid }?.motion?.memory,
+        )
         val answer = async(worker) { runCatching { model.predict(scene) } }
         tickUntil { answer.isCompleted }
         val motion = answer.await().getOrElse {
@@ -153,8 +168,6 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         val refreshTicks = if (drawLeft <= 0.45) 1 else 2
         tickUntil { !running || tick - start >= refreshTicks || scene.shot.drawLeft > 0.0 && drawLeft == 0.0 }
     }
-
-    fun hasPrediction(target: Entity): Boolean = targetMotion(target) != null
 
     fun aimSolution(
         target: LivingEntity,
@@ -189,7 +202,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
                 targetHeight = target.dimensions.height.toDouble(),
                 mixture = mixture,
                 age = (tick - predicted.tick).toDouble(),
-                totalLead = leadTicks(target, delay) + 0.5,
+                totalLead = history.packetAge(target.uuid) + delay + player.pingTicks + 0.5,
             ),
             throughWalls = throughWalls,
         )
@@ -200,26 +213,12 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         return solution
     }
 
-    fun aimRotation(
-        target: LivingEntity,
-        trajectoryInfo: TrajectoryInfo,
-        eyePos: Vec3,
-        delay: Int,
-        throughWalls: Boolean,
-    ): Rotation? = aimSolution(
-        target = target,
-        trajectoryInfo = trajectoryInfo,
-        eyePos = eyePos,
-        delay = delay,
-        throughWalls = throughWalls,
-    )?.rotation
-
     fun motion(target: Entity, delay: Int): PositionExtrapolation {
         val predicted = targetMotion(target) ?: return AutoBowPrediction.motion(target, delay)
         val motion = predicted.motion
         val age = (tick - predicted.tick).toDouble()
         val origin = target.serverPosition - motion.offsetAt(age)
-        val lead = age + leadTicks(target, delay)
+        val lead = age + history.packetAge(target.uuid) + delay + player.pingTicks
 
         debugGeometry("Path") {
             DebugCollection((0..60).map { DebuggedPoint(origin + motion.offsetAt(lead + it), Color4b.GREEN, 0.05) })
@@ -275,28 +274,5 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
     fun targetMotion(target: Entity) = targetMotion?.takeIf {
         running && it.target == target.uuid && isPredictable(target) &&
             tick - it.tick < minOf(16, history.contiguousTicks(target.uuid))
-    }
-
-    private fun leadTicks(target: Entity, delay: Int) = history.packetAge(target.uuid) + delay + player.pingTicks
-
-    private fun scene(target: Entity): MotionScene {
-        val arrows = shots.filter { it.value == target.uuid }
-
-        return MotionScene(
-            target = target.uuid,
-            ticks = history.ticks,
-            surroundings = history.surroundings(world, target.uuid),
-            gameMode = gameMode.ordinal,
-            shot = ShotState(
-                shooter = player.position(),
-                secondsSinceArrow = (SHOT_TTL - (arrows.lastOrNull()?.let(shots::timeToDie) ?: 0)) /
-                    SharedConstants.TICKS_PER_SECOND.toDouble(),
-                arrows = arrows.size,
-                drawLeft = drawLeft,
-                tick = tick,
-                delay = leadTicks(target, AutoBowAimbotFeature.AIM_DELAY),
-            ),
-            memory = targetMotion?.takeIf { it.target == target.uuid }?.motion?.memory,
-        )
     }
 }

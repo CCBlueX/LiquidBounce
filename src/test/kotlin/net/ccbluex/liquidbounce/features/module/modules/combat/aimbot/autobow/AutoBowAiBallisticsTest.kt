@@ -45,13 +45,13 @@ class AutoBowAiBallisticsTest {
     @Test
     fun `horizontal right vector is unit length and orthogonal to launch direction`() {
         val dir = Vec3(0.4, 0.3, 0.866).normalize()
-        val right = AutoBowArrowSolver.horizontalRight(dir)
+        val right = AutoBowAiBallistics.horizontalRight(dir)
 
         assertEquals(1.0, right.length(), 1e-9)
         assertEquals(0.0, right.y, 1e-9)
         assertTrue(abs(right.dot(dir)) < 1e-9)
 
-        val vertical = AutoBowArrowSolver.horizontalRight(Vec3(0.0, 1.0, 0.0))
+        val vertical = AutoBowAiBallistics.horizontalRight(Vec3(0.0, 1.0, 0.0))
         assertEquals(1.0, vertical.length(), 1e-9)
     }
 

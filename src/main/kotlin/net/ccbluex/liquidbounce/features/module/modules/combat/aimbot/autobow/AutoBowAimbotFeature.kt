@@ -142,7 +142,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         eyePos: Vec3,
         sourcePos: Vec3,
     ): AutoBowAimCandidate? {
-        if (AutoBowAiPrediction.hasPrediction(enemy)) {
+        if (AutoBowAiPrediction.targetMotion(enemy) != null) {
             return aiAimCandidate(enemy, trajectoryInfo, eyePos, allowThroughWalls = false)
         }
         if (AutoBowPrediction.running && AutoBowPrediction.canPredict(enemy)) {
@@ -196,7 +196,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         val rawClear = ArrayList<TargetChoice>(2)
         for (enemy in targetTracker.targets()) {
             val dist = enemy.distanceTo(player).toDouble()
-            if (AutoBowAiPrediction.hasPrediction(enemy) ||
+            if (AutoBowAiPrediction.targetMotion(enemy) != null ||
                 !AutoBowPrediction.canPredict(enemy) ||
                 dist > SHOOTABLE_TARGET_DISTANCE
             ) {
@@ -263,13 +263,13 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     ): Rotation? {
         val predicted = AutoBowAiPrediction.targetMotion(enemy) ?: return null
         if (predicted.motion.mixture != null) {
-            return AutoBowAiPrediction.aimRotation(
+            return AutoBowAiPrediction.aimSolution(
                 target = enemy,
                 trajectoryInfo = trajectoryInfo,
                 eyePos = eyePos,
                 delay = delay,
                 throughWalls = allowThroughWalls,
-            )
+            )?.rotation
         }
         val calculator = if (allowThroughWalls) {
             SituationalProjectileAngleCalculator
@@ -293,7 +293,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         val trajectoryInfo = bowTrajectoryInfo(stack, delay) ?: return null
         val eyePos = eyePosAt(delay)
 
-        if (stack.item is BowItem && AutoBowAiPrediction.hasPrediction(enemy)) {
+        if (stack.item is BowItem && AutoBowAiPrediction.targetMotion(enemy) != null) {
             val allowThroughWalls = throughWalls && clearMode == AutoBowClearMode.ANY
             return aiRotationTo(enemy, trajectoryInfo, eyePos, delay, allowThroughWalls)
         }

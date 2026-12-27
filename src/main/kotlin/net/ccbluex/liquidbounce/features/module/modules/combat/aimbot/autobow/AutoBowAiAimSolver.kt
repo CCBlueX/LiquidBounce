@@ -153,7 +153,7 @@ internal object AutoBowAiAimSolver {
             pBayes = pBayes,
             pGeo = pGeo,
             pMean = pMean,
-            uH = AutoBowArrowSolver.horizontalRight(impactDir),
+            uH = AutoBowAiBallistics.horizontalRight(impactDir),
         )
         return selectBestCandidate(ctx, candidates)
     }

@@ -30,6 +30,7 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -106,7 +107,7 @@ internal class AutoBowAiShooterState(
         val dist = targetPt.distanceTo(sourcePos).coerceAtLeast(3.0)
         val innerAngle = maxOf(INNER_SPREAD_RAD, 0.09 / dist)
         val outerAngle = maxOf(OUTER_SPREAD_RAD, 0.16 / dist)
-        val uH = AutoBowArrowSolver.horizontalRight(launchDir)
+        val uH = AutoBowAiBallistics.horizontalRight(launchDir)
         val basis = RayBasis(
             dir = launchDir,
             uH = uH,
@@ -190,6 +191,11 @@ internal class AutoBowAiShooterState(
 }
 
 internal object AutoBowAiBallistics {
+
+    fun horizontalRight(dir: Vec3): Vec3 {
+        val flat = hypot(dir.x, dir.z)
+        return if (flat > 1.0E-6) Vec3(-dir.z / flat, 0.0, dir.x / flat) else Vec3(1.0, 0.0, 0.0)
+    }
 
     fun spreadVariance(info: TrajectoryInfo, flightTicks: Double): Double {
         val std = AutoBowArrowSolver.arrowReach(info.drag, flightTicks) * info.initialVelocity * 0.0070331
