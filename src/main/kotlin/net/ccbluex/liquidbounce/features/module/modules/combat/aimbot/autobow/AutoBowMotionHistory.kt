@@ -20,19 +20,17 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
 import net.ccbluex.liquidbounce.utils.entity.serverPosition
-import net.ccbluex.liquidbounce.utils.inventory.EquipmentSlotChoice
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.util.Mth
-import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.level.block.WebBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.sqrt
 
 private const val MAX_HISTORY_TICKS = 140
@@ -135,15 +133,6 @@ internal class AutoBowMotionHistory {
 
     private class BlockPlacement(val tick: Int, val pos: BlockPos)
 
-    private class VelocityEstimate(
-        val vx: Double,
-        val vy: Double,
-        val vz: Double,
-        val effectiveAge: Double,
-        val accelRatio: Double,
-        val stale: Int,
-    )
-
     private val tracks = hashMapOf<UUID, ArrayDeque<AutoBowMotionSample>>()
     private val placements = ArrayDeque<BlockPlacement>()
 
@@ -151,40 +140,7 @@ internal class AutoBowMotionHistory {
         val active = hashSetOf<UUID>()
         for (entity in level.players()) {
             active.add(entity.uuid)
-            val deque = tracks.getOrPut(entity.uuid) { ArrayDeque(MAX_HISTORY_TICKS) }
-            val pos = entity.serverPosition
-            val prev = deque.lastOrNull()
-            if (prev != null && prev.pos.distanceToSqr(pos) > TELEPORT_THRESHOLD_SQR) {
-                deque.clear()
-            }
-            val rawYRot = if (entity.lerpHeadSteps > 0) entity.lerpYHeadRot.toFloat() else entity.yHeadRot
-            val rawXRot = entity.interpolation.target()?.xRot() ?: entity.xRot
-            val holdingBlock = entity.mainHandItem.item is BlockItem || entity.offhandItem.item is BlockItem
-            val feetState = level.getBlockState(BlockPos.containing(pos))
-            val slowMedium = entity.isInWater || !feetState.fluidState.isEmpty ||
-                feetState.`is`(BlockTags.CLIMBABLE) || feetState.block is WebBlock
-            var flags = 0
-            if (entity.onGround()) flags = flags or AutoBowMotionSample.FLAG_ON_GROUND
-            if (entity.isShiftKeyDown) flags = flags or AutoBowMotionSample.FLAG_SNEAKING
-            if (entity.isSprinting) flags = flags or AutoBowMotionSample.FLAG_SPRINTING
-            if (entity.isUsingItem) flags = flags or AutoBowMotionSample.FLAG_USING_ITEM
-            if (holdingBlock) flags = flags or AutoBowMotionSample.FLAG_HOLDING_BLOCK
-            if (slowMedium) flags = flags or AutoBowMotionSample.FLAG_SLOW_MEDIUM
-            val teamColor = playerTeamColor(entity)
-            deque.addLast(
-                AutoBowMotionSample(
-                    tick = tick,
-                    pos = pos,
-                    yRot = Mth.wrapDegrees(rawYRot),
-                    xRot = rawXRot,
-                    flags = flags,
-                    hurtTime = entity.hurtTime,
-                    teamColor = teamColor,
-                )
-            )
-            if (deque.size > MAX_HISTORY_TICKS) {
-                deque.removeFirst()
-            }
+            recordPlayer(level, entity, tick)
         }
         tracks.keys.retainAll(active)
         while (placements.isNotEmpty() && tick - placements.first().tick > PLACEMENT_TTL_TICKS) {
@@ -246,12 +202,12 @@ internal class AutoBowMotionHistory {
             return null
         }
         val cur = deque.last()
-        val changes = collectPacketChanges(deque)
-        val velocity = estimateVelocity(changes, cur)
-        val (omega, dyaw4Abs) = estimateYawMotion(deque)
-        val (num12, den12) = estimateActivePersistence(deque)
-        val (avg10Vx, avg10Vz) = estimateAverageVelocity(deque, velocity.vx, velocity.vz)
-        val (meanX24, meanZ24) = estimateWindowCenter(deque, 24)
+        val changes = AutoBowMotionVelocity.collectPacketChanges(deque)
+        val velocity = AutoBowMotionVelocity.estimateVelocity(changes, cur)
+        val (omega, dyaw4Abs) = AutoBowMotionVelocity.estimateYawMotion(deque)
+        val (num12, den12) = AutoBowMotionMetrics.estimateActivePersistence(deque)
+        val (avg10Vx, avg10Vz) = AutoBowMotionVelocity.estimateAverageVelocity(deque, velocity.vx, velocity.vz)
+        val (meanX24, meanZ24) = AutoBowMotionMetrics.estimateWindowCenter(deque, 24)
         val placedNear = hasRecentPlacementNear(cur.pos, currentTick)
         val bridging = (cur.isSneaking || placedNear) && (cur.isHoldingBlock || placedNear)
         var ctxFlags = 0
@@ -262,21 +218,21 @@ internal class AutoBowMotionHistory {
         val stats = AutoBowMotionStats(
             effectiveAge = velocity.effectiveAge,
             accelRatio = velocity.accelRatio,
-            straightness = estimateStraightness(deque),
+            straightness = AutoBowMotionMetrics.estimateStraightness(deque),
             persistence12Num = num12,
             persistence12Den = den12,
-            jumpCount = countRecentJumps(deque),
-            reversalCount = countRecentReversals(changes),
+            jumpCount = AutoBowMotionMetrics.countRecentJumps(deque),
+            reversalCount = AutoBowMotionMetrics.countRecentReversals(changes),
             stale = velocity.stale,
             recentYDisp4 = abs(cur.pos.y - y4),
-            stillTicks = countStillTicks(deque),
+            stillTicks = AutoBowMotionMetrics.countStillTicks(deque),
         )
         val context = AutoBowMotionContext(
-            avg10Vel = Vec3(avg10Vx, estimateClimbRate(deque), avg10Vz),
+            avg10Vel = Vec3(avg10Vx, AutoBowMotionMetrics.estimateClimbRate(deque), avg10Vz),
             meanCenter24 = Vec3(meanX24, 0.0, meanZ24),
             nearestOther = nearestOtherPlayer(id, shooterId, cur.teamColor, cur.pos),
-            confRadius40 = estimateConfinementRadius(deque),
-            airFraction40 = estimateAirFraction(deque),
+            confRadius40 = AutoBowMotionMetrics.estimateConfinementRadius(deque),
+            airFraction40 = AutoBowMotionMetrics.estimateAirFraction(deque),
             historyLength = deque.size,
             contextFlags = ctxFlags,
         )
@@ -296,266 +252,45 @@ internal class AutoBowMotionHistory {
         placements.clear()
     }
 
-    private fun collectPacketChanges(deque: ArrayDeque<AutoBowMotionSample>): List<AutoBowMotionSample> {
-        val start = maxOf(0, deque.size - 120)
-        val changes = ArrayList<AutoBowMotionSample>(64)
-        var last = deque[start]
-        changes.add(last)
-        for (i in start + 1 until deque.size) {
-            val sample = deque[i]
-            if (sample.pos.distanceToSqr(last.pos) > 1.0E-10) {
-                changes.add(sample)
-                last = sample
-            }
+    private fun recordPlayer(level: ClientLevel, entity: Player, tick: Int) {
+        val deque = tracks.getOrPut(entity.uuid) { ArrayDeque(MAX_HISTORY_TICKS) }
+        val pos = entity.serverPosition
+        val prev = deque.lastOrNull()
+        if (prev != null && prev.pos.distanceToSqr(pos) > TELEPORT_THRESHOLD_SQR) {
+            deque.clear()
         }
-        return changes
+        val rawYRot = if (entity.lerpHeadSteps > 0) entity.lerpYHeadRot.toFloat() else entity.yHeadRot
+        val rawXRot = entity.interpolation.target()?.xRot() ?: entity.xRot
+        deque.addLast(
+            AutoBowMotionSample(
+                tick = tick,
+                pos = pos,
+                yRot = Mth.wrapDegrees(rawYRot),
+                xRot = rawXRot,
+                flags = sampleFlags(level, entity, pos),
+                hurtTime = entity.hurtTime,
+                teamColor = AutoBowMotionMetrics.playerTeamColor(entity),
+            )
+        )
+        if (deque.size > MAX_HISTORY_TICKS) {
+            deque.removeFirst()
+        }
     }
 
-    private fun estimateVelocity(
-        changes: List<AutoBowMotionSample>,
-        cur: AutoBowMotionSample,
-    ): VelocityEstimate {
-        val stale = cur.tick - changes.last().tick
-        if (changes.size < 2 || stale >= 4) {
-            return VelocityEstimate(vx = 0.0, vy = 0.0, vz = 0.0, effectiveAge = 0.0, accelRatio = 1.0, stale = stale)
-        }
-        val r1 = changes[changes.lastIndex]
-        val r0 = changes[changes.lastIndex - 1]
-        val dt1 = maxOf(1, r1.tick - r0.tick)
-        if (dt1 > 6) {
-            return VelocityEstimate(vx = 0.0, vy = 0.0, vz = 0.0, effectiveAge = 0.0, accelRatio = 1.0, stale = stale)
-        }
-        val vx1 = (r1.pos.x - r0.pos.x) / dt1
-        val vz1 = (r1.pos.z - r0.pos.z) / dt1
-        val vy = reconstructVerticalVelocity(changes, cur.onGround)
-        val (vxPrev, vzPrev) = previousHorizontalVelocity(changes, vx1, vz1)
-        val s1 = hypot(vx1, vz1)
-        val sp = hypot(vxPrev, vzPrev)
-        val accelRatio = if (sp > 0.04) s1 / sp else 1.0
-        val aligned = s1 > 0.03 && sp > 0.03 && (vx1 * vxPrev + vz1 * vzPrev) / (s1 * sp) > 0.90
-        var vx = if (aligned) 0.72 * vx1 + 0.28 * vxPrev else vx1
-        var vz = if (aligned) 0.72 * vz1 + 0.28 * vzPrev else vz1
-        val age = when (stale) {
-            0 -> 0.0
-            1 -> 1.0
-            2 -> {
-                vx *= 0.55
-                vz *= 0.55
-                1.0
-            }
-            else -> {
-                vx *= 0.18
-                vz *= 0.18
-                0.5
-            }
-        }
-        return VelocityEstimate(vx = vx, vy = vy, vz = vz, effectiveAge = age, accelRatio = accelRatio, stale = stale)
+    private fun sampleFlags(level: ClientLevel, entity: Player, pos: Vec3): Int {
+        val holdingBlock = entity.mainHandItem.item is BlockItem || entity.offhandItem.item is BlockItem
+        val feetState = level.getBlockState(BlockPos.containing(pos))
+        val slowMedium = entity.isInWater || !feetState.fluidState.isEmpty ||
+            feetState.`is`(BlockTags.CLIMBABLE) || feetState.block is WebBlock
+        var flags = 0
+        if (entity.onGround()) flags = flags or AutoBowMotionSample.FLAG_ON_GROUND
+        if (entity.isShiftKeyDown) flags = flags or AutoBowMotionSample.FLAG_SNEAKING
+        if (entity.isSprinting) flags = flags or AutoBowMotionSample.FLAG_SPRINTING
+        if (entity.isUsingItem) flags = flags or AutoBowMotionSample.FLAG_USING_ITEM
+        if (holdingBlock) flags = flags or AutoBowMotionSample.FLAG_HOLDING_BLOCK
+        if (slowMedium) flags = flags or AutoBowMotionSample.FLAG_SLOW_MEDIUM
+        return flags
     }
-
-    private fun previousHorizontalVelocity(
-        changes: List<AutoBowMotionSample>,
-        fallbackX: Double,
-        fallbackZ: Double,
-    ): Pair<Double, Double> {
-        if (changes.size < 3) {
-            return fallbackX to fallbackZ
-        }
-        val r0 = changes[changes.lastIndex - 1]
-        val rm = changes[changes.lastIndex - 2]
-        val dtm = maxOf(1, r0.tick - rm.tick)
-        if (dtm > 4) {
-            return fallbackX to fallbackZ
-        }
-        return (r0.pos.x - rm.pos.x) / dtm to (r0.pos.z - rm.pos.z) / dtm
-    }
-
-    private fun reconstructVerticalVelocity(
-        changes: List<AutoBowMotionSample>,
-        onGround: Boolean,
-    ): Double {
-        val r1 = changes[changes.lastIndex]
-        val r0 = changes[changes.lastIndex - 1]
-        val dt1 = maxOf(1, r1.tick - r0.tick)
-        val dy = r1.pos.y - r0.pos.y
-        if (onGround && abs(dy) < 0.04) {
-            return 0.0
-        }
-        val dyPrev = if (changes.size >= 3) r0.pos.y - changes[changes.lastIndex - 2].pos.y else 0.0
-        val jump = LivingEntity.BASE_JUMP_POWER.toDouble()
-        val gravity = LivingEntity.DEFAULT_BASE_GRAVITY
-        val afterOne = (jump - gravity) * AIR_VERTICAL_DRAG
-        val afterTwo = (afterOne - gravity) * AIR_VERTICAL_DRAG
-
-        if (dyPrev <= 0.04 && dy > 0.22) {
-            return when (dt1) {
-                1 -> (dy - gravity) * AIR_VERTICAL_DRAG
-                2 -> if (abs(dy - jump) < abs(dy - (jump + afterOne))) afterOne else afterTwo
-                3 -> when {
-                    dy < 0.58 -> afterOne
-                    dy < 0.88 -> afterTwo
-                    else -> (afterTwo - gravity) * AIR_VERTICAL_DRAG
-                }
-                else -> dy / dt1
-            }
-        }
-        return invertFreeFall(dy, dt1, gravity)
-    }
-
-    private fun invertFreeFall(dy: Double, dt: Int, gravity: Double): Double = when (dt) {
-        1 -> (dy - gravity) * AIR_VERTICAL_DRAG
-        2 -> {
-            val va = (dy + gravity * AIR_VERTICAL_DRAG) / (1.0 + AIR_VERTICAL_DRAG)
-            val vb = (va - gravity) * AIR_VERTICAL_DRAG
-            (vb - gravity) * AIR_VERTICAL_DRAG
-        }
-        3 -> {
-            val d2 = AIR_VERTICAL_DRAG * AIR_VERTICAL_DRAG
-            val va = (dy + gravity * (AIR_VERTICAL_DRAG + AIR_VERTICAL_DRAG + d2)) / (1.0 + AIR_VERTICAL_DRAG + d2)
-            val v1 = (va - gravity) * AIR_VERTICAL_DRAG
-            val v2 = (v1 - gravity) * AIR_VERTICAL_DRAG
-            (v2 - gravity) * AIR_VERTICAL_DRAG
-        }
-        else -> dy / dt
-    }
-
-    private fun estimateYawMotion(deque: ArrayDeque<AutoBowMotionSample>): Pair<Double, Double> {
-        val last = deque.last()
-        val i4 = maxOf(0, deque.size - 5)
-        val i2 = maxOf(0, deque.size - 3)
-        val d4 = Mth.wrapDegrees(last.yRot - deque[i4].yRot).toDouble()
-        val d2 = Mth.wrapDegrees(last.yRot - deque[i2].yRot).toDouble()
-        val dt4 = maxOf(1, last.tick - deque[i4].tick)
-        val dt2 = maxOf(1, last.tick - deque[i2].tick)
-        return (0.5 * (d4 / dt4) + 0.5 * (d2 / dt2)) to abs(d4)
-    }
-
-    private fun estimateAverageVelocity(
-        deque: ArrayDeque<AutoBowMotionSample>,
-        fallbackX: Double,
-        fallbackZ: Double,
-    ): Pair<Double, Double> {
-        if (deque.size < 11) {
-            return fallbackX to fallbackZ
-        }
-        val first = deque[deque.size - 11]
-        val last = deque.last()
-        val dt = maxOf(1, last.tick - first.tick)
-        return (last.pos.x - first.pos.x) / dt to (last.pos.z - first.pos.z) / dt
-    }
-
-    private fun estimateWindowCenter(deque: ArrayDeque<AutoBowMotionSample>, window: Int): Pair<Double, Double> {
-        val count = minOf(deque.size, window)
-        val start = deque.size - count
-        var sx = 0.0
-        var sz = 0.0
-        for (i in start until deque.size) {
-            sx += deque[i].pos.x
-            sz += deque[i].pos.z
-        }
-        return sx / count to sz / count
-    }
-
-    private fun estimateConfinementRadius(deque: ArrayDeque<AutoBowMotionSample>): Double {
-        if (deque.size < 25) {
-            return 99.0
-        }
-        val count = minOf(deque.size, 40)
-        val start = deque.size - count
-        val (mx, mz) = estimateWindowCenter(deque, count)
-        var maxDist = 0.0
-        for (i in start until deque.size) {
-            val p = deque[i].pos
-            val d = hypot(p.x - mx, p.z - mz)
-            if (d > maxDist) {
-                maxDist = d
-            }
-        }
-        return maxDist
-    }
-
-    private fun estimateAirFraction(deque: ArrayDeque<AutoBowMotionSample>): Double {
-        val count = minOf(deque.size, 40)
-        if (count == 0) {
-            return 0.0
-        }
-        val start = deque.size - count
-        var airCount = 0
-        for (i in start until deque.size) {
-            if (!deque[i].onGround) {
-                airCount++
-            }
-        }
-        return airCount.toDouble() / count
-    }
-
-    private fun estimateClimbRate(deque: ArrayDeque<AutoBowMotionSample>): Double {
-        if (deque.size < 12) {
-            return 0.0
-        }
-        val first = deque[deque.size - 12]
-        val last = deque.last()
-        val dt = maxOf(1, last.tick - first.tick)
-        return (last.pos.y - first.pos.y) / dt
-    }
-
-    private fun estimateStraightness(deque: ArrayDeque<AutoBowMotionSample>): Double {
-        if (deque.size < 11) {
-            return 1.0
-        }
-        val start = deque.size - 11
-        var pathLen = 0.0
-        for (i in start + 1 until deque.size) {
-            val a = deque[i - 1].pos
-            val b = deque[i].pos
-            pathLen += hypot(b.x - a.x, b.z - a.z)
-        }
-        if (pathLen <= 0.3) {
-            return 1.0
-        }
-        val first = deque[start].pos
-        val last = deque.last().pos
-        return (hypot(last.x - first.x, last.z - first.z) / pathLen).coerceIn(0.0, 1.0)
-    }
-
-    private fun estimateActivePersistence(deque: ArrayDeque<AutoBowMotionSample>): Pair<Double, Double> {
-        if (deque.size < 20) {
-            return 0.0 to 0.0
-        }
-        val start = maxOf(0, deque.size - 100)
-        val stride = 2
-        val count = (deque.size - 1 - start) / stride + 1
-        if (count < 9) {
-            return 0.0 to 0.0
-        }
-        var num = 0.0
-        var den = 0.0
-        val horizonSteps = 6
-        for (i in 1 until count - horizonSteps) {
-            val prevPos = deque[start + (i - 1) * stride].pos
-            val curPos = deque[start + i * stride].pos
-            val futPos = deque[start + (i + horizonSteps) * stride].pos
-            val vx = (curPos.x - prevPos.x) * 0.5
-            val vz = (curPos.z - prevPos.z) * 0.5
-            val spd = hypot(vx, vz)
-            val dx = futPos.x - curPos.x
-            val dz = futPos.z - curPos.z
-            if (spd !in 0.10..0.65 || hypot(dx, dz) > 10.0) {
-                continue
-            }
-            val gx = vx * 12.0
-            val gz = vz * 12.0
-            num += dx * gx + dz * gz
-            den += gx * gx + gz * gz
-        }
-        return num to den
-    }
-
-    private fun playerTeamColor(entity: LivingEntity): Int =
-        EquipmentSlotChoice.HEAD.getArmorColor(entity)
-            ?: EquipmentSlotChoice.CHEST.getArmorColor(entity)
-            ?: EquipmentSlotChoice.LEGS.getArmorColor(entity)
-            ?: EquipmentSlotChoice.FEET.getArmorColor(entity)
-            ?: -1
 
     private fun nearestOtherPlayer(
         targetId: UUID,
@@ -582,76 +317,8 @@ internal class AutoBowMotionHistory {
         }
         val deque = bestDeque ?: return null
         val last = deque.last()
-        val (ovx, ovz) = estimateRecentHorizontalVelocity(deque)
+        val (ovx, ovz) = AutoBowMotionVelocity.estimateRecentHorizontalVelocity(deque)
         return AutoBowNearestOther(pos = last.pos, dist = sqrt(bestSqr), vx = ovx, vz = ovz)
-    }
-
-    private fun estimateRecentHorizontalVelocity(deque: ArrayDeque<AutoBowMotionSample>): Pair<Double, Double> {
-        if (deque.size < 2) {
-            return 0.0 to 0.0
-        }
-        val last = deque.last()
-        val prevIdx = maxOf(0, deque.size - 4)
-        val prev = deque[prevIdx]
-        val dt = last.tick - prev.tick
-        if (dt !in 1..6) {
-            return 0.0 to 0.0
-        }
-        val vx = (last.pos.x - prev.pos.x) / dt
-        val vz = (last.pos.z - prev.pos.z) / dt
-        return if (hypot(vx, vz) < 0.7) vx to vz else 0.0 to 0.0
-    }
-
-    private fun countStillTicks(deque: ArrayDeque<AutoBowMotionSample>): Int {
-        val last = deque.last()
-        var still = 0
-        for (i in deque.size - 2 downTo maxOf(0, deque.size - 45)) {
-            val sample = deque[i]
-            val horiz = hypot(sample.pos.x - last.pos.x, sample.pos.z - last.pos.z)
-            if (horiz > 0.03 || abs(sample.pos.y - last.pos.y) > 0.05) {
-                break
-            }
-            still = last.tick - sample.tick
-        }
-        return still
-    }
-
-    private fun countRecentJumps(deque: ArrayDeque<AutoBowMotionSample>): Int {
-        if (deque.size < 16) {
-            return 0
-        }
-        val start = maxOf(2, deque.size - 36)
-        var jumps = 0
-        for (i in start until deque.size) {
-            val dy = deque[i].pos.y - deque[i - 1].pos.y
-            val dyPrev = deque[i - 1].pos.y - deque[i - 2].pos.y
-            if (dy > 0.22 && dyPrev <= 0.06) {
-                jumps++
-            }
-        }
-        return jumps
-    }
-
-    private fun countRecentReversals(changes: List<AutoBowMotionSample>): Int {
-        if (changes.size < 5) {
-            return 0
-        }
-        val start = maxOf(1, changes.size - 10)
-        var prevDx = 0.0
-        var prevDz = 0.0
-        var reversals = 0
-        for (i in start until changes.size) {
-            val dx = changes[i].pos.x - changes[i - 1].pos.x
-            val dz = changes[i].pos.z - changes[i - 1].pos.z
-            if (hypot(dx, dz) > 0.06) {
-                if (hypot(prevDx, prevDz) > 0.06 && dx * prevDx + dz * prevDz < 0.0) {
-                    reversals++
-                }
-                prevDx = dx
-                prevDz = dz
-            }
-        }
-        return reversals
     }
 
     private fun hasRecentPlacementNear(pos: Vec3, tick: Int): Boolean {
