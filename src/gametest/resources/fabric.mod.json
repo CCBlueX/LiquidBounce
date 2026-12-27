@@ -14,6 +14,7 @@
       "net.ccbluex.liquidbounce.gametest.AutoFarmGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoFarmServerGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoBuffGameTest",
+      "net.ccbluex.liquidbounce.gametest.AutoPearlCatchGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
       "net.ccbluex.liquidbounce.gametest.BedDefenderGameTest",
