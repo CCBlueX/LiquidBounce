@@ -28,7 +28,6 @@ import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
-import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.core.BlockPos
@@ -94,7 +93,8 @@ private fun GameTestScope.assertSilentRotationDoesNotSteerBoat() {
         val player = checkNotNull(mc.player)
         RotationManager.setRotationTarget(
             RotationTarget(
-                rotation = Rotation(player.yRot + 45f, player.xRot),
+                yaw = player.yRot + 45f,
+                pitch = player.xRot,
                 ticksUntilReset = 20,
                 movementCorrection = MovementCorrection.SILENT,
             ),
