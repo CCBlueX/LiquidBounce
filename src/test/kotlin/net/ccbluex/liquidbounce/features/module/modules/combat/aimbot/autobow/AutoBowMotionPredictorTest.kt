@@ -327,15 +327,15 @@ class AutoBowMotionPredictorTest {
     @Test
     fun `calibrates static hit probability by stationary duration`() {
         val pos = Vec3(0.5, 0.0, 0.5)
-        val settled = AutoBowMotionPredictor.evaluateStaticHitProbability(pos, pos, 20.0, stillTicks = 30)
-        val paused = AutoBowMotionPredictor.evaluateStaticHitProbability(pos, pos, 20.0, stillTicks = 4)
+        val settled = AutoBowMotionBayes.evaluateStaticHitProbability(pos, pos, 20.0, stillTicks = 30)
+        val paused = AutoBowMotionBayes.evaluateStaticHitProbability(pos, pos, 20.0, stillTicks = 4)
         assertTrue(settled > paused + 0.08)
     }
 
     @Test
     fun `enforces stricter probability floor at extreme bow range`() {
-        val nearFloor = AutoBowMotionPredictor.requiredHitProbability(20.0, overheld = 12)
-        val farFloor = AutoBowMotionPredictor.requiredHitProbability(48.0, overheld = 12)
+        val nearFloor = AutoBowMotionBayes.requiredHitProbability(20.0, overheld = 12)
+        val farFloor = AutoBowMotionBayes.requiredHitProbability(48.0, overheld = 12)
         assertTrue(farFloor > nearFloor + 0.25)
     }
 
