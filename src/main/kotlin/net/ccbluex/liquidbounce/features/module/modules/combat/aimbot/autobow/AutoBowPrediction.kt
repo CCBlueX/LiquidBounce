@@ -48,6 +48,12 @@ internal class AutoBowAimCandidate(
     val hitProbability: Double,
 )
 
+internal class AutoBowCodeSnapshot(
+    val path: AutoBowPredictedPath,
+    val kinematics: AutoBowMotionKinematics,
+    val isFreshPacket: Boolean,
+)
+
 internal object AutoBowPrediction : ToggleableValueGroup(
     AutoBowAimbotFeature,
     "MotionPrediction",
@@ -62,6 +68,7 @@ internal object AutoBowPrediction : ToggleableValueGroup(
     )
 
     private val history = AutoBowMotionHistory()
+    val motionHistory: AutoBowMotionHistory get() = history
     private val immTracker = AutoBowImmTracker()
     private val shotGate = AutoBowShotGate()
     private val cachedPredictions = hashMapOf<UUID, CachedPrediction>()
@@ -86,6 +93,19 @@ internal object AutoBowPrediction : ToggleableValueGroup(
         !target.isPassenger &&
         !target.isFallFlying &&
         !history.isHovering(target.uuid)
+
+    fun codeSnapshot(target: Entity): AutoBowCodeSnapshot? {
+        if (!running || !canPredict(target)) {
+            return null
+        }
+        val cached = predictionFor(target) ?: return null
+        immTracker.recordSnapshot(target.uuid, tick, cached.path)
+        return AutoBowCodeSnapshot(
+            path = cached.path,
+            kinematics = cached.kinematics,
+            isFreshPacket = history.isFreshPacket(target.uuid, tick),
+        )
+    }
 
     fun motion(target: Entity, delay: Int): PositionExtrapolation {
         if (!running || !canPredict(target)) {

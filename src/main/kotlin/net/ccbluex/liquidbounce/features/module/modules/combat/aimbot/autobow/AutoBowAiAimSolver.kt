@@ -24,11 +24,8 @@ import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.plus
-import net.minecraft.core.Direction
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
-import kotlin.math.exp
 
 internal data class AutoBowAiAimSolution(
     val rotation: Rotation,
@@ -37,6 +34,8 @@ internal data class AutoBowAiAimSolution(
     val distance: Double,
     val aimPoint: Vec3,
     val flightTicks: Double,
+    val visibleWeight: Double,
+    val context: AutoBowAiSolverContext,
 )
 
 internal class AutoBowAiTargetMixture(
@@ -51,7 +50,10 @@ internal class AutoBowAiTargetMixture(
 internal class AutoBowAiAimRequest(
     val shooterState: AutoBowAiShooterState,
     val targetMixture: AutoBowAiTargetMixture,
-    val throughWalls: Boolean,
+    val clearMode: AutoBowClearMode,
+    val codeSnapshot: AutoBowCodeSnapshot? = null,
+    val codeLead: Double = 0.0,
+    val codeSkill: Double = 0.5,
 )
 
 internal object AutoBowAiAimSolver {
@@ -60,53 +62,31 @@ internal object AutoBowAiAimSolver {
         val tm = req.targetMixture
         val mix = tm.mixture
         val anchors = Array(mix.modes) { mode -> tm.enemyPos - mix.offsetAt(mode, tm.age) }
-        val weights = DoubleArray(mix.modes) { mode -> mix.weight(mode) }
-        val origin = tm.originPos
-        if (origin != null && tm.age >= 0.5) {
-            reweightByObservedMotion(mix, tm.enemyPos - origin, tm.age, weights)
-        }
+        val obsWeights = DoubleArray(mix.modes) { mode -> mix.weight(mode) }
         val ctx = AutoBowAiSolverContext(
             req = req,
             anchors = anchors,
-            weights = weights,
+            obsWeights = obsWeights,
+            weights = obsWeights.copyOf(),
             yAdjust = DoubleArray(mix.modes),
         )
-        return evaluateCandidates(ctx)
-    }
-
-    private fun reweightByObservedMotion(
-        mix: MotionMixture,
-        obsDelta: Vec3,
-        age: Double,
-        weights: DoubleArray,
-    ) {
-        val sample = DoubleArray(7)
-        var wSum = 0.0
-        for (mode in weights.indices) {
-            mix.sampleAt(mode, age, sample)
-            val dx = obsDelta.x - sample[0]
-            val dy = obsDelta.y - sample[1]
-            val dz = obsDelta.z - sample[2]
-            val vx = sample[3] * sample[3] + 0.09
-            val vy = sample[4] * sample[4] + 0.09
-            val vz = sample[5] * sample[5] + 0.09
-            val logLike = (-0.5 * (dx * dx / vx + dy * dy / vy + dz * dz / vz)).coerceAtLeast(-3.0)
-            weights[mode] *= exp(logLike)
-            wSum += weights[mode]
-        }
-        if (wSum > 1e-9) {
-            for (i in weights.indices) {
-                weights[i] /= wSum
+        val origin = tm.originPos
+        if (origin != null && tm.age >= 0.5) {
+            val obsDelta = tm.enemyPos - origin
+            val snap = req.codeSnapshot
+            val observedValid = obsDelta.lengthSqr() > 1.0E-6 ||
+                (snap != null && snap.isFreshPacket && snap.kinematics.stats.stale >= 3)
+            if (observedValid) {
+                ctx.reweightByObservedMotion(obsDelta)
             }
         }
+        return evaluateCandidates(ctx)
     }
 
     private fun evaluateCandidates(ctx: AutoBowAiSolverContext): AutoBowAiAimSolution? {
         var evalFlight = solveMeanFlightTime(ctx) ?: return null
-        var centers = Array(ctx.mixture.modes) { mode ->
-            ctx.anchors[mode] + ctx.mixture.offsetAt(mode, ctx.age + ctx.totalLead + evalFlight)
-        }
-        conditionModesOnWorld(ctx, centers)
+        ctx.updateCodeWeight(evalFlight)
+        var centers = buildConditionedCenters(ctx, evalFlight)
 
         var pMean = AutoBowAiMixtureProjection.weightedMean(centers, ctx.weights)
         var pGeo = AutoBowAiMixtureProjection.weightedGeometricMedian(centers, ctx.weights, pMean)
@@ -126,14 +106,8 @@ internal object AutoBowAiAimSolver {
         val refinedLaunch = ctx.shooter.solveLaunch(pBayes)
         if (refinedLaunch != null && abs(refinedLaunch.second - evalFlight) > 0.25) {
             evalFlight = refinedLaunch.second
-            centers = Array(ctx.mixture.modes) { mode ->
-                ctx.anchors[mode] + ctx.mixture.offsetAt(mode, ctx.age + ctx.totalLead + evalFlight)
-            }
-            for (mode in ctx.weights.indices) {
-                ctx.weights[mode] = ctx.mixture.weight(mode)
-                ctx.yAdjust[mode] = 0.0
-            }
-            conditionModesOnWorld(ctx, centers)
+            ctx.updateCodeWeight(evalFlight)
+            centers = buildConditionedCenters(ctx, evalFlight)
             pMean = AutoBowAiMixtureProjection.weightedMean(centers, ctx.weights)
             pGeo = AutoBowAiMixtureProjection.weightedGeometricMedian(centers, ctx.weights, pMean)
             impactDir = ctx.shooter.impactDirection(refinedLaunch.first, evalFlight)
@@ -147,15 +121,29 @@ internal object AutoBowAiAimSolver {
             )
         }
 
-        val candidates = buildCandidates(
+        val visibleWeight = AutoBowAiMixtureProjection.visibleModeWeight(ctx, centers, evalFlight)
+        val candidates = buildCoverCandidates(
             ctx = ctx,
             centers = centers,
             pBayes = pBayes,
             pGeo = pGeo,
             pMean = pMean,
+            evalFlight = evalFlight,
             uH = AutoBowAiBallistics.horizontalRight(impactDir),
         )
-        return selectBestCandidate(ctx, candidates)
+        return selectBestCandidate(ctx, candidates, visibleWeight)
+    }
+
+    private fun buildConditionedCenters(ctx: AutoBowAiSolverContext, flightTicks: Double): Array<Vec3> {
+        for (mode in ctx.weights.indices) {
+            ctx.weights[mode] = ctx.obsWeights[mode]
+            ctx.yAdjust[mode] = 0.0
+        }
+        val centers = Array(ctx.mixture.modes) { mode ->
+            ctx.anchors[mode] + ctx.mixture.offsetAt(mode, ctx.age + ctx.totalLead + flightTicks)
+        }
+        ctx.conditionModesOnWorld(centers, flightTicks)
+        return centers
     }
 
     private fun optimizeBodyPoint(
@@ -168,9 +156,13 @@ internal object AutoBowAiAimSolver {
     ): Vec3 {
         val proj = AutoBowAiMixtureProjection.create(ctx, centers, impactDir, flightTicks)
         val hHalf = ctx.targetHeight * 0.5
-        val starts = ArrayList<Vec3>(6)
+        val starts = ArrayList<Vec3>(7)
         starts.add(pGeo.add(0.0, hHalf, 0.0))
         starts.add(pMean.add(0.0, hHalf, 0.0))
+        ctx.codePath?.let { codePath ->
+            val lift = if (codePath.isStatic && codePath.applyStaticLift) 0.08 else 0.0
+            starts.add(codePath.positionAt(ctx.codeLead + flightTicks).add(0.0, hHalf + lift, 0.0))
+        }
         val order = ctx.weights.indices.sortedByDescending { ctx.weights[it] }
         for (i in 0 until minOf(4, order.size)) {
             starts.add(centers[order[i]].add(0.0, hHalf, 0.0))
@@ -178,90 +170,76 @@ internal object AutoBowAiAimSolver {
         return proj.optimize(starts)
     }
 
-    private fun conditionModesOnWorld(ctx: AutoBowAiSolverContext, centers: Array<Vec3>) {
-        val h = ctx.targetHeight
-        var wSum = 0.0
-        for (mode in centers.indices) {
-            val pt = centers[mode]
-            val box = AABB(pt.x - 0.26, pt.y + 0.05, pt.z - 0.26, pt.x + 0.26, pt.y + h - 0.05, pt.z + 0.26)
-            if (!ctx.shooter.level.noBlockCollision(ctx.shooter.shooter, box)) {
-                adjustCollidingMode(ctx = ctx, centers = centers, mode = mode, pt = pt, box = box)
-            }
-            wSum += ctx.weights[mode]
-        }
-        if (wSum > 1e-9) {
-            for (i in ctx.weights.indices) {
-                ctx.weights[i] /= wSum
-            }
-        }
-    }
-
-    private fun adjustCollidingMode(
+    private fun selectBestCandidate(
         ctx: AutoBowAiSolverContext,
-        centers: Array<Vec3>,
-        mode: Int,
-        pt: Vec3,
-        box: AABB,
-    ) {
-        val level = ctx.shooter.level
-        val entity = ctx.shooter.shooter
-        val feetBox = AABB(pt.x - 0.16, pt.y + 0.02, pt.z - 0.16, pt.x + 0.16, pt.y + 0.40, pt.z + 0.16)
-        val top = level.getBlockCollisions(entity, feetBox)
-            .maxOfOrNull { it.max(Direction.Axis.Y) }
-        if (top != null && top - pt.y in 0.0..0.38 && level.noBlockCollision(entity, box.move(0.0, top - pt.y, 0.0))) {
-            ctx.yAdjust[mode] = top - pt.y
-            centers[mode] = Vec3(pt.x, top, pt.z)
-        } else if (!level.noBlockCollision(entity, box.move(0.0, 0.55, 0.0))) {
-            ctx.weights[mode] *= 0.25
-        }
-    }
-
-    private fun selectBestCandidate(ctx: AutoBowAiSolverContext, candidates: List<Vec3>): AutoBowAiAimSolution? {
-        var bestClear: AutoBowAiAimSolution? = null
-        var bestClearScore = -1.0
+        candidates: List<Vec3>,
+        visibleWeight: Double,
+    ): AutoBowAiAimSolution? {
+        var bestFull: AutoBowAiAimSolution? = null
+        var bestFullProb = -1.0
+        var bestRaw: AutoBowAiAimSolution? = null
+        var bestRawScore = -1.0
         var bestAny: AutoBowAiAimSolution? = null
         var bestAnyProb = -1.0
 
         for (targetPt in candidates) {
-            val evaluated = scoreCandidate(ctx, targetPt) ?: continue
-            val combined = evaluated.clearFactor * evaluated.hitProbability
-            if (evaluated.clearFactor > 0.0 && combined > bestClearScore) {
-                bestClearScore = combined
-                bestClear = evaluated
+            val evaluated = scoreCandidate(ctx, targetPt, visibleWeight) ?: continue
+            if (evaluated.clearFactor >= CLEAR_FULL) {
+                if (evaluated.hitProbability > bestFullProb) {
+                    bestFullProb = evaluated.hitProbability
+                    bestFull = evaluated
+                }
+            } else if (evaluated.clearFactor > 0.0) {
+                val score = evaluated.clearFactor * evaluated.hitProbability
+                if (score > bestRawScore) {
+                    bestRawScore = score
+                    bestRaw = evaluated
+                }
             }
             if (evaluated.hitProbability > bestAnyProb) {
                 bestAnyProb = evaluated.hitProbability
                 bestAny = evaluated
             }
         }
-        return bestClear ?: if (ctx.req.throughWalls) bestAny else null
+        return bestFull ?: when (ctx.req.clearMode) {
+            AutoBowClearMode.FULL_CLEAR -> null
+            AutoBowClearMode.RAW_CLEAR -> bestRaw
+            AutoBowClearMode.ANY -> bestRaw ?: bestAny
+        }
     }
 
-    private fun buildCandidates(
+    private fun buildCoverCandidates(
         ctx: AutoBowAiSolverContext,
         centers: Array<Vec3>,
         pBayes: Vec3,
         pGeo: Vec3,
         pMean: Vec3,
+        evalFlight: Double,
         uH: Vec3,
     ): List<Vec3> {
         val h = ctx.targetHeight
-        val out = ArrayList<Vec3>(22)
+        val out = ArrayList<Vec3>(20)
         out.add(pBayes)
-        out.add(pBayes.add(0.0, h * 0.09, 0.0))
-        out.add(pBayes.add(0.0, h * 0.19, 0.0))
+        out.add(pBayes.add(0.0, h * 0.10, 0.0))
+        out.add(pBayes.add(0.0, h * 0.20, 0.0))
         out.add(pBayes.add(0.0, h * 0.34, 0.0))
-        out.add(pBayes.add(0.0, -h * 0.08, 0.0))
-        out.add(pBayes.add(0.0, -h * 0.20, 0.0))
-        out.add(pBayes.add(0.0, h * 0.04, 0.0).fma(0.18, uH))
-        out.add(pBayes.add(0.0, h * 0.04, 0.0).fma(-0.18, uH))
-        out.add(pBayes.add(0.0, h * 0.19, 0.0).fma(0.20, uH))
-        out.add(pBayes.add(0.0, h * 0.19, 0.0).fma(-0.20, uH))
+        out.add(pBayes.add(0.0, -h * 0.10, 0.0))
+        out.add(pBayes.add(0.0, h * 0.04, 0.0).fma(0.20, uH))
+        out.add(pBayes.add(0.0, h * 0.04, 0.0).fma(-0.20, uH))
+        out.add(pBayes.add(0.0, h * 0.20, 0.0).fma(0.22, uH))
+        out.add(pBayes.add(0.0, h * 0.20, 0.0).fma(-0.22, uH))
 
+        ctx.codePath?.let { codePath ->
+            val lift = if (codePath.isStatic && codePath.applyStaticLift) 0.08 else 0.0
+            val codeBody = codePath.positionAt(ctx.codeLead + evalFlight).add(0.0, h * 0.50 + lift, 0.0)
+            if (codeBody.distanceToSqr(pBayes) > 0.02) {
+                out.add(codeBody)
+                out.add(codeBody.add(0.0, h * 0.16, 0.0))
+            }
+        }
         val geoBody = pGeo.add(0.0, h * 0.50, 0.0)
-        if (geoBody.distanceToSqr(pBayes) > 0.03) {
+        if (geoBody.distanceToSqr(pBayes) > 0.04) {
             out.add(geoBody)
-            out.add(pGeo.add(0.0, h * 0.65, 0.0))
         }
         val meanBody = pMean.add(0.0, h * 0.50, 0.0)
         if (meanBody.distanceToSqr(pBayes) > 0.05 && meanBody.distanceToSqr(geoBody) > 0.05) {
@@ -281,7 +259,7 @@ internal object AutoBowAiAimSolver {
         val order = ctx.weights.indices.sortedByDescending { ctx.weights[it] }
         var added = 0
         for (mode in order) {
-            if (added >= 3) {
+            if (added >= 2) {
                 break
             }
             val basePt = centers[mode].add(0.0, h * 0.50, 0.0)
@@ -301,20 +279,32 @@ internal object AutoBowAiAimSolver {
         }
     }
 
-    private fun scoreCandidate(ctx: AutoBowAiSolverContext, targetPt: Vec3): AutoBowAiAimSolution? {
+    private fun scoreCandidate(
+        ctx: AutoBowAiSolverContext,
+        targetPt: Vec3,
+        visibleWeight: Double,
+    ): AutoBowAiAimSolution? {
         val solved = ctx.shooter.solveLaunch(targetPt) ?: return null
         val launchDir = solved.first
         val flightTicks = solved.second
-        val clearFactor = ctx.shooter.clearFactor(launchDir, targetPt, flightTicks)
+        val rotation = Rotation.fromRotationVec(launchDir)
+        val clearFactor = ctx.shooter.spreadClearance(rotation, flightTicks, AutoBowArrowClearance.AIM_SPREAD)
         val impactDir = ctx.shooter.impactDirection(launchDir, flightTicks)
-        val hitProb = AutoBowAiMixtureProjection.expectedHitProbability(ctx, targetPt, impactDir, flightTicks)
+        val dist = targetPt.distanceTo(ctx.shooter.sourcePos)
+        val hitProb = if (dist >= 38.0) {
+            AutoBowAiMixtureProjection.calibratedGateProbability(ctx, targetPt, impactDir, flightTicks, dist)
+        } else {
+            AutoBowAiMixtureProjection.expectedHitProbability(ctx, targetPt, impactDir, flightTicks)
+        }
         return AutoBowAiAimSolution(
-            rotation = Rotation.fromRotationVec(launchDir),
+            rotation = rotation,
             hitProbability = hitProb,
             clearFactor = clearFactor,
-            distance = targetPt.distanceTo(ctx.shooter.sourcePos),
+            distance = dist,
             aimPoint = targetPt,
             flightTicks = flightTicks,
+            visibleWeight = visibleWeight,
+            context = ctx,
         )
     }
 

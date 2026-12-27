@@ -23,12 +23,16 @@ import net.ccbluex.liquidbounce.deeplearn.motion.MotionMixture
 import net.ccbluex.liquidbounce.utils.math.boxGaussianProb
 import net.ccbluex.liquidbounce.utils.math.plus
 import net.ccbluex.liquidbounce.utils.math.times
+import net.minecraft.core.Direction
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
 private const val INV_SQRT_2PI = 0.3989422804014327
+internal const val AI_FUSION_SIGMA_SCALE = 1.18
+internal const val AI_GATE_SIGMA_SCALE = 1.25
 
 internal class AutoBowAiPlaneFrame(
     val uH: Vec3,
@@ -36,6 +40,15 @@ internal class AutoBowAiPlaneFrame(
     val rHat: Vec3,
     val halfH: Double,
     val halfV: Double,
+)
+
+private class ProjectionBuffers(
+    val cH: DoubleArray,
+    val cV: DoubleArray,
+    val cR: DoubleArray,
+    val sigH: DoubleArray,
+    val sigV: DoubleArray,
+    val weights: DoubleArray,
 )
 
 internal class AutoBowAiModeProjection(
@@ -182,38 +195,96 @@ internal object AutoBowAiMixtureProjection {
         impactDir: Vec3,
         flightTicks: Double,
     ): AutoBowAiModeProjection {
-        val modes = centers.size
+        val aiModes = centers.size
+        val codePath = ctx.codePath
+        val codeCount = if (codePath != null && ctx.codeWeight > 1e-4) {
+            codePath.ensemble?.weights?.size ?: 1
+        } else {
+            0
+        }
+        val total = aiModes + codeCount
         val frame = buildFrame(ctx.targetHeight, impactDir, flightTicks)
         val spreadVar = AutoBowAiBallistics.spreadVariance(ctx.shooter.trajectoryInfo, flightTicks)
-        val cH = DoubleArray(modes)
-        val cV = DoubleArray(modes)
-        val cR = DoubleArray(modes)
-        val sigH = DoubleArray(modes)
-        val sigV = DoubleArray(modes)
+        val aiExtraVar = spreadVar + 0.015 * ctx.age * ctx.age
+        val buffers = ProjectionBuffers(
+            cH = DoubleArray(total),
+            cV = DoubleArray(total),
+            cR = DoubleArray(total),
+            sigH = DoubleArray(total),
+            sigV = DoubleArray(total),
+            weights = DoubleArray(total),
+        )
         val sample = DoubleArray(7)
         val sigTime = (ctx.totalLead + flightTicks).coerceAtLeast(1.0)
         val hHalf = ctx.targetHeight * 0.5
+        val aiScale = 1.0 - ctx.codeWeight
 
-        for (m in 0 until modes) {
+        for (m in 0 until aiModes) {
             val body = centers[m].add(0.0, hHalf, 0.0)
-            cH[m] = body.dot(frame.uH)
-            cV[m] = body.dot(frame.uV)
-            cR[m] = body.dot(impactDir)
-
+            buffers.cH[m] = body.dot(frame.uH)
+            buffers.cV[m] = body.dot(frame.uV)
+            buffers.cR[m] = body.dot(impactDir)
             ctx.mixture.sampleAt(m, sigTime, sample)
-            val variances = projectedVariances(frame, sample, spreadVar)
-            sigH[m] = sqrt(variances.first).coerceAtLeast(0.05)
-            sigV[m] = sqrt(variances.second).coerceAtLeast(0.05)
+            val variances = projectedVariances(frame, sample, aiExtraVar, AI_FUSION_SIGMA_SCALE)
+            buffers.sigH[m] = sqrt(variances.first).coerceAtLeast(0.05)
+            buffers.sigV[m] = sqrt(variances.second).coerceAtLeast(0.05)
+            buffers.weights[m] = aiScale * ctx.weights[m]
+        }
+
+        if (codePath != null && codeCount > 0) {
+            fillCodeProjection(
+                ctx = ctx,
+                codePath = codePath,
+                frame = frame,
+                flightTicks = flightTicks,
+                offset = aiModes,
+                buffers = buffers,
+            )
         }
         return AutoBowAiModeProjection(
-            cH = cH,
-            cV = cV,
-            cR = cR,
-            sigH = sigH,
-            sigV = sigV,
-            weights = ctx.weights,
+            cH = buffers.cH,
+            cV = buffers.cV,
+            cR = buffers.cR,
+            sigH = buffers.sigH,
+            sigV = buffers.sigV,
+            weights = buffers.weights,
             frame = frame,
         )
+    }
+
+    private fun fillCodeProjection(
+        ctx: AutoBowAiSolverContext,
+        codePath: AutoBowPredictedPath,
+        frame: AutoBowAiPlaneFrame,
+        flightTicks: Double,
+        offset: Int,
+        buffers: ProjectionBuffers,
+    ) {
+        val codeT = ctx.codeLead + flightTicks
+        val (cSigH, cSigV) = codePath.modeSigmasAt(codeT)
+        val hHalf = ctx.targetHeight * 0.5
+        val ens = codePath.ensemble
+        if (ens == null) {
+            val staticLift = if (codePath.applyStaticLift) 0.08 else 0.0
+            val body = codePath.positionAt(0.0).add(0.0, hHalf + staticLift, 0.0)
+            buffers.cH[offset] = body.dot(frame.uH)
+            buffers.cV[offset] = body.dot(frame.uV)
+            buffers.cR[offset] = body.dot(frame.rHat)
+            buffers.sigH[offset] = cSigH.coerceAtLeast(0.05)
+            buffers.sigV[offset] = cSigV.coerceAtLeast(0.05)
+            buffers.weights[offset] = ctx.codeWeight
+            return
+        }
+        for (c in ens.weights.indices) {
+            val idx = offset + c
+            val body = codePath.modePositionAt(c, codeT).add(0.0, hHalf, 0.0)
+            buffers.cH[idx] = body.dot(frame.uH)
+            buffers.cV[idx] = body.dot(frame.uV)
+            buffers.cR[idx] = body.dot(frame.rHat)
+            buffers.sigH[idx] = cSigH.coerceAtLeast(0.05)
+            buffers.sigV[idx] = cSigV.coerceAtLeast(0.05)
+            buffers.weights[idx] = ctx.codeWeight * ens.weights[c]
+        }
     }
 
     fun expectedHitProbability(
@@ -221,9 +292,46 @@ internal object AutoBowAiMixtureProjection {
         aimPoint: Vec3,
         impactDir: Vec3,
         flightTicks: Double,
+        aiSigmaScale: Double = AI_FUSION_SIGMA_SCALE,
     ): Double {
         val frame = buildFrame(ctx.targetHeight, impactDir, flightTicks)
         val spreadVar = AutoBowAiBallistics.spreadVariance(ctx.shooter.trajectoryInfo, flightTicks)
+        val aiProb = expectedAiProbability(ctx, aimPoint, frame, flightTicks, spreadVar, aiSigmaScale)
+        val codePath = ctx.codePath
+        if (codePath == null || ctx.codeWeight <= 1e-4) {
+            return aiProb
+        }
+        val codeProb = expectedCodeProbability(ctx, codePath, aimPoint, frame, flightTicks)
+        return (1.0 - ctx.codeWeight) * aiProb + ctx.codeWeight * codeProb
+    }
+
+    fun calibratedGateProbability(
+        ctx: AutoBowAiSolverContext,
+        aimPoint: Vec3,
+        impactDir: Vec3,
+        flightTicks: Double,
+        dist: Double,
+    ): Double {
+        val frame = buildFrame(ctx.targetHeight, impactDir, flightTicks)
+        val spreadVar = AutoBowAiBallistics.spreadVariance(ctx.shooter.trajectoryInfo, flightTicks)
+        val aiProb = expectedAiProbability(ctx, aimPoint, frame, flightTicks, spreadVar, AI_GATE_SIGMA_SCALE)
+        val codePath = ctx.codePath
+        if (codePath == null || ctx.codeWeight <= 1e-4) {
+            return aiProb
+        }
+        val codeProb = expectedCodeProbability(ctx, codePath, aimPoint, frame, flightTicks)
+        val fused = (1.0 - ctx.codeWeight) * aiProb + ctx.codeWeight * codeProb
+        return if (dist >= 35.0) minOf(fused, 0.55 * aiProb + 0.45 * codeProb) else fused
+    }
+
+    private fun expectedAiProbability(
+        ctx: AutoBowAiSolverContext,
+        aimPoint: Vec3,
+        frame: AutoBowAiPlaneFrame,
+        flightTicks: Double,
+        spreadVar: Double,
+        aiSigmaScale: Double,
+    ): Double {
         val posTime = ctx.age + ctx.totalLead + flightTicks
         val sigTime = (ctx.totalLead + flightTicks).coerceAtLeast(1.0)
         val sample = DoubleArray(7)
@@ -238,7 +346,7 @@ internal object AutoBowAiMixtureProjection {
             val dy = aimPoint.y - (ctx.anchors[mode].y + sample[1] + ctx.yAdjust[mode] + ctx.targetHeight * 0.5)
             val dz = aimPoint.z - (ctx.anchors[mode].z + sample[2])
             ctx.mixture.sampleAt(mode, sigTime, sample)
-            val variances = projectedVariances(frame, sample, spreadVar)
+            val variances = projectedVariances(frame, sample, spreadVar, aiSigmaScale)
             val dh = dx * frame.uH.x + dy * frame.uH.y + dz * frame.uH.z
             val dv = dx * frame.uV.x + dy * frame.uV.y + dz * frame.uV.z
             totalP += weight * boxGaussianProb(dh, frame.halfH, sqrt(variances.first).coerceAtLeast(0.05)) *
@@ -247,10 +355,84 @@ internal object AutoBowAiMixtureProjection {
         return totalP
     }
 
-    fun projectedVariances(frame: AutoBowAiPlaneFrame, sample: DoubleArray, spreadVar: Double): Pair<Double, Double> {
-        val sx = sample[3].coerceAtLeast(0.05)
-        val sy = sample[4].coerceAtLeast(0.05)
-        val sz = sample[5].coerceAtLeast(0.05)
+    private fun expectedCodeProbability(
+        ctx: AutoBowAiSolverContext,
+        codePath: AutoBowPredictedPath,
+        aimPoint: Vec3,
+        frame: AutoBowAiPlaneFrame,
+        flightTicks: Double,
+    ): Double {
+        val codeT = ctx.codeLead + flightTicks
+        val (cSigH, cSigV) = codePath.modeSigmasAt(codeT)
+        val sh = cSigH.coerceAtLeast(0.05)
+        val sv = cSigV.coerceAtLeast(0.05)
+        val hHalf = ctx.targetHeight * 0.5
+        val ens = codePath.ensemble
+        if (ens == null) {
+            val staticLift = if (codePath.applyStaticLift) 0.08 else 0.0
+            val p = codePath.positionAt(0.0)
+            val dx = aimPoint.x - p.x
+            val dy = aimPoint.y - (p.y + hHalf + staticLift)
+            val dz = aimPoint.z - p.z
+            val dh = dx * frame.uH.x + dy * frame.uH.y + dz * frame.uH.z
+            val dv = dx * frame.uV.x + dy * frame.uV.y + dz * frame.uV.z
+            return boxGaussianProb(dh, frame.halfH, sh) * boxGaussianProb(dv, frame.halfV, sv)
+        }
+        var totalP = 0.0
+        for (c in ens.weights.indices) {
+            val w = ens.weights[c]
+            if (w < 1e-4) {
+                continue
+            }
+            val p = codePath.modePositionAt(c, codeT)
+            val dx = aimPoint.x - p.x
+            val dy = aimPoint.y - (p.y + hHalf)
+            val dz = aimPoint.z - p.z
+            val dh = dx * frame.uH.x + dy * frame.uH.y + dz * frame.uH.z
+            val dv = dx * frame.uV.x + dy * frame.uV.y + dz * frame.uV.z
+            totalP += w * boxGaussianProb(dh, frame.halfH, sh) * boxGaussianProb(dv, frame.halfV, sv)
+        }
+        return totalP
+    }
+
+    fun visibleModeWeight(
+        ctx: AutoBowAiSolverContext,
+        centers: Array<Vec3>,
+        flightTicks: Double,
+    ): Double {
+        val level = ctx.shooter.level
+        val shooter = ctx.shooter.shooter
+        val eye = ctx.shooter.eyePos
+        var aiVis = 0.0
+        for (m in centers.indices) {
+            val w = ctx.weights[m]
+            if (w < 0.05) {
+                continue
+            }
+            val pt = centers[m].add(0.0, 1.15, 0.0)
+            if (AutoBowArrowClearance.isSightClear(level, shooter, eye, pt)) {
+                aiVis += w
+            }
+        }
+        val codePath = ctx.codePath ?: return aiVis
+        if (ctx.codeWeight <= 1e-4) {
+            return aiVis
+        }
+        val codeVis = codePath.visibleModeWeight(ctx.codeLead + flightTicks) { pt ->
+            AutoBowArrowClearance.isSightClear(level, shooter, eye, pt)
+        }
+        return (1.0 - ctx.codeWeight) * aiVis + ctx.codeWeight * codeVis
+    }
+
+    fun projectedVariances(
+        frame: AutoBowAiPlaneFrame,
+        sample: DoubleArray,
+        spreadVar: Double,
+        sigmaScale: Double = 1.0,
+    ): Pair<Double, Double> {
+        val sx = sample[3].coerceAtLeast(0.05) * sigmaScale
+        val sy = sample[4].coerceAtLeast(0.05) * sigmaScale
+        val sz = sample[5].coerceAtLeast(0.05) * sigmaScale
         val covXz = sample[6].coerceIn(-0.98, 0.98) * sx * sz
         val uH = frame.uH
         val uV = frame.uV
@@ -303,12 +485,130 @@ internal object AutoBowAiMixtureProjection {
 internal class AutoBowAiSolverContext(
     val req: AutoBowAiAimRequest,
     val anchors: Array<Vec3>,
+    val obsWeights: DoubleArray,
     val weights: DoubleArray,
     val yAdjust: DoubleArray,
+    var codeWeight: Double = 0.0,
 ) {
     val shooter: AutoBowAiShooterState get() = req.shooterState
     val mixture: MotionMixture get() = req.targetMixture.mixture
     val targetHeight: Double get() = req.targetMixture.targetHeight
     val age: Double get() = req.targetMixture.age
     val totalLead: Double get() = req.targetMixture.totalLead
+    val codeSnapshot: AutoBowCodeSnapshot? get() = req.codeSnapshot
+    val codePath: AutoBowPredictedPath? get() = req.codeSnapshot?.path
+    val codeLead: Double get() = req.codeLead
+    val codeSkill: Double get() = req.codeSkill
+
+    fun reweightByObservedMotion(obsDelta: Vec3) {
+        val sample = DoubleArray(7)
+        var wSum = 0.0
+        for (mode in obsWeights.indices) {
+            mixture.sampleAt(mode, age, sample)
+            val dx = obsDelta.x - sample[0]
+            val dy = obsDelta.y - sample[1]
+            val dz = obsDelta.z - sample[2]
+            val vx = sample[3] * sample[3] + 0.09
+            val vy = sample[4] * sample[4] + 0.09
+            val vz = sample[5] * sample[5] + 0.09
+            val logLike = (-0.5 * (dx * dx / vx + dy * dy / vy + dz * dz / vz)).coerceAtLeast(-3.0)
+            obsWeights[mode] *= exp(logLike)
+            wSum += obsWeights[mode]
+        }
+        if (wSum > 1e-9) {
+            for (i in obsWeights.indices) {
+                obsWeights[i] /= wSum
+                weights[i] = obsWeights[i]
+            }
+        }
+    }
+
+    fun updateCodeWeight(flightTicks: Double) {
+        val snap = codeSnapshot
+        if (snap == null) {
+            codeWeight = 0.0
+            return
+        }
+        val base = baseCodePrior(snap, flightTicks)
+        val priorOdds = base / (1.0 - base)
+        val dampedSkill = (0.5 + 0.65 * (codeSkill - 0.5)).coerceIn(0.18, 0.82)
+        val skillOdds = dampedSkill / (1.0 - dampedSkill)
+        codeWeight = (priorOdds * skillOdds / (1.0 + priorOdds * skillOdds)).coerceIn(0.08, 0.90)
+    }
+
+    private fun baseCodePrior(snap: AutoBowCodeSnapshot, flightTicks: Double): Double {
+        val path = snap.path
+        val k = snap.kinematics
+        var base = when {
+            flightTicks <= 4.5 -> 0.58
+            flightTicks <= 10.0 -> 0.58 - 0.30 * (flightTicks - 4.5) / 5.5
+            flightTicks <= 16.0 -> 0.28 - 0.08 * (flightTicks - 10.0) / 6.0
+            else -> 0.20 - 0.04 * ((flightTicks - 16.0) / 8.0).coerceIn(0.0, 1.0)
+        }
+        if (path.isStatic) {
+            base = maxOf(base, if (path.stillTicks >= 10) 0.76 else 0.58)
+        }
+        if (k.isInSlowMedium) {
+            base = maxOf(base, 0.78)
+        }
+        if (flightTicks <= 7.0 && k.context.nearestOtherDist < 4.5) {
+            base = maxOf(base, 0.64)
+        }
+        if (flightTicks <= 7.0 && k.stats.reversalCount >= 2) {
+            base = maxOf(base, 0.65)
+        }
+        if (age >= 2.0) {
+            base = minOf(0.88, base + 0.12 * (age - 1.0))
+        }
+        return base
+    }
+
+    fun conditionModesOnWorld(centers: Array<Vec3>, flightTicks: Double) {
+        val h = targetHeight
+        val level = shooter.level
+        val entity = shooter.shooter
+        val checkMid = flightTicks >= 6.0
+        val midTime = age + totalLead + flightTicks * 0.5
+        var wSum = 0.0
+        for (mode in centers.indices) {
+            val pt = centers[mode]
+            val box = AABB(pt.x - 0.26, pt.y + 0.05, pt.z - 0.26, pt.x + 0.26, pt.y + h - 0.05, pt.z + 0.26)
+            if (!level.noBlockCollision(entity, box)) {
+                adjustCollidingMode(centers, mode, pt, box)
+            } else if (checkMid) {
+                val mid = anchors[mode] + mixture.offsetAt(mode, midTime)
+                val midBox = AABB(
+                    mid.x - 0.26,
+                    mid.y + 0.65,
+                    mid.z - 0.26,
+                    mid.x + 0.26,
+                    mid.y + h - 0.05,
+                    mid.z + 0.26,
+                )
+                if (!level.noBlockCollision(entity, midBox)) {
+                    weights[mode] *= 0.40
+                }
+            }
+            wSum += weights[mode]
+        }
+        if (wSum > 1e-9) {
+            for (i in weights.indices) {
+                weights[i] /= wSum
+            }
+        }
+    }
+
+    private fun adjustCollidingMode(centers: Array<Vec3>, mode: Int, pt: Vec3, box: AABB) {
+        val level = shooter.level
+        val entity = shooter.shooter
+        val feetBox = AABB(pt.x - 0.16, pt.y + 0.02, pt.z - 0.16, pt.x + 0.16, pt.y + 0.64, pt.z + 0.16)
+        val top = level.getBlockCollisions(entity, feetBox)
+            .maxOfOrNull { it.max(Direction.Axis.Y) }
+        if (top != null && top - pt.y in 0.0..0.62 && level.noBlockCollision(entity, box.move(0.0, top - pt.y, 0.0))) {
+            yAdjust[mode] = top - pt.y
+            centers[mode] = Vec3(pt.x, top, pt.z)
+        } else if (!level.noBlockCollision(entity, box.move(0.0, 0.55, 0.0))) {
+            weights[mode] *= 0.25
+        }
+    }
 }

@@ -20,91 +20,184 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
-import net.ccbluex.liquidbounce.utils.math.toDegrees
-import net.ccbluex.liquidbounce.utils.math.toRadians
-import net.minecraft.util.Mth
-import net.minecraft.world.phys.Vec3
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.getEyePositionAt
+import net.ccbluex.liquidbounce.utils.entity.pingTicks
+import net.minecraft.client.player.LocalPlayer
+import net.minecraft.world.entity.LivingEntity
 import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 
 internal class AutoBowAiShotGate {
 
     private class CachedSolution(
         val target: UUID,
         val tick: Int,
+        val velocity: Double,
         val solution: AutoBowAiAimSolution,
         val shooter: AutoBowAiShooterState,
     )
 
-    private var lastSolution: CachedSolution? = null
-    private var previousAimPoint: Vec3? = null
-    private var previousAimTarget: UUID? = null
-    private var previousAimTick = -1
-    private var holdTicks = 0
-    private var holdTarget: UUID? = null
+    private class AimRecord(
+        val target: UUID,
+        val targetTick: Int,
+        val rotation: Rotation,
+    )
 
-    fun record(target: UUID, tick: Int, solution: AutoBowAiAimSolution, shooter: AutoBowAiShooterState) {
-        lastSolution?.takeIf { it.target == target && it.tick < tick }?.let { prev ->
-            previousAimPoint = prev.solution.aimPoint
-            previousAimTarget = prev.target
-            previousAimTick = prev.tick
+    private var lastSolution: CachedSolution? = null
+    private val aim1History = ArrayDeque<AimRecord>(8)
+    private val aim2History = ArrayDeque<AimRecord>(12)
+
+    fun cachedZero(target: UUID, tick: Int, velocity: Double): AutoBowAiAimSolution? =
+        lastSolution?.takeIf { it.target == target && it.tick == tick && it.velocity == velocity }?.solution
+
+    fun recordTracking(
+        player: LocalPlayer,
+        target: LivingEntity,
+        tick: Int,
+        delay: Int,
+        shooterState: AutoBowAiShooterState,
+        solution: AutoBowAiAimSolution,
+    ) {
+        if (delay == 0) {
+            lastSolution = CachedSolution(
+                target = target.uuid,
+                tick = tick,
+                velocity = shooterState.trajectoryInfo.initialVelocity,
+                solution = solution,
+                shooter = shooterState,
+            )
+            return
         }
-        lastSolution = CachedSolution(target, tick, solution, shooter)
+        if (delay != AutoBowAimbotFeature.AIM_DELAY) {
+            return
+        }
+        recordAim(aim1History, target.uuid, tick, tick + 1, solution.rotation)
+        val ownPos2 = PlayerSimulationCache.extrapolate(player, 2).getPositionInTicks(0.0)
+        val shooter2 = AutoBowAiShooterState.create(
+            level = shooterState.level,
+            shooter = player,
+            trajectoryInfo = shooterState.trajectoryInfo,
+            eyePos = player.getEyePositionAt(ownPos2),
+        )
+        val prevReq = solution.context.req
+        val prevTm = prevReq.targetMixture
+        val codeSnap = prevReq.codeSnapshot
+        val codeLead2 = codeSnap?.let {
+            AutoBowMotionPredictor.leadTicks(it.kinematics, 2, player.pingTicks)
+        } ?: 0.0
+        val req2 = AutoBowAiAimRequest(
+            shooterState = shooter2,
+            targetMixture = AutoBowAiTargetMixture(
+                enemyPos = prevTm.enemyPos,
+                originPos = prevTm.originPos,
+                targetHeight = prevTm.targetHeight,
+                mixture = prevTm.mixture,
+                age = prevTm.age,
+                totalLead = prevTm.totalLead + (2 - delay),
+            ),
+            clearMode = AutoBowClearMode.ANY,
+            codeSnapshot = codeSnap,
+            codeLead = codeLead2,
+            codeSkill = prevReq.codeSkill,
+        )
+        AutoBowAiAimSolver.solve(req2)?.let { sol2 ->
+            recordAim(aim2History, target.uuid, tick, tick + 2, sol2.rotation)
+        }
     }
 
-    fun shouldShoot(target: UUID, tick: Int): Boolean {
+    fun shouldShoot(target: UUID, tick: Int, overheld: Int): Boolean {
         val cached = lastSolution?.takeIf { it.target == target && it.tick == tick } ?: return true
         val solution = cached.solution
-        if (solution.clearFactor <= 0.0) {
-            holdTicks = 0
-            holdTarget = target
+        val shooter = cached.shooter
+        val serverRot = RotationManager.serverRotation
+        val actualClear = shooter.spreadClearance(serverRot, solution.flightTicks, AutoBowArrowClearance.SHOOT_SPREAD)
+        if (actualClear < CLEAR_FULL) {
             return false
         }
-        if (holdTarget != target) {
-            holdTarget = target
-            holdTicks = 0
-        }
-        val minClear = if (holdTicks >= 8) 0.52 else 0.72
-        val serverRot = RotationManager.serverRotation
-        val actualClear = cached.shooter.clearFactor(
-            launchDir = serverRot.directionVector.normalize(),
-            targetPt = solution.aimPoint,
+        val dist = shooter.eyePos.distanceTo(solution.context.req.targetMixture.enemyPos).coerceAtLeast(3.0)
+        val actualArrival = shooter.arrowPositionAt(serverRot, solution.flightTicks)
+        val actualImpact = shooter.impactDirection(serverRot.directionVector.normalize(), solution.flightTicks)
+        val actualProb = AutoBowAiMixtureProjection.calibratedGateProbability(
+            ctx = solution.context,
+            aimPoint = actualArrival,
+            impactDir = actualImpact,
             flightTicks = solution.flightTicks,
+            dist = dist,
         )
-        val clear = minOf(solution.clearFactor, actualClear)
-        val effectiveProb = clear * solution.hitProbability
-        val minProb = (0.36 - 0.015 * holdTicks).coerceAtLeast(0.18)
-        val aimShift = if (previousAimTarget == target && tick - previousAimTick in 1..2) {
-            previousAimPoint?.distanceTo(solution.aimPoint) ?: 0.0
-        } else {
-            0.0
+        val isStatic = solution.context.codePath?.isStatic == true
+        val coverOk = isStatic || overheld >= 6 || solution.visibleWeight >= 0.35
+        if (!coverOk) {
+            return false
         }
-        val maxShift = 0.55 + holdTicks * 0.12
-        val dist = solution.distance.coerceAtLeast(3.0)
-        val yawErr = abs(Mth.wrapDegrees(serverRot.yaw - solution.rotation.yaw)) *
-            cos(solution.rotation.pitch.toDouble().toRadians())
-        val pitchErr = abs(serverRot.pitch - solution.rotation.pitch).toDouble()
-        val extraHold = (holdTicks - 4).coerceAtLeast(0)
-        val maxYaw = minOf(1.5, maxOf(0.38, atan2(0.24, dist).toDegrees()) + extraHold * 0.10)
-        val maxPitch = minOf(1.5, maxOf(0.45, atan2(0.36, dist).toDegrees()) + extraHold * 0.10)
-        val aligned = yawErr <= maxYaw && pitchErr <= maxPitch
-        val ready = clear >= minClear && effectiveProb >= minProb && aimShift <= maxShift && aligned
-        holdTicks = if (ready) 0 else holdTicks + 1
-        return ready
+        val reqProb = AutoBowMotionBayes.requiredHitProbability(dist, overheld)
+        if (reqProb > 0.0 && actualProb < reqProb) {
+            return false
+        }
+        return passesAlignmentAndStability(
+            targetRotation = solution.rotation,
+            prev1 = aim1History.firstOrNull { it.target == target && it.targetTick == tick }?.rotation,
+            prev2 = aim2History.firstOrNull { it.target == target && it.targetTick == tick }?.rotation,
+            dist = dist,
+            overheld = overheld,
+            actualProb = actualProb,
+        )
     }
 
     fun onShot() {
-        holdTicks = 0
+        lastSolution = null
     }
 
     fun reset() {
         lastSolution = null
-        previousAimPoint = null
-        previousAimTarget = null
-        previousAimTick = -1
-        holdTicks = 0
-        holdTarget = null
+        aim1History.clear()
+        aim2History.clear()
+    }
+
+    private fun recordAim(
+        deque: ArrayDeque<AimRecord>,
+        target: UUID,
+        currentTick: Int,
+        targetTick: Int,
+        rotation: Rotation,
+    ) {
+        deque.removeAll { it.targetTick < currentTick || (it.target == target && it.targetTick == targetTick) }
+        deque.addLast(AimRecord(target, targetTick, rotation))
+    }
+
+    private fun passesAlignmentAndStability(
+        targetRotation: Rotation,
+        prev1: Rotation?,
+        prev2: Rotation?,
+        dist: Double,
+        overheld: Int,
+        actualProb: Double,
+    ): Boolean {
+        val highConfBoost = if (actualProb >= 0.74) 1.30 else 1.0
+        val baseLim = maxOf(0.26, Math.toDegrees(0.21 / maxOf(dist, 5.0))) * highConfBoost
+        val permCap = minOf(
+            if (dist < 15.0) 0.88 else 0.92,
+            maxOf(0.40, Math.toDegrees(0.42 / maxOf(dist, 5.0))),
+        )
+        val maxAng = minOf(permCap, baseLim + 0.095 * minOf(overheld, 12))
+        if (RotationManager.serverRotation.directionAngleTo(targetRotation) > maxAng) {
+            return false
+        }
+        val needSwitchWait = when {
+            dist < 14.0 && actualProb >= 0.72 -> 0
+            dist < 14.0 -> 1
+            else -> 2
+        }
+        val prev2Ok = if (prev2 == null) {
+            overheld >= needSwitchWait
+        } else {
+            prev2.directionAngleTo(targetRotation) <= maxAng
+        }
+        val prev1Ok = overheld >= 3 || dist < 12.0 || prev1 == null ||
+            prev1.directionAngleTo(targetRotation) <= maxOf(
+                0.42,
+                Math.toDegrees(0.36 / maxOf(dist, 6.0)) + 0.20 * overheld,
+            )
+        return prev2Ok && prev1Ok
     }
 }

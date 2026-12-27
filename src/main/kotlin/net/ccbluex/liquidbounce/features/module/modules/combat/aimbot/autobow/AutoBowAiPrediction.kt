@@ -39,7 +39,6 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
-import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollection
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
@@ -95,6 +94,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
     private val history = PlayerHistory()
     private val shots = ExpiringList<UUID>()
     private val shotGate = AutoBowAiShotGate()
+    private val skillTracker = AutoBowAiSkillTracker()
 
     var tick = 0
         private set
@@ -111,6 +111,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
     private val historyHandler = handler<RotationUpdateEvent>(priority = EventPriorityConvention.FIRST_PRIORITY) {
         tick++
         history.record(world)
+        skillTracker.update(world, tick)
     }
 
     @Suppress("unused")
@@ -166,7 +167,12 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
 
         targetMotion = TargetMotion(target.uuid, start, motion, startPos)
         val refreshTicks = if (drawLeft <= 0.45) 1 else 2
-        tickUntil { !running || tick - start >= refreshTicks || scene.shot.drawLeft > 0.0 && drawLeft == 0.0 }
+        tickUntil {
+            !running ||
+                tick - start >= refreshTicks ||
+                AutoBowAimbotFeature.targetTracker.target?.uuid != target.uuid ||
+                scene.shot.drawLeft > 0.0 && drawLeft == 0.0
+        }
     }
 
     fun aimSolution(
@@ -174,26 +180,19 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         trajectoryInfo: TrajectoryInfo,
         eyePos: Vec3,
         delay: Int,
-        throughWalls: Boolean,
+        clearMode: AutoBowClearMode,
     ): AutoBowAiAimSolution? {
         val predicted = targetMotion(target) ?: return null
         val mixture = predicted.motion.mixture ?: return null
-        val inheritedVel = if (trajectoryInfo.copiesPlayerVelocity && !ModuleFreeze.running) {
-            Vec3(
-                player.deltaMovement.x,
-                if (player.onGround()) 0.0 else player.deltaMovement.y,
-                player.deltaMovement.z,
-            )
-        } else {
-            Vec3.ZERO
+        if (delay == 0 && clearMode == AutoBowClearMode.ANY) {
+            shotGate.cachedZero(target.uuid, tick, trajectoryInfo.initialVelocity)?.let { return it }
         }
-        val shooterState = AutoBowAiShooterState(
-            level = world,
-            shooter = player,
-            eyePos = eyePos,
-            inheritedVel = inheritedVel,
-            trajectoryInfo = trajectoryInfo,
-        )
+        val codeSnap = AutoBowPrediction.codeSnapshot(target)
+        val shooterState = AutoBowAiShooterState.create(world, player, trajectoryInfo, eyePos)
+        val codeLead = codeSnap?.let {
+            AutoBowMotionPredictor.leadTicks(it.kinematics, delay, player.pingTicks)
+        } ?: 0.0
+        val packetLag = codeSnap?.kinematics?.stats?.effectiveAge ?: history.packetAge(target.uuid).toDouble()
         val request = AutoBowAiAimRequest(
             shooterState = shooterState,
             targetMixture = AutoBowAiTargetMixture(
@@ -202,14 +201,25 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
                 targetHeight = target.dimensions.height.toDouble(),
                 mixture = mixture,
                 age = (tick - predicted.tick).toDouble(),
-                totalLead = history.packetAge(target.uuid) + delay + player.pingTicks + 0.5,
+                totalLead = packetLag + delay + player.pingTicks + 0.5,
             ),
-            throughWalls = throughWalls,
+            clearMode = clearMode,
+            codeSnapshot = codeSnap,
+            codeLead = codeLead,
+            codeSkill = skillTracker.codeSkill(target.uuid),
         )
         val solution = AutoBowAiAimSolver.solve(request) ?: return null
-        if (delay == 0) {
-            shotGate.record(target.uuid, tick, solution, shooterState)
+        if (delay == AutoBowAimbotFeature.AIM_DELAY && codeSnap != null) {
+            skillTracker.recordSnapshot(target, tick, predicted, codeSnap)
         }
+        shotGate.recordTracking(
+            player = player,
+            target = target,
+            tick = tick,
+            delay = delay,
+            shooterState = shooterState,
+            solution = solution,
+        )
         return solution
     }
 
@@ -235,7 +245,8 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         if (!predicted.motion.shouldShoot) {
             return false
         }
-        return shotGate.shouldShoot(target.uuid, tick)
+        val overheld = (player.ticksUsingItem - AutoBowAutoShootFeature.chargedTicks).coerceAtLeast(0)
+        return shotGate.shouldShoot(target.uuid, tick, overheld)
     }
 
     fun onShot() {
@@ -266,6 +277,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         shots.clear()
         targetMotion = null
         shotGate.reset()
+        skillTracker.reset()
     }
 
     private fun isPredictable(target: Entity) = target is Player && !target.isPassenger && !target.isFallFlying &&

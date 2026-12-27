@@ -19,23 +19,16 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
-import net.ccbluex.liquidbounce.utils.math.fma
-import net.ccbluex.liquidbounce.utils.math.minus
+import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleFreeze
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
-import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.level.ClipContext
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.Level
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sqrt
-
-private const val INNER_SPREAD_RAD = 0.010
-private const val OUTER_SPREAD_RAD = 0.017
 
 internal class AutoBowAiShooterState(
     val level: Level,
@@ -46,13 +39,31 @@ internal class AutoBowAiShooterState(
 ) {
     val sourcePos: Vec3 = Vec3(eyePos.x, eyePos.y - 0.1f.toDouble(), eyePos.z)
 
-    private class RayBasis(
-        val dir: Vec3,
-        val uH: Vec3,
-        val uV: Vec3,
-        val targetPt: Vec3,
-        val flightTicks: Double,
-    )
+    companion object {
+        fun create(
+            level: Level,
+            shooter: LivingEntity,
+            trajectoryInfo: TrajectoryInfo,
+            eyePos: Vec3,
+        ): AutoBowAiShooterState {
+            val inheritedVel = if (trajectoryInfo.copiesPlayerVelocity && !ModuleFreeze.running) {
+                Vec3(
+                    shooter.deltaMovement.x,
+                    if (shooter.onGround()) 0.0 else shooter.deltaMovement.y,
+                    shooter.deltaMovement.z,
+                )
+            } else {
+                Vec3.ZERO
+            }
+            return AutoBowAiShooterState(
+                level = level,
+                shooter = shooter,
+                eyePos = eyePos,
+                inheritedVel = inheritedVel,
+                trajectoryInfo = trajectoryInfo,
+            )
+        }
+    }
 
     fun solveLaunch(targetPt: Vec3): Pair<Vec3, Double>? {
         val v0 = trajectoryInfo.initialVelocity
@@ -100,29 +111,34 @@ internal class AutoBowAiShooterState(
         return if (len > 1e-6) Vec3(vx / len, vy / len, vz / len) else launchDir
     }
 
-    fun clearFactor(launchDir: Vec3, targetPt: Vec3, flightTicks: Double): Double {
-        if (!isSegmentClear(launchDir, targetPt, flightTicks, 0.18)) {
-            return 0.0
-        }
-        val dist = targetPt.distanceTo(sourcePos).coerceAtLeast(3.0)
-        val innerAngle = maxOf(INNER_SPREAD_RAD, 0.09 / dist)
-        val outerAngle = maxOf(OUTER_SPREAD_RAD, 0.16 / dist)
-        val uH = AutoBowAiBallistics.horizontalRight(launchDir)
-        val basis = RayBasis(
-            dir = launchDir,
-            uH = uH,
-            uV = launchDir.cross(uH),
-            targetPt = targetPt,
+    fun spreadClearance(rotation: Rotation, flightTicks: Double, spread: AutoBowSpreadConfig): Double =
+        AutoBowArrowClearance.spreadClearance(
+            level = level,
+            shooter = shooter,
+            query = AutoBowSpreadQuery(
+                source = sourcePos,
+                shooterVelocity = inheritedVel,
+                rotation = rotation,
+                trajectoryInfo = trajectoryInfo,
+                flightTicks = flightTicks,
+                spread = spread,
+            ),
+        )
+
+    fun arrowPositionAt(rotation: Rotation, flightTicks: Double): Vec3 =
+        AutoBowArrowSolver.arrowPositionAt(
+            source = sourcePos,
+            shooterVelocity = inheritedVel,
+            rotation = rotation,
+            trajectoryInfo = trajectoryInfo,
             flightTicks = flightTicks,
         )
-        return 0.40 + ringClearance(basis, innerAngle, 0.11) + ringClearance(basis, outerAngle, 0.04)
-    }
 
     private fun bracketFlightTime(targetPt: Vec3, dist: Double, v0: Double): Pair<Double, Double>? {
         val maxT = (dist / v0 * 1.9 + 2.0).coerceIn(2.0, 80.0)
         var prevT = 0.5
         if (requiredLaunchVec(targetPt, prevT).length() <= v0) {
-            return prevT to prevT
+            return 0.1 to prevT
         }
         for (i in 1..28) {
             val t = 0.5 + (maxT - 0.5) * i / 28.0
@@ -133,68 +149,13 @@ internal class AutoBowAiShooterState(
         }
         return null
     }
-
-    private fun ringClearance(basis: RayBasis, angle: Double, weight: Double): Double {
-        var score = 0.0
-        val dirs = arrayOf(
-            basis.dir.fma(angle, basis.uV).normalize(),
-            basis.dir.fma(-angle, basis.uV).normalize(),
-            basis.dir.fma(angle, basis.uH).normalize(),
-            basis.dir.fma(-angle, basis.uH).normalize(),
-        )
-        for (ray in dirs) {
-            if (isSegmentClear(ray, basis.targetPt, basis.flightTicks, 0.08)) {
-                score += weight
-            }
-        }
-        return score
-    }
-
-    private fun isSegmentClear(dir: Vec3, targetPt: Vec3, flightTicks: Double, frontSlack: Double): Boolean {
-        val info = trajectoryInfo
-        val toTarget = targetPt - sourcePos
-        val targetDist = toTarget.length()
-        if (targetDist < 0.4) {
-            return true
-        }
-        val rayAxis = toTarget.scale(1.0 / targetDist)
-        var pos = sourcePos
-        var vx = dir.x * info.initialVelocity + inheritedVel.x
-        var vy = dir.y * info.initialVelocity + inheritedVel.y
-        var vz = dir.z * info.initialVelocity + inheritedVel.z
-        val maxStep = minOf(80, ceil(flightTicks).toInt() + 1)
-        val mutablePos = BlockPos.MutableBlockPos()
-
-        for (step in 1..maxStep) {
-            val next = Vec3(pos.x + vx, pos.y + vy, pos.z + vz)
-            val hit = level.clip(
-                ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter),
-            )
-            if (hit.type != HitResult.Type.MISS) {
-                return (hit.location - sourcePos).dot(rayAxis) >= targetDist - frontSlack
-            }
-            if ((next - sourcePos).dot(rayAxis) >= targetDist - 0.12) {
-                return true
-            }
-            val drag = if (!level.getBlockState(mutablePos.set(next.x, next.y, next.z)).fluidState.isEmpty) {
-                info.dragInWater
-            } else {
-                info.drag
-            }
-            vx *= drag
-            vy = vy * drag - info.gravity
-            vz *= drag
-            pos = next
-        }
-        return true
-    }
 }
 
 internal object AutoBowAiBallistics {
 
     fun horizontalRight(dir: Vec3): Vec3 {
-        val flat = hypot(dir.x, dir.z)
-        return if (flat > 1.0E-6) Vec3(-dir.z / flat, 0.0, dir.x / flat) else Vec3(1.0, 0.0, 0.0)
+        val len = sqrt(dir.x * dir.x + dir.z * dir.z)
+        return if (len > 1e-6) Vec3(-dir.z / len, 0.0, dir.x / len) else Vec3(1.0, 0.0, 0.0)
     }
 
     fun spreadVariance(info: TrajectoryInfo, flightTicks: Double): Double {

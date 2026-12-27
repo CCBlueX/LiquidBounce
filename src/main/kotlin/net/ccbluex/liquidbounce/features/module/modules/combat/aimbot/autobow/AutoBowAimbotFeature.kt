@@ -129,7 +129,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             }
         }
         val pool = nearClear.ifEmpty { farClear }.ifEmpty {
-            collectRawClearTargets(trajectoryInfo, sourcePos)
+            collectRawClearTargets(trajectoryInfo, eyePos, sourcePos)
         }
         val picked = pickTargetChoice(pool, previousTargetId) ?: return null
         targetTracker.target = picked.enemy
@@ -143,7 +143,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         sourcePos: Vec3,
     ): AutoBowAimCandidate? {
         if (AutoBowAiPrediction.targetMotion(enemy) != null) {
-            return aiAimCandidate(enemy, trajectoryInfo, eyePos, allowThroughWalls = false)
+            return aiAimCandidate(enemy, trajectoryInfo, eyePos, AutoBowClearMode.FULL_CLEAR)
         }
         if (AutoBowPrediction.running && AutoBowPrediction.canPredict(enemy)) {
             return AutoBowPrediction.aimCandidate(
@@ -161,7 +161,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         enemy: LivingEntity,
         trajectoryInfo: TrajectoryInfo,
         eyePos: Vec3,
-        allowThroughWalls: Boolean,
+        clearMode: AutoBowClearMode,
     ): AutoBowAimCandidate? {
         val predicted = AutoBowAiPrediction.targetMotion(enemy) ?: return null
         if (predicted.motion.mixture != null) {
@@ -170,10 +170,10 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
                 trajectoryInfo = trajectoryInfo,
                 eyePos = eyePos,
                 delay = AIM_DELAY,
-                throughWalls = allowThroughWalls,
+                clearMode = clearMode,
             )?.let { AutoBowAimCandidate(it.rotation, it.hitProbability) }
         }
-        val calculator = if (allowThroughWalls) {
+        val calculator = if (clearMode == AutoBowClearMode.ANY) {
             SituationalProjectileAngleCalculator
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
@@ -188,27 +188,31 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
 
     private fun collectRawClearTargets(
         trajectoryInfo: TrajectoryInfo,
+        eyePos: Vec3,
         sourcePos: Vec3,
     ): List<TargetChoice> {
-        if (!AutoBowPrediction.running) {
+        if (!AutoBowPrediction.running && !AutoBowAiPrediction.running) {
             return emptyList()
         }
         val rawClear = ArrayList<TargetChoice>(2)
         for (enemy in targetTracker.targets()) {
             val dist = enemy.distanceTo(player).toDouble()
-            if (AutoBowAiPrediction.targetMotion(enemy) != null ||
-                !AutoBowPrediction.canPredict(enemy) ||
-                dist > SHOOTABLE_TARGET_DISTANCE
-            ) {
+            if (dist > SHOOTABLE_TARGET_DISTANCE) {
                 continue
             }
-            val candidate = AutoBowPrediction.aimCandidate(
-                target = enemy,
-                delay = AIM_DELAY,
-                trajectoryInfo = trajectoryInfo,
-                sourcePos = sourcePos,
-                clearMode = AutoBowClearMode.RAW_CLEAR,
-            ) ?: continue
+            val candidate = when {
+                AutoBowAiPrediction.targetMotion(enemy) != null ->
+                    aiAimCandidate(enemy, trajectoryInfo, eyePos, AutoBowClearMode.RAW_CLEAR)
+                AutoBowPrediction.running && AutoBowPrediction.canPredict(enemy) ->
+                    AutoBowPrediction.aimCandidate(
+                        target = enemy,
+                        delay = AIM_DELAY,
+                        trajectoryInfo = trajectoryInfo,
+                        sourcePos = sourcePos,
+                        clearMode = AutoBowClearMode.RAW_CLEAR,
+                    )
+                else -> null
+            } ?: continue
             rawClear.add(TargetChoice(enemy, dist, candidate))
         }
         return rawClear
@@ -259,7 +263,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         trajectoryInfo: TrajectoryInfo,
         eyePos: Vec3,
         delay: Int,
-        allowThroughWalls: Boolean,
+        clearMode: AutoBowClearMode,
     ): Rotation? {
         val predicted = AutoBowAiPrediction.targetMotion(enemy) ?: return null
         if (predicted.motion.mixture != null) {
@@ -268,10 +272,10 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
                 trajectoryInfo = trajectoryInfo,
                 eyePos = eyePos,
                 delay = delay,
-                throughWalls = allowThroughWalls,
+                clearMode = clearMode,
             )?.rotation
         }
-        val calculator = if (allowThroughWalls) {
+        val calculator = if (clearMode == AutoBowClearMode.ANY) {
             SituationalProjectileAngleCalculator
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
@@ -294,8 +298,8 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         val eyePos = eyePosAt(delay)
 
         if (stack.item is BowItem && AutoBowAiPrediction.targetMotion(enemy) != null) {
-            val allowThroughWalls = throughWalls && clearMode == AutoBowClearMode.ANY
-            return aiRotationTo(enemy, trajectoryInfo, eyePos, delay, allowThroughWalls)
+            val mode = if (throughWalls) clearMode else AutoBowClearMode.RAW_CLEAR
+            return aiRotationTo(enemy, trajectoryInfo, eyePos, delay, mode)
         }
 
         if (stack.item is BowItem && AutoBowPrediction.running && AutoBowPrediction.canPredict(enemy)) {

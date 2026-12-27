@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
 import net.ccbluex.agent.simulation.PositionExtrapolation
 import net.minecraft.world.phys.Vec3
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 internal const val HORIZON_TICKS = 42
@@ -58,10 +59,10 @@ internal class AutoBowPredictedPath(
     val ys: DoubleArray,
     val zs: DoubleArray,
     private val hitProbs: DoubleArray,
-    private val ensemble: AutoBowModeEnsemble? = null,
+    val ensemble: AutoBowModeEnsemble? = null,
     val applyStaticLift: Boolean = false,
     val isSneaking: Boolean = false,
-    private val stillTicks: Int = 0,
+    val stillTicks: Int = 0,
 ) {
     val isStatic: Boolean
         get() = ensemble == null
@@ -72,6 +73,41 @@ internal class AutoBowPredictedPath(
             return null
         }
         return Array(3) { m -> Vec3(ens.xs[m][step], ens.ys[m][step], ens.zs[m][step]) }
+    }
+
+    fun modePositionAt(mode: Int, ticks: Double): Vec3 {
+        val ens = ensemble ?: return Vec3(xs[0], ys[0], zs[0])
+        val clamped = ticks.coerceIn(0.0, HORIZON_TICKS.toDouble())
+        val lo = clamped.toInt().coerceAtMost(HORIZON_TICKS - 1)
+        val frac = clamped - lo
+        val mxs = ens.xs[mode]
+        val mys = ens.ys[mode]
+        val mzs = ens.zs[mode]
+        return Vec3(
+            mxs[lo] + (mxs[lo + 1] - mxs[lo]) * frac,
+            mys[lo] + (mys[lo + 1] - mys[lo]) * frac,
+            mzs[lo] + (mzs[lo + 1] - mzs[lo]) * frac,
+        )
+    }
+
+    fun modeSigmasAt(ticks: Double): Pair<Double, Double> {
+        val u = ticks.coerceIn(0.0, HORIZON_TICKS.toDouble())
+        val ens = ensemble
+        val basis = ens?.basis
+        val config = ens?.hitConfig
+        if (ens == null || basis == null || config == null) {
+            val driftSlope = when {
+                stillTicks >= 24 -> 0.013
+                stillTicks >= 10 -> 0.017
+                else -> 0.023
+            }
+            return (0.13 + driftSlope * u) to (0.18 + 0.018 * u)
+        }
+        val sigAlong = (0.14 + 0.055 * u * config.speedFactor) * config.regimeUncertainty
+        val sigCross = (0.14 + 0.024 * u * config.speedFactor) * config.regimeUncertainty
+        val sigH = hypot(sigAlong * basis.cosVelU, sigCross * basis.sinVelU) + 0.008 * u
+        val sigV = (0.20 + 0.026 * u) * config.verticalUncertaintyScale + 0.008 * u
+        return sigH to sigV
     }
 
     fun positionAt(ticks: Double): Vec3 {
