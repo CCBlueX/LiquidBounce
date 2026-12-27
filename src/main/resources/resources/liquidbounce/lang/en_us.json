@@ -531,6 +531,7 @@
   "liquidbounce.module.autoLeave.description": "Automatically leaves the server whenever your health goes below the certain threshold.",
   "liquidbounce.module.autoMobHeal.description": "Automatically heals nearby vanilla-healable mobs using their vanilla repair or feeding items.",
   "liquidbounce.module.autoPearl.description": "Aims and throws a pearl at an enemies pearl trajectory.",
+  "liquidbounce.module.autoPearlCatch.description": "Launches a pearl upward, intercepts it with a wind charge, and equips an elytra after the midair teleport.",
   "liquidbounce.module.autoPlay.description": "Automatically enters queues and plays the game for you.",
   "liquidbounce.module.autoQueue.description": "Automatically enters mini game queues on servers.",
   "liquidbounce.module.autoRespawn.description": "Automatically respawns you after dying.",
