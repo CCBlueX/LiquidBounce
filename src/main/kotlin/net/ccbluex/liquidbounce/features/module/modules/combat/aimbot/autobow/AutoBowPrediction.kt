@@ -247,12 +247,15 @@ internal object AutoBowPrediction : ToggleableValueGroup(
             (reqProb <= 0.0 || actualProb >= reqProb)
     }
 
-    fun onShot() = Unit
+    fun onShot() {
+        AutoBowAiPrediction.onShot()
+    }
 
     fun onBlockChange(pos: BlockPos, oldState: BlockState, newState: BlockState) {
         if (running) {
             history.onBlockChange(pos, oldState, newState, tick)
         }
+        AutoBowAiPrediction.onBlockChange(pos, oldState, newState)
     }
 
     override fun onDisabled() {

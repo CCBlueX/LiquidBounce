@@ -130,7 +130,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
             if (hypotheticalHit == null ||
                 !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit) ||
-                !AutoBowPrediction.shouldShoot(hypotheticalHit)
+                !shouldShootTarget(hypotheticalHit)
             ) {
                 return@handler
             }
@@ -139,7 +139,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             val hittingRotation = AutoBowAimbotFeature.rotationTo(target, usingItemStack, 0) ?: return@handler
 
             if (RotationManager.serverRotation.directionAngleTo(hittingRotation) > aimThreshold ||
-                !AutoBowPrediction.shouldShoot(target)
+                !shouldShootTarget(target)
             ) {
                 return@handler
             }
@@ -210,12 +210,19 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
     private fun projectileEntityHitMargin(tickCount: Int) =
         ((tickCount - 2) / 20.0F).coerceIn(0.0F, 0.3F)
 
+    private fun shouldShootTarget(target: Entity): Boolean =
+        if (AutoBowAiPrediction.hasPrediction(target)) {
+            AutoBowAiPrediction.shouldShoot(target)
+        } else {
+            AutoBowPrediction.shouldShoot(target)
+        }
+
     private fun findAndBuildSimulatedEntities(): List<Pair<Entity, PositionExtrapolation>> {
         return world.entitiesForRendering().filter { entity ->
             AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
                 Line(player.eyePosition, player.rotation.directionVector)
                     .distanceToSqr(entity.position()) < 10.0 * 10.0
-        }.map { entity -> Pair(entity, AutoBowPrediction.motion(entity, 0)) }
+        }.map { entity -> Pair(entity, AutoBowAiPrediction.motion(entity, 0)) }
     }
 
     private inline val ItemStack.isChargedCrossbow
