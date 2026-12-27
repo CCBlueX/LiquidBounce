@@ -43,6 +43,7 @@
       "net.ccbluex.liquidbounce.gametest.server.LegitMovementGameTest",
       "net.ccbluex.liquidbounce.gametest.server.SprintGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoBuildSchematicGameTest",
+      "net.ccbluex.liquidbounce.gametest.server.AutoMaceGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoWindChargeGameTest",
       "net.ccbluex.liquidbounce.gametest.server.ChatReceiveTypeGameTest",
       "net.ccbluex.liquidbounce.gametest.server.ClutchGameTest",
