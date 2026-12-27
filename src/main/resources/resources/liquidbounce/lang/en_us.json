@@ -684,6 +684,7 @@
   "liquidbounce.module.logoffSpot.messages.unloaded": "%s position was unloaded and is no longer visible.",
   "liquidbounce.module.longJump.description": "Allows you to jump further.",
   "liquidbounce.module.maceKill.description": "Instant kill when using the Mace",
+  "liquidbounce.module.autoMace.description": "Use wind charges to launch, approach targets, and attack with a mace while falling.",
   "liquidbounce.module.macros.description": "Lets you execute chat messages or item actions using custom keybinds.",
   "liquidbounce.module.middleClickAction.description": "Allows you to perform actions with middle clicks.",
   "liquidbounce.module.middleClickAction.messages.addedFriend": "%s was successfully added to the friends list.",
