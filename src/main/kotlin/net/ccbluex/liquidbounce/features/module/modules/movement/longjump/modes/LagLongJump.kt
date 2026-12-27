@@ -59,7 +59,7 @@ object LagLongJump : Mode("Lag") {
             shouldLag = true
         }
 
-        if (packet is ClientboundPlayerPositionPacket) {
+        if (packet is ClientboundPlayerPositionPacket && shouldLag) {
             shouldLag = false
             chat(markAsError(translation("liquidbounce.module.longJump.messages.lagModeFlagged")))
             BlinkManager.flush(TransferOrigin.INCOMING)
