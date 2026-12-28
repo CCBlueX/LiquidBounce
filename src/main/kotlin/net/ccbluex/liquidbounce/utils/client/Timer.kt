@@ -39,6 +39,7 @@ import kotlin.math.min
  * no matter which module caused them. Modules spend it within their own limits, see [balanceWithin].
  */
 @AddonApi
+@Suppress("detekt:TooManyFunctions")
 object Timer : EventListener {
 
     private val requestHandler = RequestHandler<Float>()
@@ -117,6 +118,10 @@ object Timer : EventListener {
      */
     @JvmOverloads
     fun requestTimerSpeed(timerSpeed: Float, priority: Priority, provider: ClientModule, resetAfterTicks: Int = 1) {
+        requestTimerSpeed(timerSpeed, priority, provider as EventListener, resetAfterTicks)
+    }
+
+    fun requestTimerSpeed(timerSpeed: Float, priority: Priority, provider: EventListener, resetAfterTicks: Int = 1) {
         requestHandler.request(
             RequestHandler.Request(
                 // this prevents requests from being instantly removed
