@@ -69,6 +69,9 @@ import kotlin.math.abs
  * Allows you to move out of your body.
  */
 object ModuleFreeCam : ClientModule("FreeCam", ModuleCategories.RENDER, disableOnQuit = true) {
+    // RemoteView can replace the camera entity while FreeCam stays enabled. Only drive the local player's camera.
+    override val running: Boolean
+        get() = super.running && mc.cameraEntity === player
 
     private val speed by float("Speed", 1f, 0.1f..2f)
 
