@@ -35,6 +35,10 @@ object ModuleFreeLook : ClientModule(
     "FreeLook", ModuleCategories.RENDER, disableOnQuit = true, bindAction = InputBind.BindAction.HOLD
 ) {
 
+    // FreeCam takes precedence: running both modules makes them overwrite each other's camera and perspective.
+    override val running: Boolean
+        get() = super.running && !ModuleFreeCam.running
+
     private val perspective by enumChoice("Perspective", PerspectiveChoice.BACK)
     private val senseBoost by float("SenseBoost", 1f, 0.1f..2f)
     private val noPitchLimit by boolean("NoPitchLimit", true)
