@@ -102,11 +102,20 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
             }
 
             // Pre-allocate a set to prevent multiple requests
-            clientAccount.cosmetics = emptySet()
+            val pendingCosmetics = hashSetOf<Cosmetic>()
+            clientAccount.cosmetics = pendingCosmetics
 
             // Update cosmetics
             withScope {
-                clientAccount.updateCosmetics()
+                runCatching {
+                    clientAccount.updateCosmetics()
+                }.onFailure { error ->
+                    // Retry on a later lookup unless another request or a refresh replaced our placeholder
+                    if (clientAccount.cosmetics === pendingCosmetics) {
+                        clientAccount.cosmetics = null
+                    }
+                    logger.error("Failed to update cosmetics of the current account.", error)
+                }
 
                 clientAccount.cosmetics?.let { cosmetics ->
                     done(cosmetics.find { cosmetic -> cosmetic.category == category } ?: return@withScope)
@@ -135,7 +144,8 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
         }
 
         // Pre-allocate a set to prevent multiple requests
-        carriersCosmetics[uuid] = emptySet()
+        val pendingCosmetics = hashSetOf<Cosmetic>()
+        carriersCosmetics[uuid] = pendingCosmetics
 
         withScope {
             runCatching {
@@ -143,8 +153,12 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
                 carriersCosmetics[uuid] = cosmetics
 
                 done(cosmetics.find { cosmetic -> cosmetic.category == category } ?: return@runCatching)
-            }.onFailure {
-                logger.error("Failed to get cosmetics of carrier $uuid", it)
+            }.onFailure { error ->
+                // Retry on a later lookup unless a refresh or another request replaced our placeholder
+                if (carriersCosmetics[uuid] === pendingCosmetics) {
+                    carriersCosmetics.remove(uuid)
+                }
+                logger.error("Failed to get cosmetics of carrier $uuid", error)
             }
         }
     }
