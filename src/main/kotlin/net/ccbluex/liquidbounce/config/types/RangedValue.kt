@@ -35,6 +35,50 @@ class RangedValue<T : Any>(
     valueType: ValueType
 ) : Value<T>(name, aliases, defaultValue, valueType) {
 
+    init {
+        onChange { coerce(it) }
+    }
+
+    /**
+     * Keeps scalar values and both ends of range values inside [range].
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun coerce(value: T): T {
+        val lower = range.start
+        val upper = range.endInclusive
+
+        return when (value) {
+            is Int -> value.coerceIn(lower as Int, upper as Int) as T
+            is Long -> value.coerceIn(lower as Long, upper as Long) as T
+            is Float -> value.coerceIn(lower as Float, upper as Float) as T
+            is Double -> value.coerceIn(lower as Double, upper as Double) as T
+            is IntRange -> {
+                val first = value.first.coerceIn(lower as Int, upper as Int)
+                val last = value.last.coerceIn(lower as Int, upper as Int)
+                (first..last) as T
+            }
+            is LongRange -> {
+                val first = value.first.coerceIn(lower as Long, upper as Long)
+                val last = value.last.coerceIn(lower as Long, upper as Long)
+                (first..last) as T
+            }
+            is ClosedFloatingPointRange<*> -> when (value.start) {
+                is Float -> {
+                    val first = (value.start as Float).coerceIn(lower as Float, upper as Float)
+                    val last = (value.endInclusive as Float).coerceIn(lower as Float, upper as Float)
+                    (first..last) as T
+                }
+                is Double -> {
+                    val first = (value.start as Double).coerceIn(lower as Double, upper as Double)
+                    val last = (value.endInclusive as Double).coerceIn(lower as Double, upper as Double)
+                    (first..last) as T
+                }
+                else -> value
+            }
+            else -> value
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     override fun setByString(string: String) {
         if (this.inner is ClosedRange<*>) {
