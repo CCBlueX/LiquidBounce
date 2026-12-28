@@ -44,8 +44,6 @@ import net.ccbluex.liquidbounce.utils.combat.CustomTargets
 import net.ccbluex.liquidbounce.utils.entity.box
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.CRITICAL_MODIFICATION
 import net.minecraft.world.effect.MobEffects.BLINDNESS
-import net.minecraft.world.effect.MobEffects.LEVITATION
-import net.minecraft.world.effect.MobEffects.SLOW_FALLING
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.block.WebBlock
@@ -170,28 +168,38 @@ object ModuleCriticals : ClientModule("Criticals", ModuleCategories.COMBAT) {
         IGNORE("Ignore"),
         ALWAYS("Always");
 
-        fun isCriticalHit(): Boolean {
+        fun isCriticalHit(target: Entity? = null): Boolean {
             return when (this) {
                 IGNORE -> true
-                SMART -> !shouldWaitForCrit(ignoreState = true)
+                SMART -> (target != null && target !is LivingEntity) || !shouldWaitForCrit(ignoreState = true)
                 ALWAYS -> wouldDoCriticalHit()
             }
         }
 
-        fun shouldStopSprinting(clicker: Clicker<*>, target: Entity?): Boolean {
+        fun shouldStopSprinting(clicker: Clicker<*>, target: Entity?, clickTick: Int = 1): Boolean {
             // If we don't care about critical hits we don't have to stop sprinting,
             // and up to 1.8 a sprinting hit can be critical.
             if (this == IGNORE || isOlderThanOrEqual1_8) {
                 return false
             }
 
-            // On ground, we cannot do critical hits anyway.
-            if (player.onGround()) {
+            if (target !is LivingEntity || target.isDeadOrDying) {
                 return false
             }
 
-            // If we are about to do a critical hit, we should stop sprinting.
-            return target != null && clicker.willClickAt(1)
+            if (!allowsCriticalHit(ignoreOnGround = true) || player.onGround()) {
+                return false
+            }
+
+            if (!clicker.willClickAt(clickTick) || CombatManager.attackCooldownProgress(clickTick) <= 0.9f) {
+                return false
+            }
+
+            if (clickTick <= 0) {
+                return player.fallDistance > 0.0
+            }
+
+            return player.fallDistance > 0.0 || player.deltaMovement.y <= player.gravity
         }
 
     }
@@ -201,18 +209,16 @@ object ModuleCriticals : ClientModule("Criticals", ModuleCategories.COMBAT) {
         else -> CriticalsJump.shouldWaitForCrit(ignoreState)
     }
 
-    private val blockingEffects = arrayOf(LEVITATION, BLINDNESS, SLOW_FALLING)
-
     fun allowsCriticalHit(ignoreOnGround: Boolean = false): Boolean {
         val blockingConditions = booleanArrayOf(
             // Modules
             ModuleFly.running,
             ModuleLiquidWalk.running && ModuleLiquidWalk.standingOnWater(),
-            player.isInLiquid, player.isPassenger,
+            player.isInWater, player.isPassenger,
             // Cobwebs
             player.box.collideBlockIntersects(checkCollisionShape = false) { it is WebBlock },
             // Effects
-            blockingEffects.any(player::hasEffect),
+            player.hasEffect(BLINDNESS),
             // Disabling conditions
             player.onClimbable(), player.isNoGravity, player.isHandsBusy,
             player.abilities.flying,

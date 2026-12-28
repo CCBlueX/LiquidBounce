@@ -149,6 +149,12 @@ object ModuleAutoClicker : ClientModule("AutoClicker", ModuleCategories.COMBAT) 
     @Suppress("unused")
     private val tickHandler = tickHandler {
         AttackButton.run {
+            if (!running) {
+                return@run
+            }
+
+            attacker.updateCrosshair()
+
             if (!isAttacking) {
                 return@run
             }
