@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.cosmetic
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.ccbluex.liquidbounce.api.core.withScope
@@ -36,6 +37,7 @@ import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.toMD5
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A more reliable, safer and stress reduced cosmetics service
@@ -59,7 +61,7 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
      * function frequently based on the REFRESH_DELAY.
      */
     internal var carriers = emptySet<String>()
-    internal val carriersCosmetics = hashMapOf<UUID, Set<Cosmetic>>()
+    internal val carriersCosmetics = ConcurrentHashMap<UUID, Set<Cosmetic>>()
 
     private val lastUpdate = Chronometer()
     private val refreshing = Mutex()
@@ -96,25 +98,31 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
 
         // Check if the client account is available and the requested UUID is the same as the session UUID
         if ((uuid == mc.user.profileId || uuid == mc.player?.uuid) && clientAccount != ClientAccount.EMPTY_ACCOUNT) {
-            clientAccount.cosmetics?.let { cosmetics ->
+            // Pre-allocate a set to prevent multiple requests
+            val pendingCosmetics = hashSetOf<Cosmetic>()
+            val cosmetics = synchronized(clientAccount) {
+                clientAccount.cosmetics ?: pendingCosmetics.also { clientAccount.cosmetics = it }
+            }
+            if (cosmetics !== pendingCosmetics) {
                 done(cosmetics.find { cosmetic -> cosmetic.category == category } ?: return)
                 return
             }
-
-            // Pre-allocate a set to prevent multiple requests
-            val pendingCosmetics = hashSetOf<Cosmetic>()
-            clientAccount.cosmetics = pendingCosmetics
 
             // Update cosmetics
             withScope {
                 runCatching {
                     clientAccount.updateCosmetics()
                 }.onFailure { error ->
-                    // Retry on a later lookup unless another request or a refresh replaced our placeholder
-                    if (clientAccount.cosmetics === pendingCosmetics) {
-                        clientAccount.cosmetics = null
-                    }
                     logger.error("Failed to update cosmetics of the current account.", error)
+                    // Keep the placeholder as a cooldown so render-path lookups do not retry every frame
+                    withScope {
+                        delay(REFRESH_DELAY)
+                        synchronized(clientAccount) {
+                            if (clientAccount.cosmetics === pendingCosmetics) {
+                                clientAccount.cosmetics = null
+                            }
+                        }
+                    }
                 }
 
                 clientAccount.cosmetics?.let { cosmetics ->
@@ -137,29 +145,40 @@ object CosmeticService : EventListener, ValueGroup("Cosmetics") {
             return
         }
 
-        // Check if we already have the cosmetic
-        carriersCosmetics[uuid]?.let { cosmetics ->
+        // Pre-allocate a set to prevent multiple requests
+        val pendingCosmetics = hashSetOf<Cosmetic>()
+        val cosmetics = carriersCosmetics.putIfAbsent(uuid, pendingCosmetics) ?: pendingCosmetics
+        if (cosmetics !== pendingCosmetics) {
             done(cosmetics.find { cosmetic -> cosmetic.category == category } ?: return)
             return
         }
 
-        // Pre-allocate a set to prevent multiple requests
-        val pendingCosmetics = hashSetOf<Cosmetic>()
-        carriersCosmetics[uuid] = pendingCosmetics
-
         withScope {
             runCatching {
                 val cosmetics = CosmeticApi.getCarrierCosmetics(uuid)
-                carriersCosmetics[uuid] = cosmetics
+                carriersCosmetics.computeIfPresent(uuid) { _, current ->
+                    if (current === pendingCosmetics) cosmetics else current
+                }
 
                 done(cosmetics.find { cosmetic -> cosmetic.category == category } ?: return@runCatching)
             }.onFailure { error ->
-                // Retry on a later lookup unless a refresh or another request replaced our placeholder
-                if (carriersCosmetics[uuid] === pendingCosmetics) {
-                    carriersCosmetics.remove(uuid)
-                }
                 logger.error("Failed to get cosmetics of carrier $uuid", error)
+                // Keep the placeholder as a cooldown so render-path lookups do not retry every frame
+                withScope {
+                    delay(REFRESH_DELAY)
+                    carriersCosmetics.computeIfPresent(uuid) { _, current ->
+                        if (current === pendingCosmetics) null else current
+                    }
+                }
             }
+        }
+    }
+
+    fun clearCaches() {
+        carriersCosmetics.clear()
+        val clientAccount = ClientAccountManager.clientAccount
+        synchronized(clientAccount) {
+            clientAccount.cosmetics = null
         }
     }
 
