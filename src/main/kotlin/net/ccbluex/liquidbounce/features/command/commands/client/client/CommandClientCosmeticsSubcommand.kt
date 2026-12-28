@@ -20,7 +20,6 @@ package net.ccbluex.liquidbounce.features.command.commands.client.client
 
 import net.ccbluex.liquidbounce.api.core.httpException
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
-import net.ccbluex.liquidbounce.features.cosmetic.ClientAccountManager
 import net.ccbluex.liquidbounce.features.cosmetic.CosmeticService
 import net.ccbluex.liquidbounce.utils.client.browseUrl
 import net.ccbluex.liquidbounce.utils.client.chat
@@ -50,8 +49,7 @@ object CommandClientCosmeticsSubcommand {
                 "Refreshing cosmetics..."
             )
         )
-        CosmeticService.carriersCosmetics.clear()
-        ClientAccountManager.clientAccount.cosmetics = null
+        CosmeticService.clearCaches()
 
         CosmeticService.refreshCarriers(force = true).onSuccess {
             chat(
