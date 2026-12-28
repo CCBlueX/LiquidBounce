@@ -29,15 +29,17 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.READ_FINAL_
 import net.minecraft.tags.DamageTypeTags
 
 /**
- * Tracks whether the local player's current hurt cycle was caused by fall damage.
+ * Tracks whether the local player's current hurt cycle was caused by damage that does not knock them back.
  *
+ * The historical name predates covering every non-knockback source.
  * The damage source travels with every successful hit
  * ([net.minecraft.server.level.ServerLevel#broadcastDamageEvent]), and the client applies the very same
  * hurt cycle from it - [net.minecraft.world.entity.LivingEntity#handleDamageEvent] sets `hurtTime`
  * to [HURT_TICKS]. Classifying by that packet needs no pairing with a following knockback:
  * [net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket] cannot tell the two apart,
- * since `fall` is part of [net.minecraft.tags.DamageTypeTags.NO_KNOCKBACK] and therefore arrives with
- * the unchanged delta movement, while hostile entities may also set the sync flag without any damage.
+ * since [net.minecraft.tags.DamageTypeTags.NO_KNOCKBACK] covers fire, magic (including poison), wither, fall
+ * and other sources that arrive with the unchanged delta movement, while hostile entities may also set the
+ * sync flag without any damage.
  *
  * @see net.minecraft.world.entity.LivingEntity#hurtServer
  */
@@ -45,10 +47,10 @@ object LocalPlayerFallDamageTracker : EventListener {
 
     private const val HURT_TICKS = 10
 
-    private var fallDamageTicks = 0
+    private var noKnockbackDamageTicks = 0
 
     val isCurrentFallDamage: Boolean
-        get() = fallDamageTicks > 0
+        get() = noKnockbackDamageTicks > 0
 
     @Suppress("unused")
     private val packetHandler = handler<PacketEvent>(READ_FINAL_STATE) { event ->
@@ -58,20 +60,20 @@ object LocalPlayerFallDamageTracker : EventListener {
 
         val packet = event.packet
         if (packet.isLocalPlayerDamage()) {
-            fallDamageTicks = if (packet.sourceType.`is`(DamageTypeTags.IS_FALL)) HURT_TICKS else 0
+            noKnockbackDamageTicks = if (packet.sourceType.`is`(DamageTypeTags.NO_KNOCKBACK)) HURT_TICKS else 0
         }
     }
 
     @Suppress("unused")
     private val gameTickHandler = handler<GameTickEvent> {
-        if (fallDamageTicks > 0) {
-            fallDamageTicks--
+        if (noKnockbackDamageTicks > 0) {
+            noKnockbackDamageTicks--
         }
     }
 
     @Suppress("unused")
     private val worldChangeHandler = handler<WorldChangeEvent> {
-        fallDamageTicks = 0
+        noKnockbackDamageTicks = 0
     }
 
 }
