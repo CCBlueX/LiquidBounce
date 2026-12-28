@@ -207,6 +207,8 @@ object ModuleOffhand : ClientModule("Offhand", ModuleCategories.PLAYER, aliases 
             return@inventoryPlan
         }
 
+        // The swap moves this item into the source slot; the totem is only passing through the offhand.
+        val previousOffhandItem = player.offhandItem.item
         val stack = slot.itemStack.copy()
         val actions = switchMode.performSwitch(slot)
         if (actions.isNotEmpty() && (mode != Mode.TOTEM || !Totem.send(actions))) {
@@ -215,16 +217,22 @@ object ModuleOffhand : ClientModule("Offhand", ModuleCategories.PLAYER, aliases 
             perform(actions)
         }
 
-        lastMode = mode
-        if (Totem.Health.switchBack) {
-            last = LastSwitch(stack.item, slot)
+        // Keep the displaced item across totem refills and while it is being restored.
+        if (Totem.Health.switchBack && mode == Mode.TOTEM && lastMode != Mode.TOTEM) {
+            last = LastSwitch(previousOffhandItem, slot)
         }
+        lastMode = mode
         resetDelay()
     }
 
     private fun wantedMode(): Mode {
-        val mode = Mode.entries.firstOrNull(Mode::shouldEquip) ?: staticMode
-        return if (mode == Mode.NONE && Totem.Health.switchBack && lastMode == Mode.TOTEM) Mode.BACK else mode
+        Mode.entries.firstOrNull(Mode::shouldEquip)?.let { return it }
+
+        return if (Totem.Health.switchBack && lastMode == Mode.TOTEM && Mode.BACK.getSlot() != null) {
+            Mode.BACK
+        } else {
+            staticMode
+        }
     }
 
     private fun delayOf(mode: Mode): Long {
