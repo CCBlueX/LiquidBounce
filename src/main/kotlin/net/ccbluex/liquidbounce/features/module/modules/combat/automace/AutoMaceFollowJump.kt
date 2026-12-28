@@ -56,9 +56,9 @@ private fun ModuleAutoMace.planHighCatch(
 
 internal fun ModuleAutoMace.jumpIntercept(p: LocalPlayer, elapsed: Int, origin: Vec3, velocity: Vec3, age: Int) =
     if (highFlight) {
-        verticalEntry(velocity, age, elapsed, origin, movement(p))
+        verticalEntry(velocity, age, elapsed, origin, movement(p), neuralProjectile)
     } else {
-        entryAt(velocity, elapsed, origin, movement(p), age, age)
+        entryAt(velocity, elapsed, origin, movement(p), age, age, neuralProjectile)
     }
 
 internal fun ModuleAutoMace.planFollowJump(

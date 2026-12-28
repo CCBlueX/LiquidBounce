@@ -10,6 +10,8 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.config.types.group.ValueGroup
+import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.config.types.mapReadOnly
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.PacketEvent
@@ -65,6 +67,15 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal val airPearlStrike by boolean("AirPearlStrike", false)
     internal val pearlBoost by boolean("PearlBoost", false)
     internal val highAltitude by boolean("HighAltitude", false)
+
+    private val prediction = tree(ValueGroup("Prediction"))
+    internal val projectilePrediction by prediction.enumChoice("Projectiles", Prediction.NEURAL)
+    internal val elytraPrediction by prediction.enumChoice("Elytra", Prediction.NEURAL)
+    internal val spearPrediction by prediction.enumChoice("Spear", Prediction.GEOMETRY)
+
+    internal enum class Prediction(override val tag: String) : Tagged {
+        GEOMETRY("Geometry"), NEURAL("Deeplearn")
+    }
 
     internal enum class Phase {
         READY,

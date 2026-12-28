@@ -11,6 +11,7 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
+import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Prediction
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
@@ -28,10 +29,8 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
-private const val GLIDE_PITCH = -45f
-
 private fun glideRotation(p: LocalPlayer, enemy: LivingEntity): Rotation =
-    Rotation(Rotation.lookingAt(enemy.position(), p.position()).yaw, GLIDE_PITCH)
+    Rotation(Rotation.lookingAt(enemy.position(), p.position()).yaw, AutoMaceFlightModels.GLIDE_PITCH)
 
 internal fun ModuleAutoMace.updateGlideRotation(p: LocalPlayer) {
     val enemy = target ?: return
@@ -111,19 +110,20 @@ internal fun ModuleAutoMace.continueGlide(p: LocalPlayer): Boolean {
     }
     if (!valid(enemy) || !p.hasLineOfSight(enemy)) return false
     peakY = Math.max(peakY, p.getY())
-    val offset: Vec3 = checkNotNull(target).position().subtract(p.position())
+    val offset = enemy.position().subtract(p.position())
     val gap: Double = offset.horizontalDistance()
+    val forecast = if (elytraPrediction == Prediction.NEURAL) forecastGlide(p, glideRotation(p, enemy)) else null
+    val reach = p.entityInteractionRange()
 
     if (
         gap > targetRange ||
-            gap <= p.entityInteractionRange() ||
-            offset.subtract(p.getDeltaMovement().scale(5.0)).horizontalDistance() <=
-                p.entityInteractionRange() ||
+            gap <= reach ||
             offset.y > -3 && p.getDeltaMovement().y <= 0
     ) {
         return false
     }
-    return true
+    if (forecast == null) return offset.subtract(p.deltaMovement.scale(5.0)).horizontalDistance() > reach
+    return !shouldDismount(offset, enemy.deltaMovement, p.deltaMovement, forecast, reach)
 }
 
 context(_: InventoryPlan)
@@ -137,11 +137,13 @@ internal suspend fun ModuleAutoMace.tryLunge(p: LocalPlayer, reach: Double): Boo
     }
     if (chaseAtApex && p.deltaMovement.y > 0.65) return false
     val item = p.inventory.getItem(slot)
-    val rotation = lungeRotation(delta, p.deltaMovement, item.getEnchantment(Enchantments.LUNGE)) ?: return false
+    val level = item.getEnchantment(Enchantments.LUNGE)
+    val rotation = lungeRotation(p, delta, level) ?: return false
     return executeLunge(p, slot, item, rotation)
 }
 
-private fun lungeRotation(delta: Vec3, motion: Vec3, level: Int): Rotation? {
+private fun ModuleAutoMace.lungeRotation(p: LocalPlayer, delta: Vec3, level: Int): Rotation? {
+    val motion = p.deltaMovement
     var height = maxOf(0.0, -delta.y - 2)
     var speed = motion.y
     var time = 0
@@ -154,7 +156,8 @@ private fun lungeRotation(delta: Vec3, motion: Vec3, level: Int): Rotation? {
     val need = delta.scale(1 / travel).subtract(motion)
     if (need.x * delta.x + need.z * delta.z <= 0.08 * delta.horizontalDistance()) return null
     val pitch = Math.toDegrees(Math.acos(minOf(1.0, need.horizontalDistance() / (0.458 * level))))
-    return Rotation(Rotation.fromRotationVec(need).yaw, pitch.toFloat())
+    val geometric = Rotation(Rotation.fromRotationVec(need).yaw, pitch.toFloat())
+    return if (spearPrediction == Prediction.NEURAL) neuralLunge(p, geometric, delta, travel, level) else geometric
 }
 
 context(_: InventoryPlan)

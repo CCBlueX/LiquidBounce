@@ -113,6 +113,7 @@ internal suspend fun ModuleAutoMace.updateAirPearl(p: LocalPlayer): Boolean {
                     eye.subtract(checkNotNull(pearlEye)),
                     movement(p),
                     elapsed + remainingAirTicks(p),
+                    neuralProjectile,
                 )
             if (
                 slot >= 0 &&

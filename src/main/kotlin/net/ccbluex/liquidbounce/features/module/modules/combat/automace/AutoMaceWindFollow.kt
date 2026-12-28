@@ -11,12 +11,16 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
+import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Prediction
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
+
+internal val ModuleAutoMace.neuralProjectile: Boolean
+    get() = projectilePrediction == Prediction.NEURAL
 
 internal fun ModuleAutoMace.observePearl(p: LocalPlayer, elapsed: Int) {
     if (observedPearl != null || elapsed > 8) return
@@ -96,7 +100,7 @@ private suspend fun ModuleAutoMace.followPearl(p: LocalPlayer, elapsed: Int): Bo
     val eye = checkNotNull(pearlEye)
     val velocity = checkNotNull(pearlVelocity)
     val origin = p.eyePosition.subtract(eye)
-    val ordinary = if (directPearl) null else intercept(velocity, elapsed, origin, movement(p))
+    val ordinary = if (directPearl) null else intercept(velocity, elapsed, origin, movement(p), neuralProjectile)
     planFollowJump(p, elapsed, origin, ordinary)
     val jump = followJump
     val ready = jump != null && elapsed == jump.fireAt && validFollowJump(p, jump)
@@ -137,7 +141,7 @@ private fun ModuleAutoMace.waitForBetterShot(
     for (later in 1..4) {
         if (onGround) next = Vec3(next.x, 0.0, next.z)
         futureOrigin = futureOrigin.add(next)
-        val future = intercept(velocity, elapsed + later, futureOrigin, next)
+        val future = intercept(velocity, elapsed + later, futureOrigin, next, neuralProjectile)
         if (future != null && future.error < shot.error) return true
         next = nextMotion(next, onGround)
     }

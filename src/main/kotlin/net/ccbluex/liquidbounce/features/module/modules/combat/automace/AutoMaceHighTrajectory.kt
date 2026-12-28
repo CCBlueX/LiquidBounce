@@ -60,12 +60,13 @@ internal fun airShot(
     origin: Vec3,
     inherited: Vec3,
     landingAge: Int,
+    neural: Boolean = false,
 ): Intercept? {
     var best: Intercept? = null
     for (age in elapsed + 2..<Math.min(landingAge - 1, 38)) {
         val offset: Vec3 = position(v, age).subtract(target)
         if (offset.y < 5 || offset.horizontalDistance() > 2.5) continue
-        val shot = entryAt(v, elapsed, origin, inherited, age, age)
+        val shot = entryAt(v, elapsed, origin, inherited, age, age, neural)
         if (shot != null && (best == null || shot.error < best.error)) best = shot
     }
     return best

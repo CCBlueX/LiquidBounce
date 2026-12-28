@@ -15,7 +15,9 @@ import net.minecraft.core.Direction.Axis
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 
-internal fun verticalEntry(v: Vec3, age: Int, fire: Int, origin: Vec3, motion: Vec3): Intercept? {
+internal fun verticalEntry(
+    v: Vec3, age: Int, fire: Int, origin: Vec3, motion: Vec3, neural: Boolean = false,
+): Intercept? {
     val n: Int = age - fire - 1
     if (n <= 0) return null
     val start: Vec3 = position(v, age - 1)
@@ -39,7 +41,7 @@ internal fun verticalEntry(v: Vec3, age: Int, fire: Int, origin: Vec3, motion: V
         if (AABB.ofSize(center, 2 * HALF, 2 * HALF, 2 * HALF).clip(start, end).isEmpty()) {
             continue
         }
-        val chance: Double = entryChance(mid.subtract(wind), diff, SPREAD * n)
+        val chance = interceptChance(start.subtract(center), mid.subtract(wind), diff, SPREAD * n, neural)
         var clearance: Double =
             Math.min(
                 HALF - Math.abs(mid.x - wind.x) - Math.abs(diff.x) * 0.5,
@@ -86,14 +88,20 @@ internal fun entryChance(mid: Vec3, diff: Vec3, spread: Double): Double {
     return chance
 }
 
+private fun interceptChance(start: Vec3, mid: Vec3, step: Vec3, spread: Double, neural: Boolean): Double {
+    val prior = entryChance(mid, step, spread)
+    return if (neural) AutoMaceFlightModels.interceptionChance(start, step, HALF, spread, prior) else prior
+}
+
 internal fun intercept(
     velocity: Vec3,
     elapsed: Int,
     windOrigin: Vec3,
     inherited: Vec3,
+    neural: Boolean = false,
 ): Intercept? {
     val peak: Int = apex(velocity.y)
-    return entryAt(velocity, elapsed, windOrigin, inherited, peak - 1, peak + 1)
+    return entryAt(velocity, elapsed, windOrigin, inherited, peak - 1, peak + 1, neural)
 }
 
 internal fun entryAt(
@@ -103,6 +111,7 @@ internal fun entryAt(
     inherited: Vec3,
     first: Int,
     last: Int,
+    neural: Boolean = false,
 ): Intercept? {
     val peak = (first + last) / 2
     var best: Intercept? = null
@@ -112,14 +121,14 @@ internal fun entryAt(
         val start = position(velocity, tick - 1)
         val end = position(velocity, tick)
         val base = windOrigin.add(inherited.scale(steps.toDouble()))
-        val window = AutoMaceEntryWindow(start, end, base, steps)
+        val window = AutoMaceEntryWindow(start, end, base, steps, neural)
         val candidate = window.intercept(tick, peak) ?: continue
         if (best == null || candidate.error < best.error) best = candidate
     }
     return best
 }
 
-private class AutoMaceEntryWindow(val start: Vec3, val end: Vec3, val base: Vec3, val steps: Int) {
+private class AutoMaceEntryWindow(val start: Vec3, val end: Vec3, val base: Vec3, val steps: Int, val neural: Boolean) {
     private val mid = start.lerp(end, 0.5)
     private val diff = end.subtract(start)
     private val relative = mid.subtract(base)
@@ -173,6 +182,6 @@ private class AutoMaceEntryWindow(val start: Vec3, val end: Vec3, val base: Vec3
         val center = base.add(wind).add(0.0, CENTER_Y, 0.0)
         val box = AABB.ofSize(center, 2 * HALF, 2 * HALF, 2 * HALF)
         if (box.clip(start, end).isEmpty()) return Double.NEGATIVE_INFINITY
-        return entryChance(mid.subtract(center), diff, SPREAD * steps)
+        return interceptChance(start.subtract(center), mid.subtract(center), diff, SPREAD * steps, neural)
     }
 }
