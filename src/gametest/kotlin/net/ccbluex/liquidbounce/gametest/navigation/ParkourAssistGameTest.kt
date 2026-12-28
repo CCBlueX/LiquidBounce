@@ -209,7 +209,7 @@ private fun GameTestScope.runAlongWall(origin: BlockPos): String? {
             val look = Vec3.atBottomCenterOf(next).subtract(position).yaw + LOOK_OFF
             client { mc ->
                 val player = checkNotNull(mc.player)
-                val turn = Mth.clamp(Mth.wrapDegrees(look - player.yRot), -MAX_TURN, MAX_TURN)
+                val turn = Math.clamp(Mth.wrapDegrees(look - player.yRot), -MAX_TURN, MAX_TURN)
                 player.yRot += turn
             }
             context.waitTick()

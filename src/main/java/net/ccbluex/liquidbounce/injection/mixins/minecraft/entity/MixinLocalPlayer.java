@@ -371,7 +371,7 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
     // Silent rotations (Rotation Manager)
 
     @ModifyExpressionValue(method = {"sendPosition",
-        "tick"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
+        "sendChanges"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
     private float hookSilentRotationYaw(float original) {
         Rotation rotation = RotationManager.INSTANCE.getCurrentRotation();
         if (rotation == null) {
@@ -382,7 +382,7 @@ public abstract class MixinLocalPlayer extends MixinPlayer implements LocalPlaye
     }
 
     @ModifyExpressionValue(method = {"sendPosition",
-        "tick"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
+        "sendChanges"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
     private float hookSilentRotationPitch(float original) {
         Rotation rotation = RotationManager.INSTANCE.getCurrentRotation();
         if (rotation == null) {

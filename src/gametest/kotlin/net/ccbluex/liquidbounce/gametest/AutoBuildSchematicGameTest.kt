@@ -136,12 +136,17 @@ private fun wanted(): Map<BlockPos, BlockState> =
  * The items building [state] takes, as a player gets them: the block, a bucket of a liquid or of the water it holds.
  */
 private fun itemsFor(state: BlockState): List<Item> = when {
-    state.block is LiquidBlock -> if (state.fluidState.isSource) listOf(state.fluidState.type.bucket) else emptyList()
+    state.block is LiquidBlock -> if (state.fluidState.isSource) {
+        listOfNotNull(BuiltInRegistries.ITEM.getValue(state.fluidState.type.bucket))
+    } else {
+        emptyList()
+    }
     state.block.asItem() == Items.AIR -> emptyList()
     state.getValueOrElse(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER) == DoubleBlockHalf.UPPER ->
         emptyList()
     state.getValueOrElse(BlockStateProperties.BED_PART, BedPart.FOOT) == BedPart.HEAD -> emptyList()
-    state.getValueOrElse(BlockStateProperties.WATERLOGGED, false) -> listOf(state.block.asItem(), Items.WATER_BUCKET)
+    state.getValueOrElse(BlockStateProperties.WATERLOGGED, false) == true ->
+        listOf(state.block.asItem(), Items.WATER_BUCKET)
     else -> listOf(state.block.asItem())
 }
 

@@ -47,9 +47,9 @@ import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.render.Alignment
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.GuiRenderer
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -271,7 +271,7 @@ object MinimapHudComponent : NativeHudComponent("Minimap", false, Alignment(
         val to = to.argb
 
         drawCustomElement(
-            pipeline = RenderPipelines.GUI,
+            pipeline = GuiPipeline.DEFAULT,
             bounds = bounds,
         ) { pose ->
             addVertexWith2DPose(pose, boundingBox.xMin + offset, boundingBox.yMax).setColor(from)
@@ -313,7 +313,7 @@ object MinimapHudComponent : NativeHudComponent("Minimap", false, Alignment(
         }
 
         drawCustomElement(
-            pipeline = RenderPipelines.GUI_TEXTURED,
+            pipeline = GuiPipeline.TEXTURED,
             textureSetup = ChunkRenderer.prepareRendering(),
             bounds = bounds,
         ) { pose ->

@@ -22,12 +22,12 @@ import net.ccbluex.liquidbounce.render.withPush
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.text.PlainText
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.render.GuiRenderer
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.INVENTORY_LOCATION
-import net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget.extractEntityInInventoryFollowsMouse
 import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.inventory.Slot
@@ -48,8 +48,10 @@ class ViewedInventoryScreen(private val player: () -> Player?) : Screen(PlainTex
         y = (height - backgroundHeight) / 2
     }
 
-    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
-        super.extractRenderState(context, mouseX, mouseY, delta)
+    override fun extractRenderState(context: GuiGraphicsExtractor) {
+        super.extractRenderState(context)
+        val mouseX = context.mouseX()
+        val mouseY = context.mouseY()
 
         val handler = handler ?: return
         context.pose().pushMatrix()
@@ -91,9 +93,9 @@ class ViewedInventoryScreen(private val player: () -> Player?) : Screen(PlainTex
         }
     }
 
-    override fun extractBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractBackground(context: GuiGraphicsExtractor) {
         extractTransparentBackground(context)
-        drawBackground(context, mouseX, mouseY)
+        drawBackground(context, context.mouseX(), context.mouseY())
     }
 
     private fun drawItem(context: GuiGraphicsExtractor, stack: ItemStack, x: Int, y: Int) {
@@ -105,12 +107,12 @@ class ViewedInventoryScreen(private val player: () -> Player?) : Screen(PlainTex
 
     private fun drawBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         context.blit(
-            RenderPipelines.GUI_TEXTURED, INVENTORY_LOCATION, x, y,
+            GuiPipeline.TEXTURED, INVENTORY_LOCATION, x, y,
             0.0F, 0.0F, this.backgroundWidth, this.backgroundHeight, 256, 256)
         player()?.let { player ->
             extractEntityInInventoryFollowsMouse(
                 context, x + 26, y + 8, x + 75, y + 78,
-                30, 0.0625f, mouseX.toFloat(), mouseY.toFloat(), player
+                30f, 0.0625f, player
             )
         }
     }
@@ -124,7 +126,7 @@ class ViewedInventoryScreen(private val player: () -> Player?) : Screen(PlainTex
             val identifier = slot.noItemIcon
             if (identifier != null) {
                 context.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     identifier, slot.x, slot.y,
                     GuiRenderer.DEFAULT_ITEM_SIZE, GuiRenderer.DEFAULT_ITEM_SIZE
                 )

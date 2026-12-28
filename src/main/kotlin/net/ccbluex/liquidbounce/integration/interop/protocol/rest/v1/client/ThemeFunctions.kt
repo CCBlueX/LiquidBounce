@@ -39,6 +39,7 @@ import net.ccbluex.liquidbounce.render.FontFace
 import net.ccbluex.liquidbounce.render.FontManager
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
+import net.minecraft.core.Holder
 import net.minecraft.resources.Identifier
 import net.minecraft.sounds.SoundEvent
 
@@ -105,7 +106,7 @@ private fun Route.postSound() = post {
         }
 
         val event = SoundEvent.createVariableRangeEvent(id)
-        mc.soundManager.play(SimpleSoundInstance.forUI(event, request.pitch ?: 1F, request.volume ?: 1F))
+        mc.soundManager.play(SimpleSoundInstance.forUI(Holder.direct(event), request.pitch ?: 1F, request.volume ?: 1F))
         true
     }
     if (!played) {

@@ -36,7 +36,6 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 
 /**
  * A plain and immutable {@link Component}, {@link FormattedCharSequence} and {@link CharSequence}.
@@ -84,24 +83,6 @@ public record PlainText(
 
     public String string() {
         return content.text();
-    }
-
-    @Override
-    public boolean contains(@Nullable Component text) {
-        if (text == null) return false;
-        if (text.equals(this)) return true;
-        List<Component> sameStyle = style.isEmpty() ? text.toFlatList() : toFlatList(this.getStyle());
-        return sameStyle.isEmpty() || sameStyle.size() == 1 && sameStyle.getFirst().equals(this);
-    }
-
-    @Override
-    public List<Component> toFlatList(Style style) {
-        return singletonList(this.style.equals(style) ? this : of(this.content, style));
-    }
-
-    @Override
-    public List<Component> toFlatList() {
-        return toFlatList(Style.EMPTY);
     }
 
     @Override
@@ -156,12 +137,12 @@ public record PlainText(
     }
 
     @Override
-    public <T> Optional<T> visit(StyledContentConsumer<T> styledVisitor, Style style) {
+    public <T> Optional<T> visitUnbounded(StyledContentConsumer<T> styledVisitor, Style style) {
         return styledVisitor.accept(this.style.applyTo(style), string());
     }
 
     @Override
-    public <T> Optional<T> visit(ContentConsumer<T> visitor) {
+    public <T> Optional<T> visitUnbounded(ContentConsumer<T> visitor) {
         return visitor.accept(string());
     }
 

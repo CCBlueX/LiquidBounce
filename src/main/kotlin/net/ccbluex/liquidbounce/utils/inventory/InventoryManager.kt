@@ -170,8 +170,8 @@ object InventoryManager : EventListener {
 
         val from = if (screen != null) {
             Vector2f(
-                mc.mouseHandler.xpos().toFloat() / scale - screen.leftPos,
-                mc.mouseHandler.ypos().toFloat() / scale - screen.topPos,
+                mc.mouseHandler.xpos.toFloat() / scale - screen.leftPos,
+                mc.mouseHandler.ypos.toFloat() / scale - screen.topPos,
             )
         } else {
             cursor ?: menu.center()

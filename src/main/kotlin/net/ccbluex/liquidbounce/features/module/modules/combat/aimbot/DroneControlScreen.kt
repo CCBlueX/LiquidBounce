@@ -180,7 +180,9 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asPlainText()) {
         return super.mouseReleased(click)
     }
 
-    override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun extractRenderState(context: GuiGraphicsExtractor) {
+        val mouseX = context.mouseX()
+        val mouseY = context.mouseY()
         ModuleDroneControl.currentTarget = null
 
         this.focusedEntity?.let {
@@ -206,7 +208,7 @@ class DroneControlScreen : Screen("BowAimbot Control Panel".asPlainText()) {
         }
     }
 
-    override fun extractBackground(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) = Unit
+    override fun extractBackground(context: GuiGraphicsExtractor) = Unit
 
     override fun onClose() {
         ModuleDroneControl.enabled = false

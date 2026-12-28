@@ -22,12 +22,14 @@ package net.ccbluex.liquidbounce.render.engine.font
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
+import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTexture
+import com.mojang.renderpearl.api.textures.GpuTextureView
 import it.unimi.dsi.fastutil.ints.IntArrays
 import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.render.createGpuTexture
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 import org.lwjgl.system.MemoryUtil
 import java.awt.image.BufferedImage
 import java.awt.image.ComponentSampleModel
@@ -41,9 +43,12 @@ class GlyphAtlasTexture(
     label: Supplier<String>,
     pixels: NativeImage,
     retainPixels: Boolean,
-) : AbstractTexture() {
+) : TextureHandle, AutoCloseable {
 
     private val pixelLock = Any()
+    private val gpuTexture: GpuTexture
+    private val gpuTextureView: GpuTextureView
+    private val gpuSampler: GpuSampler
 
     var pixels: NativeImage? = pixels
         private set
@@ -55,28 +60,30 @@ class GlyphAtlasTexture(
             "Glyph atlas pixels must use LUMINANCE format"
         }
 
-        val gpuTexture = pixels.createGpuTexture(label, GpuTexture.USAGE_TEXTURE_BINDING, upload = true)
-        texture = gpuTexture
-        sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)
-        textureView = gpuDevice.createTextureView(gpuTexture)
+        gpuTexture = pixels.createGpuTexture(label, GpuTexture.USAGE_TEXTURE_BINDING, upload = true)
+        gpuSampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)
+        gpuTextureView = gpuDevice.createTextureView(gpuTexture)
 
         if (!retainPixels) {
             pixels.close()
             this.pixels = null
         }
 
-        this.textureSetup = TextureSetup.singleTexture(getTextureView(), getSampler())
+        this.textureSetup = TextureSetup.singleTexture(gpuTextureView, gpuSampler)
     }
 
+    override fun textureView(): GpuTextureView = gpuTextureView
+
+    override fun sampler(): GpuSampler = gpuSampler
+
     fun upload() = synchronized(pixelLock) {
-        gpuDevice.createCommandEncoder()
-            .writeToTexture(getTexture(), requireNotNull(pixels) { "Glyph atlas has no retained pixel data" })
+        requireNotNull(pixels) { "Glyph atlas has no retained pixel data" }
+            .writeToGpuTexture(gpuDevice.createCommandEncoder(), gpuTexture)
     }
 
     fun uploadRows(rowRanges: List<IntRange>) = synchronized(pixelLock) {
         val pixels = requireNotNull(pixels) { "Glyph atlas has no retained pixel data" }
-        val texture = getTexture()
-        val width = texture.getWidth(0)
+        val width = gpuTexture.getWidth(0)
         require(pixels.width == width) {
             "Source image width (${pixels.width}) must match the texture width ($width)"
         }
@@ -87,7 +94,7 @@ class GlyphAtlasTexture(
         for (rowRange in rowRanges) {
             bytes.position(rowRange.first * rowStride)
             encoder.writeToTexture(
-                texture,
+                gpuTexture,
                 bytes,
                 0,
                 0,
@@ -136,7 +143,8 @@ class GlyphAtlasTexture(
     override fun close() {
         pixels?.close()
         pixels = null
-        super.close()
+        gpuTextureView.close()
+        gpuTexture.close()
     }
 }
 

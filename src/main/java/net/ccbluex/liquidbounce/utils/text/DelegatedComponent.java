@@ -69,8 +69,8 @@ public interface DelegatedComponent extends Component, Supplier<Component> {
     }
 
     @Override
-    default <T> Optional<T> visit(StyledContentConsumer<T> acceptor, Style style) {
-        return get().visit(acceptor, style);
+    default <T> Optional<T> visitUnbounded(StyledContentConsumer<T> acceptor, Style style) {
+        return get().visitUnbounded(acceptor, style);
     }
 
     @Override
@@ -79,23 +79,8 @@ public interface DelegatedComponent extends Component, Supplier<Component> {
     }
 
     @Override
-    default <T> Optional<T> visit(ContentConsumer<T> acceptor) {
-        return get().visit(acceptor);
-    }
-
-    @Override
-    default List<Component> toFlatList() {
-        return get().toFlatList();
-    }
-
-    @Override
-    default List<Component> toFlatList(Style style) {
-        return get().toFlatList(style);
-    }
-
-    @Override
-    default boolean contains(Component other) {
-        return get().contains(other);
+    default <T> Optional<T> visitUnbounded(ContentConsumer<T> acceptor) {
+        return get().visitUnbounded(acceptor);
     }
 
     @Override

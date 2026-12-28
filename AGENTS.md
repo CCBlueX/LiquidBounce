@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-LiquidBounce is a GPL-3.0 Fabric client mod for Minecraft 26.3. The client is Kotlin, Java is used for mixins, and the UI is
+LiquidBounce is a GPL-3.0 Fabric client mod for Minecraft 26.4.1. The client is Kotlin, Java is used for mixins, and the UI is
 a Svelte theme (`src-theme`) shown in an embedded browser. Add-ons compile against everything marked `@AddonApi`. The
 default branch is `main`; the edition is still named `nextgen` in `gradle.properties`.
 

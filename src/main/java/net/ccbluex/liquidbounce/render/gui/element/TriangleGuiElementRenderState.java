@@ -20,8 +20,8 @@
 package net.ccbluex.liquidbounce.render.gui.element;
 
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2f;
@@ -35,14 +35,14 @@ public record TriangleGuiElementRenderState(
     float x2,
     float y2,
     int argb,
-    RenderPipeline pipeline,
+    GuiPipeline pipeline,
     Matrix3x2f pose,
     @Nullable ScreenRectangle scissorArea,
     @Nullable ScreenRectangle bounds
 ) implements PoseReusableGuiElementRenderState {
 
     public TriangleGuiElementRenderState {
-        assert pipeline.getPrimitiveTopology() == PrimitiveTopology.TRIANGLES;
+        assert pipeline.pipeline().getPrimitiveTopology() == PrimitiveTopology.TRIANGLES;
     }
 
     @Override

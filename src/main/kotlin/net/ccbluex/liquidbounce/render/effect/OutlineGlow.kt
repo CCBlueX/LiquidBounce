@@ -24,20 +24,20 @@ import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.pipeline.UniformType
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.render.ClientRenderPipelines
 import net.ccbluex.liquidbounce.render.ClientShaders
 import net.ccbluex.liquidbounce.render.engine.LazyRenderTargetHolder
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.client.renderer.LevelTargetBundle
 import net.minecraft.client.renderer.PostChain
 import net.minecraft.client.renderer.PostPass
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.UniformValue
 import net.minecraft.resources.Identifier
 import kotlin.math.roundToInt
@@ -147,7 +147,7 @@ object OutlineGlow {
         val chain = owner.meshChain.get()
             ?: mc.shaderManager.getPostChain(VANILLA, setOf(OUTLINE))
         chain?.let { process(it, target) }
-        target.blitAndBlendToTexture(scene.colorTextureView!!, scene.depthTextureView!!)
+        target.blitAndBlendToTexture(scene.colorTextureView!!)
     }
 
     private fun process(chain: PostChain, target: RenderTarget) {
@@ -222,7 +222,7 @@ object OutlineGlow {
         location: Identifier = shader,
         count: Int = 0,
         uniforms: BindGroupLayout.Builder.() -> Unit = {},
-    ): RenderPipeline = RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+    ): RenderPipeline = RenderPipeline.builder(ClientRenderPipelines.postProcessingSnippet)
         .withLocation(location)
         .withVertexShader(ClientShaders.Vertex.ScreenQuad)
         .withFragmentShader(shader)

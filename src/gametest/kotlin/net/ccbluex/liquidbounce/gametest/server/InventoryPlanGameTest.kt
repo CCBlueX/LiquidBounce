@@ -106,8 +106,8 @@ private fun GameTestScope.movesCursorToClickedSlot() {
                 val screen = mc.gui.screen() as InventoryScreen
                 // inventory.11, where the ingot swapped last was
                 val slot = screen.menu.slots[20]
-                val x = mc.mouseHandler.xpos() * mc.window.guiScaledWidth / mc.window.screenWidth - screen.leftPos
-                val y = mc.mouseHandler.ypos() * mc.window.guiScaledHeight / mc.window.screenHeight - screen.topPos
+                val x = mc.mouseHandler.xpos * mc.window.guiScaledWidth / mc.window.screenWidth - screen.leftPos
+                val y = mc.mouseHandler.ypos * mc.window.guiScaledHeight / mc.window.screenHeight - screen.topPos
                 x >= slot.x && x <= slot.x + 16 && y >= slot.y && y <= slot.y + 16
             }
             check(isOnSlot) { "the cursor did not end on the slot clicked last" }

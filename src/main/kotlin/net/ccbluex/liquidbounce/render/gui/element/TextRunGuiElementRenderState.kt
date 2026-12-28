@@ -20,10 +20,10 @@
 package net.ccbluex.liquidbounce.render.gui.element
 
 import com.mojang.blaze3d.vertex.VertexConsumer
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import net.ccbluex.liquidbounce.render.engine.font.GlyphPage
 import net.ccbluex.liquidbounce.utils.collection.GenericPools
 import net.ccbluex.liquidbounce.utils.collection.Pools
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
 import org.joml.Matrix3x2f
@@ -35,7 +35,7 @@ import org.joml.Matrix3x2f
  * keeps [bounds] null so glyphs stay out of the per element intersection checks.
  */
 class TextRunGuiElementRenderState(
-    private val pipeline: RenderPipeline,
+    private val pipeline: GuiPipeline,
     private val page: GlyphPage,
     private val pose: Matrix3x2f,
     private val scissorArea: ScreenRectangle?,
@@ -85,7 +85,7 @@ class TextRunGuiElementRenderState(
         GenericPools.INT_LIST.recycle(colors)
     }
 
-    override fun pipeline(): RenderPipeline = pipeline
+    override fun pipeline(): GuiPipeline = pipeline
 
     override fun textureSetup(): TextureSetup = textureSetup
 

@@ -20,50 +20,88 @@
 @file:Suppress("NOTHING_TO_INLINE", "TooManyFunctions")
 package net.ccbluex.liquidbounce.render
 
-import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout
 import com.mojang.renderpearl.api.pipeline.BlendFunction
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
+import com.mojang.renderpearl.api.pipeline.CompareOp
 import com.mojang.renderpearl.api.pipeline.DepthStencilState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.renderpearl.api.pipeline.UniformType
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
-import net.ccbluex.fastutil.fastIterator
 import net.ccbluex.liquidbounce.LiquidBounce
-import net.ccbluex.liquidbounce.utils.client.gpuDevice
-import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.kotlin.optional
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.renderer.BindGroupLayouts
-import net.minecraft.client.renderer.RenderPipelines
-import net.minecraft.resources.Identifier
+import net.minecraft.client.renderer.pipeline.RenderPipelines
 import net.minecraft.util.Util
 
 object ClientRenderPipelines {
 
-    private val renderPipelines = Object2ObjectOpenHashMap<Identifier, RenderPipeline>()
+    private val guiSnippet: RenderPipeline.Snippet = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withVertexShader("core/gui")
+        .withFragmentShader("core/gui")
+        .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        .buildSnippet()
+
+    private val guiTexturedSnippet: RenderPipeline.Snippet = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withVertexShader("core/position_tex_color")
+        .withFragmentShader("core/position_tex_color")
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        .buildSnippet()
+
+    private val debugFilledSnippet: RenderPipeline.Snippet = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withVertexShader("core/position_color")
+        .withFragmentShader("core/position_color")
+        .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+        .withDepthStencilState(DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+        .withCull(false)
+        .buildSnippet()
+
+    private val linesSnippet: RenderPipeline.Snippet = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+        .withVertexShader("core/rendertype_lines")
+        .withFragmentShader("core/rendertype_lines")
+        .withCull(false)
+        .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH)
+        .withPrimitiveTopology(PrimitiveTopology.LINES)
+        .withDepthStencilState(DepthStencilState.DEFAULT)
+        .buildSnippet()
+
+    internal val postProcessingSnippet: RenderPipeline.Snippet =
+        RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .buildSnippet()
 
     internal inline fun newPipeline(
         name: String,
         builderAction: RenderPipeline.Builder.() -> Unit,
-    ): RenderPipeline {
-        val id = LiquidBounce.identifier("pipeline/$name")
-        return RenderPipeline.Builder()
-            .withLocation(id)
-            .apply(builderAction)
-            .build().also { r ->
-                RenderPipelines.register(r)
-                renderPipelines.put(id, r)?.let { error("Duplicated render pipeline: $id") }
-            }
-    }
+    ): RenderPipeline = RenderPipeline.builder()
+        .withLocation(LiquidBounce.identifier("pipeline/$name"))
+        .apply(builderAction)
+        .build()
+
+    private fun guiPipeline(name: String, builderAction: RenderPipeline.Builder.() -> Unit): GuiPipeline =
+        GuiPipeline.of { newPipeline(name, builderAction) }
 
     /**
      * Built on the vanilla snippet so that resource packs replacing `core/position_tex_color`
      * get the same uniforms (e.g. `Globals`) as in vanilla's GUI pipelines.
      */
     private inline fun RenderPipeline.Builder.bgraPosTexColorQuads() {
-        withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        withSnippet(guiTexturedSnippet)
         withFragmentShader(ClientShaders.Fragment.BgraPosTex)
     }
 
@@ -85,12 +123,12 @@ object ClientRenderPipelines {
     }
 
     inline fun RenderPipeline.Builder.screenQuadSnippet() = apply {
-        withVertexShader("core/screenquad")
+        withVertexShader("core/screentriangle")
         withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
     }
 
     private fun RenderPipeline.Builder.posColorSnippet(mode: PrimitiveTopology) {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
         withPrimitiveTopology(mode)
     }
@@ -114,7 +152,7 @@ object ClientRenderPipelines {
      * On Linux Skia skips it for grayscale text, and macOS text comes out of CoreText's own smoothing.
      */
     private fun RenderPipeline.Builder.fontMaskSnippet() {
-        withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        withSnippet(guiTexturedSnippet)
         withFragmentShader(ClientShaders.Fragment.FontMask)
         if (Util.getPlatform() == Util.OS.WINDOWS) {
             withShaderDefine("TEXT_CONTRAST", 1f)
@@ -124,13 +162,13 @@ object ClientRenderPipelines {
     // Browsers paint with premultiplied alpha
     object BROWSER {
         @JvmField
-        val Texture = newPipeline("browser/texture") {
-            withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        val Texture: GuiPipeline = guiPipeline("browser/texture") {
+            withSnippet(guiTexturedSnippet)
             withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
         }
 
         @JvmField
-        val BgraTexture = newPipeline("browser/bgra_texture") {
+        val BgraTexture: GuiPipeline = guiPipeline("browser/bgra_texture") {
             bgraPosTexColorQuads()
             withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
         }
@@ -138,13 +176,13 @@ object ClientRenderPipelines {
 
     object GUI {
         private fun RenderPipeline.Builder.guiPosColorSnippet(mode: PrimitiveTopology) {
-            withSnippet(RenderPipelines.GUI_SNIPPET)
+            withSnippet(guiSnippet)
             withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             withPrimitiveTopology(mode)
         }
 
-        private val CircleLut = newPipeline("gui/circle_lut") {
-            withSnippet(RenderPipelines.GUI_SNIPPET)
+        private val CircleLut = guiPipeline("gui/circle_lut") {
+            withSnippet(guiSnippet)
             withVertexShader(ClientShaders.Vertex.GuiCircleLut)
             withFragmentShader(ClientShaders.Fragment.GuiCircleLut)
             withBindGroupLayout(BindGroupLayouts.SAMPLER0)
@@ -152,8 +190,8 @@ object ClientRenderPipelines {
             withPrimitiveTopology(PrimitiveTopology.QUADS)
         }
 
-        private val RoundedRect = newPipeline("gui/rounded_rect") {
-            withSnippet(RenderPipelines.GUI_SNIPPET)
+        private val RoundedRect = guiPipeline("gui/rounded_rect") {
+            withSnippet(guiSnippet)
             withVertexShader(ClientShaders.Vertex.GuiRoundedRect)
             withFragmentShader(ClientShaders.Fragment.GuiRoundedRect)
             withVertexBinding(0, ClientVertexFormats.GUI_ROUNDED_RECT)
@@ -165,61 +203,61 @@ object ClientRenderPipelines {
          * the local position, UV1 the size, LineWidth the tail notch.
          */
         @JvmField
-        val Arrow = newPipeline("gui/arrow") {
-            withSnippet(RenderPipelines.GUI_SNIPPET)
+        val Arrow: GuiPipeline = guiPipeline("gui/arrow") {
+            withSnippet(guiSnippet)
             withVertexShader(ClientShaders.Vertex.GuiArrow)
             withFragmentShader(ClientShaders.Fragment.GuiArrow)
             withVertexBinding(0, ClientVertexFormats.GUI_ROUNDED_RECT)
             withPrimitiveTopology(PrimitiveTopology.QUADS)
         }
 
-        private val Lines = newPipeline("gui/lines") {
+        private val Lines = guiPipeline("gui/lines") {
             guiPosColorSnippet(PrimitiveTopology.DEBUG_LINES)
         }
 
-        private val Triangles = newPipeline("gui/triangles") {
+        private val Triangles = guiPipeline("gui/triangles") {
             guiPosColorSnippet(PrimitiveTopology.TRIANGLES)
         }
 
-        private val LinesNoCull = newPipeline("gui/lines_no_cull") {
+        private val LinesNoCull = guiPipeline("gui/lines_no_cull") {
             guiPosColorSnippet(PrimitiveTopology.DEBUG_LINES)
             withCull(false)
         }
 
-        private val TrianglesNoCull = newPipeline("gui/triangles_no_cull") {
+        private val TrianglesNoCull = guiPipeline("gui/triangles_no_cull") {
             guiPosColorSnippet(PrimitiveTopology.TRIANGLES)
             withCull(false)
         }
 
         @JvmField
-        val SmoothTexture = newPipeline("gui/smooth_texture") {
-            withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        val SmoothTexture: GuiPipeline = guiPipeline("gui/smooth_texture") {
+            withSnippet(guiTexturedSnippet)
             withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
             withDepthStencilState(optional())
         }
 
         @JvmField
-        val TexQuadNoCull = newPipeline("gui/tex_quad_no_cull") {
-            withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        val TexQuadNoCull: GuiPipeline = guiPipeline("gui/tex_quad_no_cull") {
+            withSnippet(guiTexturedSnippet)
             withCull(false)
         }
 
         @JvmField
-        val FontMask = newPipeline("gui/font_mask") {
+        val FontMask: GuiPipeline = guiPipeline("gui/font_mask") {
             fontMaskSnippet()
         }
 
         @JvmStatic
-        fun lines(cull: Boolean) = if (cull) Lines else LinesNoCull
+        fun lines(cull: Boolean): GuiPipeline = if (cull) Lines else LinesNoCull
 
         @JvmStatic
-        fun triangles(cull: Boolean) = if (cull) Triangles else TrianglesNoCull
+        fun triangles(cull: Boolean): GuiPipeline = if (cull) Triangles else TrianglesNoCull
 
         @JvmStatic
-        fun circleLut() = CircleLut
+        fun circleLut(): GuiPipeline = CircleLut
 
         @JvmStatic
-        fun roundedRect() = RoundedRect
+        fun roundedRect(): GuiPipeline = RoundedRect
     }
 
     /**
@@ -227,7 +265,7 @@ object ClientRenderPipelines {
      */
     @JvmField
     val LinesWithWidth = newPipeline("lines_with_width") {
-        withSnippet(RenderPipelines.LINES_SNIPPET)
+        withSnippet(linesSnippet)
         forWorldRender()
     }
 
@@ -245,7 +283,7 @@ object ClientRenderPipelines {
     fun lines(noDepthTest: Boolean) = if (noDepthTest) Lines else LinesDepthTested
 
     private val LinesRelativeToCamera = newPipeline("lines_relative_to_camera") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         relativePosColorSnippet(PrimitiveTopology.DEBUG_LINES)
         withUniformBuffer(ClientUniformDefine.MESH_BASE_BLOCK_POS)
         withUniformBuffer(ClientUniformDefine.DISTANCE_FADE)
@@ -253,7 +291,7 @@ object ClientRenderPipelines {
     }
 
     private val LinesRelativeToCameraNoColor = newPipeline("lines_relative_to_camera_no_color") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         relativePosSnippet(PrimitiveTopology.DEBUG_LINES)
         withUniformBuffer(ClientUniformDefine.MESH_BASE_BLOCK_POS)
         withUniformBuffer(ClientUniformDefine.DISTANCE_FADE)
@@ -309,7 +347,7 @@ object ClientRenderPipelines {
     fun quads(noDepthTest: Boolean) = if (noDepthTest) Quads else QuadsDepthTested
 
     private val QuadsRelativeToCamera = newPipeline("quads_relative_to_camera") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         relativePosColorSnippet(PrimitiveTopology.QUADS)
         withUniformBuffer(ClientUniformDefine.MESH_BASE_BLOCK_POS)
         withUniformBuffer(ClientUniformDefine.DISTANCE_FADE)
@@ -317,7 +355,7 @@ object ClientRenderPipelines {
     }
 
     private val QuadsRelativeToCameraNoColor = newPipeline("quads_relative_to_camera_no_color") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         relativePosSnippet(PrimitiveTopology.QUADS)
         withUniformBuffer(ClientUniformDefine.MESH_BASE_BLOCK_POS)
         withUniformBuffer(ClientUniformDefine.DISTANCE_FADE)
@@ -332,7 +370,7 @@ object ClientRenderPipelines {
      * @see net.ccbluex.liquidbounce.features.module.modules.render.ModuleBlockESP
      */
     private val OutlineQuads = newPipeline("outline_quads") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.PosColorRelativeToCamera)
         withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
         withPrimitiveTopology(PrimitiveTopology.QUADS)
@@ -342,7 +380,7 @@ object ClientRenderPipelines {
     }
 
     private val OutlineQuadsNoColor = newPipeline("outline_quads_no_color") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.PosRelativeToCamera)
         withFragmentShader(ClientShaders.Fragment.PosRelativeToCamera)
         withVertexBinding(0, DefaultVertexFormat.POSITION)
@@ -356,14 +394,14 @@ object ClientRenderPipelines {
     fun outlineQuads(useColor: Boolean) = if (useColor) OutlineQuads else OutlineQuadsNoColor
 
     private val TexQuads = newPipeline("tex_quads") {
-        withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        withSnippet(guiTexturedSnippet)
         withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
         withPrimitiveTopology(PrimitiveTopology.QUADS)
         forWorldRender()
     }
 
     private val TexQuadsDepthTested = newPipeline("tex_quads_depth_tested") {
-        withSnippet(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        withSnippet(guiTexturedSnippet)
         withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
         withPrimitiveTopology(PrimitiveTopology.QUADS)
         forWorldRender(noDepthTest = false)
@@ -382,7 +420,7 @@ object ClientRenderPipelines {
     }
 
     private fun RenderPipeline.Builder.roundedRectSnippet() {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.Circle)
         withFragmentShader(ClientShaders.Fragment.RoundedRect)
         withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
@@ -391,7 +429,7 @@ object ClientRenderPipelines {
     }
 
     private fun RenderPipeline.Builder.gradientCircleSnippet() {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.GradientCircle)
         withFragmentShader(ClientShaders.Fragment.GradientCircle)
         withVertexBinding(0, ClientVertexFormats.GRADIENT_CIRCLE)
@@ -424,7 +462,7 @@ object ClientRenderPipelines {
         if (noDepthTest) GradientCircleNoDepthTest else GradientCircle
 
     private fun RenderPipeline.Builder.heartSdfSnippet() {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.Circle)
         withFragmentShader(ClientShaders.Fragment.HeartSDF)
         withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
@@ -445,7 +483,7 @@ object ClientRenderPipelines {
 
     @JvmField
     val Torus = newPipeline("torus") {
-        withSnippet(RenderPipelines.DEBUG_FILLED_SNIPPET)
+        withSnippet(debugFilledSnippet)
         withVertexShader(ClientShaders.Vertex.Torus)
         withFragmentShader(ClientShaders.Fragment.Torus)
         withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL)
@@ -627,7 +665,6 @@ object ClientRenderPipelines {
         withColorTargetState(
             ColorTargetState(
                 optional(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA),
-                GpuFormat.RGBA8_UNORM,
                 ColorTargetState.WRITE_COLOR,
             )
         )
@@ -667,19 +704,6 @@ object ClientRenderPipelines {
         withCull(false)
         withColorTargetState(ColorTargetState.DEFAULT)
         withDepthStencilState(optional())
-    }
-
-    /**
-     * Precompile
-     */
-    fun precompile() {
-        BROWSER
-        GUI
-
-        renderPipelines.fastIterator().forEach { (_, pipeline) ->
-            gpuDevice.compilePipeline(pipeline, ClientShaders, Util.backgroundExecutor())
-        }
-        logger.info("Registered ${renderPipelines.size} Render Pipelines.")
     }
 
 }

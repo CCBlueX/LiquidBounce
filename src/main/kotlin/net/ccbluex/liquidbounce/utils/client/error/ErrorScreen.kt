@@ -82,7 +82,9 @@ class ErrorScreen private constructor(
         lines = introLines + "" + errorLines
     }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX()
+        val mouseY = graphics.mouseY()
         // Client events stop while this screen is up, the one that loads new glyphs too
         if (FontManager.isLoaded) {
             FontManager.glyphManager.updateDynamicGlyphs()

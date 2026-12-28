@@ -23,9 +23,9 @@ import net.ccbluex.liquidbounce.utils.client.isNewerThanOrEquals1_21_9
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.toNullable
 import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
-import net.minecraft.network.protocol.game.ClientboundExplodePacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket
@@ -61,7 +61,7 @@ fun Packet<*>?.isLocalPlayerDamage(): Boolean {
 fun Packet<*>?.isLocalPlayerVelocity(considerExplosion: Boolean = true): Boolean {
     return when (this) {
         is ClientboundSetEntityMotionPacket -> this.id == mc.player?.id
-        is ClientboundExplodePacket -> this.playerKnockback.isPresent && considerExplosion
+        is ClientboundAddEntityMotionPacket -> this.id == mc.player?.id && considerExplosion
         else -> false
     }
 }

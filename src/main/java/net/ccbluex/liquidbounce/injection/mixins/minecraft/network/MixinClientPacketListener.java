@@ -46,7 +46,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -56,8 +55,6 @@ import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
-
-import java.util.Optional;
 
 @Mixin(ClientPacketListener.class)
 public abstract class MixinClientPacketListener extends ClientCommonPacketListenerImpl {
@@ -165,23 +162,24 @@ public abstract class MixinClientPacketListener extends ClientCommonPacketListen
         ci.cancel();
     }
 
-    @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-    @ModifyExpressionValue(method = "handleExplosion", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;playerKnockback()Ljava/util/Optional;"))
-    private Optional<Vec3> onExplosionVelocity(Optional<Vec3> original) {
-        var present = original.isPresent();
-        if (present && ModuleAntiExploit.canLimit(Limit.EXPLOSION_STRENGTH)) {
-            var vec = original.get();
-            double fixedX = Math.clamp(vec.x, -10.0, 10.0);
-            double fixedY = Math.clamp(vec.y, -10.0, 10.0);
-            double fixedZ = Math.clamp(vec.z, -10.0, 10.0);
-
-            if (fixedX != vec.x || fixedY != vec.y || fixedZ != vec.z) {
-                ModuleAntiExploit.INSTANCE.notify(Limit.EXPLOSION_STRENGTH, "Limited too strong explosion", true);
-                return Optional.of(new Vec3(fixedX, fixedY, fixedZ));
-            }
+    @Inject(method = "handleAddEntityMotion", at = @At("HEAD"))
+    private void onExplosionVelocity(ClientboundAddEntityMotionPacket packet, CallbackInfo ci) {
+        var player = this.minecraft.player;
+        if (player == null || packet.id() != player.getId() || !ModuleAntiExploit.canLimit(Limit.EXPLOSION_STRENGTH)) {
+            return;
         }
 
-        return original;
+        var vec = packet.impulse();
+        double fixedX = Math.clamp(vec.x, -10.0, 10.0);
+        double fixedY = Math.clamp(vec.y, -10.0, 10.0);
+        double fixedZ = Math.clamp(vec.z, -10.0, 10.0);
+
+        if (fixedX != vec.x || fixedY != vec.y || fixedZ != vec.z) {
+            ModuleAntiExploit.INSTANCE.notify(Limit.EXPLOSION_STRENGTH, "Limited too strong explosion", true);
+            vec.x = fixedX;
+            vec.y = fixedY;
+            vec.z = fixedZ;
+        }
     }
 
     @ModifyExpressionValue(method = "handleParticleEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundLevelParticlesPacket;count()I", ordinal = 1))

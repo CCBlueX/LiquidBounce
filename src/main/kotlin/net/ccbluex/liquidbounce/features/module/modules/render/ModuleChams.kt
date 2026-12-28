@@ -312,7 +312,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
             val colorTexture = chamsTarget.colorTextureView
             val chamsDepth = chamsTarget.depthTextureView
             val sceneDepth = target.depthTextureView
-            val imageView = texture?.textureView
+            val imageView = texture?.textureView()
             if (colorTexture == null || chamsDepth == null || sceneDepth == null || imageView == null) {
                 Normal.render(target, chamsTarget)
                 return
@@ -374,7 +374,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
                 pass.draw(3, 1, 0, 0)
             }
             chain.get()?.process(silhouette, mc.gameRenderer.resourcePool)
-            silhouette.blitAndBlendToTexture(sceneColor, sceneDepth)
+            silhouette.blitAndBlendToTexture(sceneColor)
         }
 
         override fun disable() {

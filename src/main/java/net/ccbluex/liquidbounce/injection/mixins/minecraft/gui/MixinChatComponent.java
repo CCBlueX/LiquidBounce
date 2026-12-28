@@ -136,13 +136,11 @@ public abstract class MixinChatComponent {
         ci.cancel();
     }
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("TAIL"))
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("TAIL"))
     private void hookRenderCopyHighlight(
         GuiGraphicsExtractor graphics,
         Font font,
         int tickCount,
-        int globalMouseX,
-        int globalMouseY,
         ChatComponent.DisplayMode displayMode,
         boolean changeCursorOnInsertions,
         CallbackInfo ci
@@ -150,6 +148,9 @@ public abstract class MixinChatComponent {
         if (!displayMode.foreground) {
             return;
         }
+
+        int globalMouseX = graphics.mouseX();
+        int globalMouseY = graphics.mouseY();
 
         var betterChat = ModuleBetterChat.INSTANCE;
         if (!(betterChat.getRunning() && ModuleBetterChat.Copy.INSTANCE.getRunning() && ModuleBetterChat.Copy.INSTANCE.getHighlight())) {

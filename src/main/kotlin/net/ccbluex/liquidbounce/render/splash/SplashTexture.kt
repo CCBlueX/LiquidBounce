@@ -23,18 +23,23 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.textures.AddressMode
 import com.mojang.renderpearl.api.textures.FilterMode
+import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTexture
+import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.renderer.texture.MipmapGenerator
 import net.minecraft.client.renderer.texture.MipmapStrategy
+import net.minecraft.client.renderer.texture.TextureHandle
 import net.minecraft.resources.Identifier
 
 /**
  * A splash image with mipmaps: splashes draw their images far smaller than they come, which aliases without.
  */
-internal class SplashTexture(id: String, image: NativeImage) : AbstractTexture() {
+internal class SplashTexture(id: String, image: NativeImage) : TextureHandle, AutoCloseable {
 
+    private val gpuTexture: GpuTexture
+    private val gpuTextureView: GpuTextureView
+    private val gpuSampler: GpuSampler
     val setup: TextureSetup
 
     init {
@@ -49,7 +54,7 @@ internal class SplashTexture(id: String, image: NativeImage) : AbstractTexture()
 
         try {
             val device = RenderSystem.getDevice()
-            val texture = device.createTexture(
+            gpuTexture = device.createTexture(
                 { "LiquidBounce splash $id" },
                 GpuTexture.USAGE_COPY_DST or GpuTexture.USAGE_TEXTURE_BINDING,
                 GpuFormat.RGBA8_UNORM,
@@ -58,19 +63,29 @@ internal class SplashTexture(id: String, image: NativeImage) : AbstractTexture()
                 1,
                 levels.size,
             )
-            this.texture = texture
-            textureView = device.createTextureView(texture)
+            gpuTextureView = device.createTextureView(gpuTexture)
             val encoder = device.createCommandEncoder()
-            levels.forEachIndexed { level, mip -> encoder.writeToTexture(texture, mip, level, 0, 0, 0) }
+            levels.forEachIndexed { level, mip ->
+                mip.writeToGpuTexture(encoder, gpuTexture, level, 0, 0, 0)
+            }
         } finally {
             // Level 0 is the bundle's image, which the bundle closes
             levels.drop(1).forEach(NativeImage::close)
         }
 
-        sampler = RenderSystem.getSamplerCache().getSampler(
+        gpuSampler = RenderSystem.getSamplerCache().getSampler(
             AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, true
         )
-        setup = TextureSetup.singleTexture(textureView!!, sampler)
+        setup = TextureSetup.singleTexture(gpuTextureView, gpuSampler)
+    }
+
+    override fun textureView(): GpuTextureView = gpuTextureView
+
+    override fun sampler(): GpuSampler = gpuSampler
+
+    override fun close() {
+        gpuTextureView.close()
+        gpuTexture.close()
     }
 
     private companion object {

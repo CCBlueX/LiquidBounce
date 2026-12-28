@@ -34,7 +34,7 @@ import net.ccbluex.liquidbounce.utils.render.asTexture
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
 import net.ccbluex.liquidbounce.utils.text.asPlainText
 import net.minecraft.ChatFormatting
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureResources
 import kotlin.properties.ReadOnlyProperty
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -54,13 +54,13 @@ fun <T : Any, R> Value<T>.mapReadOnly(transform: (T) -> R): ReadOnlyProperty<Any
 }
 
 /**
- * Convert the [FileValue] to a [ReadOnlyProperty] of [AbstractTexture].
+ * Convert the [FileValue] to a [ReadOnlyProperty] of [TextureResources].
  */
 fun <V> FileValue.toTextureProperty(
     owner: V,
     printErrorToChat: Boolean = true,
-): ReadOnlyProperty<Any?, AbstractTexture?> where V : EventListener, V : Value<*> {
-    val texture = MutableProperty<AbstractTexture?>(null)
+): ReadOnlyProperty<Any?, TextureResources?> where V : EventListener, V : Value<*> {
+    val texture = MutableProperty<TextureResources?>(null)
     ioScope.launch {
         asStateFlow().filter { it.isFile }.collectLatest { file ->
             while (!inGame || !owner.running) {

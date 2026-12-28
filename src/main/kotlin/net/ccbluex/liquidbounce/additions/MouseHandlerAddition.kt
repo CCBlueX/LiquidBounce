@@ -31,7 +31,7 @@ interface MouseHandlerAddition {
 
 }
 
-inline fun MouseHandler.setPosition(x: Double = this.xpos(), y: Double = this.ypos()) =
+inline fun MouseHandler.setPosition(x: Double = this.xpos, y: Double = this.ypos) =
     (this as MouseHandlerAddition).`liquidbounce$setPosition`(x, y)
 
 inline fun MouseHandler.isLeftButtonPressed(): Boolean =

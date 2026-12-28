@@ -69,7 +69,7 @@ abstract class SplashPhaseScreen(title: Component, private val phase: SplashTime
         Splash.request(phase)
     }
 
-    override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(graphics: GuiGraphicsExtractor) {
         graphics.fill(0, 0, width, height, Splash.background)
     }
 

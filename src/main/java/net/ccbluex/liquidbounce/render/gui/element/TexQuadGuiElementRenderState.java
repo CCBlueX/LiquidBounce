@@ -19,8 +19,8 @@
 
 package net.ccbluex.liquidbounce.render.gui.element;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.joml.Matrix3x2f;
@@ -39,7 +39,7 @@ public record TexQuadGuiElementRenderState(
     float u2,
     float v2,
     int argb,
-    RenderPipeline pipeline,
+    GuiPipeline pipeline,
     TextureSetup textureSetup,
     Matrix3x2f pose,
     @Nullable ScreenRectangle scissorArea,

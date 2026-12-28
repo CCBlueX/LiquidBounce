@@ -19,6 +19,9 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.ccbluex.liquidbounce.event.events.PerspectiveEvent;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import org.spongepowered.asm.mixin.Mixin;
@@ -42,6 +45,16 @@ public abstract class MixinOptions {
         if (guiScale.get() == 0) {
             guiScale.value = 2;
         }
+    }
+
+    @ModifyExpressionValue(method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/Options;getCameraType()Lnet/minecraft/client/CameraType;"
+            )
+    )
+    private CameraType hookPerspectiveEventOnCamera(CameraType original) {
+        return PerspectiveEvent.INSTANCE.getPerspective();
     }
 
 }

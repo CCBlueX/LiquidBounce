@@ -19,7 +19,7 @@
 
 package net.ccbluex.liquidbounce.render
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource
+import com.mojang.blaze3d.pipeline.ShaderSource
 import com.mojang.renderpearl.api.pipeline.ShaderType
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.LiquidBounce

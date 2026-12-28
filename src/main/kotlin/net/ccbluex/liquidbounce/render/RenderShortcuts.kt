@@ -22,7 +22,7 @@
 package net.ccbluex.liquidbounce.render
 
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -39,7 +39,7 @@ import net.ccbluex.liquidbounce.render.utils.forEachVertex
 import net.ccbluex.liquidbounce.render.utils.UnitCircle
 import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.render.writeStd140
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 import net.minecraft.core.Direction
 import net.minecraft.core.Vec3i
 import net.minecraft.util.Mth
@@ -179,7 +179,7 @@ internal inline fun RenderTarget.drawGenericBlockESP(
  * Variant of [drawCustomMesh] that binds [sampler0] as `Sampler0`.
  */
 inline fun WorldRenderEnvironment.drawCustomMeshTextured(
-    sampler0: AbstractTexture,
+    sampler0: TextureHandle,
     pipeline: RenderPipeline = ClientRenderPipelines.texQuads(noDepthTest = true),
     uniforms: Map<String, GpuBufferSlice> = emptyMap(),
     drawer: VertexConsumer.(PoseStack.Pose) -> Unit,
@@ -195,7 +195,7 @@ inline fun WorldRenderEnvironment.drawCustomMeshTextured(
  */
 inline fun WorldRenderEnvironment.drawCustomMesh(
     pipeline: RenderPipeline,
-    textures: Map<String, AbstractTexture> = emptyMap(),
+    textures: Map<String, TextureHandle> = emptyMap(),
     uniforms: Map<String, GpuBufferSlice> = emptyMap(),
     drawer: VertexConsumer.(PoseStack.Pose) -> Unit,
 ) {
@@ -330,7 +330,7 @@ fun WorldRenderEnvironment.drawLineStrip(argb: Int, positions: VertexList) {
 }
 
 fun WorldRenderEnvironment.drawTexQuad(
-    sampler0: AbstractTexture,
+    sampler0: TextureHandle,
     argb: Int,
 ) {
     drawCustomMeshTextured(sampler0) { pose ->
@@ -343,7 +343,7 @@ fun WorldRenderEnvironment.drawTexQuad(
 
 
 fun WorldRenderEnvironment.drawSquareTexture(
-    sampler0: AbstractTexture,
+    sampler0: TextureHandle,
     size: Float,
     argb: Int,
     anchor: AnchorPoint = AnchorPoint.TOP_LEFT,
@@ -373,7 +373,7 @@ fun WorldRenderEnvironment.drawSquareTexture(
 }
 
 fun WorldRenderEnvironment.drawSquareTextureGradient(
-    sampler0: AbstractTexture,
+    sampler0: TextureHandle,
     outerRadius: Float,
     innerRadius: Float,
     outerColor: Color4b,

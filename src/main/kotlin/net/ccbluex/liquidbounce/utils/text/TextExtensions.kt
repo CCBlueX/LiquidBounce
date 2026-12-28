@@ -229,7 +229,7 @@ fun ComponentContents.translated(): ComponentContents =
     (this as? TranslatableContents)?.toTranslatedString()?.asTextContent() ?: this
 
 fun TranslatableContents.toTranslatedString(): String = buildString {
-    visit {
+    visitUnbounded {
         append(it)
 
         Optional.empty<Nothing>()

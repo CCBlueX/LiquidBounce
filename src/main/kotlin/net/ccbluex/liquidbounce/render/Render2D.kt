@@ -21,7 +21,6 @@
 
 package net.ccbluex.liquidbounce.render
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import it.unimi.dsi.fastutil.floats.Float2IntFunction
 import net.ccbluex.liquidbounce.features.addon.AddonApi
 import net.ccbluex.liquidbounce.render.engine.type.BoundingBox2f
@@ -41,9 +40,9 @@ import net.ccbluex.liquidbounce.render.gui.element.TexQuadGuiElementRenderState
 import net.ccbluex.liquidbounce.render.gui.element.TriangleGuiElementRenderState
 import net.ccbluex.liquidbounce.utils.render.VerticesSetupHandler
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.client.renderer.state.gui.BlitRenderState
 import net.minecraft.world.phys.Vec2
 import org.joml.Matrix3x2f
@@ -152,7 +151,7 @@ inline fun GuiGraphicsExtractor.withScissor(left: Float, top: Float, right: Floa
 }
 
 inline fun GuiGraphicsExtractor.drawCustomElement(
-    pipeline: RenderPipeline = RenderPipelines.GUI, // PosColor + QUADS
+    pipeline: GuiPipeline = GuiPipeline.DEFAULT, // PosColor + QUADS
     textureSetup: TextureSetup = TextureSetup.noTexture(),
     scissorArea: ScreenRectangle? = this.scissorStack.peek(),
     bounds: ScreenRectangle? = null,
@@ -392,7 +391,7 @@ inline fun GuiGraphicsExtractor.drawTexQuad(
     u2: Float = 1f,
     v2: Float = 1f,
     argb: Int = -1,
-    pipeline: RenderPipeline = RenderPipelines.GUI_TEXTURED,
+    pipeline: GuiPipeline = GuiPipeline.TEXTURED,
 ) {
     this.guiRenderState.addGuiElement(
         TexQuadGuiElementRenderState(
@@ -426,7 +425,7 @@ inline fun GuiGraphicsExtractor.drawBlitOnCurrentLayer(
     u2: Float = 1f,
     v2: Float = 1f,
     argb: Int = -1,
-    pipeline: RenderPipeline = RenderPipelines.GUI_TEXTURED,
+    pipeline: GuiPipeline = GuiPipeline.TEXTURED,
 ) {
     this.guiRenderState.addBlitToCurrentLayer(
         BlitRenderState(

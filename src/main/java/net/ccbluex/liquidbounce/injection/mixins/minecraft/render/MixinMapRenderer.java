@@ -38,13 +38,13 @@ import java.util.List;
 @Mixin(MapRenderer.class)
 public abstract class MixinMapRenderer {
     @ModifyExpressionValue(
-            method = "render",
+            method = "submit",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/MapRenderState;decorations:Ljava/util/List;", opcode = Opcodes.GETFIELD)
     ) private List<MapDecoration> hookMapMarkers(List<MapDecoration> original) {
         return ModuleAntiBlind.canRender(DoRender.MAP_MARKERS) ? original : List.of();
     }
 
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "submit", at = @At("HEAD"), cancellable = true)
     private void hookMapContents(MapRenderState state, PoseStack matrices, SubmitNodeCollector queue, boolean bl, int light, CallbackInfo ci) {
         if (!ModuleAntiBlind.canRender(DoRender.MAP_CONTENTS)) {
             ci.cancel();

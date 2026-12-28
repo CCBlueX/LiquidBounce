@@ -20,9 +20,10 @@ package net.ccbluex.liquidbounce.integration.theme
 
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.PipelineBuilder
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.ShaderSource
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline
-import com.mojang.renderpearl.api.pipeline.ShaderSource
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
@@ -48,6 +49,7 @@ import net.ccbluex.liquidbounce.utils.render.textureSetup
 import net.ccbluex.liquidbounce.utils.render.writeStd140
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.RenderPassLayouts
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -179,15 +181,24 @@ sealed interface ThemeBackground : AutoCloseable, SimpleReloadListener {
             val generation = ++compileGeneration
             compiledPipeline?.close()
             compiledPipeline = null
-            return gpuDevice.compilePipeline(pipeline, shaderSource, taskExecutor)
-                .thenAcceptAsync({ pending ->
-                    val compiled = pending.finishCompile() ?: return@thenAcceptAsync
+            val builder = PipelineBuilder(gpuDevice)
+            return builder.compilePipeline(
+                pipeline,
+                RenderPassLayouts.COLOR_ONLY.subpass(0),
+                shaderSource,
+                taskExecutor,
+            ).thenApplyAsync({ pending -> pending.finishCompile() }, reloadExecutor)
+                .thenAcceptAsync({ compiled ->
+                    if (compiled == null) {
+                        return@thenAcceptAsync
+                    }
                     if (generation != compileGeneration) {
                         compiled.close()
                         return@thenAcceptAsync
                     }
                     compiledPipeline = compiled
                 }, reloadExecutor)
+                .whenComplete { _, _ -> builder.close() }
         }
 
         private fun resizeIfNeeded(
@@ -225,7 +236,7 @@ sealed interface ThemeBackground : AutoCloseable, SimpleReloadListener {
 
                 val fshId = LiquidBounce.identifier("shader/fsh/theme-bg-$themeName-$bgName")
 
-                val pipeline = RenderPipeline.Builder()
+                val pipeline = RenderPipeline.builder()
                     .withLocation(LiquidBounce.identifier("pipeline/theme-bg-$themeName"))
                     .screenQuadSnippet()
                     .withFragmentShader(fshId)

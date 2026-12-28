@@ -37,6 +37,8 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.client.multiplayer.resolver.ServerNameResolver
 import net.minecraft.network.Connection
 import net.minecraft.network.DisconnectionDetails
+import net.minecraft.network.QueryProperties
+import net.minecraft.network.ServerConnectionDetails
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket
@@ -146,8 +148,7 @@ fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = runCat
     }
 
     clientConnection.initiateServerboundStatusConnection(
-        serverAddress.host,
-        serverAddress.port,
+        ServerConnectionDetails(serverAddress.host, serverAddress.port, QueryProperties.EMPTY),
         clientQueryPacketListener
     )
     clientConnection.send(ServerboundStatusRequestPacket.INSTANCE)

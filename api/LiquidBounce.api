@@ -698,21 +698,27 @@ public abstract interface class net/ccbluex/liquidbounce/features/command/Comman
 	public abstract fun register (Lcom/mojang/brigadier/CommandDispatcher;)V
 }
 
-public final class net/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource : net/minecraft/commands/SharedSuggestionProvider {
+public final class net/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource : net/minecraft/commands/suggestions/SuggestionContext {
 	public static final field INSTANCE Lnet/ccbluex/liquidbounce/features/command/brigadier/ClientCommandSource;
+	public fun allTeams ()Ljava/util/Collection;
+	public fun availablePostEffects ()Ljava/util/stream/Stream;
+	public fun availableSounds ()Ljava/util/stream/Stream;
 	public fun customSuggestion (Lcom/mojang/brigadier/context/CommandContext;)Ljava/util/concurrent/CompletableFuture;
 	public fun enabledFeatures ()Lnet/minecraft/world/flag/FeatureFlagSet;
-	public fun getAllTeams ()Ljava/util/Collection;
-	public fun getAvailablePostEffects ()Ljava/util/stream/Stream;
-	public fun getAvailableSounds ()Ljava/util/stream/Stream;
+	public fun entity ()Lnet/minecraft/world/entity/Entity;
 	public final fun getLevelOrNull ()Lnet/minecraft/client/multiplayer/ClientLevel;
-	public fun getOnlinePlayerNames ()Ljava/util/Collection;
 	public final fun getPlayerOrNull ()Lnet/minecraft/client/player/LocalPlayer;
+	public fun holderLookups ()Lnet/minecraft/core/HolderLookup$Provider;
 	public final fun isIngame ()Z
+	public fun level ()Lnet/minecraft/world/level/Level;
 	public fun levels ()Ljava/util/Set;
+	public fun onlinePlayerNames ()Ljava/util/Collection;
 	public fun permissions ()Lnet/minecraft/server/permissions/PermissionSet;
-	public fun registryAccess ()Lnet/minecraft/core/RegistryAccess;
-	public fun suggestRegistryElements (Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/commands/SharedSuggestionProvider$ElementSuggestionType;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;Lcom/mojang/brigadier/context/CommandContext;Ljava/util/function/Predicate;)Ljava/util/concurrent/CompletableFuture;
+	public fun position ()Lnet/minecraft/world/phys/Vec3;
+	public final fun registryAccess ()Lnet/minecraft/core/RegistryAccess;
+	public fun server ()Lnet/minecraft/server/MinecraftServer;
+	public fun suggestObjectiveNames (Lcom/mojang/brigadier/context/CommandContext;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;
+	public fun suggestRegistryElements (Lcom/mojang/brigadier/context/CommandContext;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/commands/suggestions/SuggestionContext$ElementSuggestionType;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;Ljava/util/function/Predicate;)Ljava/util/concurrent/CompletableFuture;
 }
 
 public final class net/ccbluex/liquidbounce/features/command/commands/ingame/CommandCenter : net/ccbluex/liquidbounce/event/EventListener, net/ccbluex/liquidbounce/features/command/CommandRegistrar {
@@ -1348,8 +1354,8 @@ public final class net/ccbluex/liquidbounce/render/WorldRenderEnvironment {
 	public final fun getPoseStack ()Lcom/mojang/blaze3d/vertex/PoseStack;
 	public final fun getRenderTarget ()Lcom/mojang/blaze3d/pipeline/RenderTarget;
 	public final fun shapeColor (Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;)Lnet/ccbluex/liquidbounce/render/engine/type/Color4b;
-	public final fun start (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
-	public static synthetic fun start$default (Lnet/ccbluex/liquidbounce/render/WorldRenderEnvironment;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
+	public final fun start (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
+	public static synthetic fun start$default (Lnet/ccbluex/liquidbounce/render/WorldRenderEnvironment;Lcom/mojang/blaze3d/pipeline/RenderPipeline;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lnet/ccbluex/liquidbounce/render/mesh/MeshBuildScope;
 }
 
 public final class net/ccbluex/liquidbounce/render/atlas/ItemImageAtlas : net/ccbluex/liquidbounce/event/EventListener {

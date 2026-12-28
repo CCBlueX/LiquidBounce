@@ -60,8 +60,8 @@ class CustomStandaloneMinecraftScreen(
     override fun onClose() {
         browser.visible = false
 
-        mouseX = mc.mouseHandler.xpos()
-        mouseY = mc.mouseHandler.ypos()
+        mouseX = mc.mouseHandler.xpos
+        mouseY = mc.mouseHandler.ypos
         mc.mouseHandler.grabMouse()
         super.onClose()
     }

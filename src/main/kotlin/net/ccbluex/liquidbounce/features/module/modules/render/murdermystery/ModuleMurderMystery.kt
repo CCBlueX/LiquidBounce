@@ -35,6 +35,7 @@ import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
+import net.minecraft.core.Holder
 import net.minecraft.network.protocol.game.ClientboundLoginPacket
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket
@@ -85,13 +86,13 @@ object ModuleMurderMystery : ClientModule("MurderMystery", ModuleCategories.REND
     @Suppress("unused")
     val renderHandler = handler<WorldRenderEvent> { event ->
         if (playHurt) {
-            mc.soundManager.play(SimpleSoundInstance.forUI(SoundEvents.VILLAGER_HURT, 1F))
+            mc.soundManager.play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.VILLAGER_HURT), 1F, 0.25F))
 
             playHurt = false
         }
 
         if (playBow) {
-            mc.soundManager.play(SimpleSoundInstance.forUI(SoundEvents.CROSSBOW_SHOOT, 1F))
+            mc.soundManager.play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.CROSSBOW_SHOOT), 1F, 0.25F))
 
             playBow = false
         }

@@ -28,7 +28,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.buffers.Std140SizeCalculator
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.renderpearl.api.device.GpuDevice
@@ -45,8 +45,9 @@ import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.io.ensurePngOrConvertJpeg
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.texture.AbstractTexture
-import net.minecraft.client.renderer.texture.DynamicTexture
+import net.minecraft.client.renderer.texture.ExternalTextureProvider
+import net.minecraft.client.renderer.texture.TextureHandle
+import net.minecraft.client.renderer.texture.TextureResources
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
 import net.minecraft.util.Util
@@ -156,7 +157,7 @@ fun NativeImage.createGpuTexture(
 
     if (upload) {
         try {
-            gpuDevice.createCommandEncoder().writeToTexture(texture, this)
+            writeToGpuTexture(gpuDevice.createCommandEncoder(), texture)
         } catch (throwable: Throwable) {
             texture.close()
             throw throwable
@@ -207,10 +208,13 @@ inline fun GpuTexture.copyTo(
     width: Int = getWidth(mipLevel),
     height: Int = getHeight(mipLevel),
     callback: Runnable = Runnables.doNothing(),
-) = gpuDevice.createCommandEncoder().copyTextureToBuffer(
-    this, destination, offset, callback, mipLevel,
-    x, y, width, height,
-)
+) {
+    gpuDevice.createCommandEncoder().copyTextureToBuffer(
+        this, destination, offset, mipLevel,
+        x, y, width, height,
+    )
+    RenderSystem.queueFencedTask(callback)
+}
 
 fun GpuTexture.asyncCopyTo(
     destination: GpuBuffer,
@@ -299,8 +303,13 @@ fun GpuTexture.toNativeImage(mipLevel: Int = 0): CompletableFuture<NativeImage> 
     val future = CompletableFuture<NativeImage>()
 
     this.copyTo(gpuBuffer, mipLevel = mipLevel) {
-        future.complete(gpuBuffer.slice().readNativeImageRGBA(width, height))
-        gpuBuffer.close()
+        try {
+            future.complete(gpuBuffer.slice().readNativeImageRGBA(width, height))
+        } catch (throwable: Throwable) {
+            future.completeExceptionally(throwable)
+        } finally {
+            gpuBuffer.close()
+        }
     }
 
     return future
@@ -319,17 +328,22 @@ fun GpuTexture.toBufferedImage(mipLevel: Int = 0): CompletableFuture<BufferedIma
 
     val future = CompletableFuture<BufferedImage>()
     this.copyTo(gpuBuffer, mipLevel = mipLevel) {
-        gpuBuffer.mapBuffer(read = true, write = false).use { mappedView ->
-            val bufferedImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-            for (y in 0..<height) {
-                for (x in 0..<width) {
-                    val abgr = mappedView.data().getInt((x + y * width) * pixelSize)
-                    bufferedImage.setRGB(x, height - y - 1, ARGB.fromABGR(abgr))
+        try {
+            gpuBuffer.mapBuffer(read = true, write = false).use { mappedView ->
+                val bufferedImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+                for (y in 0..<height) {
+                    for (x in 0..<width) {
+                        val abgr = mappedView.data().getInt((x + y * width) * pixelSize)
+                        bufferedImage.setRGB(x, height - y - 1, ARGB.fromABGR(abgr))
+                    }
                 }
+                future.complete(bufferedImage)
             }
-            future.complete(bufferedImage)
+        } catch (throwable: Throwable) {
+            future.completeExceptionally(throwable)
+        } finally {
+            gpuBuffer.close()
         }
-        gpuBuffer.close()
     }
 
     return future
@@ -448,9 +462,9 @@ private fun copyArgbRows(
 /**
  * Should be called from main thread.
  */
-fun NativeImage.registerTexture(identifier: Identifier): AbstractTexture {
+fun NativeImage.registerTexture(identifier: Identifier): TextureResources {
     val texture = asTexture(identifier::toString)
-    mc.textureManager.register(identifier, texture)
+    mc.textureManager.registerProvider(identifier, ExternalTextureProvider(texture))
     return texture
 }
 
@@ -473,17 +487,17 @@ fun File.readNativeImage(): NativeImage =
 
 inline fun NativeImage.asTexture(
     name: String = "Texture NativeImage@${this.hashCode().toString(16)} (${this.width}x${this.height})",
-): AbstractTexture = DynamicTexture(Suppliers.ofInstance(name), this)
+): TextureResources = TextureResources.from2dImage(Suppliers.ofInstance(name), this)
 
 @JvmOverloads
 fun NativeImage.asTexture(
     nameSupplier: Supplier<String> = Supplier {
         "Texture NativeImage@${this.hashCode().toString(16)} (${this.width}x${this.height})"
     },
-): AbstractTexture = DynamicTexture(nameSupplier, this)
+): TextureResources = TextureResources.from2dImage(nameSupplier, this)
 
-val AbstractTexture.textureSetup: TextureSetup
-    get() = TextureSetup.singleTexture(textureView, sampler)
+val TextureHandle.textureSetup: TextureSetup
+    get() = TextureSetup.singleTexture(textureView(), sampler())
 
 inline fun GpuTextureView.asTextureSetup(sampler: GpuSampler): TextureSetup =
     TextureSetup.singleTexture(this, sampler)

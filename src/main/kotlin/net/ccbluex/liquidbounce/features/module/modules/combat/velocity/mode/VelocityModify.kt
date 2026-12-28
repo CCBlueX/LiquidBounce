@@ -25,7 +25,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.player.nofall.modes.NoFallBlink
 import net.ccbluex.liquidbounce.utils.entity.anyHorizontal
 import net.minecraft.network.protocol.common.ServerboundPongPacket
-import net.minecraft.network.protocol.game.ClientboundExplodePacket
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import java.util.function.BooleanSupplier
 
@@ -91,7 +91,7 @@ internal object VelocityModify : VelocityMode("Modify") {
             }
 
             // Check if velocity is affected by explosion
-            is ClientboundExplodePacket if packet.playerKnockback.isPresent && considerExplosion -> {
+            is ClientboundAddEntityMotionPacket if packet.id == player.id && considerExplosion -> {
                 if (!chance.asBoolean) return@handler
                 if (!filter.condition.asBoolean) return@handler
                 if (onlyMove && !player.input.keyPresses.anyHorizontal) return@handler
@@ -99,7 +99,7 @@ internal object VelocityModify : VelocityMode("Modify") {
                 // note: explosion packets are being used by hypixel to trick poorly made cheats.
 
                 //  Modify packet according to the specified values
-                val knockback = packet.playerKnockback.get()
+                val knockback = packet.impulse
                 knockback.x *= horizontal
                 knockback.y *= vertical
                 knockback.z *= horizontal
