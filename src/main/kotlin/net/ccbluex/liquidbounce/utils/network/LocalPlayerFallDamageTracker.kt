@@ -41,6 +41,10 @@ import net.minecraft.tags.DamageTypeTags
  * and other sources that arrive with the unchanged delta movement, while hostile entities may also set the
  * sync flag without any damage.
  *
+ * Explosions are tagged [net.minecraft.tags.DamageTypeTags.NO_KNOCKBACK] because they skip the regular hurt
+ * knockback, but they apply their own through [net.minecraft.network.protocol.game.ClientboundExplodePacket].
+ * They therefore clear the tracker like any other source that can push the player.
+ *
  * @see net.minecraft.world.entity.LivingEntity#hurtServer
  */
 object LocalPlayerFallDamageTracker : EventListener {
@@ -60,7 +64,9 @@ object LocalPlayerFallDamageTracker : EventListener {
 
         val packet = event.packet
         if (packet.isLocalPlayerDamage()) {
-            noKnockbackDamageTicks = if (packet.sourceType.`is`(DamageTypeTags.NO_KNOCKBACK)) HURT_TICKS else 0
+            val source = packet.sourceType
+            val withoutKnockback = source.`is`(DamageTypeTags.NO_KNOCKBACK) && !source.`is`(DamageTypeTags.IS_EXPLOSION)
+            noKnockbackDamageTicks = if (withoutKnockback) HURT_TICKS else 0
         }
     }
 

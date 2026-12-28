@@ -62,6 +62,18 @@ class NoKnockbackDamageTrackerGameTest : SingleplayerGameTest({
             "$description damage is not tracked as non-knockback damage"
         }
     }
+
+    // Explosions are in NO_KNOCKBACK because they send their own knockback separately.
+    // They scale with difficulty, and peaceful would turn the command damage into zero.
+    run("difficulty normal")
+    for (damageType in listOf("explosion", "player_explosion", "bad_respawn_point")) {
+        ticks(DAMAGE_COOLDOWN_TICKS)
+        run("damage $playerName 1 minecraft:$damageType")
+        awaitClient("the $damageType damage") { it.hurt() }
+        check(!client { LocalPlayerFallDamageTracker.isCurrentFallDamage }) {
+            "$damageType damage is tracked as non-knockback damage"
+        }
+    }
 })
 
 private fun Minecraft.hurt() = (player?.hurtTime ?: 0) > 0
