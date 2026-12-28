@@ -39,6 +39,7 @@ import net.ccbluex.liquidbounce.utils.network.sendStopSprinting
 import net.ccbluex.liquidbounce.utils.entity.isInsideWaterOrBubbleColumn
 import net.ccbluex.liquidbounce.utils.entity.movementForward
 import net.ccbluex.liquidbounce.utils.entity.movementSideways
+import net.ccbluex.liquidbounce.utils.entity.untransformed
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.CRITICAL_MODIFICATION
 import net.ccbluex.liquidbounce.utils.kotlin.matchesAll
 import net.ccbluex.liquidbounce.utils.math.minus
@@ -191,7 +192,8 @@ object ModuleSuperKnockback : ClientModule("SuperKnockback", ModuleCategories.CO
             waitTicks(ticksUntilMovementBlock.random())
             this@WTap.debugParameter("State") { "Disallowing Movement" }
             cancelMovement = true
-            tickUntil { !player.input.hasForwardImpulse() }
+            // Lateral input can still produce a forward impulse after rotation or with omnidirectional sprint.
+            tickUntil { !player.input.untransformed.forward }
             this@WTap.debugParameter("State") { "Waiting for Allowed Movement" }
             waitTicks(ticksUntilAllowedMovement.random())
             this@WTap.debugParameter("State") { "Allowing Movement" }
@@ -202,7 +204,7 @@ object ModuleSuperKnockback : ClientModule("SuperKnockback", ModuleCategories.CO
         @Suppress("unused")
         private val movementHandler = handler<MovementInputEvent> { event ->
             if (inSequence && cancelMovement) {
-                event.directionalInput = DirectionalInput.NONE
+                event.directionalInput = event.directionalInput.withoutLongitudinalMovement()
             }
         }
 
@@ -240,3 +242,6 @@ object ModuleSuperKnockback : ClientModule("SuperKnockback", ModuleCategories.CO
     }
 
 }
+
+internal fun DirectionalInput.withoutLongitudinalMovement(): DirectionalInput =
+    copy(forwards = false, backwards = false)
