@@ -16,6 +16,7 @@
       "net.ccbluex.liquidbounce.gametest.AutoBuffGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.AutoRodRequirementsGameTest",
+      "net.ccbluex.liquidbounce.gametest.BedBlockTrackerGameTest",
       "net.ccbluex.liquidbounce.gametest.BedDefenderGameTest",
       "net.ccbluex.liquidbounce.gametest.BlockInGameTest",
       "net.ccbluex.liquidbounce.gametest.CommandComeGameTest",

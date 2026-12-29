@@ -213,16 +213,11 @@ object ModuleBedPlates : ClientModule("BedPlates", ModuleCategories.RENDER), Bed
     }
 
     @Suppress("unused")
-    // Run on render thread because the scanner runs async
     private val bedStateChangeHandler = handler<BedStateChangeEvent> { event ->
-        mc.execute {
-            if (!running) return@execute
-
-            beds.clear()
-            beds.ensureCapacity(event.bedStates.size)
-            event.bedStates.mapTo(beds, ::BedStateRenderState)
-            updateAndSortBeds()
-        }
+        beds.clear()
+        beds.ensureCapacity(event.bedStates.size)
+        event.bedStates.mapTo(beds, ::BedStateRenderState)
+        updateAndSortBeds()
     }
 
     @Suppress("unused")
