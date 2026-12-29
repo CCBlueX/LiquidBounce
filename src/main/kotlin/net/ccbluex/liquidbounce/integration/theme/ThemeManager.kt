@@ -169,11 +169,18 @@ object ThemeManager : Config("theme") {
     }
 
     suspend fun load() = loadMutex.withLock {
+        val previous = themes
         loaded = loadThemes()
         mc.execute(ThemeSounds::sync)
         Splash.useTheme(theme)
 
-        ModuleHud.updateThemes()
+        try {
+            ModuleHud.updateThemes()
+        } finally {
+            previous.forEach { old ->
+                if (themes.none { it === old }) old.retire()
+            }
+        }
         if (LiquidBounce.isInitialized) {
             FontManager.updateThemeFont()
             ScreenManager.update()
@@ -191,6 +198,7 @@ object ThemeManager : Config("theme") {
             if (unloaded) {
                 loadedThemes.add(this)
             } else {
+                retire()
                 logger.warn("Theme with ID '${this.metadata.id}' is already loaded, skipping duplicate.")
             }
             return unloaded
