@@ -145,7 +145,9 @@ object StrongholdBayesianEstimator {
             for ((sample, measurement) in measurements.withIndex()) {
                 val row = cachedIndices?.get(sample)
                 val cached = row?.get(index)?.toInt() ?: -1
-                val nearestIndex = if (cached >= 0) cached else {
+                val nearestIndex = if (cached >= 0) {
+                    cached
+                } else {
                     nearestStrongholdIndex(hypothesis, measurement.throwPos.x, measurement.throwPos.z).also {
                         if (row != null) row[index] = it.toByte()
                     }
