@@ -26,6 +26,7 @@ import org.objectweb.asm.ClassWriter
 import org.objectweb.asm.Opcodes.AASTORE
 import org.objectweb.asm.Opcodes.ACC_PRIVATE
 import org.objectweb.asm.Opcodes.ACC_STATIC
+import org.objectweb.asm.Opcodes.ACC_SYNTHETIC
 import org.objectweb.asm.Opcodes.ACONST_NULL
 import org.objectweb.asm.Opcodes.ALOAD
 import org.objectweb.asm.Opcodes.ANEWARRAY
@@ -48,6 +49,8 @@ import org.objectweb.asm.Opcodes.INVOKESTATIC
 import org.objectweb.asm.Opcodes.INVOKEVIRTUAL
 import org.objectweb.asm.Opcodes.IRETURN
 import org.objectweb.asm.Opcodes.NEW
+import org.objectweb.asm.Opcodes.POP2
+import org.objectweb.asm.Opcodes.PUTFIELD
 import org.objectweb.asm.Opcodes.RETURN
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
@@ -94,6 +97,7 @@ private const val ACCELERATED_PAINT_FRAME = "Lnet/ccbluex/liquidbounce/cef/frame
 private const val ACCELERATED_PAINT_INFO = "Lorg/cef/handler/CefAcceleratedPaintInfo;"
 private const val IMPORT_FRAME_DESC = "(${ACCELERATED_PAINT_INFO}II)$ACCELERATED_PAINT_FRAME"
 
+private const val SIMULATED_PLAYER = "net/ccbluex/agent/simulation/SimulatedPlayer"
 private const val STATE_VIEW_KT = "net/ccbluex/agent/v26_3/StateViewKt"
 private const val FLUID = "net/minecraft/world/level/material/Fluid"
 private const val FLUID_STATE = "net/minecraft/world/level/material/FluidState"
@@ -362,7 +366,10 @@ private fun patchAgentAdapter(source: File, target: File) {
     rewriteJar(
         source = source,
         target = target,
-        classPatches = mapOf(STATE_VIEW_KT to ::patchStateViewKt),
+        classPatches = mapOf(
+            STATE_VIEW_KT to ::patchStateViewKt,
+            SIMULATED_PLAYER to ::patchSimulatedPlayer,
+        ),
     )
 }
 
@@ -606,6 +613,16 @@ private fun patchLinuxAcceleratedPaintBackend(node: ClassNode) {
 private fun patchMacAcceleratedPaintBackend(node: ClassNode) {
     replaceBody(method(node, "importFrame", IMPORT_FRAME_DESC), InsnNode(ACONST_NULL), InsnNode(ARETURN))
     replaceBody(method(node, "importIOSurface", "(JII)$ACCELERATED_PAINT_FRAME"), InsnNode(ACONST_NULL), InsnNode(ARETURN))
+}
+
+private fun patchSimulatedPlayer(node: ClassNode) {
+    val constructor = node.methods.single { it.name == "<init>" && it.access and ACC_SYNTHETIC == 0 }
+    val write = constructor.instructions.filterIsInstance<FieldInsnNode>().single {
+        it.opcode == PUTFIELD && it.owner == SIMULATED_PLAYER && it.name == "wasTouchingWater" && it.desc == "Z"
+    }
+    // 26.4.1 reads water state from the fluid tracker already updated by this constructor.
+    // Consume the receiver and boolean exactly as the obsolete field write did.
+    constructor.instructions.set(write, InsnNode(POP2))
 }
 
 private fun patchStateViewKt(node: ClassNode) {
