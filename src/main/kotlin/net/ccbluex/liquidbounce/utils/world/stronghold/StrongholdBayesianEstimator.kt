@@ -64,7 +64,6 @@ data class PosteriorSnapshot(
 
 object StrongholdBayesianEstimator {
 
-    @Suppress("CognitiveComplexMethod", "LongMethod")
     @JvmStatic
     fun estimate(
         measurements: List<EyeMeasurement>,
@@ -72,6 +71,63 @@ object StrongholdBayesianEstimator {
         sigmaDeg: Double,
         requireSameStrongholdAcrossThrows: Boolean,
         topCandidates: Int,
+    ): PosteriorSnapshot? = score(
+        measurements, hypotheses, sigmaDeg, requireSameStrongholdAcrossThrows, topCandidates = topCandidates
+    )
+
+    /** Each throw has one nearest index per hypothesis. All 128 indices fit in a signed byte. */
+    internal class History {
+        private val samples = ArrayDeque<EyeMeasurement>()
+        private val indices = ArrayDeque<ByteArray>()
+        private var cachedFor: List<StrongholdHypothesis>? = null
+        val measurements: List<EyeMeasurement> get() = samples
+
+        fun add(sample: EyeMeasurement) {
+            if (samples.size == MAX_SAMPLES) {
+                samples.removeFirst()
+                if (indices.isNotEmpty()) indices.removeFirst()
+            }
+            samples.addLast(sample)
+        }
+
+        fun clear() {
+            samples.clear()
+            indices.clear()
+            cachedFor = null
+        }
+
+        fun estimate(
+            hypotheses: List<StrongholdHypothesis>,
+            sigmaDeg: Double,
+            requireSameStrongholdAcrossThrows: Boolean,
+            topCandidates: Int,
+        ): PosteriorSnapshot? {
+            if (cachedFor !== hypotheses) {
+                indices.clear()
+                cachedFor = hypotheses
+            }
+            while (indices.size < samples.size) {
+                indices.addLast(ByteArray(hypotheses.size) { -1 })
+            }
+            return score(
+                samples, hypotheses, sigmaDeg, requireSameStrongholdAcrossThrows, topCandidates,
+                cachedIndices = indices,
+            )
+        }
+
+        private companion object {
+            const val MAX_SAMPLES = 32
+        }
+    }
+
+    @Suppress("CognitiveComplexMethod", "LongMethod")
+    private fun score(
+        measurements: List<EyeMeasurement>,
+        hypotheses: List<StrongholdHypothesis>,
+        sigmaDeg: Double,
+        requireSameStrongholdAcrossThrows: Boolean,
+        topCandidates: Int,
+        cachedIndices: List<ByteArray>? = null,
     ): PosteriorSnapshot? {
         if (measurements.isEmpty() || hypotheses.isEmpty() || sigmaDeg <= 0.0 || topCandidates <= 0) {
             return null
@@ -80,14 +136,20 @@ object StrongholdBayesianEstimator {
         val sigmaSquared = sigmaDeg * sigmaDeg
         val scoredHypotheses = ArrayList<LongDoubleImmutablePair>(hypotheses.size)
 
-        for (hypothesis in hypotheses) {
+        for ((index, hypothesis) in hypotheses.withIndex()) {
             var valid = true
             var logWeight = 0.0
             var firstNearestIndex = -1
 
             val nearestCounts = IntArray(hypothesis.chunks.size)
-            for (measurement in measurements) {
-                val nearestIndex = nearestStrongholdIndex(hypothesis, measurement.throwPos.x, measurement.throwPos.z)
+            for ((sample, measurement) in measurements.withIndex()) {
+                val row = cachedIndices?.get(sample)
+                val cached = row?.get(index)?.toInt() ?: -1
+                val nearestIndex = if (cached >= 0) cached else {
+                    nearestStrongholdIndex(hypothesis, measurement.throwPos.x, measurement.throwPos.z).also {
+                        if (row != null) row[index] = it.toByte()
+                    }
+                }
                 if (nearestIndex == -1) {
                     valid = false
                     break

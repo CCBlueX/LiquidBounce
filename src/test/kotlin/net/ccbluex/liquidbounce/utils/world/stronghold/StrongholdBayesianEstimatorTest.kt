@@ -40,6 +40,30 @@ class StrongholdBayesianEstimatorTest {
     }
 
     @Test
+    fun `cached nearest chunks match fresh estimates through eviction and settings changes`() {
+        val history = StrongholdBayesianEstimator.History()
+        val first = StrongholdHypothesisGenerator.generate(30, seed = 1L)
+        val second = StrongholdHypothesisGenerator.generate(30, seed = 2L)
+        val samples = List(40) { EyeMeasurement(it * 150.0, 64.0, 0.0, 30f, it) }
+
+        samples.forEachIndexed { index, sample ->
+            history.add(sample)
+            val window = samples.take(index + 1).takeLast(32)
+            assertEquals(window, history.measurements)
+            val hypotheses = if (index < 35) first else second
+            val same = index % 2 == 0
+            val sigma = if (same) 0.1 else 0.2
+            assertEquals(
+                StrongholdBayesianEstimator.estimate(window, hypotheses, sigma, same, topCandidates = 3),
+                history.estimate(hypotheses, sigma, same, 3)
+            )
+        }
+        history.clear()
+        assertTrue(history.measurements.isEmpty())
+        assertNull(history.estimate(first, 0.1, false, 3))
+    }
+
+    @Test
     fun `angle wrap behaves around -180 and 180 degrees`() {
         assertEquals(-2.0f, wrapDegrees(179f - (-179f)), 1e-6f)
         assertEquals(2.0f, wrapDegrees(-179f - 179f), 1e-6f)

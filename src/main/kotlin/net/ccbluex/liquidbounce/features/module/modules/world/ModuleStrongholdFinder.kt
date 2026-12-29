@@ -115,7 +115,8 @@ object ModuleStrongholdFinder : ClientModule(
 
     private val pendingThrows = ArrayDeque<PendingThrow>()
     private val trackedEyes = Int2ObjectLinkedOpenHashMap<TrackedEye>()
-    private val measurements = mutableListOf<EyeMeasurement>()
+    private val history = StrongholdBayesianEstimator.History()
+    private val measurements get() = history.measurements
     private var posterior: PosteriorSnapshot? = null
     private var lastAnnouncedCandidate: ChunkPos? = null
     private val detectedPortalBlocks = hashMapOf<BlockPos, PortalBlockType>()
@@ -222,11 +223,7 @@ object ModuleStrongholdFinder : ClientModule(
             val eyePos = eye.position()
             val yaw = eyePos.subtract(throwPos).yaw
 
-            measurements += EyeMeasurement(
-                throwPos,
-                angleDeg = yaw,
-                tick = nowTick
-            )
+            history.add(EyeMeasurement(throwPos, angleDeg = yaw, tick = nowTick))
 
             trackedIterator.remove()
 
@@ -337,8 +334,7 @@ object ModuleStrongholdFinder : ClientModule(
     }
 
     private fun recomputePosterior(announce: Boolean) {
-        posterior = StrongholdBayesianEstimator.estimate(
-            measurements = measurements,
+        posterior = history.estimate(
             hypotheses = getOrCreateHypotheses(),
             sigmaDeg = sigma.toDouble(),
             requireSameStrongholdAcrossThrows = requireSameStrongholdAcrossThrows,
@@ -461,7 +457,7 @@ object ModuleStrongholdFinder : ClientModule(
     private fun resetState() {
         pendingThrows.clear()
         trackedEyes.clear()
-        measurements.clear()
+        history.clear()
         posterior = null
         lastAnnouncedCandidate = null
         detectedPortalBlocks.clear()
