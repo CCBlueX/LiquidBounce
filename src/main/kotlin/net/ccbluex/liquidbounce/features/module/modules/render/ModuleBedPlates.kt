@@ -269,11 +269,14 @@ object ModuleBedPlates : ClientModule("BedPlates", ModuleCategories.RENDER), Bed
         }
     }
 
-    override fun onEnabled() {
+    override fun onEnabled() = mc.execute {
         BedBlockTracker.subscribe(this)
+        beds.clear()
+        BedBlockTracker.iterate().mapTo(beds) { BedStateRenderState(it.value) }
+        updateAndSortBeds()
     }
 
-    override fun onDisabled() {
+    override fun onDisabled() = mc.execute {
         BedBlockTracker.unsubscribe(this)
         beds.clear()
     }

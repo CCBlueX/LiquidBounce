@@ -58,8 +58,6 @@ object BedBlockTracker : AbstractBlockLocationTracker.BlockPos2State<BedState>()
 
     private val subscribers = ReferenceOpenHashSet<Subscriber>()
 
-    // Bed layers can cross chunk boundaries. Read them only after the client has applied the update,
-    // while the palettes of both the changed chunk and its neighbours are stable.
     @Suppress("unused")
     private val chunkLoadHandler = listener.handler<ChunkLoadEvent> { event ->
         val chunk = mc.level?.getChunk(event.x, event.z) ?: return@handler
