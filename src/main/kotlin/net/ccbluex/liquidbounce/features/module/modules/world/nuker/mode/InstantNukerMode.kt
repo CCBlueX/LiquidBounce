@@ -59,7 +59,7 @@ object InstantNukerMode : Mode("Instant") {
 
     private val server by enumChoice("Server", Server.PAPER)
     private val range by float("Range", 5f, 1f..50f)
-    private val blocksPerTick by intRange("BlocksPerTick", 40..50, 1..200)
+    private val blocksPerTick by intRange("BlocksPerTick", 40..50, 1..200, aliases = listOf("BPS"))
     private val breakDamage by float("BreakDamage", 0.75f, 0.7f..1f)
     private val useTool by boolean("UseTool", true)
     private val maxTicks by int("MaxTicks", 60, 0..600)
