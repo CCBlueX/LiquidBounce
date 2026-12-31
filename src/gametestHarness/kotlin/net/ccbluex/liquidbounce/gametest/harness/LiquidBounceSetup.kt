@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.gametest.harness
 
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion
 import net.ccbluex.gametest.harness.GameTestSetup
 import net.ccbluex.gametest.harness.verdict.ClientErrors
 import net.ccbluex.liquidbounce.LiquidBounce
@@ -26,6 +27,8 @@ import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleHud
 import net.ccbluex.liquidbounce.integration.backend.isBrowserSkipped
 import net.ccbluex.liquidbounce.integration.screen.ScreenManager
+import net.ccbluex.liquidbounce.utils.client.selectProtocolVersion
+import net.ccbluex.liquidbounce.utils.client.usesViaFabricPlus
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 
 /**
@@ -52,6 +55,9 @@ object LiquidBounceSetup : GameTestSetup {
             { LiquidBounce.isInitialized && (ScreenManager.mainBrowser != null || isBrowserSkipped) },
             STARTUP_TIMEOUT,
         )
+        if (System.getenv("GAMETEST_SERVER_ANTICHEAT") != null && usesViaFabricPlus) {
+            context.runOnClient<RuntimeException> { selectProtocolVersion(ProtocolVersion.v26_3.version) }
+        }
     }
 
     override fun beforeTest(context: ClientGameTestContext) = context.runOnClient<RuntimeException> {
