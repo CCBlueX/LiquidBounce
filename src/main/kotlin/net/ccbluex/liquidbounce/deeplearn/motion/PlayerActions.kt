@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.deeplearn.motion
 
+import net.ccbluex.liquidbounce.utils.block.isReplacedByPlacing
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.minecraft.core.BlockPos
 import net.minecraft.world.item.component.SwingAnimation
@@ -76,7 +77,4 @@ internal class PlayerActions {
     private val PlayerTick.isHoldingBlock
         get() = mainHand == HeldItemClass.BLOCK || offHand == HeldItemClass.BLOCK ||
             mainHand == HeldItemClass.TNT_OR_MACE
-
-    @Suppress("DEPRECATION")
-    private val BlockState.isReplacedByPlacing get() = isAir || liquid()
 }

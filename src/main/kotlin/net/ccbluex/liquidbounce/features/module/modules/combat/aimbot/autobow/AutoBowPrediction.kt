@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebugCollec
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.DebuggedPoint
 import net.ccbluex.liquidbounce.features.module.modules.render.debug.debugGeometry
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.ccbluex.liquidbounce.utils.block.isReplacedByPlacing
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
@@ -62,8 +63,7 @@ internal object AutoBowPrediction : ToggleableValueGroup(
     }
 
     fun onBlockChange(pos: BlockPos, oldState: BlockState, newState: BlockState) {
-        val isPlaced = (oldState.isAir || oldState.liquid()) && !newState.isAir && !newState.liquid()
-        if (running && isPlaced) {
+        if (running && oldState.isReplacedByPlacing && !newState.isReplacedByPlacing) {
             AutoBowAimbotFeature.archer.blockPlaced(pos.toAgent())
         }
         AutoBowAiPrediction.onBlockChange(pos, oldState, newState)
