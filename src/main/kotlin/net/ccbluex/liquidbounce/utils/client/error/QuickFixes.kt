@@ -28,13 +28,17 @@ import java.util.concurrent.CopyOnWriteArrayList
 @AddonApi
 object QuickFixes {
 
+    // Errors reach the handler from any thread
+    val entries: List<QuickFix>
+        field = CopyOnWriteArrayList<QuickFix>()
+
     @JvmField
     val CLASS_NOT_FOUND = register(QuickFix(
         description = "Some class not found",
         testError = { it is ClassNotFoundException },
         whatYouNeed = Instructions(false) { _ ->
             arrayOf(
-                "Make sure you have all the libraries required by minecraft installed"
+                "Make sure you have all the libraries required by Minecraft installed"
             )
         },
         whatToDo = Instructions(false) {
@@ -75,10 +79,6 @@ object QuickFixes {
             )
         }
     )
-
-    // Errors reach the handler from any thread
-    val entries: List<QuickFix>
-        field = CopyOnWriteArrayList<QuickFix>()
 
     fun register(quickFix: QuickFix): QuickFix {
         entries += quickFix
