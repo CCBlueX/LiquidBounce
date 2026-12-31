@@ -28,9 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 @AddonApi
 object QuickFixes {
 
-    // Errors reach the handler from any thread
-    private val registry = CopyOnWriteArrayList<QuickFix>()
-
+    @JvmField
     val CLASS_NOT_FOUND = register(QuickFix(
         description = "Some class not found",
         testError = { it is ClassNotFoundException },
@@ -53,6 +51,7 @@ object QuickFixes {
         }
     ))
 
+    @JvmField
     val BROWSER_IS_NOT_RESPONDING = QuickFix(
         description = "The browser is not responding",
         whatToDo = Instructions(true) {
@@ -65,6 +64,7 @@ object QuickFixes {
         }
     )
 
+    @JvmField
     val BROWSER_FAILED_TO_LOAD_UI = QuickFix(
         description = "The browser failed to load the UI.",
         whatToDo = Instructions(true) {
@@ -76,13 +76,15 @@ object QuickFixes {
         }
     )
 
-    val entries: List<QuickFix> get() = registry
+    // Errors reach the handler from any thread
+    val entries: List<QuickFix>
+        field = CopyOnWriteArrayList<QuickFix>()
 
     fun register(quickFix: QuickFix): QuickFix {
-        registry += quickFix
+        entries += quickFix
         return quickFix
     }
 
-    fun unregister(quickFix: QuickFix): Boolean = registry.remove(quickFix)
+    fun unregister(quickFix: QuickFix): Boolean = entries.remove(quickFix)
 
 }
