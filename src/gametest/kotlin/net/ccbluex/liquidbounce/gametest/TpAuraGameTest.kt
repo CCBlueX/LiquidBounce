@@ -55,6 +55,8 @@ class TpAuraGameTest : SingleplayerGameTest({
     attacksOnlyWhenTriggered()
     tracksStatusEvents()
     attacksMovingTarget()
+    spraysMovingTarget()
+    spraysNearAWall()
     attacksWithoutPrediction()
     replansAfterTargetMoves()
     releasesHoldWhenFallbackFails()

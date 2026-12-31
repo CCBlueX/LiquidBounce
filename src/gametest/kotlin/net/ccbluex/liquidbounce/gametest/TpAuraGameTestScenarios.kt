@@ -170,6 +170,69 @@ internal fun GameTestScope.attacksMovingTarget() {
     clearMobs()
 }
 
+internal fun GameTestScope.spraysMovingTarget() {
+    clearMobs()
+    resetPlayer()
+    context.restoring(ModuleTpAura) {
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
+        configure(tpAuraSpray(), "Enabled" to true, "PreviewProbes" to false, "MaxProbes" to 4)
+        val start = serverPosition()
+        summonHusk(origin.south(TARGET_DISTANCE))
+        awaitServer("entity @e[type=minecraft:husk]")
+        enable(ModuleTpAura)
+        var hurt = false
+        var step = 0
+        while (!hurt && step < WAIT_TICKS) {
+            val x = 0.5 + (step % 20) * 0.75 - 6.5
+            run("tp @e[type=minecraft:husk,limit=1] $x ${origin.y} ${origin.z + TARGET_DISTANCE + 0.5}")
+            step++
+            ticks(1)
+            hurt = huskHealth() < TPAURA_FULL_HEALTH
+        }
+        check(hurt) { "spray never hit the fast moving husk" }
+        awaitReturn(start, WAIT_TICKS)
+        check(health() == TPAURA_FULL_HEALTH) { "the spray attack left ${health()} health" }
+        disable(ModuleTpAura)
+    }
+    clearMobs()
+    resetPlayer()
+}
+
+internal fun GameTestScope.spraysNearAWall() {
+    clearMobs()
+    resetPlayer()
+    context.restoring(ModuleTpAura) {
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
+        configure(tpAuraSpray(), "Enabled" to true, "PreviewProbes" to false, "MaxProbes" to 4)
+        val start = serverPosition()
+        fillWallSegment("minecraft:stone")
+        summonHusk(origin.south(TARGET_DISTANCE))
+        awaitServer("entity @e[type=minecraft:husk]")
+        enable(ModuleTpAura)
+        var hurt = false
+        var step = 0
+        while (!hurt && step < WAIT_TICKS) {
+            val x = 0.5 + (step % 20) * 0.75 - 6.5
+            run("tp @e[type=minecraft:husk,limit=1] $x ${origin.y} ${origin.z + TARGET_DISTANCE + 0.5}")
+            step++
+            ticks(1)
+            hurt = huskHealth() < TPAURA_FULL_HEALTH
+        }
+        check(hurt) { "spray never hit the husk moving beside the wall" }
+        awaitReturn(start, WAIT_TICKS)
+        val server = serverPosition()
+        val client = context.playerPosition()
+        check(client.distanceTo(server) <= 2.0) {
+            "the spray near the wall left the client at $client while the server is at $server"
+        }
+        check(health() == TPAURA_FULL_HEALTH) { "the walled spray attack left ${health()} health" }
+        disable(ModuleTpAura)
+        fillWallSegment("minecraft:air")
+    }
+    clearMobs()
+    resetPlayer()
+}
+
 internal fun GameTestScope.attacksWithoutPrediction() {
     clearMobs()
     resetPlayer()

@@ -66,6 +66,10 @@ internal fun GameTestScope.fillFallbackWall(block: String) {
     fill(origin.offset(-5, 0, 2), origin.offset(5, 2, 8), block)
 }
 
+internal fun GameTestScope.fillWallSegment(block: String) {
+    fill(origin.offset(-2, 0, 6), origin.offset(2, 3, 6), block)
+}
+
 internal fun GameTestScope.fillTargetShell(block: String) {
     fill(origin.offset(-8, 0, 5), origin.offset(8, 6, 5), block)
     fill(origin.offset(-8, 0, 20), origin.offset(8, 6, 20), block)

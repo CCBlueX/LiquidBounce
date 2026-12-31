@@ -52,6 +52,8 @@ internal fun tpAuraThroughWall(): ValueGroup = ModuleTpAura.setting<Any>("Throug
 
 internal fun tpAuraPrediction(): ValueGroup = ModuleTpAura.setting<Any>("Prediction") as ValueGroup
 
+internal fun tpAuraSpray(): ValueGroup = tpAuraPrediction().setting<Any>("Spray") as ValueGroup
+
 internal fun tpAuraManual(): ValueGroup = ModuleTpAura.setting<Any>("AttackManually") as ValueGroup
 
 internal fun GameTestScope.buildArena() {

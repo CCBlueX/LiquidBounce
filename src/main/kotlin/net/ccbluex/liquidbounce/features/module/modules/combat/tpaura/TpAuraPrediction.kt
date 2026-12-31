@@ -130,7 +130,17 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             positions += feet
             if (positions.size >= count) break
         }
-        return positions.nearestFirstChain(from, { it }, AgentVec3::distanceToSqr)
+        val chain = ArrayList<AgentVec3>(positions.size)
+        var cursor = from
+        for (feet in positions.nearestFirstChain(from, { it }, AgentVec3::distanceToSqr)) {
+            if (!terrain.sweep(cursor, feet)) continue
+            chain += feet
+            cursor = feet
+        }
+        while (chain.isNotEmpty() && !terrain.sweep(chain.last(), from)) {
+            chain.removeAt(chain.lastIndex)
+        }
+        return chain
     }
 
     private fun runStart(): Int {
