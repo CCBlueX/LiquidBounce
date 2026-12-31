@@ -39,6 +39,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.state.OptionsRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import org.joml.Vector4f;
@@ -60,6 +61,15 @@ public abstract class MixinLevelRenderer {
     @Final
     @Shadow
     private SubmitNodeStorage submitNodeStorage;
+
+    @Final
+    @Shadow
+    private OptionsRenderState optionsRenderState;
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void hookImprovedFog(CallbackInfo ci) {
+        this.optionsRenderState.improvedFog = ModuleCustomAmbience.modifyImprovedFog(this.optionsRenderState.improvedFog);
+    }
 
     @Inject(
         method = "render",
@@ -100,7 +110,7 @@ public abstract class MixinLevelRenderer {
     }
 
     @ModifyExpressionValue(
-        method = {"lambda$addSkyPass$0", "lambda$addMainPass$0"},
+        method = "lambda$addMainPass$0",
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/fog/FogData;color:Lorg/joml/Vector4f;", opcode = Opcodes.GETFIELD)
     )
     private Vector4f customFogClearColor(Vector4f original) {

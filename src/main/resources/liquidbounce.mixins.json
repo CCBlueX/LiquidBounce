@@ -191,6 +191,7 @@
     "sodium.MixinSodiumAbstractBlockRenderContext",
     "sodium.MixinSodiumBlockRenderer",
     "sodium.MixinSodiumLightDataAccess",
+    "sodium.MixinSodiumShaderChunkRenderer",
     "viaversion.MixinPacketWrapper"
   ],
   "server": [],

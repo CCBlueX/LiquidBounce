@@ -169,6 +169,9 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
     fun modifyClearColor(original: Vector4f) = FogValueGroup.modifyClearColor(original)
 
     @JvmStatic
+    fun modifyImprovedFog(original: Boolean) = original && !FogValueGroup.running
+
+    @JvmStatic
     fun applyCustomLightmap(texture: GpuTexture, renderState: LightmapRenderState) =
         CustomLightmap.running && CustomLightmap.mode.activeMode.edit(texture, renderState)
 
