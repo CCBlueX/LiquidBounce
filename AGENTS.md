@@ -332,9 +332,10 @@ internal object XLegit : Mode("Legit") {
 - The game test client starts without browser, theme, deep learning, chat, API requests and Discord; `-PgameTestFull`
   starts them. `-PgameTestServerOnly=Harness,Sprint` limits the run to those tests. The task stops after 30 minutes;
   logs and screenshots land in `build/run/clientGameTest/`.
-- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla`, `grim` and
-  `intave,mx`. Navigation game tests only run when the pull request touches navigation code. Pushes to `main` build
-  without tests and detekt.
+- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla` and `grim`. Intave and MX
+  are only for tests aimed at them, never for a test Grim already runs: such a test adds a `gametest` entry of its own
+  that runs it alone (`-PgameTestServerOnly`). Navigation game tests only run when the pull request touches navigation
+  code. Pushes to `main` build without tests and detekt.
 - No coverage tooling and no coverage threshold.
 - Verify with the real thing before calling a change done: `./gradlew build`, its test, the game. Say what was not run.
 - A new CI job gets `timeout-minutes`, a task that starts the game a Gradle `timeout`.
