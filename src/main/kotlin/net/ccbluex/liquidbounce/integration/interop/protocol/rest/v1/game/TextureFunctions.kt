@@ -28,7 +28,9 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.integration.interop.badRequest
 import net.ccbluex.liquidbounce.integration.interop.internalServerError
@@ -109,7 +111,7 @@ private fun Route.getEffectTexture() = get("/effectTexture") {
 private fun Route.getSkin() = get("/skin") {
     val uuid = call.queryParameters["uuid"]?.let { UUID.fromString(it) }
         ?: call.badRequest("Missing UUID parameter")
-    val skinTextures = world.players().find { it.uuid == uuid }?.skin
+    val skinTextures = withContext(Dispatchers.Main) { world.players().find { it.uuid == uuid }?.skin }
         ?: DefaultPlayerSkin.get(uuid)
     val bodyTexturePath = skinTextures.body.texturePath()
     val resource = mc.resourceManager.getResource(bodyTexturePath).getOrNull()
@@ -118,9 +120,11 @@ private fun Route.getSkin() = get("/skin") {
         return@get
     }
 
-    val resources = mc.textureManager.getTexture(bodyTexturePath) as? TextureResources
-        ?: call.internalServerError("Texture not found")
-    val nativeImage = resources.texture.toNativeImage().await()
+    val nativeImage = withContext(Dispatchers.Main) {
+        val resources = mc.textureManager.getTexture(bodyTexturePath) as? TextureResources
+            ?: call.internalServerError("Texture not found")
+        resources.texture.toNativeImage(shouldFlipY = false)
+    }.await()
     try {
         call.respondImage(nativeImage)
     } finally {

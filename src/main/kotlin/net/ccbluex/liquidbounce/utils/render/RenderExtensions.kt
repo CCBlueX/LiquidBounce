@@ -273,13 +273,15 @@ fun GpuTexture.saveToFile(file: File): CompletableFuture<*> =
 private fun GpuBufferSlice.readNativeImageRGBA(
     width: Int,
     height: Int,
+    shouldFlipY: Boolean,
     destination: NativeImage = NativeImage(width, height, false),
 ): NativeImage {
     this.mapBuffer(read = true, write = false).use { mappedView ->
         for (y in 0..<height) {
+            val row = if (shouldFlipY) height - y - 1 else y
             for (x in 0..<width) {
                 val abgr = mappedView.data().getInt((x + y * width) * GpuFormat.RGBA8_UNORM.blockSize())
-                destination.setPixelABGR(x, height - y - 1, abgr)
+                destination.setPixelABGR(x, row, abgr)
             }
         }
     }
@@ -290,7 +292,7 @@ private fun GpuBufferSlice.readNativeImageRGBA(
  * @see net.minecraft.client.Screenshot.takeScreenshot
  */
 @JvmOverloads
-fun GpuTexture.toNativeImage(mipLevel: Int = 0): CompletableFuture<NativeImage> {
+fun GpuTexture.toNativeImage(mipLevel: Int = 0, shouldFlipY: Boolean = true): CompletableFuture<NativeImage> {
     val width = this.getWidth(mipLevel)
     val height = this.getHeight(mipLevel)
     val pixelSize = this.format.blockSize()
@@ -304,7 +306,7 @@ fun GpuTexture.toNativeImage(mipLevel: Int = 0): CompletableFuture<NativeImage> 
 
     this.copyTo(gpuBuffer, mipLevel = mipLevel) {
         try {
-            future.complete(gpuBuffer.slice().readNativeImageRGBA(width, height))
+            future.complete(gpuBuffer.slice().readNativeImageRGBA(width, height, shouldFlipY))
         } catch (throwable: Throwable) {
             future.completeExceptionally(throwable)
         } finally {
