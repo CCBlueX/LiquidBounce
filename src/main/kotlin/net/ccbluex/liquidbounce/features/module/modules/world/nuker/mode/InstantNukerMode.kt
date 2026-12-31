@@ -87,10 +87,13 @@ object InstantNukerMode : Mode("Instant") {
     }
 
     private fun finishInflight(current: InFlight) {
-        if (world.getBlockState(current.pos).isAir) {
+        val state = world.getBlockState(current.pos)
+        if (state.isAir) {
             inflight = null
             return
         }
+
+        ensureTool(toolFor(state))
 
         if (ticks < current.dueTick) {
             return
@@ -195,7 +198,7 @@ object InstantNukerMode : Mode("Instant") {
         if (useTool) ModuleAutoTool.toolSelector.activeMode.getTool(state) else null
 
     private fun ensureTool(slot: HotbarItemSlot?) {
-        if (slot == null || slot.inventorySlot == SilentHotbar.serversideSlot) {
+        if (slot == null) {
             return
         }
         SilentHotbar.selectSlotSilently(ModuleNuker, slot, TOOL_HOLD_TICKS)

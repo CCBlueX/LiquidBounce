@@ -35,6 +35,27 @@ private const val NUKER_FATIGUE_HIGH = 70
 private const val NUKER_PACKET_LIMIT = 6
 
 
+internal fun GameTestScope.refreshesToolDuringLongBreaks() {
+    prepareNukerArena()
+    stock(Items.STICK, 1)
+    giveSecondHotbarSlot(Items.DIAMOND_PICKAXE)
+    val target = origin.offset(2, 0, 0)
+    placeNukerTargets(Blocks.OBSIDIAN, listOf(target))
+    configureInstantNuker(Blocks.OBSIDIAN, blocksPerTick = 10..10, maxTicks = 0)
+    val trace = NukerTrace()
+    try {
+        enable(ModuleNuker)
+        traceUntil(trace, 200, "the long obsidian stop") { trace.actionStops().isNotEmpty() }
+        disable(ModuleNuker)
+    } finally {
+        trace.close()
+    }
+    awaitServerAir(listOf(target))
+    val start = trace.actionStarts().firstOrNull()?.first?.tick ?: error("no start packet")
+    val stop = trace.actionStops().firstOrNull()?.first?.tick ?: error("no stop packet")
+    check(stop - start >= 100) { "obsidian stopped after only ${stop - start} ticks" }
+}
+
 internal fun GameTestScope.skipsBeyondMaxTicksThenRecovers() {
     prepareNukerArena()
     diamondPick()
