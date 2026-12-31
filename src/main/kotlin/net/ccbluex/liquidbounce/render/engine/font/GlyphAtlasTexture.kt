@@ -142,6 +142,8 @@ class GlyphAtlasTexture(
     override fun close() {
         pixels?.close()
         pixels = null
+        textureView.close()
+        texture.close()
     }
 }
 

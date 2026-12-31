@@ -48,7 +48,10 @@ internal class SplashTexture(id: String, image: NativeImage) : TextureHandle, Au
     override fun textureView() = textureView
     override fun sampler() = sampler
 
-    override fun close() = texture.close()
+    override fun close() {
+        textureView.close()
+        texture.close()
+    }
 
     private companion object {
         const val MAX_MIP_LEVEL = 6

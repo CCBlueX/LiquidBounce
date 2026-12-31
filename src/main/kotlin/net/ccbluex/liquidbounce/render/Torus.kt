@@ -98,7 +98,10 @@ private object SceneCopy : TextureHandle {
             return
         }
 
-        existing?.close()
+        if (existing != null) {
+            view.close()
+            existing.close()
+        }
         val newCopy = source.copyFully({ "Torus scene" }, GpuTexture.USAGE_TEXTURE_BINDING)
         copy = newCopy
         view = gpuDevice.createTextureView(newCopy)

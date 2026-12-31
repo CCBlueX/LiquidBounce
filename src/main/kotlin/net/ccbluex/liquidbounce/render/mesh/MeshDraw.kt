@@ -193,6 +193,7 @@ data class MeshDraw(
             } else {
                 val indexType = drawState.indexType
                 val indexSlice = indexUploader.upload(indexType, rawIndices)
+                sortedIndices?.close()
                 MeshIndexBinding.Uploaded(indexSlice, indexType)
             }
 

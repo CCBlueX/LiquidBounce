@@ -47,6 +47,7 @@ import net.ccbluex.liquidbounce.utils.io.ensurePngOrConvertJpeg
 import net.minecraft.client.gui.render.TextureSetup
 import net.minecraft.client.renderer.texture.ExternalTextureProvider
 import net.minecraft.client.renderer.texture.TextureHandle
+import net.minecraft.client.renderer.texture.TextureManager
 import net.minecraft.client.renderer.texture.TextureResources
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
@@ -449,13 +450,21 @@ private fun copyArgbRows(
     }
 }
 
+private val registeredTextures = hashMapOf<Identifier, TextureResources>()
+
 /**
  * Should be called from main thread.
  */
 fun NativeImage.registerAndClose(identifier: Identifier): TextureResources {
     val texture = uploadAndClose(identifier::toString)
     mc.textureManager.registerProvider(identifier, ExternalTextureProvider(texture))
+    registeredTextures.put(identifier, texture)?.close()
     return texture
+}
+
+fun TextureManager.releaseAndClose(identifier: Identifier) {
+    release(identifier)
+    registeredTextures.remove(identifier)?.close()
 }
 
 /**

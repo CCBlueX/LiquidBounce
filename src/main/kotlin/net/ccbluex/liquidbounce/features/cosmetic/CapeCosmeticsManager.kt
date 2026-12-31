@@ -31,6 +31,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.render.registerAndClose
+import net.ccbluex.liquidbounce.utils.render.releaseAndClose
 import net.minecraft.resources.Identifier
 import java.util.function.Consumer
 
@@ -112,7 +113,7 @@ object CapeCosmeticsManager : EventListener {
 
     @Suppress("unused")
     private val disconnectHandler = handler<DisconnectEvent> {
-        cachedCapes.values.forEach { mc.textureManager.release(it) }
+        cachedCapes.values.forEach { mc.textureManager.releaseAndClose(it) }
         cachedCapes.clear()
     }
 
