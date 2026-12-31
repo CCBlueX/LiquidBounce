@@ -8,6 +8,7 @@
   "client": [
     "authlib.MixinMinecraftClient",
     "authlib.MixinMinecraftServicesSessionService",
+    "blaze3d.MixinInputConstants",
     "blaze3d.MixinWindow",
     "djl.MixinUtils",
     "lithium.MixinChunkAwareBlockCollisionSweeperBlockPos",

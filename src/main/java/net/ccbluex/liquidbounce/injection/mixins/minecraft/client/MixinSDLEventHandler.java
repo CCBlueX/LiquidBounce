@@ -22,7 +22,9 @@ package net.ccbluex.liquidbounce.injection.mixins.minecraft.client;
 import com.mojang.blaze3d.platform.SDLEventHandler;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.ccbluex.liquidbounce.utils.input.FileDrop;
+import net.ccbluex.liquidbounce.utils.input.WindowsShiftCompatibility;
 import org.lwjgl.sdl.SDL_Event;
+import org.lwjgl.system.Platform;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -37,5 +39,22 @@ public abstract class MixinSDLEventHandler {
     @Inject(method = "pollEvents", at = @At(value = "INVOKE", target = "Lorg/lwjgl/sdl/SDL_Event;type()I"))
     private void hookFileDrop(CallbackInfo ci, @Local(name = "event") SDL_Event event) {
         fileDrop.handle(event);
+    }
+
+    /**
+     * TODO: remove this once Minecraft ships SDL 3.4.18 or newer
+     */
+    // Recover the raw scan code before Minecraft copies the native event into a KeyEvent.
+    @Inject(method = "handleKeyEvent", at = @At("HEAD"))
+    private void repairRightShift(SDL_Event event, CallbackInfo ci) {
+        if (Platform.get() == Platform.WINDOWS) {
+            WindowsShiftCompatibility.repair(event.key());
+        }
+    }
+
+    @Inject(method = "pollEvents", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/platform/Window;handleEvent(Lorg/lwjgl/sdl/SDL_Event;)V"))
+    private void clearShiftOnFocusLoss(CallbackInfo ci, @Local(name = "event") SDL_Event event) {
+        WindowsShiftCompatibility.windowEvent(event);
     }
 }
