@@ -13,14 +13,14 @@ fabric-loaderMin = "0.18.4"
 fabric-api = "0.170.1+26.4.1"
 
 # https://github.com/CCBlueX/LiquidBounce-Addon-CEF
-liquidbounce-cef = "1.2.4+26.3"
+liquidbounce-cef = "1.2.5+26.4.1"
 
 # https://github.com/CCBlueX/gametest
-gametest-harness = "2.0.0+26.3"
+gametest-harness = "2.0.1+26.4.1"
 
 # https://github.com/CCBlueX/Minecraft-Agent
-minecraft-agent = "1.1.0"
-minecraft-agent-26-3 = "1.1.0+26.3"
+minecraft-agent = "1.2.0"
+minecraft-agent-26-4-1 = "1.2.0+26.4.1"
 
 # https://github.com/CCBlueX/ModLoader
 modloader = "0.1.0-SNAPSHOT"
@@ -101,8 +101,8 @@ retrofit-converter-scalars = { group = "com.squareup.retrofit2", name = "convert
 liquidbounce-cef = { group = "net.ccbluex", name = "liquidbounce-cef", version.ref = "liquidbounce-cef" }
 gametest-harness = { group = "net.ccbluex", name = "gametest-harness", version.ref = "gametest-harness" }
 minecraft-agent-common = { group = "net.ccbluex", name = "minecraft-agent-common", version.ref = "minecraft-agent" }
-minecraft-agent-adapter = { group = "net.ccbluex", name = "minecraft-agent-adapter", version.ref = "minecraft-agent-26-3" }
-minecraft-agent-fabric = { group = "net.ccbluex", name = "minecraft-agent-fabric", version.ref = "minecraft-agent-26-3" }
+minecraft-agent-adapter = { group = "net.ccbluex", name = "minecraft-agent-adapter", version.ref = "minecraft-agent-26-4-1" }
+minecraft-agent-fabric = { group = "net.ccbluex", name = "minecraft-agent-fabric", version.ref = "minecraft-agent-26-4-1" }
 modloader-api = { group = "net.ccbluex", name = "modloader-api", version.ref = "modloader" }
 semver4j = { group = "com.vdurmont", name = "semver4j", version.ref = "semver4j" }
 ahocorasick = { group = "org.ahocorasick", name = "ahocorasick", version.ref = "ahocorasick" }

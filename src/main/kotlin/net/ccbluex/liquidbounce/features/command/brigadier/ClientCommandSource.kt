@@ -127,7 +127,6 @@ object ClientCommandSource : SuggestionContext {
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> = Suggestions.empty()
 
-    // Replicated from vanilla ClientSuggestionContext.
     override fun levels(): Set<ResourceKey<Level>> =
         mc()?.connection?.levels().orEmpty()
 

@@ -25,8 +25,8 @@ import net.ccbluex.agent.skills.farm.Farm
 import net.ccbluex.agent.skills.farm.farm
 import net.ccbluex.agent.tick.TickScope
 import net.ccbluex.agent.tick.tickConditional
-import net.ccbluex.agent.v26_3.toAgent
-import net.ccbluex.agent.v26_3.toMinecraft
+import net.ccbluex.agent.v26_4_1.toAgent
+import net.ccbluex.agent.v26_4_1.toMinecraft
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.events.NotificationEvent

@@ -20,8 +20,8 @@ package net.ccbluex.liquidbounce.features.command.commands.ingame
 
 import com.mojang.brigadier.CommandDispatcher
 import net.ccbluex.agent.pathfinder.terrain.Terrain
-import net.ccbluex.agent.v26_3.live
-import net.ccbluex.agent.v26_3.toAgent
+import net.ccbluex.agent.v26_4_1.live
+import net.ccbluex.agent.v26_4_1.toAgent
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource

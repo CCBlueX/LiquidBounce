@@ -18,8 +18,8 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
-import net.ccbluex.agent.v26_3.fabric.litematica.Placements
-import net.ccbluex.agent.v26_3.toMinecraft
+import net.ccbluex.agent.v26_4_1.fabric.litematica.Placements
+import net.ccbluex.agent.v26_4_1.toMinecraft
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.aim

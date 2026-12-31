@@ -213,7 +213,6 @@ public abstract class MixinCamera {
         return original;
     }
 
-    // Keep the near plane used for block overlays within the vanilla 110-degree footprint.
     @Unique
     private static float liquidbounce$nearDepth(float near, double fovRadians) {
         if (fovRadians <= Math.toRadians(110.0) || fovRadians >= Math.PI || !ModuleNoFov.INSTANCE.getRunning()) {

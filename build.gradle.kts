@@ -95,15 +95,6 @@ allprojects {
     }
 }
 
-val patchedCcbluexDir = layout.projectDirectory.dir(".gradle/patched-m2").asFile
-preparePatchedCcbluexArtifacts(patchedCcbluexDir)
-val patchedCcbluexRepository = repositories.maven {
-    name = "Patched CCBlueX Artifacts"
-    url = uri(patchedCcbluexDir)
-}
-repositories.remove(patchedCcbluexRepository)
-repositories.addFirst(patchedCcbluexRepository)
-
 loom {
     accessWidenerPath = file("src/main/resources/liquidbounce.accesswidener")
 }
