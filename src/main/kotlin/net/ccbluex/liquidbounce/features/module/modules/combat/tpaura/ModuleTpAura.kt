@@ -97,7 +97,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val prediction = tree(TpAuraPrediction(this))
 
     private val afterAttack by enumChoice("AfterAttack", AfterAttack.RETURN)
-    private val hold by int("Hold", 1, 1..10, "swings")
+    private val swings by int("Swings", 1, 1..10, "swings")
 
     private val throughWall = tree(object : ToggleableValueGroup(this@ModuleTpAura, "ThroughWall", false) {
         val range by float("Range", 2f, 0f..6f, "blocks")
@@ -108,7 +108,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val landingDistance by float("LandingDistance", 3f, 1f..8f, "blocks")
 
     private val clicker = tree(Clicker(this, mc.options.keyAttack))
-    private val attackWithoutLooking by boolean("AttackWithoutLooking", true)
+    private val attackWithoutLooking by boolean("AttackWithoutLooking", false)
     private val fallbackReturn by boolean("FallbackReturn", false)
     private val spoofOnGround by boolean("SpoofOnGround", false)
 
@@ -141,6 +141,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         var repins = 0
         var idleTicks = 0
         var goals: List<BlockPos> = emptyList()
+        var triggerRefreshUsed = false
     }
 
     private var phase = Phase.IDLE
@@ -301,7 +302,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         val origin = trip.position
         val target = targetSelector.targets().firstOrNull { unreachable.getOrDefault(it.id, 0) <= tickCount }
-        engagement = target?.let { Engagement(it, hold) }
+        engagement = target?.let { Engagement(it, swings) }
         if (target == null) {
             view.clear()
             return
@@ -329,6 +330,28 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         searchStartedTick = tickCount
         val engagement = engagement ?: return
         engagement.goals = goals
+
+        if (steps.isInstant) {
+            val terrain = Terrain.live(world)
+            val destination = goals.asSequence()
+                .map { terrain.feetOrCenter(it) }
+                .firstOrNull { it.distanceTo(origin) <= maxRouteLength }
+            if (destination == null) {
+                fail(engagement.target)
+                return
+            }
+            val route = Route(
+                listOf(origin, destination),
+                listOf(Route.Step(destination, terrain.isSupported(destination), 0)),
+                terrain.level.mechanics,
+            )
+            engagement.route = route
+            view.active(route.path.map { it.toMinecraft() })
+            view.attackPosition = destination.toMinecraft()
+            phase = Phase.READY
+            launch()
+            return
+        }
 
         val planned = Terrain.live(world).planDirect(origin, goals, steps.options().stepLength, maxRouteLength)
         if (planned != null) {
@@ -379,27 +402,51 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         if (manual.enabled && !manual.isTriggered) return awaitTrigger(engagement)
         val route = driftChecked(engagement, planned) ?: return
         if (!isLaunchReady(engagement, route)) return
+        if (manual.enabled && !ensureManualRouteFresh(engagement, route)) return
 
         val finish = if (afterAttack == AfterAttack.RETURN) Teleport.Finish.HOLD else Teleport.Finish.LAND
         if (!dispatchRoute(route, finish)) return leave()
         phase = Phase.APPROACH
     }
 
+    private fun ensureManualRouteFresh(engagement: Engagement, route: Route): Boolean {
+        val origin = trip.position
+        val goals = findGoals(engagement.target, origin)
+        if (goals.isEmpty()) {
+            fail(engagement.target)
+            return false
+        }
+        if (goals.any { BlockPos.containing(route.destination) == it }) return true
+        if (engagement.triggerRefreshUsed) {
+            leave()
+            return false
+        }
+        engagement.triggerRefreshUsed = true
+        requestRoute(origin, goals)
+        return false
+    }
+
     private fun awaitTrigger(engagement: Engagement) {
         if (!manual.showRoute) view.clear()
         if (tickCount >= manual.refreshAt) {
             manual.refreshAt = tickCount + manual.refreshInterval
-            requestRoute(player.position().toAgent(), engagement.goals)
+            val origin = trip.position
+            val goals = findGoals(engagement.target, origin)
+            if (goals.isEmpty()) {
+                fail(engagement.target)
+                return
+            }
+            requestRoute(origin, goals)
         }
     }
 
     private fun driftChecked(engagement: Engagement, route: Route): Route? {
-        if (route.start.distanceToSqr(player.position().toAgent()) <= MAX_DRIFT_SQ) return route
+        if (route.start.distanceToSqr(trip.position) <= MAX_DRIFT_SQ) return route
 
-        requestRoute(player.position().toAgent(), engagement.goals)
+        requestRoute(trip.position, engagement.goals)
         if (phase == Phase.ROUTING) return null
         val replanned = engagement.route ?: return null
-        return replanned.takeIf { it.start.distanceToSqr(player.position().toAgent()) <= MAX_DRIFT_SQ }
+        return replanned.takeIf { it.start.distanceToSqr(trip.position) <= MAX_DRIFT_SQ }
     }
 
     private fun isLaunchReady(engagement: Engagement, route: Route): Boolean {
@@ -409,8 +456,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
 
         if (!clicker.canAttackAt(steps.ticks(route))) {
-            if (route.start.distanceToSqr(player.position().toAgent()) > MAX_DRIFT_SQ) {
-                requestRoute(player.position().toAgent(), engagement.goals)
+            if (route.start.distanceToSqr(trip.position) > MAX_DRIFT_SQ) {
+                requestRoute(trip.position, engagement.goals)
             } else if (++engagement.idleTicks > ATTACK_PATIENCE) {
                 leave()
             }
@@ -512,20 +559,23 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private fun performSwing(feet: Vec3, target: LivingEntity): Boolean {
         if (attackWithoutLooking) {
             if (!isAttackReady()) return false
-            attackEntity(target, swingMode, keepSprint = true)
-            clicker.itemCooldown?.newCooldown()
-            return true
+            val attacked = attackEntity(target, swingMode, keepSprint = true)
+            if (attacked) {
+                clicker.itemCooldown?.newCooldown()
+            }
+            return attacked
         }
         if (!clicker.isClickTick || !isFacing(player.getEyePositionAt(feet), target) ||
             player.cannotAttackWithItem(player.mainHandItem, 0)
         ) {
             return false
         }
+        var attacked = false
         clicker.click {
-            attackEntity(target, swingMode, keepSprint = true)
-            true
+            attacked = attackEntity(target, swingMode, keepSprint = true)
+            attacked
         }
-        return true
+        return attacked
     }
 
     private fun sprayAt(engagement: Engagement, target: LivingEntity): Boolean {
@@ -687,7 +737,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         val end = eyes.fma(reach + REACH_MARGIN, RotationManager.serverRotation.directionVector)
         val hit = box.clip(eyes, end).orElse(null) ?: return false
-        return hasLineOfSight(eyes, hit)
+        return hasLineOfSight(eyes, hit) || throughWall.enabled
     }
 
     private fun isAttackReady(): Boolean =

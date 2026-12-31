@@ -18,29 +18,16 @@
  */
 package net.ccbluex.liquidbounce.gametest
 
-import com.mojang.blaze3d.platform.InputConstants
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.gametest.harness.action.summon
-import net.ccbluex.liquidbounce.event.EventListener
-import net.ccbluex.liquidbounce.event.events.TpAuraStatusEvent
 import net.ccbluex.liquidbounce.features.module.modules.combat.tpaura.ModuleTpAura
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.world.item.Items
-import java.util.concurrent.CopyOnWriteArrayList
-
-private const val TARGET_DISTANCE = 12
-private const val NEAR_DISTANCE = 4
-private const val FAR_DISTANCE = 40
-private const val AIR_HEIGHT = 10
-private const val WAIT_TICKS = 300
-private const val FAR_TIMEOUT = 600
-private const val WALL_WAIT_TICKS = 60
-private const val THROUGH_WALL_RANGE = 3f
 
 class TpAuraGameTest : SingleplayerGameTest({
     run("gamemode survival $playerName")
@@ -69,13 +56,15 @@ class TpAuraGameTest : SingleplayerGameTest({
     tracksStatusEvents()
     attacksMovingTarget()
     attacksWithoutPrediction()
+    replansAfterTargetMoves()
+    releasesHoldWhenFallbackFails()
 })
 
 private fun GameTestScope.teleportsAndReturns() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
         val start = serverPosition()
         summonHusk(origin.south(TARGET_DISTANCE))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -92,7 +81,7 @@ private fun GameTestScope.strikesNearbyTarget() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
         val start = serverPosition()
         summonHusk(origin.north(NEAR_DISTANCE))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -109,7 +98,13 @@ private fun GameTestScope.strikesWithRotation() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1, "AttackWithoutLooking" to false)
+        configure(
+            ModuleTpAura,
+            "Range" to 30f,
+            "AfterAttack" to "Return",
+            "Swings" to 1,
+            "AttackWithoutLooking" to false,
+        )
         val start = serverPosition()
         summonHusk(origin.south(NEAR_DISTANCE))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -125,7 +120,7 @@ private fun GameTestScope.strikesWithHold() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 2)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 2)
         val start = serverPosition()
         summonHusk(origin.south(TARGET_DISTANCE))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -144,7 +139,7 @@ private fun GameTestScope.staysAfterAttack() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Stay", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Stay", "Swings" to 1)
         val start = serverPosition()
         summonHusk(origin.south(TARGET_DISTANCE))
         applyResistance()
@@ -165,7 +160,7 @@ private fun GameTestScope.attacksMultipleTargets(hurtTime: Int) {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Stay", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Stay", "Swings" to 1)
         configure(tpAuraTarget(), "HurtTime" to hurtTime)
         summonHusk(origin.south(3))
         summon("minecraft:witch", origin.north(4), TPAURA_WITCH)
@@ -194,7 +189,7 @@ private fun GameTestScope.strikesThroughWall() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
         fillRoom("minecraft:stone")
         summonHusk(origin.east(2))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -216,7 +211,7 @@ private fun GameTestScope.strikesThroughEnclosedWall() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Swings" to 1)
         fillEnclosedBox("minecraft:stone")
         summonHusk(origin.offset(3, 0, 0))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -243,7 +238,7 @@ private fun GameTestScope.attacksAtRangeLimit() {
     clearMobs()
     resetPlayer()
     context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 10f, "AfterAttack" to "Return", "Hold" to 1)
+        configure(ModuleTpAura, "Range" to 10f, "AfterAttack" to "Return", "Swings" to 1)
         val start = serverPosition()
         summonHusk(origin.south(TARGET_DISTANCE))
         awaitServer("entity @e[type=minecraft:husk]")
@@ -254,163 +249,6 @@ private fun GameTestScope.attacksAtRangeLimit() {
         val farthest = awaitHurtTracking(start, WAIT_TICKS)
         awaitReturn(start, WAIT_TICKS)
         check(farthest > TPAURA_VANILLA_REACH) { "Range=20 did not teleport to the target, farthest $farthest" }
-        disable(ModuleTpAura)
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.fallsBackAroundAWall() {
-    clearMobs()
-    resetPlayer()
-    stock(Items.DIAMOND_SWORD, 1)
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 4, "FallbackReturn" to true)
-        val start = serverPosition()
-        summonHusk(origin.south(TARGET_DISTANCE))
-        applyResistance()
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        awaitHurtTracking(start, WAIT_TICKS)
-        fillFallbackWall("minecraft:stone")
-        awaitReturn(start, 400)
-        check(health() == TPAURA_FULL_HEALTH) { "the fallback return left ${health()} health" }
-        disable(ModuleTpAura)
-        fillFallbackWall("minecraft:air")
-    }
-    clearMobs()
-    resetPlayer()
-}
-
-private fun GameTestScope.runsPacing(pacing: String, perTick: Int) {
-    clearMobs()
-    resetPlayer()
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 50f, "AfterAttack" to "Return", "Hold" to 1)
-        configure(tpAuraSteps(), "Pacing" to pacing, "PerTick" to perTick)
-        val start = serverPosition()
-        summonHusk(origin.south(FAR_DISTANCE))
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        val farthest = awaitHurtTracking(start, FAR_TIMEOUT)
-        awaitReturn(start, FAR_TIMEOUT)
-        check(farthest > FAR_DISTANCE - TPAURA_VANILLA_REACH) { "$pacing/$perTick stopped at $farthest" }
-        check(health() == TPAURA_FULL_HEALTH) { "$pacing/$perTick left ${health()} health" }
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.strikesAirborneTarget() {
-    clearMobs()
-    resetPlayer()
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
-        val start = serverPosition()
-        summonHusk(origin.above(AIR_HEIGHT), TPAURA_HUSK_AIR)
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        ticks(WALL_WAIT_TICKS)
-        check(huskHealth() == TPAURA_FULL_HEALTH) { "AirTargets off hit a floating husk" }
-        disable(ModuleTpAura)
-        configure(tpAuraTarget(), "AirTargets" to true)
-        enable(ModuleTpAura)
-        val farthest = awaitHurtTracking(start, WAIT_TICKS)
-        awaitReturn(start, WAIT_TICKS)
-        check(farthest > TPAURA_VANILLA_REACH) { "AirTargets did not reach the floating husk, farthest $farthest" }
-        check(health() == TPAURA_FULL_HEALTH) { "the airborne attack left ${health()} health" }
-        disable(ModuleTpAura)
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.attacksOnlyWhenTriggered() {
-    clearMobs()
-    resetPlayer()
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
-        configure(tpAuraManual(), "Enabled" to true)
-        val start = serverPosition()
-        summonHusk(origin.south(TARGET_DISTANCE))
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        ticks(50)
-        check(huskHealth() == TPAURA_FULL_HEALTH) { "AttackManually attacked without a trigger" }
-        check(serverPosition().distanceTo(start) <= 0.5) { "AttackManually moved before the trigger" }
-        input.holdMouse(InputConstants.MOUSE_BUTTON_LEFT)
-        ticks(1)
-        input.releaseMouse(InputConstants.MOUSE_BUTTON_LEFT)
-        awaitHurtTracking(start, WAIT_TICKS)
-        awaitReturn(start, WAIT_TICKS)
-        check(health() == TPAURA_FULL_HEALTH) { "the manual attack left ${health()} health" }
-        disable(ModuleTpAura)
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.tracksStatusEvents() {
-    clearMobs()
-    resetPlayer()
-    val statuses = CopyOnWriteArrayList<TpAuraStatusEvent>()
-    val listener = object : EventListener {}
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
-        val start = serverPosition()
-        summonHusk(origin.south(TARGET_DISTANCE))
-        awaitServer("entity @e[type=minecraft:husk]")
-        listener.on(TpAuraStatusEvent::class.java) { statuses += it }.use {
-            enable(ModuleTpAura)
-            awaitHurtTracking(start, WAIT_TICKS)
-            awaitReturn(start, WAIT_TICKS)
-        }
-        disable(ModuleTpAura)
-        val phases = statuses.mapNotNull { it.phase }.toSet()
-        check(statuses.any { it.target == "Husk" }) { "no status named the husk" }
-        check("approach" in phases && "attack" in phases && "return" in phases) { "phases were $phases" }
-        check(statuses.any { it.hits >= 1 && it.total >= 1 }) { "no status recorded a hit" }
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.attacksMovingTarget() {
-    clearMobs()
-    resetPlayer()
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
-        val start = serverPosition()
-        val y = origin.y
-        summonHusk(origin.south(TARGET_DISTANCE))
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        var hurt = false
-        var step = 0
-        while (!hurt && step < WAIT_TICKS) {
-            if (step < 70) {
-                run("tp @e[type=minecraft:husk,limit=1] ${(0.5 + step * 0.1)} $y ${origin.z + 12.5}")
-            }
-            step++
-            ticks(1)
-            hurt = huskHealth() < TPAURA_FULL_HEALTH
-        }
-        check(hurt) { "TpAura never hit the moving husk" }
-        awaitReturn(start, WAIT_TICKS)
-        check(health() == TPAURA_FULL_HEALTH) { "the moving attack left ${health()} health" }
-        disable(ModuleTpAura)
-    }
-    clearMobs()
-}
-
-private fun GameTestScope.attacksWithoutPrediction() {
-    clearMobs()
-    resetPlayer()
-    context.restoring(ModuleTpAura) {
-        configure(ModuleTpAura, "Range" to 30f, "AfterAttack" to "Return", "Hold" to 1)
-        configure(tpAuraPrediction(), "Enabled" to false)
-        val start = serverPosition()
-        summonHusk(origin.south(TARGET_DISTANCE))
-        awaitServer("entity @e[type=minecraft:husk]")
-        enable(ModuleTpAura)
-        awaitHurtTracking(start, WAIT_TICKS)
-        awaitReturn(start, WAIT_TICKS)
-        check(health() == TPAURA_FULL_HEALTH) { "the attack without prediction left ${health()} health" }
         disable(ModuleTpAura)
     }
     clearMobs()

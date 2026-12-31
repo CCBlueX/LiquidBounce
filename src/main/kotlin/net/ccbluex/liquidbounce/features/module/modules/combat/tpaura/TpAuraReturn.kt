@@ -27,7 +27,6 @@ import net.ccbluex.agent.pathfinder.teleport.Route
 import net.ccbluex.agent.pathfinder.terrain.Terrain
 import net.ccbluex.agent.v26_3.live
 import net.ccbluex.agent.v26_3.toAgent
-import net.ccbluex.liquidbounce.features.global.GlobalSettingsTeleport
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.render.route.RouteView
@@ -141,14 +140,10 @@ internal class TpAuraReturn(
     }
 
     private fun land(): Boolean {
-        val at = goal
         leg = Leg.NONE
         isSearching = false
-        if (at != null) {
-            GlobalSettingsTeleport.teleport(at.x, at.y, at.z)
-        } else {
-            trip.comeBack()
-        }
+        goal = null
+        trip.comeBack()
         return trip.isAway
     }
 }

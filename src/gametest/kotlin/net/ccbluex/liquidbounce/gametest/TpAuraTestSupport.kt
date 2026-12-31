@@ -26,8 +26,15 @@ import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.features.module.modules.combat.tpaura.ModuleTpAura
 import net.ccbluex.liquidbounce.gametest.harness.setting
 import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.Vec3
 
+internal const val TARGET_DISTANCE = 12
+internal const val NEAR_DISTANCE = 4
+internal const val FAR_DISTANCE = 40
+internal const val AIR_HEIGHT = 10
+internal const val WAIT_TICKS = 300
+internal const val FAR_TIMEOUT = 600
+internal const val WALL_WAIT_TICKS = 60
+internal const val THROUGH_WALL_RANGE = 3f
 internal const val TPAURA_FULL_HEALTH = 20f
 internal const val TPAURA_WITCH_HEALTH = 26f
 internal const val TPAURA_RETURN_DISTANCE = 2.5
@@ -35,7 +42,7 @@ internal const val TPAURA_VANILLA_REACH = 6.0
 internal const val TPAURA_HUSK = "{NoAI:1b,Silent:1b,PersistenceRequired:1b}"
 internal const val TPAURA_HUSK_AIR = "{NoAI:1b,Silent:1b,PersistenceRequired:1b,NoGravity:1b}"
 internal const val TPAURA_WITCH = "{NoAI:1b,Silent:1b,PersistenceRequired:1b}"
-private val TPAURA_HEALTH_FORMAT = Regex("""(-?[\d.]+)f$""")
+internal val TPAURA_HEALTH_FORMAT = Regex("""(-?[\d.]+)f$""")
 
 internal fun tpAuraTarget(): ValueGroup = ModuleTpAura.setting<Any>("Target") as ValueGroup
 
@@ -70,47 +77,3 @@ internal fun GameTestScope.summonHusk(pos: BlockPos, nbt: String = TPAURA_HUSK) 
 
 internal fun GameTestScope.entityHealth(type: String): Float =
     query("data get entity @e[type=$type,limit=1] Health", TPAURA_HEALTH_FORMAT).groupValues[1].toFloat()
-
-internal fun GameTestScope.huskHealth(): Float = entityHealth("minecraft:husk")
-
-internal fun GameTestScope.witchHealth(): Float = entityHealth("minecraft:witch")
-
-internal fun GameTestScope.awaitHurtTracking(start: Vec3, timeout: Int): Double {
-    var farthest = 0.0
-    awaitCondition("the husk to be hurt", timeout) {
-        val distance = serverPosition().distanceTo(start)
-        if (distance > farthest) {
-            farthest = distance
-        }
-        huskHealth() < TPAURA_FULL_HEALTH
-    }
-    return farthest
-}
-
-internal fun GameTestScope.awaitReturn(start: Vec3, timeout: Int) {
-    awaitCondition("the player to return", timeout) {
-        serverPosition().distanceTo(start) <= TPAURA_RETURN_DISTANCE
-    }
-}
-
-internal fun GameTestScope.applyResistance() {
-    run("effect give @e[type=minecraft:husk] resistance infinite 3")
-    ticks(2)
-}
-
-internal fun GameTestScope.fillRoom(block: String) {
-    fill(origin.offset(-1, 0, -1), origin.offset(1, 2, -1), block)
-    fill(origin.offset(-1, 0, 1), origin.offset(1, 2, 1), block)
-    fill(origin.offset(-1, 0, -1), origin.offset(-1, 2, 1), block)
-    fill(origin.offset(1, 0, -1), origin.offset(1, 2, 1), block)
-    fill(origin.offset(-1, 3, -1), origin.offset(1, 3, 1), block)
-}
-
-internal fun GameTestScope.fillEnclosedBox(block: String) {
-    fill(origin.offset(1, 0, -2), origin.offset(5, 3, 2), block)
-    fill(origin.offset(3, 0, 0), origin.offset(3, 1, 0), "minecraft:air")
-}
-
-internal fun GameTestScope.fillFallbackWall(block: String) {
-    fill(origin.offset(-5, 0, 2), origin.offset(5, 2, 8), block)
-}
