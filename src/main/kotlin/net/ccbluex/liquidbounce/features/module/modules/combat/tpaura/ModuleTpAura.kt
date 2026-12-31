@@ -66,7 +66,6 @@ import net.ccbluex.liquidbounce.utils.render.route.RouteRenderer
 import net.ccbluex.liquidbounce.utils.render.route.RouteView
 import net.minecraft.SharedConstants
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.entity.LivingEntity
@@ -219,12 +218,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val watched = hits.watchId
         if (watched == 0 || hits.hurts.size >= 8) return@handler
 
-        val hurtId = when (val packet = event.packet) {
-            is ClientboundDamageEventPacket -> if (TpAuraHits.isHitFromUs(packet)) packet.entityId else null
-            is ClientboundEntityEventPacket ->
-                if (TpAuraHits.isLegacyHurt(packet)) packet.getEntity(world)?.id else null
-            else -> null
-        }
+        val hurtId = (event.packet as? ClientboundDamageEventPacket)
+            ?.takeIf(TpAuraHits::isHitFromUs)
+            ?.entityId
         if (hurtId == watched) {
             hits.hurts.add(hurtId)
         }

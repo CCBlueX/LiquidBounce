@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.tpaura
 import net.ccbluex.liquidbounce.utils.client.isOlderThan1_19_4
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
 import net.minecraft.world.entity.LivingEntity
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -93,10 +92,8 @@ internal class TpAuraHits(private val soundHints: TpAuraSoundHints) {
     companion object {
         fun isHitFromUs(packet: ClientboundDamageEventPacket): Boolean {
             val selfId = mc.player?.id ?: return false
-            return packet.sourceCauseId() == selfId || packet.sourceDirectId() == selfId
+            if (packet.sourceCauseId() == selfId || packet.sourceDirectId() == selfId) return true
+            return isOlderThan1_19_4 && packet.sourceCauseId() <= 0 && packet.sourceDirectId() <= 0
         }
-
-        fun isLegacyHurt(packet: ClientboundEntityEventPacket): Boolean =
-            packet.eventId.toInt() == 2 && isOlderThan1_19_4
     }
 }
