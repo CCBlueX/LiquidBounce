@@ -539,7 +539,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         }
 
         if (!reachEra.isInReach(feet, target, throughWallRange)) {
-            if (engagement.retries++ < 2) replan() else leave()
+            if (engagement.retries++ < 2) replan() else giveUp(target)
             return
         }
 
@@ -624,10 +624,15 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         val target = engagement?.target ?: return leave()
         val origin = trip.position
         val goals = findGoals(target, origin)
-        if (goals.isEmpty()) return leave()
+        if (goals.isEmpty()) return giveUp(target)
 
         view.engaged = false
         requestRoute(origin, goals)
+    }
+
+    private fun giveUp(target: LivingEntity) {
+        unreachable.put(target.id, tickCount + 40)
+        leave()
     }
 
     private fun leave() {
@@ -704,31 +709,21 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     private fun findGoals(target: LivingEntity, origin: AgentVec3): List<BlockPos> {
         val terrain = Terrain.live(world)
-        val box = prediction.predictedBox(target, prediction.leadTicks(flightAvg)).toAgent()
-        val wallRange = throughWallRange
-        return terrain.findAttackPositions(
+        val box = prediction.predictedBox(target, prediction.leadTicks(flightAvg))
+        val accept: (AgentVec3) -> Boolean = { feet ->
+            reachEra.canReachPredicted(feet.toMinecraft(), target, box, throughWallRange)
+        }
+        fun positions(support: Boolean) = terrain.findAttackPositions(
             target = target,
-            box = box,
+            box = box.toAgent(),
             from = origin,
             reachRange = standRadius..fallbackRadius,
-            throughWallRange = wallRange,
+            throughWallRange = throughWallRange,
             landingSide = landingSide,
-            requireSupport = true,
-        ).ifEmpty {
-            if (!airTargets) {
-                emptyList()
-            } else {
-                terrain.findAttackPositions(
-                    target = target,
-                    box = box,
-                    from = origin,
-                    reachRange = standRadius..fallbackRadius,
-                    throughWallRange = wallRange,
-                    landingSide = landingSide,
-                    requireSupport = false,
-                )
-            }
-        }
+            requireSupport = support,
+            accept = accept,
+        )
+        return positions(true).ifEmpty { if (!airTargets) emptyList() else positions(false) }
     }
 
     private fun isFacing(eyes: Vec3, target: LivingEntity): Boolean {

@@ -23,10 +23,8 @@ import net.ccbluex.agent.math.BlockPos
 import net.ccbluex.agent.math.Vec3 as AgentVec3
 import net.ccbluex.agent.pathfinder.terrain.Terrain
 import net.ccbluex.agent.pathfinder.terrain.reachPositions
-import net.ccbluex.agent.v26_3.toMinecraft
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
 import net.minecraft.world.entity.LivingEntity
 import java.util.Comparator.comparingDouble
 import java.util.Comparator.comparingInt
@@ -46,17 +44,20 @@ internal fun Terrain.findAttackPositions(
     throughWallRange: Double?,
     landingSide: TpAuraLandingSide,
     requireSupport: Boolean = true,
+    accept: (AgentVec3) -> Boolean = { true },
 ): List<BlockPos> {
     var radius = reachRange.start
-    var visible = reachPositions(box, radius, from, requiresSupport = requireSupport)
+    var visible = visiblePositions(box, radius, from, requireSupport, accept)
     if (visible.isEmpty() && reachRange.endInclusive > radius) {
         radius = reachRange.endInclusive
-        visible = reachPositions(box, radius, from, requiresSupport = requireSupport)
+        visible = visiblePositions(box, radius, from, requireSupport, accept)
     }
 
     val eyeHeight = player.eyeHeight.toDouble()
     val blind = if (throughWallRange != null) {
-        scanPositions(box, throughWallRange, eyeHeight, requireSupport) { _, _ -> true }.sortedWith(
+        scanPositions(box, throughWallRange, eyeHeight, requireSupport) { feet, _ ->
+            accept(feet)
+        }.sortedWith(
             comparingDouble<BlockPos> { feetOrCenter(it).let { feet ->
                 box.distanceToSqr(feet.add(0.0, eyeHeight, 0.0))
             } }
@@ -70,10 +71,8 @@ internal fun Terrain.findAttackPositions(
     val preferred = if (landingSide == TpAuraLandingSide.ANY) {
         emptyList()
     } else {
-        val blindRangeSq = throughWallRange?.let { it * it } ?: -1.0
-        scanPositions(box, radius, eyeHeight, requireSupport) { feet, eyes ->
-            sideTier(feet, box.center, facing, landingSide) == 0 &&
-                (hasLineOfSight(eyes.toMinecraft(), target.eyePosition) || box.distanceToSqr(eyes) <= blindRangeSq)
+        scanPositions(box, radius, eyeHeight, requireSupport) { feet, _ ->
+            sideTier(feet, box.center, facing, landingSide) == 0 && accept(feet)
         }
     }
 
@@ -90,6 +89,15 @@ internal fun Terrain.findAttackPositions(
             .thenComparingDouble { feetOrCenter(it).distanceToSqr(center) }
     )
 }
+
+private fun Terrain.visiblePositions(
+    box: AgentAABB,
+    radius: Double,
+    from: AgentVec3,
+    requireSupport: Boolean,
+    accept: (AgentVec3) -> Boolean,
+): List<BlockPos> = reachPositions(box, radius, from, requiresSupport = requireSupport)
+    .filter { pos -> feetAt(pos, requireSupport)?.let(accept) == true }
 
 private inline fun Terrain.scanPositions(
     box: AgentAABB,

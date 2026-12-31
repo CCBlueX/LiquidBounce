@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.utils.raytracing.hasLineOfSight
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.min
 
@@ -47,21 +48,55 @@ internal enum class TpAuraReachEra {
             ATTRIBUTE_THREE -> player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE) + 3.0
         }
 
-    fun isInReach(feet: Vec3, target: LivingEntity, throughWallRange: Double?): Boolean {
-        val limit = reachTo(feet, target, throughWallRange)
-        if (limit <= 0.0) return false
+    fun isInReach(
+        feet: Vec3,
+        target: LivingEntity,
+        throughWallRange: Double?,
+    ): Boolean = canReach(
+        feet,
+        target.boundingBox,
+        target.position(),
+        target.eyePosition,
+        throughWallRange,
+    )
+
+    fun canReachPredicted(
+        feet: Vec3,
+        target: LivingEntity,
+        predictedBox: AABB,
+        throughWallRange: Double?,
+    ): Boolean {
+        val offset = predictedBox.center.subtract(target.boundingBox.center)
+        return canReach(
+            feet,
+            predictedBox,
+            target.position().add(offset),
+            target.eyePosition.add(offset),
+            throughWallRange,
+        )
+    }
+
+    private fun canReach(
+        feet: Vec3,
+        box: AABB,
+        position: Vec3,
+        eye: Vec3,
+        throughWallRange: Double?,
+    ): Boolean {
         val eyes = player.getEyePositionAt(feet)
+        val limit = reachTo(eyes, eye, throughWallRange)
+        if (limit <= 0.0) return false
         val distanceSq = when (this) {
-            LEGACY_LOS, FLAT -> eyes.distanceToSqr(target.position())
-            ATTRIBUTE_ONE, ATTRIBUTE_THREE -> target.boundingBox.distanceToSqr(eyes)
+            LEGACY_LOS, FLAT -> eyes.distanceToSqr(position)
+            ATTRIBUTE_ONE, ATTRIBUTE_THREE -> box.distanceToSqr(eyes)
         }
         return distanceSq <= Mth.square(limit)
     }
 
-    private fun reachTo(feet: Vec3, target: LivingEntity, throughWallRange: Double?): Double {
+    private fun reachTo(eyes: Vec3, eye: Vec3, throughWallRange: Double?): Double {
         val blind = if (this == LEGACY_LOS) min(3.0, maxReach) else maxReach
         return when {
-            hasLineOfSight(player.getEyePositionAt(feet), target.eyePosition) -> maxReach - REACH_MARGIN
+            hasLineOfSight(eyes, eye) -> maxReach - REACH_MARGIN
             throughWallRange != null -> min(throughWallRange, blind) - REACH_MARGIN
             else -> 0.0
         }
