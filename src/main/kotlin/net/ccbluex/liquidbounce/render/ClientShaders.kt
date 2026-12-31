@@ -25,6 +25,15 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.minecraft.resources.Identifier
 
+internal fun String.withTerrainFogOpacity(id: Identifier): String {
+    val fogValue = "float fogValue = max(environmentalValue, renderDistanceValue)"
+    return when (id.toString()) {
+        "minecraft:core/terrain" -> replace(fogValue, "$fogValue * FogColor.a")
+        "sodium:blocks/block_layer_opaque" -> replace(fogValue, "$fogValue * u_FogColor.a")
+        else -> this
+    }
+}
+
 sealed class ClientShaders(val type: ShaderType) : ShaderSource {
 
     private val shaders = Object2ObjectOpenHashMap<Identifier, String>()

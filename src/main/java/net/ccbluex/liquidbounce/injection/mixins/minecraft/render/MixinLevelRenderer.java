@@ -41,19 +41,18 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import org.joml.Vector4fc;
+import org.joml.Vector4f;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
@@ -100,19 +99,12 @@ public abstract class MixinLevelRenderer {
         ModuleChams.INSTANCE.endCapture();
     }
 
-    @ModifyArg(
-        method = "lambda$addMainPass$0",
-        at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;"),
-        index = 3
+    @ModifyExpressionValue(
+        method = {"lambda$addSkyPass$0", "lambda$addMainPass$0"},
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/fog/FogData;color:Lorg/joml/Vector4f;", opcode = Opcodes.GETFIELD)
     )
-    private Optional<Vector4fc> customFogClearColor(Optional<Vector4fc> original) {
-        if (original.isEmpty()) {
-            return original;
-        }
-
-        var clearColor = original.get();
-        var modified = ModuleCustomAmbience.modifyClearColor(clearColor);
-        return modified == clearColor ? original : Optional.of(modified);
+    private Vector4f customFogClearColor(Vector4f original) {
+        return ModuleCustomAmbience.modifyClearColor(original);
     }
 
     @Inject(
