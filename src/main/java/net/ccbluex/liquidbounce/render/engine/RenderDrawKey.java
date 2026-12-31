@@ -24,6 +24,7 @@ import static java.util.Collections.emptyMap;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
+import net.ccbluex.liquidbounce.render.ClientRenderPipelines;
 import net.minecraft.client.renderer.texture.TextureHandle;
 
 import java.util.Comparator;
@@ -37,7 +38,7 @@ public record RenderDrawKey(
     private static final Reference2ObjectOpenHashMap<RenderPipeline, RenderDrawKey> CACHE_ONLY_PIPELINE = new Reference2ObjectOpenHashMap<>();
 
     private static final Comparator<RenderDrawKey> COMPARATOR =
-        Comparator.comparing(k -> k.pipeline.getLocation());
+        Comparator.comparingInt(k -> ClientRenderPipelines.sortKey(k.pipeline));
 
     public static RenderDrawKey of(RenderPipeline pipeline) {
         return CACHE_ONLY_PIPELINE.computeIfAbsent(pipeline,

@@ -32,6 +32,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.renderpearl.api.pipeline.UniformType
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.utils.kotlin.optional
 import net.minecraft.client.gui.GuiPipeline
@@ -44,6 +45,7 @@ import net.minecraft.util.Util
 object ClientRenderPipelines {
 
     private val renderPipelines = Object2ObjectOpenHashMap<Identifier, RenderPipeline>()
+    private val sortKeys = Reference2IntOpenHashMap<RenderPipeline>().apply { defaultReturnValue(Int.MAX_VALUE) }
 
     internal inline fun newPipeline(
         name: String,
@@ -55,8 +57,12 @@ object ClientRenderPipelines {
             .apply(builderAction)
             .build().also { r ->
                 renderPipelines.put(id, r)?.let { error("Duplicated render pipeline: $id") }
+                sortKeys.put(r, sortKeys.size)
             }
     }
+
+    @JvmStatic
+    fun sortKey(pipeline: RenderPipeline): Int = sortKeys.getInt(pipeline)
 
     /**
      * Projection, transforms and fog uniforms, as bound by vanilla world render pipelines.
@@ -154,7 +160,7 @@ object ClientRenderPipelines {
     }
 
     inline fun RenderPipeline.Builder.screenQuadSnippet() = apply {
-        withVertexShader("core/screenquad")
+        withVertexShader(ClientShaders.Vertex.ScreenQuad)
         withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
     }
 
@@ -744,13 +750,13 @@ object ClientRenderPipelines {
         BROWSER
         GUI
 
-        return renderPipelines.values.map { pipeline ->
-            val layout = if (pipeline.wantsDepthTexture()) {
-                RenderPassLayouts.COLOR_DEPTH
+        return renderPipelines.values.flatMap { pipeline ->
+            val layouts = if (pipeline.wantsDepthTexture()) {
+                listOf(RenderPassLayouts.COLOR_DEPTH)
             } else {
-                RenderPassLayouts.COLOR_ONLY
+                listOf(RenderPassLayouts.COLOR_ONLY, RenderPassLayouts.COLOR_DEPTH)
             }
-            PipelineCache.Key(pipeline, layout.subpass(0))
+            layouts.map { PipelineCache.Key(pipeline, it.subpass(0)) }
         }
     }
 

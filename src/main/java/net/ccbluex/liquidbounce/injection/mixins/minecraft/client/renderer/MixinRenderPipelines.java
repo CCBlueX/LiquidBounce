@@ -19,24 +19,20 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.client.renderer;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import net.ccbluex.liquidbounce.render.ClientRenderPipelines;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.stream.Stream;
 
 @Mixin(RenderPipelines.class)
 public abstract class MixinRenderPipelines {
 
-    @Inject(method = "staticPipelinesToPrecompile", at = @At("RETURN"), cancellable = true)
-    private static void appendLiquidBouncePipelines(CallbackInfoReturnable<List<PipelineCache.Key>> cir) {
-        List<PipelineCache.Key> pipelines = new ArrayList<>(cir.getReturnValue());
-        pipelines.addAll(ClientRenderPipelines.pipelinesToPrecompile());
-        cir.setReturnValue(pipelines);
+    @ModifyReturnValue(method = "staticPipelinesToPrecompile", at = @At("RETURN"))
+    private static Stream<PipelineCache.Key> appendLiquidBouncePipelines(Stream<PipelineCache.Key> original) {
+        return Stream.concat(original, ClientRenderPipelines.pipelinesToPrecompile().stream());
     }
 }
