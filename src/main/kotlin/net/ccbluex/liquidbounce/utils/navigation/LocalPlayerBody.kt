@@ -25,6 +25,7 @@ import net.ccbluex.agent.navigation.BodyTraits
 import net.ccbluex.agent.navigation.LookPurpose
 import net.ccbluex.agent.navigation.Teleporter
 import net.ccbluex.agent.navigation.Turning
+import net.ccbluex.agent.v26_3.toAgent
 import net.ccbluex.agent.v26_3.toMinecraft
 import net.ccbluex.agent.world.Input
 import net.ccbluex.liquidbounce.event.EventListener
@@ -38,6 +39,8 @@ import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_13_2
 import net.ccbluex.liquidbounce.utils.client.player
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.getEyePositionAt
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.inputFrameYaw
@@ -75,6 +78,12 @@ class LocalPlayerBody(
 
     override val sentRotation: ViewRotation
         get() = RotationManager.serverRotation.let { ViewRotation(it.yaw, it.pitch) }
+
+    override fun eyePositionInTicks(ticks: Int): Vec3 {
+        val player = player.toMinecraft()
+        val pos = PlayerSimulationCache.extrapolate(player, ticks).getPositionInTicks(0.0)
+        return player.getEyePositionAt(pos).toAgent()
+    }
 
     override val movementYRot: Float
         get() = RotationManager.movementYaw

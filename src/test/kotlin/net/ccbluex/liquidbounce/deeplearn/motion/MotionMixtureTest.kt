@@ -65,12 +65,11 @@ class MotionMixtureTest {
         assertEquals(0.5, t3.y, 1e-5)
         assertEquals(-1.5, t3.z, 1e-5)
 
-        val out = DoubleArray(7)
-        mixture.sampleAt(0, 2.0, out)
-        assertEquals(2.0, out[0], 1e-5)
-        assertEquals(0.25, out[3], 1e-5)
-        assertEquals(0.15, out[4], 1e-5)
-        assertEquals(0.35, out[5], 1e-5)
-        assertEquals(0.4, out[6], 1e-5)
+        val deviation = mixture.deviationAt(0, 2.0)
+        assertEquals(0.25, deviation.x, 1e-5)
+        assertEquals(0.15, deviation.y, 1e-5)
+        assertEquals(0.35, deviation.z, 1e-5)
+        assertEquals(0.05, mixture.deviationAt(0, 0.0).x, 1e-5)
+        assertEquals(0.4, mixture.correlationAt(0, 2.0), 1e-5)
     }
 }

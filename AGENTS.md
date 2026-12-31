@@ -27,9 +27,10 @@ flowchart LR
 - Settings are one tree: `Value` in `ValueGroup` in `ClientModule`. `ConfigSystem` stores it as JSON in
   `<game dir>/LiquidBounce`, and the theme reads and writes the same tree over REST.
 - The theme only renders. Events reach it when they implement `WebSocketEvent`, under their `@Tag` name.
-- Player simulation, pathfinding and navigation are not in this repository. They come from the Minecraft Agent library
-  (`net.ccbluex.agent`, `libs.bundles.minecraft.agent`); `toAgent()` and `toMinecraft()` convert between its types and
-  the game's. The client's side is `utils/entity/PlayerSimulationCache` and `utils/navigation/Navigator`.
+- Player simulation, pathfinding, navigation and bow aiming are not in this repository. They come from the Minecraft
+  Agent library (`net.ccbluex.agent`, `libs.bundles.minecraft.agent`); `toAgent()` and `toMinecraft()` convert between
+  its types and the game's. The client's side is `utils/entity/PlayerSimulationCache`, `utils/navigation/Navigator` and
+  the `archer` of `AutoBowAimbotFeature`.
 
 ## Key Directories
 
@@ -93,8 +94,8 @@ Every rule below holds for every contributor and overrides a tool's own defaults
   native draw; a group with its own switch is a `ToggleableValueGroup`, not a `ValueGroup` with an `Enabled` boolean;
   swing, click and target settings come from `SwingMode`, `Clicker` and `TargetSelector`; which entities a module
   attacks or shows comes from its own `CustomTargets`, not from `shouldBeAttacked()` or `shouldBeShown()`; inventory
-  work is an `inventoryPlan`; player simulation and pathfinding come from Minecraft Agent, never from a second copy
-  here.
+  work is an `inventoryPlan`; player simulation, pathfinding and bow aiming come from Minecraft Agent, never from a
+  second copy here.
 - A feature spreads over the packages its parts belong to (settings, rendering, physics, events). One file or package
   holding everything a feature touched is a dump: split it.
 - Nothing personal or environment-specific hardcoded (paths, hosts, account names).

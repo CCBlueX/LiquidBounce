@@ -32,61 +32,20 @@ internal class MotionMixture(val modes: Int, private val data: FloatArray) {
 
     fun weight(mode: Int): Double = data[mode * WAYPOINT_COUNT * STRIDE + 7].toDouble()
 
-    fun offsetAt(mode: Int, ticks: Double): Vec3 {
+    fun offsetAt(mode: Int, ticks: Double): Vec3 =
+        Vec3(valueAt(mode, 0, ticks), valueAt(mode, 1, ticks), valueAt(mode, 2, ticks))
+
+    fun deviationAt(mode: Int, ticks: Double): Vec3 =
+        Vec3(valueAt(mode, 3, ticks, 0.05f), valueAt(mode, 4, ticks, 0.05f), valueAt(mode, 5, ticks, 0.05f))
+
+    fun correlationAt(mode: Int, ticks: Double): Double = valueAt(mode, 6, ticks)
+
+    private fun valueAt(mode: Int, column: Int, ticks: Double, start: Float = 0f): Double {
         val t = ticks.coerceIn(0.0, 100.0)
-        val base = mode * WAYPOINT_COUNT * STRIDE
-        if (t <= WAYPOINT_TICKS[0]) {
-            val part = t / WAYPOINT_TICKS[0]
-            return Vec3(
-                data[base] * part,
-                data[base + 1] * part,
-                data[base + 2] * part,
-            )
-        }
-        val high = upperWaypointIndex(t)
-        val low = high - 1
-        val part = (t - WAYPOINT_TICKS[low]) / (WAYPOINT_TICKS[high] - WAYPOINT_TICKS[low])
-        val i0 = base + low * STRIDE
-        val i1 = base + high * STRIDE
-        return Vec3(
-            lerp(data[i0], data[i1], part),
-            lerp(data[i0 + 1], data[i1 + 1], part),
-            lerp(data[i0 + 2], data[i1 + 2], part),
-        )
+        val waypoint = WAYPOINT_TICKS.indexOfFirst { t <= it }
+        val index = (mode * WAYPOINT_COUNT + waypoint) * STRIDE + column
+        val lastTick = if (waypoint == 0) 0.0 else WAYPOINT_TICKS[waypoint - 1]
+        val last = if (waypoint == 0) start else data[index - STRIDE]
+        return last + (data[index] - last) * ((t - lastTick) / (WAYPOINT_TICKS[waypoint] - lastTick))
     }
-
-    fun sampleAt(mode: Int, ticks: Double, out: DoubleArray) {
-        val t = ticks.coerceIn(0.0, 100.0)
-        val base = mode * WAYPOINT_COUNT * STRIDE
-        if (t <= WAYPOINT_TICKS[0]) {
-            val part = t / WAYPOINT_TICKS[0]
-            out[0] = data[base] * part
-            out[1] = data[base + 1] * part
-            out[2] = data[base + 2] * part
-            out[3] = lerp(0.05f, data[base + 3], part)
-            out[4] = lerp(0.05f, data[base + 4], part)
-            out[5] = lerp(0.05f, data[base + 5], part)
-            out[6] = data[base + 6] * part
-            return
-        }
-        val high = upperWaypointIndex(t)
-        val low = high - 1
-        val part = (t - WAYPOINT_TICKS[low]) / (WAYPOINT_TICKS[high] - WAYPOINT_TICKS[low])
-        val i0 = base + low * STRIDE
-        val i1 = base + high * STRIDE
-        for (c in 0..6) {
-            out[c] = lerp(data[i0 + c], data[i1 + c], part)
-        }
-    }
-
-    private fun upperWaypointIndex(ticks: Double): Int {
-        for (i in 1 until WAYPOINT_COUNT) {
-            if (ticks <= WAYPOINT_TICKS[i]) {
-                return i
-            }
-        }
-        return WAYPOINT_COUNT - 1
-    }
-
-    private fun lerp(a: Float, b: Float, part: Double): Double = a + (b - a) * part
 }
