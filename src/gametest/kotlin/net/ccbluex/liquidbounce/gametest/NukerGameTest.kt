@@ -37,6 +37,7 @@ class NukerGameTest : SingleplayerGameTest({
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksSlowBlocksOneAtATime() }
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksFastBlocksInOneTick() }
     context.restoring(ModuleNuker, ModuleAutoTool) { appliesServerBlockReach() }
+    context.restoring(ModuleNuker, ModuleAutoTool) { breaksInstantlyInCreative() }
     context.restoring(ModuleNuker, ModuleAutoTool) { obeysBreakDamage() }
     context.restoring(ModuleNuker, ModuleAutoTool) { skipsBeyondMaxTicksThenRecovers() }
     context.restoring(ModuleNuker, ModuleAutoTool) { limitsPacketsPerTick() }
@@ -117,6 +118,30 @@ private fun GameTestScope.appliesServerBlockReach() {
     awaitServerAir(listOf(corner))
     checkBlock("the block beyond server reach", far, Blocks.STONE)
     check(trace.actions().none { it.second.pos == far }) { "sent a break packet for a block beyond server reach" }
+}
+
+private fun GameTestScope.breaksInstantlyInCreative() {
+    prepareNukerArena()
+    run("gamemode creative $playerName")
+    awaitClient("creative mode") { it.player?.isCreative == true }
+    val target = origin.offset(2, 0, 0)
+    placeNukerTargets(Blocks.OBSIDIAN, listOf(target))
+    configureInstantNuker(Blocks.OBSIDIAN, blocksPerTick = 10..10)
+    val trace = NukerTrace()
+    try {
+        enable(ModuleNuker)
+        awaitTracedAir(trace, listOf(target), timeout = 20)
+        disable(ModuleNuker)
+    } finally {
+        trace.close()
+    }
+    awaitServerAir(listOf(target))
+    val firstTick = trace.firstActionTick() ?: error("no action packet was sent")
+    val batch = trace.actionsInTick(firstTick)
+    val starts = batch.filter { it.action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK }
+    val stops = batch.filter { it.action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK }
+    check(starts.any { it.pos == target }) { "creative break did not start the obsidian" }
+    check(stops.any { it.pos == target }) { "creative break did not stop the obsidian" }
 }
 
 private fun GameTestScope.obeysBreakDamage() {

@@ -156,6 +156,10 @@ object InstantNukerMode : Mode("Instant") {
     }
 
     private fun weigh(pos: BlockPos, state: BlockState): Float? {
+        if (player.isCreative) {
+            return 1f
+        }
+
         if (hopeless[pos]?.let { ticks < it } == true) {
             return null
         }
