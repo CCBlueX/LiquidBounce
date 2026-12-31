@@ -138,7 +138,7 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
             cursor = feet
         }
         while (chain.isNotEmpty() && !terrain.sweep(chain.last(), from)) {
-            chain.removeAt(chain.lastIndex)
+            chain.removeLast()
         }
         return chain
     }

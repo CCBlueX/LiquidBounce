@@ -67,7 +67,6 @@ import net.ccbluex.liquidbounce.utils.render.route.RouteView
 import net.minecraft.SharedConstants
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
-import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.entity.LivingEntity
@@ -202,7 +201,6 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     override fun onDisabled() {
         TeleportManager.teleports.undo(TeleportManager.owner(this))
         reset()
-        restUntil = 0
         unreachable.clear()
         hits.clear()
         publishStatus(clear = true)
@@ -212,6 +210,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     private val worldChangeHandler = handler<WorldChangeEvent> {
         reset()
         unreachable.clear()
+        hits.clear()
     }
 
     @Suppress("unused")
@@ -222,8 +221,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         val hurtId = when (val packet = event.packet) {
             is ClientboundDamageEventPacket -> if (TpAuraHits.isHitFromUs(packet)) packet.entityId else null
-            is ClientboundEntityEventPacket -> if (packet.eventId.toInt() == 2) packet.getEntity(world)?.id else null
-            is ClientboundHurtAnimationPacket -> packet.id()
+            is ClientboundEntityEventPacket ->
+                if (TpAuraHits.isLegacyHurt(packet)) packet.getEntity(world)?.id else null
             else -> null
         }
         if (hurtId == watched) {
@@ -247,7 +246,12 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         prediction.spray.tick(tickCount)
 
         if (player.isDeadOrDying || player.isSpectator || player.isPassenger) {
-            leave()
+            if (phase == Phase.RETURN) {
+                TeleportManager.teleports.undo(TeleportManager.owner(this@ModuleTpAura))
+                reset()
+            } else {
+                leave()
+            }
             publishStatus()
             return@handler
         }
@@ -277,6 +281,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
     @Suppress("unused")
     private val rotationUpdateHandler = handler<RotationUpdateEvent> {
         if (attackWithoutLooking) return@handler
+        if (manual.enabled && !manual.isTriggered) return@handler
 
         val engagement = engagement ?: return@handler
         val feet = when (phase) {
@@ -299,6 +304,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     private fun engage() {
         if (tickCount < restUntil || !trip.isAvailable || (1..5).none(clicker::canAttackAt)) return
+        if (unreachable.size > 32) unreachable.int2IntEntrySet().removeIf { it.intValue <= tickCount }
 
         val origin = trip.position
         val target = targetSelector.targets().firstOrNull { unreachable.getOrDefault(it.id, 0) <= tickCount }
@@ -614,9 +620,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
     private fun recordSwing(engagement: Engagement, target: LivingEntity) {
         engagement.idleTicks = 0
-        hits.settle(tickCount, engagedId)
         hits.setAwaiting(target, engagedId)
-        hits.waitUntil = tickCount + 10
+        hits.waitUntil = tickCount + 10 + (player.ping.toDouble() / SharedConstants.MILLIS_PER_TICK).toInt()
         manual.extendSuppression(tickCount)
         if (afterAttack == AfterAttack.RETURN && --engagement.holdLeft <= 0) {
             leave()
@@ -695,10 +700,14 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         trip.reset()
         prediction.clear()
         returnLegs.reset()
+        lastOutbound.clear()
+        flightAvg = 1.0
+        restUntil = 0
+        manual.resetTrigger()
         phase = Phase.IDLE
         engagement = null
         aimTarget = null
-        hits.watchId = 0
+        hits.clearPending()
         view.clear()
     }
 

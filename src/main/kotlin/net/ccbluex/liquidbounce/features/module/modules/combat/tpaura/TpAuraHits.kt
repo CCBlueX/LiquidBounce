@@ -18,8 +18,10 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.tpaura
 
+import net.ccbluex.liquidbounce.utils.client.isOlderThan1_19_4
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket
 import net.minecraft.world.entity.LivingEntity
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -45,6 +47,14 @@ internal class TpAuraHits(private val soundHints: TpAuraSoundHints) {
         misses = 0
         hitHistory.clear()
         history = emptyList()
+        clearPending()
+    }
+
+    fun clearPending() {
+        hurts.clear()
+        awaitingHit = null
+        waitUntil = 0
+        watchId = 0
     }
 
     fun setAwaiting(target: LivingEntity?, fallbackId: Int) {
@@ -83,8 +93,10 @@ internal class TpAuraHits(private val soundHints: TpAuraSoundHints) {
     companion object {
         fun isHitFromUs(packet: ClientboundDamageEventPacket): Boolean {
             val selfId = mc.player?.id ?: return false
-            return packet.sourceCauseId() == selfId || packet.sourceDirectId() == selfId ||
-                (packet.sourceCauseId() <= 0 && packet.sourceDirectId() <= 0)
+            return packet.sourceCauseId() == selfId || packet.sourceDirectId() == selfId
         }
+
+        fun isLegacyHurt(packet: ClientboundEntityEventPacket): Boolean =
+            packet.eventId.toInt() == 2 && isOlderThan1_19_4
     }
 }

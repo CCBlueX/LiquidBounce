@@ -68,26 +68,23 @@ internal fun Terrain.findAttackPositions(
     }
 
     val facing = AgentVec3.directionFromRotation(0f, target.yBodyRot)
+    val center = box.center
+    val rank = comparingInt<BlockPos> { sideTier(feetOrCenter(it), center, facing, landingSide) }
+        .thenComparingDouble { feetOrCenter(it).distanceToSqr(center) }
     val preferred = if (landingSide == TpAuraLandingSide.ANY) {
         emptyList()
     } else {
         scanPositions(box, radius, eyeHeight, requireSupport) { feet, _ ->
-            sideTier(feet, box.center, facing, landingSide) == 0 && accept(feet)
-        }
+            sideTier(feet, center, facing, landingSide) == 0 && accept(feet)
+        }.sortedWith(rank).take(16)
     }
 
     val all = buildSet {
         addAll(preferred)
         addAll(visible)
         addAll(blind)
-    }.take(16)
-    if (landingSide == TpAuraLandingSide.ANY) return all
-
-    val center = box.center
-    return all.sortedWith(
-        comparingInt<BlockPos> { sideTier(feetOrCenter(it), center, facing, landingSide) }
-            .thenComparingDouble { feetOrCenter(it).distanceToSqr(center) }
-    )
+    }
+    return if (landingSide == TpAuraLandingSide.ANY) all.take(16) else all.sortedWith(rank).take(16)
 }
 
 private fun Terrain.visiblePositions(

@@ -132,6 +132,7 @@ internal fun GameTestScope.tracksStatusEvents() {
             enable(ModuleTpAura)
             awaitHurtTracking(start, WAIT_TICKS)
             awaitReturn(start, WAIT_TICKS)
+            ticks(2)
         }
         disable(ModuleTpAura)
         val phases = statuses.mapNotNull { it.phase }.toSet()
