@@ -240,7 +240,7 @@ public abstract class MixinHud {
         return PerspectiveEvent.INSTANCE.getPerspective();
     }
 
-    @ModifyExpressionValue(method = "extractCameraOverlays",
+    @ModifyExpressionValue(method = {"extractCameraOverlays", "update"},
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/Options;getCameraType()Lnet/minecraft/client/CameraType;"

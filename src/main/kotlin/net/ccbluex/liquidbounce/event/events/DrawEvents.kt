@@ -38,7 +38,7 @@ object GameRenderEvent : Event()
 
 @Tag("screenRender")
 class ScreenRenderEvent(val context: GuiGraphicsExtractor) : Event() {
-    val partialTicks: Float get() = context.partialTicks()
+    val partialTicks: Float get() = context.deltaTracker().getGameTimeDeltaPartialTick(false)
 }
 
 @AddonApi

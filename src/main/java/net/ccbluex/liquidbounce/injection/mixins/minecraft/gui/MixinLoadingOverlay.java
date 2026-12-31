@@ -92,7 +92,10 @@ public abstract class MixinLoadingOverlay {
     /**
      * Theme screens draw through this event; fired with the screen behind the overlay so the splash stays on top.
      */
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER))
+    @Inject(method = "extractRenderState", at = {
+        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractWithoutMouse(Ljava/lang/Runnable;)V", shift = At.Shift.AFTER),
+        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER)
+    })
     private void hookScreenRender(GuiGraphicsExtractor context, CallbackInfo ci) {
         EventManager.INSTANCE.callEvent(new ScreenRenderEvent(context));
     }
@@ -102,7 +105,7 @@ public abstract class MixinLoadingOverlay {
         return showsVanilla();
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V", shift = At.Shift.AFTER))
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V", ordinal = 1, shift = At.Shift.AFTER))
     private void drawClientLogo(
             GuiGraphicsExtractor graphics,
             CallbackInfo ci,
