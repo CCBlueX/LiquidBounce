@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.tpaura
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.EventListener
+import net.ccbluex.liquidbounce.event.events.GameTickEvent
 import net.ccbluex.liquidbounce.event.events.KeybindIsPressedEvent
 import net.ccbluex.liquidbounce.event.events.KeyboardKeyEvent
 import net.ccbluex.liquidbounce.event.events.MouseButtonEvent
@@ -106,5 +107,15 @@ internal class TpAuraAttackManually(
             event.isPressed = false
             key.clickCount = 0
         }
+    }
+
+    @Suppress("unused")
+    private val suppressClickHandler = handler<GameTickEvent> {
+        val key = suppressBinding ?: return@handler
+        if (tickCount() > suppressUntil) {
+            suppressBinding = null
+            return@handler
+        }
+        key.clickCount = 0
     }
 }
