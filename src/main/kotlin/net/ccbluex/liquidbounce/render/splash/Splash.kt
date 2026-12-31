@@ -19,15 +19,20 @@
 package net.ccbluex.liquidbounce.render.splash
 
 import com.mojang.blaze3d.systems.RenderSystem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.ccbluex.liquidbounce.LiquidBounce
+import net.ccbluex.liquidbounce.api.core.ioScope
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.gui.MixinLoadingOverlayAccessor
 import net.ccbluex.liquidbounce.integration.theme.Theme
 import net.ccbluex.liquidbounce.render.withPush
 import net.ccbluex.liquidbounce.utils.client.logger
+import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.math.approach
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Util
@@ -36,6 +41,7 @@ import java.util.concurrent.CompletableFuture
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import javax.sound.sampled.FloatControl
+import javax.sound.sampled.LineEvent
 import kotlin.math.log10
 
 /**
@@ -61,35 +67,49 @@ object Splash {
 
     private val INCLUDED_THEME = ResourceSplashFiles("/resources/liquidbounce/themes/liquidbounce/")
 
-    private class Loaded(val bundle: SplashBundle, val clips: Map<String, Clip>) : AutoCloseable {
-        override fun close() {
-            bundle.close()
-            clips.values.forEach(Clip::close)
-        }
-    }
-
-    private class Active(val loaded: Loaded) : AutoCloseable {
+    private class Active(val bundle: SplashBundle) : AutoCloseable {
         val textures: Map<String, SplashTexture>
         val renderer: LottieRenderer
-        val playSound: (String) -> Unit = { name -> loaded.clips[name]?.play(name) }
+        private val playback = hashMapOf<String, Job>()
+
+        fun playSound(name: String) {
+            val sound = bundle.sounds[name] ?: return
+            val volume = mc.options.getFinalSoundSourceVolume(SoundSource.MASTER)
+
+            playback.remove(name)?.cancel()
+            playback[name] = ioScope.launch {
+                try {
+                    sound.play(volume)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.debug("Failed to play splash sound $name", e)
+                }
+            }
+        }
+
+        fun stopSounds() {
+            playback.values.forEach { it.cancel() }
+            playback.clear()
+        }
 
         init {
             val created = LinkedHashMap<String, SplashTexture>()
             try {
-                loaded.bundle.images.forEach { (id, image) -> created[id] = SplashTexture(id, image) }
+                bundle.images.forEach { (id, image) -> created[id] = SplashTexture(id, image) }
             } catch (e: Exception) {
                 created.values.forEach(SplashTexture::close)
                 throw e
             }
             textures = created
-            renderer = LottieRenderer(loaded.bundle.animation, created.mapValues { (_, texture) -> texture.setup })
+            renderer = LottieRenderer(bundle.animation, created.mapValues { (_, texture) -> texture.setup })
             // The textures hold the images now
-            loaded.bundle.close()
+            bundle.close()
         }
 
         /** Draws [frame] contained in the screen and centered. */
         fun draw(graphics: GuiGraphicsExtractor, frame: Float, progress: Float, alpha: Float) {
-            val animation = loaded.bundle.animation
+            val animation = bundle.animation
             val width = graphics.guiWidth().toFloat()
             val height = graphics.guiHeight().toFloat()
             val scale = minOf(width / animation.width, height / animation.height)
@@ -104,11 +124,10 @@ object Splash {
         /** Closes once the GPU is done with frames that may still draw it. */
         override fun close() = RenderSystem.queueFencedTask {
             textures.values.forEach(SplashTexture::close)
-            loaded.close()
         }
     }
 
-    private var loading: CompletableFuture<Loaded?>? = null
+    private var loading: CompletableFuture<SplashBundle?>? = null
     private var active: Active? = null
     @Volatile
     private var stale = false
@@ -129,7 +148,7 @@ object Splash {
 
     private var progress = 0f
 
-    private val settings get() = active?.loaded?.bundle?.settings
+    private val settings get() = active?.bundle?.settings
 
     /** The phase on screen, null before the splash is ready. */
     val phase get() = timeline?.phase
@@ -152,7 +171,7 @@ object Splash {
     /** GUI y of the `content` layer's anchor after the last [render]; NaN without one. */
     val contentY get() = active?.renderer?.content?.y ?: Float.NaN
 
-    private val gameDirectory get() = Minecraft.getInstance().gameDirectory
+    private val gameDirectory get() = mc.gameDirectory
     private val savedTheme get() = ConfigSystem.rootFolder.resolve("splash-theme.txt")
 
     /**
@@ -175,6 +194,7 @@ object Splash {
             stale = false
             release()
         }
+        active?.stopSounds()
         prepare()
 
         timeline = null
@@ -232,7 +252,7 @@ object Splash {
     fun render(graphics: GuiGraphicsExtractor, progress: Float?, alpha: Float) {
         val active = activate() ?: return
         val now = Util.getMillis()
-        val timeline = timeline ?: SplashTimeline(active.loaded.bundle.animation).also {
+        val timeline = timeline ?: SplashTimeline(active.bundle.animation).also {
             timeline = it
             lastFrame = now
             createdAt = now
@@ -257,7 +277,7 @@ object Splash {
 
         val started = System.nanoTime()
         try {
-            timeline.advance(millis, active.playSound)
+            timeline.advance(millis, active::playSound)
             active.draw(graphics, timeline.drawFrame, this.progress, alpha)
         } catch (e: Exception) {
             fail("Failed to draw the splash screen", e)
@@ -288,9 +308,10 @@ object Splash {
     internal fun release() {
         val active = active
         if (active != null) {
+            active.stopSounds()
             active.close()
         } else {
-            loading?.thenAccept { loaded -> loaded?.close() }
+            loading?.thenAccept { bundle -> bundle?.close() }
         }
         this.active = null
         loading = null
@@ -307,20 +328,11 @@ object Splash {
         loading = CompletableFuture.completedFuture(null)
     }
 
-    private fun load(): Loaded? {
+    private fun load(): SplashBundle? {
         val files = themeFiles ?: savedTheme.takeIf(File::isFile)?.readText()?.trim()
             ?.let { path -> DirectorySplashFiles(File(gameDirectory, path)) }
             ?: INCLUDED_THEME
-        val bundle = loadBundle(files) ?: return null
-
-        val clips = bundle.sounds.mapNotNull { (name, sound) ->
-            runCatching {
-                name to AudioSystem.getClip().apply { open(sound.format, sound.pcm, 0, sound.pcm.size) }
-            }.onFailure {
-                logger.debug("Splash sound $name unavailable", it)
-            }.getOrNull()
-        }.toMap()
-        return Loaded(bundle, clips)
+        return loadBundle(files)
     }
 
 }
@@ -342,15 +354,21 @@ private fun Clip.setVolume(volume: Float) {
     }
 }
 
-private fun Clip.play(name: String) {
-    val volume = Minecraft.getInstance().options.getFinalSoundSourceVolume(SoundSource.MASTER)
-    if (volume <= 0f) {
+private suspend fun SplashSound.play(volume: Float) {
+    if (volume <= 0f || pcm.isEmpty()) {
         return
     }
 
-    runCatching {
-        setVolume(volume)
-        framePosition = 0
-        start()
-    }.onFailure { logger.debug("Failed to play splash sound $name", it) }
+    AudioSystem.getClip().use { clip ->
+        val stopped = CompletableDeferred<Unit>()
+        clip.open(format, pcm, 0, pcm.size)
+        clip.setVolume(volume)
+        clip.addLineListener { event ->
+            if (event.type == LineEvent.Type.STOP) {
+                stopped.complete(Unit)
+            }
+        }
+        clip.start()
+        stopped.await()
+    }
 }

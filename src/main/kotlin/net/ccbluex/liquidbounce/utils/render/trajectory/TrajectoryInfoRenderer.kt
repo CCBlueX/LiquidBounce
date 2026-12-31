@@ -313,7 +313,7 @@ class TrajectoryInfoRenderer @Suppress("LongParameterList") constructor(
 
         if (areaEffect != null) {
             env.drawTrajectoryAreaEffect(
-                landingPosition.location,
+                displayPosition(landingPosition.location),
                 areaEffect,
                 trajectoryColor = trajectoryColor,
                 entityHitColor = entityHitColor,

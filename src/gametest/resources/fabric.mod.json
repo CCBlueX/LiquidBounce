@@ -29,6 +29,7 @@
       "net.ccbluex.liquidbounce.gametest.LocalConfigTrackingGameTest",
       "net.ccbluex.liquidbounce.gametest.HoleFillerBudgetGameTest",
       "net.ccbluex.liquidbounce.gametest.HitFXSoundRegistryGameTest",
+      "net.ccbluex.liquidbounce.gametest.SplashSoundGameTest",
       "net.ccbluex.liquidbounce.gametest.ItemScrollerGameTest",
       "net.ccbluex.liquidbounce.gametest.InventoryMoveGameTest",
       "net.ccbluex.liquidbounce.gametest.KillAuraGameTest",
