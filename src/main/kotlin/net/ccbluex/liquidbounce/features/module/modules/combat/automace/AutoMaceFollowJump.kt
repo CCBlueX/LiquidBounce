@@ -55,6 +55,7 @@ internal fun ModuleAutoMace.planFollowJump(
     origin: Vec3,
     shot: AutoMaceFlightPlan.Intercept?,
 ) {
+    if (followJump?.let { elapsed >= it.fireAt } == true) return
     if (highFlight && followJump == null && elapsed <= 12) {
         val jump = planHighCatch(p, elapsed)
         if (jump != null && (shot == null || jump.shot.error < shot.error)) followJump = jump

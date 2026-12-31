@@ -111,12 +111,18 @@ private suspend fun ModuleAutoMace.followPearl(p: LocalPlayer, elapsed: Int): Bo
     val origin = p.eyePosition.subtract(eye)
     val ordinary = if (directPearl) null else intercept(velocity, elapsed, origin, movement(p), neuralProjectile)
     planFollowJump(p, elapsed, origin, ordinary)
-    val jump = followJump
-    val ready = jump != null && elapsed == jump.fireAt && validFollowJump(p, jump)
-    if (jump != null && !ready && waitForFollowJump(p, elapsed, jump)) return true
-    followJump = null
-    val shot = if (jump != null && ready) jumpIntercept(p, elapsed, origin, velocity, jump.shot.age) else ordinary
-    return shot != null && launchFollowCharge(p, elapsed, slot, eye, velocity, shot)
+    val jump = followJump?.takeIf { elapsed < it.shot.age - 1 && validFollowJump(p, it) }
+    followJump = jump
+    if (jump != null && elapsed < jump.fireAt) {
+        aim(Rotation.fromRotationVec(jump.shot.direction))
+        return waitForFollowJump(p, elapsed, jump)
+    }
+    val shot = jump?.let { jumpIntercept(p, elapsed, origin, velocity, it.shot.age) } ?: ordinary
+    if (shot != null && launchFollowCharge(p, elapsed, slot, eye, velocity, shot)) {
+        if (phase == Phase.TELEPORT) followJump = null
+        return true
+    }
+    return false
 }
 
 context(_: InventoryPlan)
@@ -132,6 +138,7 @@ private suspend fun ModuleAutoMace.launchFollowCharge(
     val impact = eye.add(position(velocity, shot.age))
     if (clear(p, p.eyePosition, impact) && projectile(p, slot, Rotation.fromRotationVec(shot.direction))) {
         enter(Phase.TELEPORT)
+        return true
     }
     return false
 }
