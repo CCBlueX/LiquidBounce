@@ -89,7 +89,7 @@ class PeekContainerScreen(
                 getTooltipFromItem(mc, hoveredStack),
                 hoveredStack.tooltipImage,
                 context.mouseX(),
-                context.mouseX(),
+                context.mouseY(),
             )
         }
     }

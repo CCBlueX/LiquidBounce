@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.protocol.Packet
 import net.minecraft.world.item.Item
@@ -75,6 +76,15 @@ fun GameTestScope.stock(item: Item, count: Int = 64, components: String = "") {
     val id = BuiltInRegistries.ITEM.getKey(item)
     run("give $playerName $id$components $count")
     awaitClient("$count of ${id.path}") { it.player?.inventory?.countItem(item) == count }
+}
+
+fun GameTestScope.slotCenter(menuSlot: Int): Pair<Double, Double> = client { mc ->
+    val screen = mc.gui.screen() as AbstractContainerScreen<*>
+    val slot = screen.menu.slots[menuSlot]
+    val window = mc.window
+    val x = (screen.leftPos + slot.x + 8.0) * window.screenWidth / window.guiScaledWidth
+    val y = (screen.topPos + slot.y + 8.0) * window.screenHeight / window.guiScaledHeight
+    x to y
 }
 
 fun countingPackets(

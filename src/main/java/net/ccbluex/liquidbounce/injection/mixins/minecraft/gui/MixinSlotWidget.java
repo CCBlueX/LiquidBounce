@@ -35,7 +35,8 @@ public abstract class MixinSlotWidget {
      */
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
     private void drawSlotOutline(GuiGraphicsExtractor context, CallbackInfo ci) {
-        ModuleBetterInventory.INSTANCE.drawHighlightSlot(context, ((SlotWidget) (Object) this).slot());
+        var widget = (SlotWidget) (Object) this;
+        ModuleBetterInventory.INSTANCE.drawHighlightSlot(context, widget.slot(), widget.getX() + 1, widget.getY() + 1);
     }
 
 }

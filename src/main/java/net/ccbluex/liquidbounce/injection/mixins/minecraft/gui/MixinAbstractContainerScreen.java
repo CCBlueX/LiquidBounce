@@ -19,8 +19,10 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.gui;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleItemScroller;
+import net.ccbluex.liquidbounce.features.module.modules.movement.inventorymove.ModuleInventoryMove;
 import net.ccbluex.liquidbounce.features.module.modules.player.cheststealer.features.FeatureSilentScreen;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleBetterInventory;
 import net.ccbluex.liquidbounce.injection.mixins.minecraft.client.MixinMouseHandlerAccessor;
@@ -29,6 +31,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.util.Util;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -67,12 +70,6 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
     @Shadow
     private @Nullable SlotWidget lastClickSlotWidget;
 
-    @Shadow
-    protected int leftPos;
-
-    @Shadow
-    protected int topPos;
-
     @Inject(method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
     private void cancelMouseClick(SlotWidget slotWidget, int slotId, int button, ContainerInput actionType, CallbackInfo ci) {
         if (FeatureSilentScreen.INSTANCE.getShouldHide()) {
@@ -92,8 +89,8 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
         }
 
         var stack = slotWidget.slot().getItem();
-        if (!ModuleBetterInventory.INSTANCE.drawContainerItemView(context, cursorStack, this.leftPos, this.topPos, mouseX, mouseY)) {
-            ModuleBetterInventory.INSTANCE.drawContainerItemView(context, stack, this.leftPos, this.topPos, mouseX, mouseY);
+        if (!ModuleBetterInventory.INSTANCE.drawContainerItemView(context, cursorStack, mouseX, mouseY)) {
+            ModuleBetterInventory.INSTANCE.drawContainerItemView(context, stack, mouseX, mouseY);
         }
 
         if (matchingItemScrollerMoveConditions()) {
@@ -125,6 +122,11 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
 
             ModuleItemScroller.INSTANCE.resetChronometer();
         }
+    }
+
+    @ModifyExpressionValue(method = {"keyPressed", "keyReleased"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/KeyEvent;isSelection()Z"))
+    private boolean keepMovementKeysOffSlots(boolean original, KeyEvent event) {
+        return original && !ModuleInventoryMove.shouldHandleInputs(event);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

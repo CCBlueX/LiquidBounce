@@ -51,15 +51,15 @@ object ModuleBetterInventory : ClientModule("BetterInventory", ModuleCategories.
             final override val parent: ModeValueGroup<*>
                 get() = mode
 
-            abstract fun drawHighlightSlot(context: GuiGraphicsExtractor, slot: Slot)
+            abstract fun drawHighlightSlot(context: GuiGraphicsExtractor, x: Int, y: Int)
 
             object Border : Mode("Border") {
                 val color by color("Color", Color4b.LIQUID_BOUNCE)
 
-                override fun drawHighlightSlot(context: GuiGraphicsExtractor, slot: Slot) {
+                override fun drawHighlightSlot(context: GuiGraphicsExtractor, x: Int, y: Int) {
                     context.drawBorder(
-                        slot.x,
-                        slot.y,
+                        x,
+                        y,
                         GuiRenderer.DEFAULT_ITEM_SIZE,
                         GuiRenderer.DEFAULT_ITEM_SIZE,
                         color.argb,
@@ -71,12 +71,12 @@ object ModuleBetterInventory : ClientModule("BetterInventory", ModuleCategories.
                 /**
                  * @see net.minecraft.client.gui.Hud.extractItemHotbar
                  */
-                override fun drawHighlightSlot(context: GuiGraphicsExtractor, slot: Slot) {
+                override fun drawHighlightSlot(context: GuiGraphicsExtractor, x: Int, y: Int) {
                     context.blitSprite(
                         GuiPipeline.TEXTURED,
                         MixinHudAccessor.getHotbarSelectionTexture(),
-                        slot.x - 3,
-                        slot.y - 3,
+                        x - 3,
+                        y - 3,
                         22,
                         21,
                     )
@@ -161,16 +161,14 @@ object ModuleBetterInventory : ClientModule("BetterInventory", ModuleCategories.
         }
     }
 
-    fun GuiGraphicsExtractor.drawHighlightSlot(slot: Slot) {
+    fun GuiGraphicsExtractor.drawHighlightSlot(slot: Slot, x: Int, y: Int) {
         if (!running || !HighlightClicked.enabled || slot.index != InventoryManager.lastClickedSlot) return
 
-        HighlightClicked.mode.activeMode.drawHighlightSlot(this, slot)
+        HighlightClicked.mode.activeMode.drawHighlightSlot(this, x, y)
     }
 
     fun GuiGraphicsExtractor.drawContainerItemView(
         stack: ItemStack,
-        x: Int,
-        y: Int,
         mouseX: Int,
         mouseY: Int,
     ): Boolean {
@@ -186,8 +184,8 @@ object ModuleBetterInventory : ClientModule("BetterInventory", ModuleCategories.
 
         if (stacks.isEmpty()) return false
 
-        var renderX = ContainerItemView.renderOffsetX - x.toFloat()
-        var renderY = ContainerItemView.renderOffsetY - y.toFloat()
+        var renderX = ContainerItemView.renderOffsetX
+        var renderY = ContainerItemView.renderOffsetY
 
         if (ContainerItemView.relativeToMouse) {
             renderX += mouseX
