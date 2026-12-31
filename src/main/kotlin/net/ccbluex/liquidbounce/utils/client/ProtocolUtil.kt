@@ -237,6 +237,14 @@ val isOlderThan26_3: Boolean
         logger.error("Failed to check if the server is using a pre-26.3 protocol", it)
     }.getOrDefault(false)
 
+val isOlderThan26_4: Boolean
+    get() = runCatching {
+        // Check if the ViaFabricPlus mod is loaded - prevents from causing too many exceptions
+        usesViaFabricPlus && VfpCompatibility.INSTANCE.isOlderThan26_4
+    }.onFailure {
+        logger.error("Failed to check if the server is using a pre-26.4 protocol", it)
+    }.getOrDefault(false)
+
 val isOlderThanOrEqual1_11_1: Boolean
     get() = runCatching {
         // Check if the ViaFabricPlus mod is loaded - prevents from causing too many exceptions
