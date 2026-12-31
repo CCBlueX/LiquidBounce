@@ -52,12 +52,14 @@ internal enum class TpAuraReachEra {
         feet: Vec3,
         target: LivingEntity,
         throughWallRange: Double?,
+        maxDistance: Double = maxReach,
     ): Boolean = canReach(
         feet,
         target.boundingBox,
         target.position(),
         target.eyePosition,
         throughWallRange,
+        maxDistance,
     )
 
     fun canReachPredicted(
@@ -82,9 +84,10 @@ internal enum class TpAuraReachEra {
         position: Vec3,
         eye: Vec3,
         throughWallRange: Double?,
+        maxDistance: Double = maxReach,
     ): Boolean {
         val eyes = player.getEyePositionAt(feet)
-        val limit = reachTo(eyes, eye, throughWallRange)
+        val limit = min(reachTo(eyes, eye, throughWallRange), maxDistance - REACH_MARGIN)
         if (limit <= 0.0) return false
         val distanceSq = when (this) {
             LEGACY_LOS, FLAT -> eyes.distanceToSqr(position)

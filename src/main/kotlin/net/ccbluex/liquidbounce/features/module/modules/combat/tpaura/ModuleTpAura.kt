@@ -312,7 +312,9 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         aimTarget = target
         manual.resetTrigger()
 
-        if (!manual.enabled && reachEra.isInReach(origin.toMinecraft(), target, throughWallRange)) {
+        if (!manual.enabled &&
+            reachEra.isInReach(origin.toMinecraft(), target, throughWallRange, landingDistance.toDouble())
+        ) {
             startAttack()
             return
         }
