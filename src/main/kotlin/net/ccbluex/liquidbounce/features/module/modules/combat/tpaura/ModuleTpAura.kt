@@ -252,8 +252,8 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
             return@handler
         }
 
-        updateProbePreview()
         aimTarget?.takeIf { !it.isRemoved }?.let { prediction.sample(it, tickCount) }
+        updateProbePreview()
         hits.drain(tickCount, engagedId)
         if (isSetbackPending) {
             isSetbackPending = false
@@ -310,6 +310,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         view.target = target
         aimTarget = target
+        prediction.sample(target, tickCount)
         manual.resetTrigger()
 
         if (!manual.enabled &&
@@ -661,6 +662,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
 
         engagement = null
         aimTarget = null
+        prediction.clear()
         hits.watchId = hits.awaitingHit?.id ?: 0
         manual.isTriggered = false
     }
@@ -677,6 +679,7 @@ object ModuleTpAura : ClientModule("TpAura", ModuleCategories.COMBAT, disableOnQ
         view.target = null
         engagement = null
         aimTarget = null
+        prediction.clear()
         hits.watchId = 0
         restUntil = tickCount + 10
         phase = Phase.IDLE

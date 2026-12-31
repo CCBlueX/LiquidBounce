@@ -55,10 +55,16 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
     private data class Sample(val tick: Int, val pos: AgentVec3)
     private val samples = ArrayDeque<Sample>()
     private var trackedId = -1
+    private var currentTick = -1
 
     fun sample(entity: LivingEntity, tick: Int) {
+        currentTick = tick
         if (trackedId != entity.id) {
             trackedId = entity.id
+            samples.clear()
+        }
+        val last = samples.lastOrNull()
+        if (last != null && tick - last.tick > 1) {
             samples.clear()
         }
         if (samples.isEmpty() || samples.last().tick != tick) {
@@ -78,10 +84,12 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
     fun leadTicks(flightAvg: Double): Double =
         if (!enabled) 0.0 else flightAvg.coerceIn(1.0, maxLead.toDouble())
 
-    fun isTargetMoving(): Boolean = (velocity()?.lengthSqr() ?: 0.0) > MIN_VELOCITY_SQ
+    fun isTargetMoving(): Boolean =
+        samples.lastOrNull()?.tick == currentTick && (velocity()?.lengthSqr() ?: 0.0) > MIN_VELOCITY_SQ
 
     fun predictedBox(target: LivingEntity, lead: Double): AABB {
-        if (lead <= 0.0) return target.boundingBox
+        if (lead <= 0.0 || target.id != trackedId) return target.boundingBox
+        if (samples.lastOrNull()?.tick != currentTick) return target.boundingBox
         val velocity = velocity() ?: return target.boundingBox
         if (velocity.lengthSqr() < MIN_VELOCITY_SQ) return target.boundingBox
 
@@ -134,7 +142,7 @@ internal class TpAuraPrediction(parent: EventListener) : ToggleableValueGroup(pa
     }
 
     private fun velocity(): AgentVec3? {
-        if (samples.size < 2) return null
+        if (samples.lastOrNull()?.tick != currentTick || samples.size < 2) return null
         val start = runStart()
         val size = samples.size - start
         if (size < 2) return null
