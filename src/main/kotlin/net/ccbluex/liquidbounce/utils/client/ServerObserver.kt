@@ -18,7 +18,6 @@
  */
 package net.ccbluex.liquidbounce.utils.client
 
-import com.google.gson.JsonObject
 import com.mojang.brigadier.suggestion.Suggestions
 import net.ccbluex.liquidbounce.api.thirdparty.IpInfoApi
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -188,9 +187,7 @@ object ServerObserver : EventListener {
     private fun serverCommands(): List<String> {
         val clientCommands = ClientCommands.getActiveDispatcher()?.root?.children
             ?.mapTo(HashSet()) { it.name }.orEmpty()
-        val root = network.commandSuggestions()?.dumpReport() as? JsonObject ?: return emptyList()
-        val children = root.getAsJsonObject("children")?.keySet() ?: return emptyList()
-        return children.filter { it !in clientCommands }
+        return network.commandSuggestions().dispatcher.root.children.map { it.name }.filter { it !in clientCommands }
     }
 
     private fun commandPrefixes(commands: List<String>) =
