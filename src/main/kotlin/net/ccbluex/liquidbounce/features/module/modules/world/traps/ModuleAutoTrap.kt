@@ -66,23 +66,23 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
 
     private var pendingCombatWaitTicks = 0
 
-    // A disconnect can arrive after the module has stopped running.
     @Suppress("unused")
     private val worldChangeHandler = object : EventListener {}.handler<WorldChangeEvent> {
         resetState()
     }
 
     override fun onEnabled() {
+        timeout = false
         resetState()
     }
 
     override fun onDisabled() {
+        timeout = false
         resetState()
         SilentHotbar.resetSlot(this)
     }
 
     private fun resetState() {
-        timeout = false
         currentPlan = null
         pendingCombatWaitTicks = 0
         targetTracker.reset()
