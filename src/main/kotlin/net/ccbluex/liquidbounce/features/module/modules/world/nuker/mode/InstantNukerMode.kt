@@ -137,11 +137,11 @@ object InstantNukerMode : Mode("Instant") {
         var slow: Triple<BlockPos, BlockState, Float>? = null
         var scanned = 0
         for ((pos, state) in targets) {
-            if (scanned++ >= SCAN_CAP || (fast.size >= limit && slow != null)) {
-                break
-            }
             if (!withinRange(pos)) {
                 continue
+            }
+            if (scanned++ >= SCAN_CAP || (fast.size >= limit && slow != null)) {
+                break
             }
             val delta = weigh(pos, state) ?: continue
             if (delta >= INSTANT_SHARE) {

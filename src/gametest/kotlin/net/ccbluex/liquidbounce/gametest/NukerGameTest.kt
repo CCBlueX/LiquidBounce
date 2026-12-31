@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.gametest
 
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
+import net.ccbluex.gametest.harness.action.fill
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoTool
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.ModuleNuker
 import net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode.InstantNukerMode
@@ -28,6 +29,7 @@ import net.ccbluex.liquidbounce.gametest.harness.disable
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.level.block.Blocks
 
 private const val NUKER_IRON_LOW_WAIT = 8
@@ -37,6 +39,7 @@ class NukerGameTest : SingleplayerGameTest({
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksSlowBlocksOneAtATime() }
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksFastBlocksInOneTick() }
     context.restoring(ModuleNuker, ModuleAutoTool) { appliesServerBlockReach() }
+    context.restoring(ModuleNuker, ModuleAutoTool) { breaksNearBlocksAfterLeavingStaleTarget() }
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksInstantlyInCreative() }
     context.restoring(ModuleNuker, ModuleAutoTool) { obeysBreakDamage() }
     context.restoring(ModuleNuker, ModuleAutoTool) { skipsBeyondMaxTicksThenRecovers() }
@@ -118,6 +121,39 @@ private fun GameTestScope.appliesServerBlockReach() {
     awaitServerAir(listOf(corner))
     checkBlock("the block beyond server reach", far, Blocks.STONE)
     check(trace.actions().none { it.second.pos == far }) { "sent a break packet for a block beyond server reach" }
+}
+
+private fun GameTestScope.breaksNearBlocksAfterLeavingStaleTarget() {
+    prepareNukerArena()
+    diamondPick()
+    fill(origin.offset(1, 0, -3), origin.offset(6, 5, 3), "minecraft:stone")
+    awaitClient("the stone cluster") { mc ->
+        checkNotNull(mc.level).getBlockState(origin.offset(1, 0, 0)).block == Blocks.STONE
+    }
+    val old = origin.offset(1, 0, 0)
+    val near = origin.offset(-7, 0, 0)
+    placeNukerTargets(Blocks.STONE, listOf(near))
+    run("effect give $playerName minecraft:mining_fatigue infinite 1")
+    awaitClient("Mining Fatigue II") { mc ->
+        mc.player?.getEffect(MobEffects.MINING_FATIGUE)?.amplifier == 1
+    }
+    configureInstantNuker(Blocks.STONE, blocksPerTick = 10..10, range = 20f, maxTicks = 0)
+    val trace = NukerTrace()
+    try {
+        enable(ModuleNuker)
+        traceUntil(trace, 20, "the stale target start") { trace.actionStarts().isNotEmpty() }
+        check(trace.actionStarts().first().second.pos == old) {
+            "expected $old to start first, got ${trace.actionStarts().first().second.pos}"
+        }
+        travel(origin.offset(-8, 0, 0))
+        run("effect clear $playerName")
+        awaitClient("the cleared fatigue") { mc -> mc.player?.getEffect(MobEffects.MINING_FATIGUE) == null }
+        awaitTracedAir(trace, listOf(near), timeout = 200)
+        disable(ModuleNuker)
+    } finally {
+        trace.close()
+    }
+    awaitServerAir(listOf(near))
 }
 
 private fun GameTestScope.breaksInstantlyInCreative() {
