@@ -22,6 +22,7 @@ package net.ccbluex.liquidbounce.gametest
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
 import net.ccbluex.liquidbounce.deeplearn.DeepLearningEngine
+import net.ccbluex.liquidbounce.deeplearn.motion.MotionMixture
 import net.ccbluex.liquidbounce.deeplearn.motion.PredictedMotion
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowAiPrediction
@@ -107,18 +108,19 @@ private fun GameTestScope.verifyMotionPrediction(center: Vec3) {
 }
 
 private fun GameTestScope.verifyAiPrediction(center: Vec3) {
-    fun hitsCirclingPlayer(shouldShoot: Boolean = true) = shootsPlayer(
+    fun hitsCirclingPlayer(age: Int = 0, motion: (FloatArray) -> PredictedMotion) = shootsPlayer(
         path = { center + Vec3(0.0, 0.0, 10.0).yRot(0.03f * it) },
     ) { target ->
-        val offset = target.serverPosition - center
+        val offset = (target.serverPosition - center).yRot(-0.03f * age)
         val path = (0..100).flatMap {
             val move = offset.yRot(0.03f * if (it > 2) it + 1 else it) - offset
             listOf(move.x.toFloat(), 0f, move.z.toFloat())
         }
         AutoBowAiPrediction.targetMotion = TargetMotion(
             target.uuid,
-            AutoBowAiPrediction.tick,
-            PredictedMotion(path.toFloatArray(), shouldShoot, doubleArrayOf()),
+            AutoBowAiPrediction.tick - age,
+            motion(path.toFloatArray()),
+            center + offset,
         )
     }
 
@@ -128,8 +130,17 @@ private fun GameTestScope.verifyAiPrediction(center: Vec3) {
         PredictedMotion((0..100).flatMap { listOf(0f, height(it), 0f) }.toFloatArray(), true, doubleArrayOf()),
     )
 
-    val hits = hitsCirclingPlayer()
+    val hits = hitsCirclingPlayer { PredictedMotion(it, true, doubleArrayOf()) }
     check(hits == 3) { "only $hits of 3 arrows along the predicted path hit the circling player" }
+
+    val waypoints = (2..20 step 2) + (25..60 step 5) + (70..100 step 10)
+    val mixtureHits = hitsCirclingPlayer(age = 2) { path ->
+        val modes = listOf(-1f to 0.6f, 1f to 0.4f).flatMap { (way, weight) ->
+            waypoints.flatMap { listOf(way * path[it * 3], 0f, way * path[it * 3 + 2], 0.2f, 0.2f, 0.2f, 0f, weight) }
+        }
+        PredictedMotion(FloatArray(path.size), true, doubleArrayOf(), MotionMixture(2, modes.toFloatArray()))
+    }
+    check(mixtureHits >= 2) { "only $mixtureHits of 3 arrows hit where the circling player went since the answer" }
 
     val strays = shootsPlayer({ center + Vec3(0.0, 0.0, 10.0) }) {
         AutoBowAiPrediction.targetMotion = motionAbove(it) { tick -> if (tick > 2) 3f else 0f }
@@ -148,6 +159,6 @@ private fun GameTestScope.verifyAiPrediction(center: Vec3) {
         AutoBowAiPrediction.targetMotion = motionAbove(it, Int::toFloat)
     } > 0) { "three arrows followed the path of a flying player" }
 
-    hitsCirclingPlayer(shouldShoot = false)
+    hitsCirclingPlayer { PredictedMotion(it, false, doubleArrayOf()) }
     check(client { player.ticksUsingItem } > 100) { "AutoBow shot although the prediction said to wait" }
 }
