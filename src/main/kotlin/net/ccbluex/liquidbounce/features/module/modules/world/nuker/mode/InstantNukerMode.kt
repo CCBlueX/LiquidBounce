@@ -21,7 +21,6 @@ package net.ccbluex.liquidbounce.features.module.modules.world.nuker.mode
 
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
-import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleBlink
@@ -49,15 +48,9 @@ import kotlin.math.max
 
 object InstantNukerMode : Mode("Instant") {
 
-    private enum class Server(override val tag: String) : Tagged {
-        PAPER("Paper"),
-        VANILLA("Vanilla"),
-    }
-
     override val parent: ModeValueGroup<Mode>
         get() = mode
 
-    private val server by enumChoice("Server", Server.PAPER)
     private val range by float("Range", 5f, 1f..50f)
     private val blocksPerTick by intRange("BlocksPerTick", 40..50, 1..200, aliases = listOf("BPS"))
     private val breakDamage by float("BreakDamage", 0.75f, 0.7f..1f)
@@ -132,7 +125,7 @@ object InstantNukerMode : Mode("Instant") {
             }
 
             val delta = weigh(pos, state) ?: continue
-            if (server == Server.VANILLA || delta >= INSTANT_SHARE) {
+            if (delta >= INSTANT_SHARE) {
                 if (fast.size < limit) {
                     fast += pos to state
                 }

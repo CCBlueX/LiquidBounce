@@ -53,7 +53,6 @@ internal fun GameTestScope.targetsAtOffsets(offsets: List<BlockPos>): List<Block
 
 internal fun GameTestScope.configureInstantNuker(
     block: Block,
-    server: String = "Paper",
     blocksPerTick: IntRange = 10..10,
     range: Float = 5f,
     maxTicks: Int = 60,
@@ -67,7 +66,6 @@ internal fun GameTestScope.configureInstantNuker(
     )
     configure(
         InstantNukerMode,
-        "Server" to server,
         "Range" to range,
         "BlocksPerTick" to blocksPerTick,
         "BreakDamage" to 0.75f,

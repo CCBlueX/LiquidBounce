@@ -36,7 +36,6 @@ private const val NUKER_IRON_HIGH_WAIT = 12
 class NukerGameTest : SingleplayerGameTest({
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksSlowBlocksOneAtATime() }
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksFastBlocksInOneTick() }
-    context.restoring(ModuleNuker, ModuleAutoTool) { batchesSlowBlocksOnVanilla() }
     context.restoring(ModuleNuker, ModuleAutoTool) { obeysBreakDamage() }
     context.restoring(ModuleNuker, ModuleAutoTool) { skipsBeyondMaxTicksThenRecovers() }
     context.restoring(ModuleNuker, ModuleAutoTool) { limitsPacketsPerTick() }
@@ -95,34 +94,6 @@ private fun GameTestScope.breaksFastBlocksInOneTick() {
     }
     check(starts.map { it.pos }.toSet() == targets.toSet()) { "fast path missed a target" }
     check(stops.map { it.pos }.toSet() == targets.toSet()) { "fast path stopped the wrong blocks" }
-}
-
-private fun GameTestScope.batchesSlowBlocksOnVanilla() {
-    prepareNukerArena()
-    diamondPick()
-    val targets = targetsAtOffsets(
-        listOf(BlockPos(2, 0, 0), BlockPos(2, 0, 1), BlockPos(3, 0, 0))
-    )
-    placeNukerTargets(Blocks.STONE, targets)
-    configureInstantNuker(Blocks.STONE, server = "Vanilla", blocksPerTick = 10..10)
-    val trace = NukerTrace()
-    try {
-        enable(ModuleNuker)
-        traceUntil(trace, 10, "the vanilla batch") { trace.actionStarts().isNotEmpty() }
-        trace.advance()
-        ticks(1)
-        disable(ModuleNuker)
-    } finally {
-        trace.close()
-    }
-    val firstTick = trace.firstActionTick() ?: error("no action packet was sent")
-    val batch = trace.actionsInTick(firstTick)
-    val starts = batch.filter { it.action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK }
-    val stops = batch.filter { it.action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK }
-    check(starts.size == targets.size && stops.size == targets.size) {
-        "vanilla batch had ${starts.size} starts and ${stops.size} stops instead of ${targets.size}"
-    }
-    check(starts.map { it.pos }.toSet() == targets.toSet()) { "vanilla batch missed a target" }
 }
 
 private fun GameTestScope.obeysBreakDamage() {
