@@ -81,7 +81,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         val target: UUID,
         val tick: Int,
         val motion: PredictedMotion,
-        val originPos: Vec3? = null,
+        val originPos: Vec3,
     )
 
     private val gameMode by enumChoice("GameMode", GameMode.PVP)
@@ -191,7 +191,7 @@ internal object AutoBowAiPrediction : ToggleableValueGroup(AutoBowAimbotFeature,
         return AutoBowAiMixture(
             motion = predicted.motion,
             mixture = predicted.motion.mixture ?: return null,
-            origin = predicted.originPos?.toAgent() ?: return null,
+            origin = predicted.originPos.toAgent(),
             age = tick - predicted.tick,
             staleTicks = history.packetAge(target.uuid),
         )

@@ -190,7 +190,7 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     private fun predictedAim(enemy: LivingEntity, stack: ItemStack, delay: Int, clearance: Clearance): PredictedAim? {
         val mixture = AutoBowAiPrediction.mixture(enemy)
         if (mixture == null && AutoBowAiPrediction.targetMotion(enemy) != null) {
-            return calculatedRotation(enemy, stack, delay, clearance, AutoBowAiPrediction.motion(enemy, delay))
+            return calculatedRotation(enemy, stack, delay, clearance, motion = AutoBowAiPrediction.motion(enemy, delay))
                 ?.let { PredictedAim(it, 1.0) }
         }
         if (enemy !is Player) {

@@ -128,6 +128,7 @@ private fun GameTestScope.verifyAiPrediction(center: Vec3) {
         target.uuid,
         AutoBowAiPrediction.tick,
         PredictedMotion((0..100).flatMap { listOf(0f, height(it), 0f) }.toFloatArray(), true, doubleArrayOf()),
+        target.serverPosition,
     )
 
     val hits = hitsCirclingPlayer { PredictedMotion(it, true, doubleArrayOf()) }
