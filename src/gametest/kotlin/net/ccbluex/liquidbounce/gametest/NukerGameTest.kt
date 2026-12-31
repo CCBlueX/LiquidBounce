@@ -36,6 +36,7 @@ private const val NUKER_IRON_HIGH_WAIT = 12
 class NukerGameTest : SingleplayerGameTest({
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksSlowBlocksOneAtATime() }
     context.restoring(ModuleNuker, ModuleAutoTool) { breaksFastBlocksInOneTick() }
+    context.restoring(ModuleNuker, ModuleAutoTool) { appliesServerBlockReach() }
     context.restoring(ModuleNuker, ModuleAutoTool) { obeysBreakDamage() }
     context.restoring(ModuleNuker, ModuleAutoTool) { skipsBeyondMaxTicksThenRecovers() }
     context.restoring(ModuleNuker, ModuleAutoTool) { limitsPacketsPerTick() }
@@ -96,6 +97,26 @@ private fun GameTestScope.breaksFastBlocksInOneTick() {
     }
     check(starts.map { it.pos }.toSet() == targets.toSet()) { "fast path missed a target" }
     check(stops.map { it.pos }.toSet() == targets.toSet()) { "fast path stopped the wrong blocks" }
+}
+
+private fun GameTestScope.appliesServerBlockReach() {
+    prepareNukerArena()
+    diamondPick()
+    val corner = origin.offset(4, 0, 4)
+    val far = origin.offset(5, 0, 5)
+    placeNukerTargets(Blocks.STONE, listOf(corner, far))
+    configureInstantNuker(Blocks.STONE, blocksPerTick = 10..10, range = 6.5f)
+    val trace = NukerTrace()
+    try {
+        enable(ModuleNuker)
+        awaitTracedAir(trace, listOf(corner), timeout = 60)
+        disable(ModuleNuker)
+    } finally {
+        trace.close()
+    }
+    awaitServerAir(listOf(corner))
+    checkBlock("the block beyond server reach", far, Blocks.STONE)
+    check(trace.actions().none { it.second.pos == far }) { "sent a break packet for a block beyond server reach" }
 }
 
 private fun GameTestScope.obeysBreakDamage() {

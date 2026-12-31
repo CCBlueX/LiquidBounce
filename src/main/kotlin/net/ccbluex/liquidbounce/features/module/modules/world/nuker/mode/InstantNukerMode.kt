@@ -40,9 +40,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
-import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.phys.Vec3
+import net.minecraft.world.phys.AABB
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -117,16 +116,33 @@ object InstantNukerMode : Mode("Instant") {
             return
         }
 
-        val limit = minOf(blocksPerTick.random(), packetBudget())
+        val perBlock = if (swingMode.serverSwing) 3 else 2
+        val budget = if (maxPacketsPerTick > 0) max(1, maxPacketsPerTick / perBlock) else Int.MAX_VALUE
+        val (fast, slow) = scanTargets(targets, minOf(blocksPerTick.random(), budget))
+        if (hopeless.size > HOPELESS_MAX) {
+            hopeless.entries.removeIf { (_, until) -> ticks >= until }
+        }
+        if (fast.isNotEmpty()) {
+            breakInOneTick(fast)
+            return
+        }
+        slow?.let(::startOne)
+    }
+
+    private fun scanTargets(
+        targets: List<Pair<BlockPos, BlockState>>,
+        limit: Int,
+    ): Pair<List<Pair<BlockPos, BlockState>>, Triple<BlockPos, BlockState, Float>?> {
         val fast = ArrayList<Pair<BlockPos, BlockState>>(limit)
         var slow: Triple<BlockPos, BlockState, Float>? = null
         var scanned = 0
-
         for ((pos, state) in targets) {
             if (scanned++ >= SCAN_CAP || (fast.size >= limit && slow != null)) {
                 break
             }
-
+            if (!withinRange(pos)) {
+                continue
+            }
             val delta = weigh(pos, state) ?: continue
             if (delta >= INSTANT_SHARE) {
                 if (fast.size < limit) {
@@ -136,17 +152,7 @@ object InstantNukerMode : Mode("Instant") {
                 slow = Triple(pos, state, delta)
             }
         }
-
-        if (hopeless.size > HOPELESS_MAX) {
-            hopeless.entries.removeIf { (_, until) -> ticks >= until }
-        }
-
-        if (fast.isNotEmpty()) {
-            breakInOneTick(fast)
-            return
-        }
-
-        slow?.let(::startOne)
+        return fast to slow
     }
 
     private fun weigh(pos: BlockPos, state: BlockState): Float? {
@@ -206,13 +212,8 @@ object InstantNukerMode : Mode("Instant") {
     }
 
     private fun withinRange(pos: BlockPos): Boolean {
-        val reach = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) + 1.0
-        return player.eyePosition.distanceToSqr(Vec3.atCenterOf(pos)) <= reach * reach
-    }
-
-    private fun packetBudget(): Int {
-        val perBlock = if (swingMode.serverSwing) 3 else 2
-        return if (maxPacketsPerTick > 0) max(1, maxPacketsPerTick / perBlock) else Int.MAX_VALUE
+        val reach = player.blockInteractionRange() + 1.0
+        return AABB(pos).distanceToSqr(player.eyePosition) < reach * reach
     }
 
     private const val INSTANT_SHARE = 0.7f
