@@ -79,6 +79,19 @@ private fun GameTestScope.verifyMotionPrediction(center: Vec3) {
     )
     check(hoveringHits > 0) { "three arrows missed the hovering player" }
 
+    run("attribute $playerName minecraft:movement_speed base set 0.7")
+    input.holdKey { it.keyLeft }
+    try {
+        val strafingHits = shootsPlayer(
+            path = { center + Vec3(10.0, 0.0, 20.0) },
+        )
+        check(strafingHits >= 2) { "only $strafingHits of 3 arrows of a strafing player hit" }
+    } finally {
+        input.releaseKey { it.keyLeft }
+        run("attribute $playerName minecraft:movement_speed base reset")
+        run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+    }
+
     run("fill -2 ${origin.y} 5 2 ${origin.y + 4} 5 stone")
     try {
         val blockedHits = shootsPlayer(

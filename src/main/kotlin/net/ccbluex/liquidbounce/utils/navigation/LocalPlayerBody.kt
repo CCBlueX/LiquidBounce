@@ -41,6 +41,7 @@ import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_13_2
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.utils.entity.getEyePositionAt
+import net.ccbluex.liquidbounce.utils.entity.throwMomentum
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.ccbluex.liquidbounce.utils.movement.inputFrameYaw
@@ -78,6 +79,9 @@ class LocalPlayerBody(
 
     override val sentRotation: ViewRotation
         get() = RotationManager.serverRotation.let { ViewRotation(it.yaw, it.pitch) }
+
+    override val launchMovement: Vec3
+        get() = player.toMinecraft().throwMomentum.toAgent()
 
     override fun eyePositionInTicks(ticks: Int): Vec3 {
         val player = player.toMinecraft()
