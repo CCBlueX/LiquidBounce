@@ -85,11 +85,26 @@ internal class TpAuraReturn(
         startedAt = Util.getMillis()
     }
 
-    fun tick(): Boolean = when {
-        isSearching -> poll()
-        trip.run?.state != Teleport.State.ACTIVE -> finishLeg()
-        Util.getMillis() - startedAt > 8_000L -> land()
-        else -> true
+    fun tick(): Boolean {
+        if (isSearching) return poll()
+        if (leg == Leg.NONE) return tickLibraryReturn()
+        return when {
+            trip.run?.state != Teleport.State.ACTIVE -> finishLeg()
+            Util.getMillis() - startedAt > 8_000L -> land()
+            else -> true
+        }
+    }
+
+    private fun tickLibraryReturn(): Boolean {
+        if (!trip.isAway) {
+            view.done()
+            return false
+        }
+        if (Util.getMillis() - startedAt > 8_000L) {
+            land()
+            return false
+        }
+        return true
     }
 
     private fun requestSearch(from: AgentVec3, goal: AgentVec3, leg: Leg) {
@@ -144,6 +159,7 @@ internal class TpAuraReturn(
         isSearching = false
         goal = null
         trip.comeBack()
+        startedAt = Util.getMillis()
         return trip.isAway
     }
 }
