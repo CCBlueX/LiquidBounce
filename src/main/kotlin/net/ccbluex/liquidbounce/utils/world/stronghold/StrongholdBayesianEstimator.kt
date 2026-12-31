@@ -75,7 +75,6 @@ object StrongholdBayesianEstimator {
         measurements, hypotheses, sigmaDeg, requireSameStrongholdAcrossThrows, topCandidates = topCandidates
     )
 
-    /** Each throw has one nearest index per hypothesis. All 128 indices fit in a signed byte. */
     internal class History {
         private val samples = ArrayDeque<EyeMeasurement>()
         private val indices = ArrayDeque<ByteArray>()
