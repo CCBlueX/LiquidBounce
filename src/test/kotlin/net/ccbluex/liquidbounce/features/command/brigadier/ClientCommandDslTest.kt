@@ -61,7 +61,7 @@ class ClientCommandDslTest {
         dispatcher.register(
             literal("dsltest2")
                 .then(
-                    argument("name", StringArgumentType.string())
+                    argument("name", StringArgument.string())
                         .executes { ctx -> if (ctx.arg<String>("name") == "hello") 1 else 0 }
                 )
         )
@@ -74,11 +74,11 @@ class ClientCommandDslTest {
         dispatcher.register(
             literal("dsltest3")
                 .then(
-                    argument("first", StringArgumentType.string())
+                    argument("first", StringArgument.string())
                         // No second -> executes first
                         .executes { 1 }
                         .then(
-                            argument("second", StringArgumentType.string())
+                            argument("second", StringArgument.string())
                                 .executes { 2 }
                         )
                 )

@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.command.brigadier
 import com.mojang.brigadier.Command
 import com.mojang.brigadier.arguments.ArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.SerializableArgument
 import net.minecraft.commands.arguments.StringArgument
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -182,7 +183,7 @@ private fun leafExecutorOf(leaf: ChainElement): Command<ClientCommandSource> =
  */
 private fun isGreedy(type: ArgumentType<*>): Boolean = when (type) {
     is StringArgumentType -> type.type == StringArgumentType.StringType.GREEDY_PHRASE
-    is StringArgument.Greedy -> true
+    is SerializableArgument.BrigadierWrapper<*> -> type.argument() is StringArgument.Greedy
     is NamedArgumentType<*> -> type.isGreedy
     is ClientArgumentType<*> -> type.isGreedy
     else -> false

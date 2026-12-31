@@ -119,7 +119,7 @@ class CommandParseFailureTest {
     fun `alias usage lists the redirect target's subcommands`() {
         dispatcher.register("usagechat", aliases = listOf("usagec")) {
             literal("msg") {
-                argument("user", StringArgumentType.word()) {
+                argument("user", StringArgument.word()) {
                     exec { 1 }
                 }
             }

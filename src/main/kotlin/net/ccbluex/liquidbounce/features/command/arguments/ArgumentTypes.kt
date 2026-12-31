@@ -53,13 +53,9 @@ class MultiSelectArgumentType<T : Any>(
     override fun parse(reader: StringReader, parameterName: String): Set<T> {
         val sourceText = reader.readClientString()
 
-        return buildSet {
-            sourceText.split(',').forEach { token ->
-                val value = all.findChoice(token, nameOf, predicate)
-                    ?: throw CommandErrors.invalidChoice(reader, token, parameterName)
-                add(value)
-            }
-        }
+        return sourceText.split(',')
+            .mapNotNullTo(linkedSetOf()) { token -> all.findChoice(token, nameOf, predicate) }
+            .ifEmpty { throw CommandErrors.invalidChoice(reader, sourceText, parameterName) }
     }
 
     override fun getExamples(): Collection<String> = all.filter(predicate).map(nameOf)
@@ -152,7 +148,7 @@ class ModuleArgumentType(
  * through [parseToken]. The callback validates the token and throws a
  * [com.mojang.brigadier.exceptions.CommandSyntaxException] on invalid input.
  */
-private inline fun <T> readGreedyTokens(reader: StringReader, parseToken: (String) -> T): List<T> = buildList {
+inline fun <T> readGreedyTokens(reader: StringReader, parseToken: (String) -> T): List<T> = buildList {
     while (reader.canRead()) {
         if (reader.peek() == ' ') {
             reader.skip()

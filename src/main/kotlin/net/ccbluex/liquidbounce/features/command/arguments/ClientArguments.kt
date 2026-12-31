@@ -104,10 +104,10 @@ class Vec3ArgumentType(
         )
     }
 
-    override fun getExamples(): Collection<String> = EXAMPLES
+    override fun getExamples(): Collection<String> = exampleInputs
 
     companion {
-        private val EXAMPLES = listOf("0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5")
+        private val exampleInputs = listOf("0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5")
     }
 }
 
