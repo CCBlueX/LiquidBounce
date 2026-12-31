@@ -29,8 +29,7 @@ import net.minecraft.world.entity.EquipmentSlot
 /**
  * @see net.minecraft.world.item.equipment.ArmorMaterial.createAttributes
  */
-@JvmInline
-value class ArmorPiece(val itemSlot: ItemSlot) {
+inline value class ArmorPiece(val itemSlot: ItemSlot) {
     val slotType: EquipmentSlot
         get() = itemSlot.itemStack.equipmentSlot!!
     val entitySlotId: Int

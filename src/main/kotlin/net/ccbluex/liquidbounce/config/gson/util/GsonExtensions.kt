@@ -82,8 +82,7 @@ inline fun <reified T> JsonDeserializationContext.deserialize(json: JsonElement)
 annotation class JsonDsl
 
 @JsonDsl
-@JvmInline
-value class JsonArrayBuilder(private val backend: JsonArray) {
+inline value class JsonArrayBuilder(private val backend: JsonArray) {
 
     constructor(initialCapacity: Int) : this(JsonArray(initialCapacity))
 
@@ -115,8 +114,7 @@ inline fun jsonArray(
 ) = JsonArrayBuilder(JsonArray()).apply(builderAction).build()
 
 @JsonDsl
-@JvmInline
-value class JsonObjectBuilder(private val backend: JsonObject) {
+inline value class JsonObjectBuilder(private val backend: JsonObject) {
 
     operator fun String.invoke(value: JsonElement?) {
         backend.add(this, value)

@@ -23,8 +23,7 @@ import net.ccbluex.liquidbounce.utils.math.high32
 import net.ccbluex.liquidbounce.utils.math.longFrom32
 import net.ccbluex.liquidbounce.utils.math.low32
 
-@JvmInline
-value class IntIntValuePair(@JvmField val bits: Long) {
+inline value class IntIntValuePair(@JvmField val bits: Long) {
     constructor(left: Int, right: Int): this(longFrom32(left, right))
     inline val left get() = component1()
     inline val right get() = component2()
@@ -33,8 +32,7 @@ value class IntIntValuePair(@JvmField val bits: Long) {
     operator fun component2() = bits.low32()
 }
 
-@JvmInline
-value class IntFloatValuePair(@JvmField val bits: Long) {
+inline value class IntFloatValuePair(@JvmField val bits: Long) {
     constructor(left: Int, right: Float): this(longFrom32(left, right.toRawBits()))
     inline val left get() = component1()
     inline val right get() = component2()
@@ -43,9 +41,7 @@ value class IntFloatValuePair(@JvmField val bits: Long) {
     operator fun component2() = Float.fromBits(bits.low32())
 }
 
-
-@JvmInline
-value class FloatFloatValuePair(@JvmField val bits: Long) {
+inline value class FloatFloatValuePair(@JvmField val bits: Long) {
     constructor(left: Float, right: Float): this(longFrom32(left.toRawBits(), right.toRawBits()))
     inline val left get() = component1()
     inline val right get() = component2()
@@ -54,8 +50,7 @@ value class FloatFloatValuePair(@JvmField val bits: Long) {
     operator fun component2() = Float.fromBits(bits.low32())
 }
 
-@JvmInline
-value class FloatIntValuePair(@JvmField val bits: Long) {
+inline value class FloatIntValuePair(@JvmField val bits: Long) {
     constructor(left: Float, right: Int): this(longFrom32(left.toRawBits(), right))
     inline val left get() = component1()
     inline val right get() = component2()

@@ -499,8 +499,7 @@ inline fun ByteBuffer.toGpuBuffer(
     usage: @GpuBuffer.Usage Int,
 ): GpuBuffer = gpuDevice.createBuffer(labelGetter, usage, this)
 
-@JvmInline
-value class KStd140SizeCalculator(val j: Std140SizeCalculator) {
+inline value class KStd140SizeCalculator(val j: Std140SizeCalculator) {
     inline val float: Unit
         get() {
             j.putFloat()

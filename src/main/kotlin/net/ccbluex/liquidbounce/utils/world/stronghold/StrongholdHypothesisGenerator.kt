@@ -33,10 +33,7 @@ private const val SPREAD = 3
 private const val SNAPPING_OFFSET = 7
 private const val HYPOTHESIS_SEED = 0x51F15EEDL
 
-@JvmInline
-value class StrongholdHypothesis(
-    val chunks: LongArray,
-) {
+inline value class StrongholdHypothesis(val chunks: LongArray) {
     init {
         require(chunks.size == STRONGHOLD_COUNT) {
             "Stronghold hypothesis needs exactly $STRONGHOLD_COUNT entries"

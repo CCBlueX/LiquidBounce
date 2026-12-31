@@ -113,8 +113,7 @@ internal object MinecraftTextProcessor {
      * One character of a processed text, packed into a single `long` and carried in a [LongArrayList],
      * so that processing a text allocates nothing per character.
      */
-    @JvmInline
-    value class ProcessedChar(val bits: Long) {
+    inline value class ProcessedChar(val bits: Long) {
         constructor(
             codepoint: Int, // 21 (24)
             style: Int, // 5 (8)
