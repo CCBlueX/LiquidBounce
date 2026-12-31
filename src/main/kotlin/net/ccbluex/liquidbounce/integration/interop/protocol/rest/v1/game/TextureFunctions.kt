@@ -25,10 +25,13 @@ import io.ktor.http.HttpHeaders
 import io.ktor.server.response.header
 import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import net.ccbluex.liquidbounce.LiquidBounce
+import net.ccbluex.liquidbounce.features.module.modules.render.ModuleSkinChanger
 import net.ccbluex.liquidbounce.integration.interop.badRequest
 import net.ccbluex.liquidbounce.integration.interop.internalServerError
 import net.ccbluex.liquidbounce.integration.interop.protocol.rest.v1.respondResource
@@ -39,6 +42,7 @@ import net.ccbluex.liquidbounce.render.atlas.ItemImageAtlas
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.world
 import net.minecraft.client.resources.DefaultPlayerSkin
+import net.minecraft.core.ClientAsset
 import net.minecraft.resources.Identifier
 import java.util.UUID
 import kotlin.jvm.optionals.getOrNull
@@ -107,9 +111,19 @@ private fun Route.getSkin() = get("/skin") {
         ?: call.badRequest("Missing UUID parameter")
     val skinTextures = world.players().find { it.uuid == uuid }?.skin
         ?: DefaultPlayerSkin.get(uuid)
-    val bodyTexturePath = skinTextures.body.texturePath()
+    val body = skinTextures.body
 
-    val resource = mc.resourceManager.getResource(bodyTexturePath)
+    if (body is ClientAsset.DownloadedTexture) {
+        call.respondRedirect(body.url)
+        return@get
+    }
+
+    ModuleSkinChanger.fileOf(body)?.let { file ->
+        call.respondFile(file)
+        return@get
+    }
+
+    val resource = mc.resourceManager.getResource(body.texturePath())
         .getOrNull() ?: call.internalServerError("Texture not found")
 
     call.respondResource(resource, ContentType.Image.PNG)

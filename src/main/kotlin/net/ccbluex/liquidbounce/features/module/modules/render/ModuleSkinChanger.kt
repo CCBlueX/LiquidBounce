@@ -62,6 +62,7 @@ import net.minecraft.world.entity.player.PlayerModelType
 import net.minecraft.world.entity.player.PlayerSkin
 import okhttp3.MultipartBody
 import retrofit2.HttpException
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.CancellationException
 import java.util.function.Supplier
@@ -178,7 +179,7 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
         }
 
         object LocalFile : SkinProvider("File"), ClientAsset.Texture {
-            private val image = file("Image", supportedExtensions = ["png"])
+            val image = file("Image", supportedExtensions = ["png"])
 
             private val skinType by enumChoice("Model", ModelChoice.WIDE)
 
@@ -248,6 +249,9 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
         }
 
     val skinTextures: Supplier<PlayerSkin>? get() = mode.activeMode.skinTextures
+
+    fun fileOf(texture: ClientAsset.Texture): File? =
+        SkinProvider.LocalFile.image.get().takeIf { texture === SkinProvider.LocalFile }
 
     @JvmStatic
     fun shouldApplyChanges(): Boolean =
