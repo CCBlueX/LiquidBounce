@@ -21,11 +21,11 @@ package net.ccbluex.liquidbounce.features.module.modules.world.autobuild
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import net.ccbluex.agent.math.BlockPos
-import net.ccbluex.agent.v26_3.fabric.litematica.Placements
+import net.ccbluex.agent.v26_4_1.fabric.litematica.Placements
 import net.ccbluex.agent.skills.build.BuildResult
 import net.ccbluex.agent.skills.build.build
 import net.ccbluex.agent.tick.TickScope
-import net.ccbluex.agent.v26_3.toMinecraft
+import net.ccbluex.agent.v26_4_1.toMinecraft
 import net.ccbluex.agent.world.block.BlockEntityType
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.event.handler
