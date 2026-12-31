@@ -38,6 +38,7 @@ import net.ccbluex.liquidbounce.integration.interop.persistant.PersistentLocalSt
 import net.ccbluex.liquidbounce.integration.task.TaskManager
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.env
+import net.ccbluex.liquidbounce.utils.client.error.ErrorHandler
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention.FIRST_PRIORITY
 
@@ -169,6 +170,7 @@ object BrowserBackendManager : EventListener {
         this.backend = browserBackend
         browserBackend.makeDependenciesAvailable(taskManager)
             .thenAcceptAsync({ start() }, mc)
+            .exceptionally { ErrorHandler.fatal(it.cause ?: it, additionalMessage = "Browser start") }
     }
 
     /**
