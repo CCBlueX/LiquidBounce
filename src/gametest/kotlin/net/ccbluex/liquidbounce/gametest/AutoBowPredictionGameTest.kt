@@ -57,9 +57,9 @@ class AutoBowPredictionGameTest : SingleplayerGameTest({
             verifyMotionPrediction(center)
             configure(AutoBowAiPrediction, "Enabled" to true)
             verifyCirclingPlayer(center)
-            verifyMixture(center)
+            verifyMixture(center, turn = 0.01f)
             configure(AutoBowPrediction, "Enabled" to false)
-            verifyMixture(center)
+            verifyMixture(center, turn = 0.03f)
             verifyAiPrediction(center)
         } finally {
             input.releaseKey { it.keyUse }
@@ -116,14 +116,15 @@ private fun GameTestScope.verifyCirclingPlayer(center: Vec3) {
 
 private fun GameTestScope.hitsPredictedPlayer(
     center: Vec3,
+    turn: Float = 0.03f,
     age: Int = 0,
     motion: (FloatArray) -> PredictedMotion,
 ) = shootsPlayer(
-    path = { center + Vec3(0.0, 0.0, 10.0).yRot(0.03f * it) },
+    path = { center + Vec3(0.0, 0.0, 10.0).yRot(turn * it) },
 ) { target ->
-    val offset = (target.serverPosition - center).yRot(-0.03f * age)
+    val offset = (target.serverPosition - center).yRot(-turn * age)
     val path = (0..100).flatMap {
-        val move = offset.yRot(0.03f * if (it > 2) it + 1 else it) - offset
+        val move = offset.yRot(turn * if (it > 2) it + 1 else it) - offset
         listOf(move.x.toFloat(), 0f, move.z.toFloat())
     }
     AutoBowAiPrediction.targetMotion = TargetMotion(
@@ -134,9 +135,9 @@ private fun GameTestScope.hitsPredictedPlayer(
     )
 }
 
-private fun GameTestScope.verifyMixture(center: Vec3) {
+private fun GameTestScope.verifyMixture(center: Vec3, turn: Float) {
     val waypoints = (2..20 step 2) + (25..60 step 5) + (70..100 step 10)
-    val hits = hitsPredictedPlayer(center, age = 2) { path ->
+    val hits = hitsPredictedPlayer(center, turn, age = 2) { path ->
         val modes = listOf(-1f to 0.6f, 1f to 0.4f).flatMap { (way, weight) ->
             waypoints.flatMap { listOf(way * path[it * 3], 0f, way * path[it * 3 + 2], 0.2f, 0.2f, 0.2f, 0f, weight) }
         }
