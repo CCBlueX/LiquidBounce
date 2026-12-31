@@ -202,6 +202,7 @@ object InstantNukerMode : Mode("Instant") {
             return
         }
         SilentHotbar.selectSlotSilently(ModuleNuker, slot, TOOL_HOLD_TICKS)
+        interaction.ensureHasSentCarriedItem()
     }
 
     private fun withinRange(pos: BlockPos): Boolean {

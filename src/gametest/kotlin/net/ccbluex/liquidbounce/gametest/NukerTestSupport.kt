@@ -57,6 +57,14 @@ internal fun GameTestScope.configureInstantNuker(
     range: Float = 5f,
     maxTicks: Int = 60,
     maxPacketsPerTick: Int = 0,
+) = configureInstantNuker(listOf(block), blocksPerTick, range, maxTicks, maxPacketsPerTick)
+
+internal fun GameTestScope.configureInstantNuker(
+    blocks: Collection<Block>,
+    blocksPerTick: IntRange = 10..10,
+    range: Float = 5f,
+    maxTicks: Int = 60,
+    maxPacketsPerTick: Int = 0,
 ) {
     configure(
         ModuleNuker,
@@ -73,9 +81,9 @@ internal fun GameTestScope.configureInstantNuker(
         "MaxTicks" to maxTicks,
         "MaxPacketsPerTick" to maxPacketsPerTick,
     )
-    val id = BuiltInRegistries.BLOCK.getKey(block).toString()
+    val ids = blocks.map { BuiltInRegistries.BLOCK.getKey(it).toString() }
     client {
-        ModuleNuker.setting<Any>("Blocks").deserializeFrom(publicGson, JsonArray().apply { add(id) })
+        ModuleNuker.setting<Any>("Blocks").deserializeFrom(publicGson, JsonArray().apply { ids.forEach(::add) })
     }
 }
 
@@ -95,9 +103,11 @@ internal fun GameTestScope.diamondPick() {
     stock(Items.DIAMOND_PICKAXE, 1)
 }
 
-internal fun GameTestScope.giveSecondHotbarSlot(item: Item) {
+internal fun GameTestScope.giveSecondHotbarSlot(item: Item) = giveHotbarItem(item, 1)
+
+internal fun GameTestScope.giveHotbarItem(item: Item, slot: Int) {
     run("give $playerName ${BuiltInRegistries.ITEM.getKey(item)} 1")
-    awaitClient("$item in the second hotbar slot") { mc ->
-        checkNotNull(mc.player).inventory.getItem(1).item == item
+    awaitClient("$item in hotbar slot $slot") { mc ->
+        checkNotNull(mc.player).inventory.getItem(slot).item == item
     }
 }

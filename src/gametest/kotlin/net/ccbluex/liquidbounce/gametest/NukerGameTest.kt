@@ -41,6 +41,7 @@ class NukerGameTest : SingleplayerGameTest({
     context.restoring(ModuleNuker, ModuleAutoTool) { limitsPacketsPerTick() }
     context.restoring(ModuleNuker, ModuleAutoTool) { limitsBlocksPerTick() }
     context.restoring(ModuleNuker, ModuleAutoTool) { switchesToToolAndRestores() }
+    context.restoring(ModuleNuker, ModuleAutoTool) { switchesToolsWithinOneTick() }
     context.restoring(ModuleNuker, ModuleAutoTool) { refreshesToolDuringLongBreaks() }
     context.restoring(ModuleNuker, ModuleAutoTool) { skipsToolSwitchWhenDisabled() }
     context.restoring(ModuleNuker, ModuleAutoTool) { respectsRange() }

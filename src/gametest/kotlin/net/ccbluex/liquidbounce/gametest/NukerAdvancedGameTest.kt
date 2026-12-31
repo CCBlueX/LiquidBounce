@@ -27,6 +27,7 @@ import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Blocks
@@ -139,6 +140,47 @@ internal fun GameTestScope.limitsBlocksPerTick() {
     check(perTick.size >= targets.size) {
         "BlocksPerTick=1 finished in ${perTick.size} ticks for ${targets.size} blocks"
     }
+}
+
+internal fun GameTestScope.switchesToolsWithinOneTick() {
+    prepareNukerArena()
+    stock(Items.STICK, 1)
+    giveSecondHotbarSlot(Items.DIAMOND_PICKAXE)
+    giveHotbarItem(Items.DIAMOND_SHOVEL, 2)
+    run("effect give $playerName minecraft:haste infinite 5")
+    awaitClient("haste") { it.player?.hasEffect(MobEffects.HASTE) == true }
+    val netherrack = origin.offset(2, 0, 0)
+    val dirt = origin.offset(2, 0, 1)
+    placeNukerTargets(Blocks.NETHERRACK, listOf(netherrack))
+    placeNukerTargets(Blocks.DIRT, listOf(dirt))
+    configureInstantNuker(listOf(Blocks.NETHERRACK, Blocks.DIRT), blocksPerTick = 10..10)
+    val trace = NukerTrace()
+    try {
+        enable(ModuleNuker)
+        awaitTracedAir(trace, listOf(netherrack, dirt), timeout = 60)
+        disable(ModuleNuker)
+    } finally {
+        trace.close()
+    }
+    awaitServerAir(listOf(netherrack, dirt))
+    val firstTick = trace.firstActionTick() ?: error("no action packet was sent")
+    val batch = trace.entries.filter { it.tick == firstTick }
+    var carried: Int? = null
+    val tools = mutableSetOf<Int>()
+    for ((_, packet) in batch) {
+        when (packet) {
+            is ServerboundSetCarriedItemPacket -> carried = packet.slot
+            is ServerboundPlayerActionPacket -> {
+                if (packet.action != ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
+                    continue
+                }
+                val expected = if (packet.pos == netherrack) 1 else 2
+                check(carried == expected) { "started ${packet.pos} with carried slot $carried instead of $expected" }
+                tools += expected
+            }
+        }
+    }
+    check(tools == setOf(1, 2)) { "both tool groups were not started in the first tick, saw $tools" }
 }
 
 internal fun GameTestScope.switchesToToolAndRestores() {
