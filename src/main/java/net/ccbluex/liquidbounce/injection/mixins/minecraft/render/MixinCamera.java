@@ -181,6 +181,16 @@ public abstract class MixinCamera {
         return result;
     }
 
+    @ModifyConstant(method = "calculateFov", constant = @Constant(floatValue = 135.0F))
+    private float hookMaxFov(float maxFov) {
+        return ModuleNoFov.INSTANCE.getRunning() || ModuleZoom.INSTANCE.isZooming() ? 179.0F : maxFov;
+    }
+
+    @ModifyExpressionValue(method = "getMaxZoom", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;length()D"))
+    private double keepCollisionInsidePlayer(double nearPlaneSize) {
+        return Math.min(nearPlaneSize, 0.25);
+    }
+
     /**
      * <pre>
      *     if (this.isPanoramicMode) {

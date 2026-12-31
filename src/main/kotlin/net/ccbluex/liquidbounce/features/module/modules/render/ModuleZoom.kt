@@ -72,6 +72,9 @@ object ModuleZoom : ClientModule("Zoom", ModuleCategories.RENDER, bindAction = I
     private var scaledDifference = 0.0
     private var disableAnimationFinished = true
 
+    val isZooming
+        get() = running || !disableAnimationFinished
+
     override fun onEnabled() {
         // Continue from the fov that is currently on screen: the disabling animation may still be running,
         // so starting over from the default fov would snap the view instead of transitioning smoothly.
@@ -110,7 +113,7 @@ object ModuleZoom : ClientModule("Zoom", ModuleCategories.RENDER, bindAction = I
     fun applyFractionalFov(vanillaFov: Float): Float {
         // Same guard as [getFov]: while it hands out the vanilla fov, there is no fraction of ours to add
         // back, and rescaling would keep the offset the integer base dropped alive forever.
-        if (!inGame || (!running && disableAnimationFinished)) {
+        if (!inGame || !isZooming) {
             return vanillaFov
         }
 
