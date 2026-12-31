@@ -198,7 +198,6 @@ object ThemeManager : Config("theme") {
             if (unloaded) {
                 loadedThemes.add(this)
             } else {
-                retire()
                 logger.warn("Theme with ID '${this.metadata.id}' is already loaded, skipping duplicate.")
             }
             return unloaded

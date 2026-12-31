@@ -410,7 +410,6 @@ class Theme private constructor(
         logger.info("Reloaded theme '${metadata.name}'.")
     }
 
-    /** Wait for in-flight background loads and previously submitted draws before freeing textures. */
     internal fun retire() {
         retired = true
         renderScope.launch {
