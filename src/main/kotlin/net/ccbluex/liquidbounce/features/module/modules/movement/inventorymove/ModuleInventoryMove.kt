@@ -44,8 +44,6 @@ import net.ccbluex.liquidbounce.utils.network.isC2SContainerPacket
 import net.ccbluex.liquidbounce.utils.network.sendCloseInventory
 import net.ccbluex.liquidbounce.utils.network.sendPacketSilently
 import net.minecraft.client.KeyMapping
-import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.gui.components.MultiLineEditBox
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
@@ -69,7 +67,7 @@ object ModuleInventoryMove : ClientModule("InventoryMove", ModuleCategories.MOVE
         override val tag: String,
         private val handleScreens: Predicate<Screen>,
     ) : Tagged {
-        NORMAL("Normal", { !it.isInEditBox() && !ModuleClickGui.isInSearchBar }),
+        NORMAL("Normal", { !it.isInputCaptured() && !ModuleClickGui.isInSearchBar }),
         // disable clicks while moving
         SAFE("Safe", NORMAL.handleScreens.and { (it !is AbstractContainerScreen<*> || it is InventoryScreen) }),
         // stop in inventory
@@ -78,11 +76,6 @@ object ModuleInventoryMove : ClientModule("InventoryMove", ModuleCategories.MOVE
         STOP_ON_ACTION("StopOnAction", NORMAL.handleScreens);
 
         fun handleScreens(screen: Screen): Boolean = handleScreens.test(screen)
-    }
-
-    private fun Screen.isInEditBox() = when (this.focused) {
-        is EditBox, is MultiLineEditBox -> true
-        else -> false
     }
 
     private val passthroughSneak by boolean("PassthroughSneak", false)

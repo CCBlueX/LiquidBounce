@@ -124,9 +124,11 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
         }
     }
 
-    @ModifyExpressionValue(method = {"keyPressed", "keyReleased"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/KeyEvent;isSelection()Z"))
-    private boolean keepMovementKeysOffSlots(boolean original, KeyEvent event) {
-        return original && !ModuleInventoryMove.shouldHandleInputs(event);
+    @Inject(method = {"keyPressed", "keyReleased"}, at = @At("HEAD"), cancellable = true)
+    private void leaveMovementKeysToTheGame(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (ModuleInventoryMove.shouldHandleInputs(event)) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

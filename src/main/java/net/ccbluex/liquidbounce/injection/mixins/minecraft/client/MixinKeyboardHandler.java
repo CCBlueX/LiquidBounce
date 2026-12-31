@@ -19,6 +19,7 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -72,6 +73,11 @@ public abstract class MixinKeyboardHandler {
     private void hookKeyboardChar(long window, CharacterEvent input, CallbackInfo ci) {
         // does if (window == this.client.getWindow().getHandle())
         EventManager.INSTANCE.callEvent(new KeyboardCharEvent(input.codepoint()));
+    }
+
+    @ModifyExpressionValue(method = "keyPress", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;isInputCaptured()Z"))
+    private boolean keepInputTypeForMovementKeys(boolean original, @Local(name = "event", argsOnly = true) net.minecraft.client.input.KeyEvent event) {
+        return original || ModuleInventoryMove.shouldHandleInputs(event);
     }
 
     @WrapOperation(method = "keyPress", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;",  ordinal = 2))

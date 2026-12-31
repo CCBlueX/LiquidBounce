@@ -24,10 +24,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.MacosUtil;
 import net.ccbluex.liquidbounce.additions.MouseHandlerAddition;
 import net.ccbluex.liquidbounce.event.EventManager;
 import net.ccbluex.liquidbounce.event.events.*;
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleZoom;
+import net.ccbluex.liquidbounce.integration.screen.ScreenManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -121,9 +123,17 @@ public abstract class MixinMouseHandler implements MouseHandlerAddition {
      */
     @Inject(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;", shift = At.Shift.BEFORE, ordinal = 0), cancellable = true)
     private void hookMouseScroll(long window, double horizontal, double vertical, CallbackInfo callbackInfo) {
-        if (EventManager.INSTANCE.callEvent(new MouseScrollEvent(horizontal, vertical)).isCancelled()) {
+        final var event = MacosUtil.IS_MACOS && vertical == 0.0 && this.minecraft.hasShiftDown()
+                ? new MouseScrollEvent(0.0, -horizontal)
+                : new MouseScrollEvent(horizontal, vertical);
+        if (EventManager.INSTANCE.callEvent(event).isCancelled()) {
             callbackInfo.cancel();
         }
+    }
+
+    @ModifyExpressionValue(method = "onInputTypeChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/InputType;isKeyboard()Z"))
+    private boolean keepCursorOnClientScreens(boolean original) {
+        return original && !ScreenManager.isClientScreen(this.minecraft.gui.screen());
     }
 
     @Inject(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z", shift = At.Shift.BEFORE), cancellable = true)
