@@ -7,15 +7,30 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.agent.world.block.Shapes
+import net.ccbluex.agent.world.block.Blocks
+import net.ccbluex.agent.v26_3.toMinecraft
+import net.ccbluex.agent.v26_3.toAgent
+import net.ccbluex.agent.simulation.PlayerMotion
+import net.ccbluex.agent.simulation.BlockGrid
+import net.minecraft.world.entity.LivingEntity
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.Landing
 import net.minecraft.world.phys.Vec3
 
 internal fun jumpMotion(ticks: Int, previous: Vec3): Vec3 = when (ticks) {
     0 -> Vec3.ZERO
-    1 -> Vec3(0.0, 0.42f.toDouble(), 0.0)
+    1 -> Vec3(0.0, LivingEntity.BASE_JUMP_POWER.toDouble(), 0.0)
     else -> nextMotion(previous, false)
 }
 
@@ -49,34 +64,34 @@ internal fun apex(vy: Double): Int {
     }
 }
 
+private class AutoMaceFlightTerrain(private val flatGround: Boolean) : BlockGrid {
+    override fun state(x: Int, y: Int, z: Int) =
+        if (flatGround && y == -1) Blocks.STONE.defaultBlockState() else Blocks.AIR.defaultBlockState()
+
+    override fun shape(x: Int, y: Int, z: Int) =
+        if (flatGround && y == -1) Shapes.block() else Shapes.empty()
+}
+
+private val airForecast = ThreadLocal.withInitial { PlayerMotion(AutoMaceFlightTerrain(false)) }
+private val groundForecast = ThreadLocal.withInitial { PlayerMotion(AutoMaceFlightTerrain(true)) }
+
 internal fun nextMotion(motion: Vec3, grounded: Boolean): Vec3 {
-    return if (grounded) {
-        Vec3(motion.x * 0.546, 0.0, motion.z * 0.546)
-    } else {
-        airMotion(motion, 0.08)
-    }
+    val simulation = if (grounded) groundForecast.get() else airForecast.get()
+    simulation.reset(Vec3.ZERO.toAgent(), motion.toAgent(), grounded)
+    simulation.tick(yRot = 0f, forward = 0, strafe = 0, jump = false, sprint = false)
+    val next = simulation.deltaMovement.toMinecraft()
+    return if (grounded) Vec3(next.x, 0.0, next.z) else next
 }
 
-internal fun airMotion(motion: Vec3, gravity: Double): Vec3 {
-    return motion
-        .multiply(0.91f.toDouble(), 0.98f.toDouble(), 0.91f.toDouble())
-        .add(0.0, -gravity * 0.98f, 0.0)
-}
-
-internal fun landing(
-    origin: Vec3,
-    initialNext: Vec3,
-    initialHeight: Double,
-    elapsed: Int,
-): Landing? {
-    var next = initialNext
-    var height = initialHeight
-    var floor: Vec3 = origin.add(0.0, -height, 0.0)
-    for (i in 1..36) {
-        floor = floor.add(next.x, 0.0, next.z)
-        height += next.y
-        if (height <= 0) return Landing(elapsed + i, floor)
-        next = nextMotion(next, false)
+internal fun landing(origin: Vec3, initialMotion: Vec3, height: Double, elapsed: Int): Landing? {
+    val simulation = groundForecast.get()
+    simulation.reset(Vec3(0.0, height, 0.0).toAgent(), initialMotion.toAgent(), onGround = false)
+    for (tick in 1..36) {
+        simulation.tick(yRot = 0f, forward = 0, strafe = 0, jump = false, sprint = false)
+        if (simulation.onGround) {
+            val displacement = simulation.position.toMinecraft().subtract(0.0, height, 0.0)
+            return Landing(elapsed + tick, origin.add(displacement))
+        }
     }
     return null
 }

@@ -7,16 +7,20 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.JumpShot
 import net.minecraft.core.Direction.Axis
 import net.minecraft.world.phys.Vec3
-
-internal fun quick(target: Vec3, inherited: Vec3): AutoMaceFlightPlan? {
-    return quick(target, inherited, 3, Vec3.ZERO, true)
-}
 
 internal fun quick(
     target: Vec3,
@@ -67,14 +71,6 @@ internal fun quick(
         }
     }
     return best
-}
-
-internal fun quickShot(v: Vec3, target: Vec3, elapsed: Int, origin: Vec3): JumpShot? {
-    return quickShot(v, target, elapsed, origin, null)
-}
-
-internal fun quickShot(v: Vec3, target: Vec3, elapsed: Int, origin: Vec3, drift: Vec3?): JumpShot? {
-    return quickShot(v, target, elapsed, origin, drift, false)
 }
 
 internal fun quickShot(

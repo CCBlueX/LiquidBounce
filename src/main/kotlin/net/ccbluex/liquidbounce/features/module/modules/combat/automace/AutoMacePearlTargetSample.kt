@@ -7,6 +7,14 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
@@ -107,10 +115,15 @@ private fun predictStrikeTarget(
         if (moved.y == step.motion.y) moved.y else 0.0,
         if (moved.z == step.motion.z) moved.z else 0.0,
     )
+    val fallSpeed = (motion.y - gravity) * LivingEntity.BASE_VERTICAL_AIR_DRAG
     val next = when {
         !hasBallisticMotion(enemy) -> motion
-        enemy is Player -> motion.with(Axis.Y, airMotion(motion, gravity).y)
-        else -> airMotion(motion, gravity)
+        enemy is Player -> motion.with(Axis.Y, fallSpeed)
+        else -> Vec3(
+            motion.x * LivingEntity.BASE_HORIZONTAL_AIR_DRAG,
+            fallSpeed,
+            motion.z * LivingEntity.BASE_HORIZONTAL_AIR_DRAG,
+        )
     }
     return AutoMaceFlightPlan.TargetStep(step.box.move(moved), next)
 }

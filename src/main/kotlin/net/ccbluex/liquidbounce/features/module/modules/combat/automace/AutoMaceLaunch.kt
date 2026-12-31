@@ -7,6 +7,14 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
@@ -19,7 +27,7 @@ import net.minecraft.world.entity.LivingEntity
 
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.findStartTarget(p: LocalPlayer): Boolean {
-    if (tryOpeningPearl(p)) return false
+    if (tryOpeningPearl(p) || isAimingProjectile) return false
     val canChase = spear(p) >= 0 || wings(p) >= 0
     val onGround = p.onGround()
     val ready = if (onGround) charge(p) >= 0 && hasLaunchSpace(p, 4.0) else canChase
@@ -75,7 +83,7 @@ internal suspend fun ModuleAutoMace.prepareLaunch(p: LocalPlayer) {
     val radius = if (spear || pearlSlot >= 0 || glider) maxOf(range, targetRange) else range
     val hasGear = charge(p) >= 0 && weaponSlot >= 0 && mace(p) >= 0
     if (
-        !hasGear || !p.onGround() || ticks > 6 || enemy == null || !visibleInRange(p, enemy, radius)
+        !hasGear || !p.onGround() || ticks > 60 || enemy == null || !visibleInRange(p, enemy, radius)
     ) {
         reset(p)
         return
@@ -130,7 +138,7 @@ private suspend fun ModuleAutoMace.preparePearlLaunch(
     if (!canThrow) return false
     if (heldSlot < 0) equip(p, weaponSlot)
     val currentSlot = pearl(p)
-    if (currentSlot >= 0 && startPearl(p, currentSlot)) return true
+    if (currentSlot >= 0 && (startPearl(p, currentSlot) || isAimingProjectile)) return true
     if (closeBoost) {
         closeBoost = false
         boostPending = false
@@ -145,11 +153,10 @@ private suspend fun ModuleAutoMace.preparePearlLaunch(
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.launchWindCharge(p: LocalPlayer, weaponSlot: Int) {
     val down = Rotation(p.yRot, 90.0f).normalize()
-    aim(down)
-    if (RotationManager.serverRotation.directionAngleTo(down) > 2f) return
+    if (!aimProjectile(down)) return
     if (heldSlot < 0) equip(p, weaponSlot)
     val slot = charge(p)
-    if (slot < 0 || !projectile(p, slot, down)) {
+    if (slot < 0 || !useProjectile(p, slot, RotationManager.actualServerRotation)) {
         reset(p)
         return
     }
@@ -171,7 +178,7 @@ internal suspend fun ModuleAutoMace.tickHop(p: LocalPlayer) {
     if (!p.onGround() && verticalSpeed > 0 && verticalSpeed <= 0.17) {
         if (heldSlot < 0) equip(p, weapon(p))
         val slot = pearl(p)
-        if (slot < 0 || !startPearl(p, slot)) reset(p)
+        if (slot < 0 || !startPearl(p, slot) && !isAimingProjectile) reset(p)
     }
 }
 

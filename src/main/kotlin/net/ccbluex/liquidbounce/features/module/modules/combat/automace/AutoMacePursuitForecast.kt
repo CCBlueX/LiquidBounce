@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.minecraft.world.entity.LivingEntity
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightModels.GlideForecast
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -30,7 +31,8 @@ import kotlin.math.abs
 import kotlin.math.pow
 
 private fun hasStandardGravity(p: LocalPlayer) =
-    abs(p.getAttributeValue(Attributes.GRAVITY) - .08) < 1e-5 && !p.hasEffect(MobEffects.SLOW_FALLING)
+    abs(p.getAttributeValue(Attributes.GRAVITY) - LivingEntity.DEFAULT_BASE_GRAVITY) < 1e-5 &&
+        !p.hasEffect(MobEffects.SLOW_FALLING)
 
 internal fun forecastGlide(p: LocalPlayer, rotation: Rotation): GlideForecast? {
     val current = RotationManager.currentRotation
@@ -62,7 +64,7 @@ private fun dropMiss(initialOffset: Vec3, targetMotion: Vec3, initialVelocity: V
         offset = offset.add(targetMotion).subtract(velocity)
         if (offset.y > .5) return miss
         if (offset.y >= -2.75) miss = minOf(miss, offset.horizontalDistance())
-        velocity = airMotion(velocity, .08)
+        velocity = nextMotion(velocity, false)
     }
     return miss
 }

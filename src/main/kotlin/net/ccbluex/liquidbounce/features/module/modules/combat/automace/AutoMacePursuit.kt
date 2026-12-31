@@ -7,9 +7,23 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import kotlin.math.ceil
+import net.ccbluex.liquidbounce.utils.math.getNearestPoint
+import net.minecraft.world.phys.shapes.CollisionContext
+import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
+import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Prediction
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
@@ -25,8 +39,6 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.enchantment.Enchantments
-import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
 private fun glideRotation(p: LocalPlayer, enemy: LivingEntity): Rotation =
@@ -63,7 +75,7 @@ internal suspend fun ModuleAutoMace.prepareGlide(p: LocalPlayer, reach: Double):
         return false
     }
     val source: Int = wings(p)
-    if (source < 0) return false
+    if (source < 0 || !stowedElytra.isEmpty) return false
     glideUsed = true
     releaseHand(p)
     enter(Phase.GLIDE_PREPARE)
@@ -76,6 +88,7 @@ internal suspend fun ModuleAutoMace.equipGlideChest(p: LocalPlayer, source: Int)
     if (chestSource >= 0) return
     val wearing: Boolean = usableWings(p.getItemBySlot(EquipmentSlot.CHEST))
     chestSource = source
+    startedWithElytra = wearing
     savedChest =
         (if (wearing) {
                 p.getInventory().getItem(source)
@@ -144,14 +157,10 @@ internal suspend fun ModuleAutoMace.tryLunge(p: LocalPlayer, reach: Double): Boo
 
 private fun ModuleAutoMace.lungeRotation(p: LocalPlayer, delta: Vec3, level: Int): Rotation? {
     val motion = p.deltaMovement
-    var height = maxOf(0.0, -delta.y - 2)
-    var speed = motion.y
-    var time = 0
-    while (height > 0 && time < 24) {
-        height += speed
-        speed = (speed - 0.08) * 0.98
-        time++
-    }
+    val exitY = p.y + minOf(0.0, delta.y + 2)
+    val time = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(0..23)
+        .takeWhile { it.pos.y > exitY }
+        .count()
     val travel = (1 - Math.pow(0.91, maxOf(4, time).toDouble())) / 0.09
     val need = delta.scale(1 / travel).subtract(motion)
     if (need.x * delta.x + need.z * delta.z <= 0.08 * delta.horizontalDistance()) return null
@@ -196,42 +205,34 @@ internal suspend fun ModuleAutoMace.protect(p: LocalPlayer) {
     if (protectedFall || !clutch || p.getDeltaMovement().y >= 0 || p.fallDistance < 2) return
     val slot: Int = charge(p)
     if (slot < 0) return
-    val velocity: Vec3 = p.getDeltaMovement()
-    val feet: Vec3 = p.position()
-    val descent: Double = -velocity.y
-    val landing: Vec3 = feet.add(velocity.x * 4, -descent * 6 - 1, velocity.z * 4)
-    val hit =
-        p.level()
-            .clip(
-                ClipContext(
-                    feet,
-                    landing,
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    p,
-                )
-            )
-    if (hit.getType() != HitResult.Type.BLOCK) return
-    if (
-        !needsClutch(
+    val collision = p.fallingPlayer(RotationManager.movementYaw).findCollision(16) ?: return
+    val block = collision.pos ?: return
+    val forecast = PlayerSimulationCache.getSimulationForLocalPlayer()
+    val feet = forecast.getSnapshotAt(collision.tick + 1).pos
+    val shape = p.level().getBlockState(block).getCollisionShape(p.level(), block, CollisionContext.of(p))
+    val support = shape.toAabbs().map { it.move(block) }.minByOrNull { it.distanceToSqr(feet) } ?: return
+    if (!needsClutch(
             peakY,
             windImpactY,
-            hit.getLocation().y,
+            support.maxY,
             p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE),
             p.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER),
         )
     ) {
         return
     }
-    val down: Rotation = Rotation(p.getYRot(), 90.0f).normalize()
-    aim(down)
-    if (
-        clutchWindow(
-            feet.y - hit.getLocation().y,
-            p.getEyeHeight().toDouble(),
-            movement(p).y,
-            velocity.y,
-        ) && useProjectile(p, slot, down)
+    val surface = Vec3(feet.x, support.maxY, feet.z)
+    val inside = support.getNearestPoint(surface).lerp(support.center, 0.05)
+    val impact = Vec3(inside.x, support.maxY, inside.z)
+    val flight = impact.subtract(p.eyePosition)
+    val inherited = movement(p).dot(flight.normalize())
+    val speed = TrajectoryInfo.WIND_CHARGE.initialVelocity + inherited
+    if (speed <= 0) return
+    val flightTicks = ceil(flight.length() / speed).toInt()
+    val ready = aimProjectile(Rotation.lookingAt(impact, p.eyePosition))
+    isAimingClutch = true
+    if (ready && flightTicks <= 4 && collision.tick <= flightTicks &&
+        useProjectile(p, slot, RotationManager.actualServerRotation)
     ) {
         protectedFall = true
         enter(Phase.RECOVER)

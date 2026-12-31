@@ -7,9 +7,18 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.minecraft.world.entity.LivingEntity
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.Boost
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.Candidate
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.JumpShot
@@ -111,7 +120,7 @@ internal fun jumpShot(velocity: Vec3, landingAge: Int, floorEye: Vec3): JumpShot
     var best: JumpShot? = null
     for (wait in 0..4) {
         var origin: Vec3 = floorEye
-        var motion: Vec3 = Vec3(0.0, 0.42f.toDouble(), 0.0)
+        var motion: Vec3 = Vec3(0.0, LivingEntity.BASE_JUMP_POWER.toDouble(), 0.0)
         for (tick in 1..3) {
             origin = origin.add(motion)
             val fire: Int = landingAge + wait + tick

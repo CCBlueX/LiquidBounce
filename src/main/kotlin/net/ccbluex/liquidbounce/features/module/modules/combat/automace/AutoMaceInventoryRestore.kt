@@ -7,6 +7,14 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
@@ -30,7 +38,9 @@ internal object AutoMaceInventoryRestore : EventListener {
         fun isCurrent() =
             mc.player === player &&
                 stacks.all { (slot, stack) ->
-                    ItemStack.matches(slot.itemStack, stack)
+                    val current = slot.itemStack
+                    if (stack.isDamageableItem) ItemStack.isSameItem(current, stack)
+                    else ItemStack.matches(current, stack)
                 }
     }
 
@@ -38,9 +48,11 @@ internal object AutoMaceInventoryRestore : EventListener {
     val isPending
         get() = pending.isNotEmpty()
 
+    @Suppress("unused")
     private val worldHandler = handler<WorldChangeEvent> { pending.clear() }
 
-    private val restore =
+    @Suppress("unused")
+    private val restoreHandler =
         inventoryPlan(ModuleAutoMace.inventoryConstraints) {
             val request = pending.firstOrNull() ?: return@inventoryPlan
             if (!request.isCurrent()) {

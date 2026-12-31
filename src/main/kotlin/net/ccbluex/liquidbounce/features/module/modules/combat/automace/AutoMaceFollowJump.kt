@@ -7,12 +7,20 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
 private fun ModuleAutoMace.planHighCatch(
@@ -27,31 +35,11 @@ private fun ModuleAutoMace.planHighCatch(
             p.getEyePosition().subtract(checkNotNull(pearlEye)),
         )
     }
-    val feet: Vec3 = p.position()
-    val floor =
-        p.level()
-            .clip(
-                ClipContext(
-                    feet,
-                    feet.add(0.0, -16.0, 0.0),
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.ANY,
-                    p,
-                )
-            )
-    if (floor.getType() != HitResult.Type.BLOCK) return null
-    val landing =
-        landing(
-            p.getEyePosition().subtract(checkNotNull(pearlEye)),
-            p.getDeltaMovement(),
-            feet.y - floor.getLocation().y,
-            elapsed,
-        )
-    return if (landing == null) {
-        null
-    } else {
-        highCatch(checkNotNull(pearlVelocity), landing.age, landing.eye)
-    }
+    val collision = p.fallingPlayer().findCollision(36) ?: return null
+    val age = collision.tick + 1
+    val feet = PlayerSimulationCache.getSimulationForLocalPlayer().getSnapshotAt(age).pos
+    val eye = feet.add(0.0, p.eyeHeight.toDouble(), 0.0).subtract(checkNotNull(pearlEye))
+    return highCatch(checkNotNull(pearlVelocity), elapsed + age, eye)
 }
 
 internal fun ModuleAutoMace.jumpIntercept(p: LocalPlayer, elapsed: Int, origin: Vec3, velocity: Vec3, age: Int) =

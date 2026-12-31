@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat
 
+import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.event.events.AttackEntityEvent
@@ -97,8 +98,9 @@ object ModuleAutoWeapon : ClientModule("AutoWeapon", ModuleCategories.COMBAT) {
      * Prioritize Auto Buff or consuming an item over Auto Weapon
      */
     private val isBusy: Boolean
-        get() = SilentHotbar.isSlotModifiedBy(ModuleAutoBuff) || player.isUsingItem && player.usingItemHand ==
-            InteractionHand.MAIN_HAND && player.useItem.isConsumable
+        get() = ModuleAutoMace.ownsHotbar || SilentHotbar.isSlotModifiedBy(ModuleAutoMace) ||
+            SilentHotbar.isSlotModifiedBy(ModuleAutoBuff) ||
+            player.isUsingItem && player.usingItemHand == InteractionHand.MAIN_HAND && player.useItem.isConsumable
 
     /**
      * Check if the attack will break the shield

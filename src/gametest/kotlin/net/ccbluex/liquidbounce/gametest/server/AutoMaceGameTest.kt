@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.gametest.server
 
+import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
 import com.mojang.authlib.GameProfile
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
@@ -49,7 +50,7 @@ private const val TARGET_HEALTH = 300
 private const val CHARGES = 16
 private const val MACE_SLOT = 2
 private val SETTINGS = listOf(
-    "PlayersOnly", "AutoMove", "AutoSwap", "SilentRotation", "ShieldSmash", "SpearChase",
+    "AutoMove", "AutoSwap", "ShieldSmash", "SpearChase",
     "ElytraChase", "AirPearlStrike", "PearlBoost", "HighAltitude",
 )
 
@@ -58,7 +59,8 @@ class AutoMaceGameTest : ServerGameTest({
         SETTINGS.associateWith { ModuleAutoMace.setting<Boolean>(it).get() }
     }
     try {
-        listOf(Pursuit.WIND, Pursuit.SPEAR, Pursuit.ELYTRA, Pursuit.PEARL).forEach { testSmash(it) }
+        val pursuits = listOf(Pursuit.WIND, Pursuit.SPEAR, Pursuit.ELYTRA, Pursuit.ELYTRA_WORN, Pursuit.PEARL)
+        pursuits.forEach { testSmash(it) }
     } finally {
         disable(ModuleAutoMace)
         client { settings.forEach { (name, value) -> ModuleAutoMace.setting<Boolean>(name).set(value) } }
@@ -80,7 +82,6 @@ class AutoMaceShieldSmashGameTest : SingleplayerGameTest({
 
             override fun tick() {
                 super.tick()
-                // Fake players have no connection ticking their active item.
                 if (isUsingItem) updateUsingItem(useItem)
             }
 
@@ -117,7 +118,7 @@ private const val SHIELD_TARGET = "AutoMaceShield"
 private const val AXE_SLOT = 3
 
 private fun GameTestScope.testShieldSmash(shieldSmash: AtomicBoolean) {
-    context.restoring(ModuleAutoMace) {
+    context.restoring(ModuleAutoMace, ModuleAutoWeapon) {
         val y = origin.y
         run("fill -4 ${y - 1} -4 4 ${y - 1} 6 minecraft:stone")
         run("clear $playerName")
@@ -132,9 +133,10 @@ private fun GameTestScope.testShieldSmash(shieldSmash: AtomicBoolean) {
         }
         ticks(20)
         client {
-            val enabled = setOf("AutoSwap", "SilentRotation", "ShieldSmash")
+            val enabled = setOf("AutoSwap", "ShieldSmash")
             for (name in SETTINGS) ModuleAutoMace.setting<Boolean>(name).set(name in enabled)
         }
+        enable(ModuleAutoWeapon)
         enable(ModuleAutoMace)
         awaitClient("an axe hit against the shield followed by mace damage", timeout = 120) {
             shieldSmash.get()
@@ -151,9 +153,12 @@ private enum class Pursuit(
     WIND(2.4, 0),
     SPEAR(7.4, 0, "SpearChase"),
     ELYTRA(10.0, 0, "ElytraChase"),
+    ELYTRA_WORN(10.0, 0, "ElytraChase"),
     PEARL(7.0, 5, "AirPearlStrike"),
     PEARL_BOOST(5.8, 0, "PearlBoost", 6),
-    HIGH_ALTITUDE(5.8, 0, "HighAltitude", 20),
+    HIGH_ALTITUDE(5.8, 0, "HighAltitude", 20);
+
+    val isGlide get() = this == ELYTRA || this == ELYTRA_WORN
 }
 
 private fun GameTestScope.testPearlBoost(pursuit: Pursuit) {
@@ -175,7 +180,7 @@ private fun GameTestScope.testPearlBoost(pursuit: Pursuit) {
 private fun GameTestScope.startPursuit(pursuit: Pursuit) {
     prepareArena(pursuit)
     client {
-        val enabled = setOf("AutoMove", "AutoSwap", "SilentRotation", pursuit.setting)
+        val enabled = setOf("AutoMove", "AutoSwap", pursuit.setting)
         for (name in SETTINGS) {
             ModuleAutoMace.setting<Boolean>(name).set(name in enabled)
         }
@@ -185,7 +190,7 @@ private fun GameTestScope.startPursuit(pursuit: Pursuit) {
 
 private fun GameTestScope.testSmash(pursuit: Pursuit) {
     startPursuit(pursuit)
-    if (pursuit == Pursuit.ELYTRA) {
+    if (pursuit.isGlide) {
         awaitClient("AutoMace to start gliding") { mc ->
             val player = checkNotNull(mc.player)
             player.isFallFlying && player.getItemBySlot(EquipmentSlot.CHEST).`is`(Items.ELYTRA)
@@ -196,7 +201,7 @@ private fun GameTestScope.testSmash(pursuit: Pursuit) {
         val target = checkNotNull(mc.level).entitiesForRendering().filterIsInstance<Husk>().singleOrNull()
         inventory.getItem(MACE_SLOT).damageValue > 0 && target != null && target.health < TARGET_HEALTH
     }
-    if (pursuit == Pursuit.ELYTRA) {
+    if (pursuit.isGlide) {
         awaitClient("the player to land after the elytra strike") { mc -> checkNotNull(mc.player).onGround() }
     }
     disable(ModuleAutoMace)
@@ -205,9 +210,11 @@ private fun GameTestScope.testSmash(pursuit: Pursuit) {
         Pursuit.PEARL -> check(carried("minecraft:ender_pearl") == 1) { "expected one pearl to be thrown" }
         else -> check(carried("minecraft:wind_charge") < CHARGES) { "expected a wind charge launch" }
     }
-    if (pursuit == Pursuit.ELYTRA) {
-        awaitServer("items entity $playerName armor.chest minecraft:diamond_chestplate")
-        awaitServer("items entity $playerName inventory.3 minecraft:elytra")
+    if (pursuit.isGlide) {
+        val worn = if (pursuit == Pursuit.ELYTRA_WORN) "elytra" else "diamond_chestplate"
+        val stored = if (pursuit == Pursuit.ELYTRA_WORN) "diamond_chestplate" else "elytra"
+        awaitServer("items entity $playerName armor.chest minecraft:$worn")
+        awaitServer("items entity $playerName inventory.3 minecraft:$stored")
     }
 }
 
@@ -233,11 +240,13 @@ private fun GameTestScope.prepareArena(pursuit: Pursuit) {
     if (pursuit == Pursuit.SPEAR) {
         give("minecraft:iron_spear[enchantments={lunge:3}]")
     }
-    if (pursuit == Pursuit.ELYTRA) {
-        run("item replace entity $playerName armor.chest with minecraft:diamond_chestplate")
-        run("item replace entity $playerName inventory.3 with minecraft:elytra")
+    if (pursuit.isGlide) {
+        val worn = if (pursuit == Pursuit.ELYTRA_WORN) "elytra" else "diamond_chestplate"
+        val stored = if (pursuit == Pursuit.ELYTRA_WORN) "diamond_chestplate" else "elytra"
+        run("item replace entity $playerName armor.chest with minecraft:$worn")
+        run("item replace entity $playerName inventory.3 with minecraft:$stored")
     }
-    val diagonal = if (pursuit == Pursuit.ELYTRA) pursuit.distance / sqrt(2.0) else 0.0
+    val diagonal = if (pursuit.isGlide) pursuit.distance / sqrt(2.0) else 0.0
     val depth = if (diagonal > 0) diagonal else pursuit.distance
     val targetData = "{Tags:[\"automace_test\"],Silent:1b,PersistenceRequired:1b}"
     run("summon minecraft:husk ${0.5 + diagonal} ${y + pursuit.height} ${0.5 + depth} $targetData")

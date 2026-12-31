@@ -7,6 +7,14 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
@@ -46,7 +54,7 @@ internal suspend fun swapChest(source: Int) {
 
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.prepareLaunchWings(p: LocalPlayer, glider: Boolean, gap: Double) {
-    if (!glider || boostPending || gap <= 6) return
+    if (!glider || boostPending || gap <= 6 || usableWings(p.getItemBySlot(EquipmentSlot.CHEST))) return
     val source = wings(p)
     if (source >= Inventory.SELECTION_SIZE) stageGlideChest(p, source)
 }
@@ -66,20 +74,23 @@ private suspend fun ModuleAutoMace.stageGlideChest(p: LocalPlayer, source: Int) 
     swap(source, spare)
 }
 
-context(plan: InventoryPlan)
+context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.restoreChest(p: LocalPlayer) {
-    if (shouldRestoreChest(p)) {
-        if (p.isFallFlying) p.stopFallFlying()
-        swapChest(chestSource)
+    if (!stowedElytra.isEmpty) return
+    val unusedWings = startedWithElytra && phase == ModuleAutoMace.Phase.GLIDE_PREPARE
+    if (!hasGlideChest(p) || unusedWings) {
+        clearChestSwap()
+        return
     }
-    chestSource = -1
-    savedChest = ItemStack.EMPTY
+    val wings = p.getItemBySlot(EquipmentSlot.CHEST).copy()
+    if (p.isFallFlying) p.stopFallFlying()
+    swapChest(chestSource)
+    if (startedWithElytra) stowedElytra = wings else clearChestSwap()
 }
 
 internal fun ModuleAutoMace.queueChestRestore(p: LocalPlayer?) {
     if (p != null) queueGlideEquipmentRestore(p)
-    chestSource = -1
-    savedChest = ItemStack.EMPTY
+    clearChestSwap()
     wingsStorage = -1
     wingsHotbar = -1
 }
@@ -88,7 +99,7 @@ private fun ModuleAutoMace.queueGlideEquipmentRestore(p: LocalPlayer) {
     if (chestSource < 0 && wingsStorage < 0) return
     val clicks = mutableListOf<InventoryAction.Click>()
     val slots = linkedSetOf<ItemSlot>()
-    val restoreChest = shouldRestoreChest(p)
+    val restoreChest = if (startedWithElytra) hasStowedWings(p) else hasGlideChest(p)
     if (restoreChest) {
         val slot =
             if (Inventory.isHotbarSlot(chestSource)) {
@@ -108,7 +119,19 @@ private fun ModuleAutoMace.queueGlideEquipmentRestore(p: LocalPlayer) {
     if (clicks.isNotEmpty()) AutoMaceInventoryRestore.enqueue(p, clicks, *slots.toTypedArray())
 }
 
-private fun ModuleAutoMace.shouldRestoreChest(p: LocalPlayer): Boolean =
+private fun ModuleAutoMace.hasGlideChest(p: LocalPlayer): Boolean =
     chestSource >= 0 &&
         p.getItemBySlot(EquipmentSlot.CHEST).item == Items.ELYTRA &&
         ItemStack.isSameItemSameComponents(savedChest, p.inventory.getItem(chestSource))
+
+private fun ModuleAutoMace.hasStowedWings(p: LocalPlayer): Boolean =
+    chestSource >= 0 && !stowedElytra.isEmpty &&
+        ItemStack.isSameItem(stowedElytra, p.inventory.getItem(chestSource)) &&
+        ItemStack.isSameItemSameComponents(savedChest, p.getItemBySlot(EquipmentSlot.CHEST))
+
+private fun ModuleAutoMace.clearChestSwap() {
+    chestSource = -1
+    savedChest = ItemStack.EMPTY
+    startedWithElytra = false
+    stowedElytra = ItemStack.EMPTY
+}

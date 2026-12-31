@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce
 
+import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightModels
 import com.mojang.blaze3d.systems.RenderSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
@@ -477,6 +478,7 @@ object LiquidBounce : EventListener {
                         DeepLearningEngine.init(task)
                         ModelManager.load()
                         DeepLearningEngine.markInitialized()
+                        AutoMaceFlightModels.preload()
                     }.onFailure { exception ->
                         task.subTasks.clear()
                         DeepLearningEngine.markUnavailable()

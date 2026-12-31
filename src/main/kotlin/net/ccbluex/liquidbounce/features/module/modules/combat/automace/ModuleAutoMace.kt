@@ -7,9 +7,20 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.config.types.mapReadOnly
@@ -40,7 +51,6 @@ import net.minecraft.tags.ItemTags
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Inventory
-import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ClipContext
@@ -54,14 +64,13 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal val range by float("Range", 3f, 1f..5f, "m").mapReadOnly(Float::toDouble)
     internal val targetRange by float("TargetRange", 50f, 3f..50f, "m").mapReadOnly(Float::toDouble)
     internal val autoMove by boolean("AutoMove", true)
-    internal val silent by boolean("SilentRotation", true)
+    internal val rotations = tree(RotationsValueGroup(this))
     internal val autoSwap by boolean("AutoSwap", true)
     internal val shieldSmash by boolean("ShieldSmash", false)
     internal val chain by boolean("WindBurstChain", true)
     internal val clutch by boolean("WindChargeClutch", true)
     internal val inventory by boolean("Inventory", true)
     internal val inventoryConstraints = tree(PlayerInventoryConstraints())
-    private val playersOnly by boolean("PlayersOnly", true)
     internal val spearChase by boolean("SpearChase", false)
     internal val elytraChase by boolean("ElytraChase", false)
     internal val airPearlStrike by boolean("AirPearlStrike", false)
@@ -103,6 +112,8 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal val CHEST_SLOT: Int = checkNotNull(ArmorItemSlot.CHEST.getIdForServer(null))
     internal var chestSource: Int = -1
     internal var savedChest: ItemStack = ItemStack.EMPTY
+    internal var startedWithElytra = false
+    internal var stowedElytra: ItemStack = ItemStack.EMPTY
     internal var wingsStorage: Int = -1
     internal var wingsHotbar: Int = -1
     internal var glideUsed: Boolean = false
@@ -140,9 +151,12 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     internal var peakY: Double = 0.0
     internal var jumpAt: Int = -1
     internal var protectedFall: Boolean = false
+    internal var isAimingProjectile = false
+    internal var isAimingClutch = false
     internal var healthBeforeHit: Float = 0f
 
-    private val combat =
+    @Suppress("unused")
+    private val combatHandler =
         inventoryPlan(inventoryConstraints) {
             val localPlayer = mc.player ?: return@inventoryPlan
             if (AutoMaceInventoryRestore.isPending) return@inventoryPlan
@@ -150,9 +164,13 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
             waitMatches(RotationUpdateEvent::class.java, 0) { true }
             context(this) { tick() }
         }
+    @Suppress("unused")
     private val movementHandler = handler<MovementInputEvent> { event -> mc.player?.let { move(it, event) } }
-    private val glideRotation = handler<RotationUpdateEvent> { mc.player?.let { updateGlideRotation(it) } }
+    @Suppress("unused")
+    private val glideRotationHandler = handler<RotationUpdateEvent> { mc.player?.let { updateGlideRotation(it) } }
+    @Suppress("unused")
     private val worldHandler = handler<WorldChangeEvent> { reset(null) }
+    @Suppress("unused")
     private val teleportHandler =
         handler<PacketEvent> { event ->
             if (
@@ -170,6 +188,8 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
                 if (p.position().distanceToSqr(landing) <= 9) arrivalTick = ticks
             }
         }
+
+    internal val ownsHotbar get() = running && heldSlot >= 0
 
     internal fun enter(next: Phase) {
         phase = next
@@ -203,8 +223,9 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
     context(plan: InventoryPlan)
     internal suspend fun projectile(p: LocalPlayer, slot: Int, rotation: Rotation): Boolean {
         val direction: Rotation = rotation.normalize()
-        aim(direction)
-        return useProjectile(p, slot, direction)
+        isAimingProjectile = !aimProjectile(direction)
+        if (isAimingProjectile) return false
+        return useProjectile(p, slot, RotationManager.actualServerRotation)
     }
 
     context(plan: InventoryPlan)
@@ -231,16 +252,19 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
         return e != null &&
             e.isAlive() &&
             !e.isRemoved() &&
-            (!playersOnly || e is Player) &&
             targets.shouldAttack(e)
     }
 
     internal fun reset(p: LocalPlayer?) {
         queueChestRestore(p)
         glideUsed = false
+        isAimingProjectile = false
+        isAimingClutch = false
         if (p != null && mc.gameMode != null) {
             restoreEquipment(p)
         }
+        SilentHotbar.resetSlot(this)
+        if (p != null) mc.gameMode?.ensureHasSentCarriedItem()
         borrowedWeapon = ItemStack.EMPTY
         axeHotbar = -1
         axeSource = -1

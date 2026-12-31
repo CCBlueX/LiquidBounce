@@ -24,28 +24,26 @@ import ai.djl.ndarray.types.Shape
 import ai.djl.nn.Activation
 import ai.djl.nn.SequentialBlock
 import ai.djl.nn.core.Linear
-import net.ccbluex.liquidbounce.deeplearn.DeepLearningEngine
 import net.ccbluex.liquidbounce.deeplearn.translators.FloatArrayInAndOutTranslator
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import java.io.DataInputStream
 
-private const val FILE_MAGIC = 0x4c424631 // LBF1
+private const val FILE_MAGIC = 0x4c424631
 
-/** A bundled dense network with standardized inputs, ReLU hidden layers and a linear output. */
 internal class BundledDenseModel(
     private val name: String,
     private val inputSize: Int,
     private val outputSize: Int,
 ) {
     private val logger = clientLogger("AI/$name")
-    private val inference by lazy {
-        runCatching(::load).onFailure { logger.warn("Failed to load model", it) }.getOrNull()
+    @Volatile
+    private var inference: Inference? = null
+
+    fun preload() {
+        inference = runCatching(::load).onFailure { logger.warn("Failed to load model", it) }.getOrNull()
     }
 
-    fun predict(input: FloatArray): FloatArray? {
-        if (!DeepLearningEngine.isInitialized) return null
-        return inference?.predict(input)
-    }
+    fun predict(input: FloatArray): FloatArray? = inference?.predict(input)
 
     private fun load(): Inference {
         val resource = checkNotNull(javaClass.getResourceAsStream("/resources/liquidbounce/models/$name.lbf"))

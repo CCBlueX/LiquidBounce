@@ -7,9 +7,18 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Prediction
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -89,7 +98,7 @@ private suspend fun ModuleAutoMace.waitOrLaunchBoost(
                 ?.delay ?: 0
         boostThrowAt = p.tickCount + delay
     }
-    return p.tickCount < boostThrowAt || startPearl(p, pearlSlot)
+    return p.tickCount < boostThrowAt || startPearl(p, pearlSlot) || isAimingProjectile
 }
 
 context(_: InventoryPlan)
@@ -135,17 +144,15 @@ private fun ModuleAutoMace.waitForBetterShot(
     velocity: Vec3,
 ): Boolean {
     if (directPearl || abs(shot.age - checkNotNull(flight).tick) > 2) return false
-    var next = p.deltaMovement
-    var futureOrigin = origin
-    val onGround = p.onGround()
-    for (later in 1..4) {
-        if (onGround) next = Vec3(next.x, 0.0, next.z)
-        futureOrigin = futureOrigin.add(next)
-        val future = intercept(velocity, elapsed + later, futureOrigin, next, neuralProjectile)
-        if (future != null && future.error < shot.error) return true
-        next = nextMotion(next, onGround)
+    val forecast = PlayerSimulationCache.getSimulationForLocalPlayer()
+    return (1..4).any { later ->
+        val frame = forecast.getSnapshotAt(later)
+        val previous = forecast.getSnapshotAt(later - 1)
+        val futureOrigin = origin.add(frame.pos.subtract(p.position()))
+        val inherited = frame.pos.subtract(previous.pos)
+        val future = intercept(velocity, elapsed + later, futureOrigin, inherited, neuralProjectile)
+        future != null && future.error < shot.error
     }
-    return false
 }
 
 private fun ModuleAutoMace.checkArrival(p: LocalPlayer, elapsed: Int): Boolean {

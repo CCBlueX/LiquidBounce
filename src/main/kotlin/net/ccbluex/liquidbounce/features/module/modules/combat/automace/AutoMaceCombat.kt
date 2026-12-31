@@ -7,9 +7,18 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.block.SwingMode
 import net.ccbluex.liquidbounce.utils.combat.attackEntity
@@ -38,7 +47,7 @@ internal suspend fun ModuleAutoMace.trackTarget(p: LocalPlayer): Boolean {
         return false
     }
     val reach = p.entityInteractionRange()
-    if (airPearlStrike && elevated(p, enemy) && throwAtTarget(p, enemy)) return true
+    if (airPearlStrike && elevated(p, enemy) && (throwAtTarget(p, enemy) || isAimingProjectile)) return true
     if (prepareGlide(p, reach)) return true
     if (chestSource >= 0 && p.deltaMovement.y <= 0) restoreChest(p)
     aimForStrike(p, reach)
@@ -52,9 +61,9 @@ internal suspend fun ModuleAutoMace.trackTarget(p: LocalPlayer): Boolean {
 
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.pursueOrRecover(p: LocalPlayer, reach: Double): Boolean {
-    if (rebound && chain && tryAirPearl(p, reach)) return true
+    if (rebound && chain && (tryAirPearl(p, reach) || isAimingProjectile)) return true
     if (!canStillSmash(p, reach)) protect(p)
-    return protectedFall || tryLunge(p, reach)
+    return protectedFall || isAimingClutch || tryLunge(p, reach)
 }
 
 context(_: InventoryPlan)
@@ -109,7 +118,7 @@ context(plan: InventoryPlan)
 internal suspend fun ModuleAutoMace.breakShield(p: LocalPlayer, axe: Int, initialMace: Int) {
     var mace = initialMace
 
-    select(p, axe)
+    if (!select(p, axe)) return
     chargeSlot = -1
     if (!attackEntity(checkNotNull(target), SwingMode.DO_NOT_HIDE)) {
         select(p, heldSlot)
@@ -185,18 +194,13 @@ internal fun ModuleAutoMace.selectNextTarget(p: LocalPlayer) {
 }
 
 internal fun ModuleAutoMace.canStillSmash(p: LocalPlayer, reach: Double): Boolean {
-    if (!p.hasLineOfSight(checkNotNull(target))) return false
-    var eye: Vec3 = p.getEyePosition()
-    var velocity: Vec3 = p.getDeltaMovement()
-    for (t in 1..5) {
-        eye = eye.add(velocity)
-        if (eye.y <= checkNotNull(target).getY() + p.getEyeHeight()) break
-        if (checkNotNull(target).getBoundingBox().distanceToSqr(eye) < reach * reach) {
-            return true
-        }
-        velocity = nextMotion(velocity, false)
-    }
-    return false
+    val enemy = target ?: return false
+    if (!p.hasLineOfSight(enemy)) return false
+    val minimumY = enemy.y + p.eyeHeight
+    return PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(1..5)
+        .map { it.pos.add(0.0, p.eyeHeight.toDouble(), 0.0) }
+        .takeWhile { it.y > minimumY }
+        .any { enemy.boundingBox.distanceToSqr(it) < reach * reach }
 }
 
 internal fun ModuleAutoMace.prepareSmashHand(p: LocalPlayer, reach: Double, swordCharge: Float) {
@@ -205,14 +209,10 @@ internal fun ModuleAutoMace.prepareSmashHand(p: LocalPlayer, reach: Double, swor
         return
     }
 
-    var height: Double = p.getEyeY() - checkNotNull(target).getBoundingBox().maxY - reach
-    var vy: Double = p.getDeltaMovement().y
-    var remaining: Int = 0
-    while ((height > 0 || vy > 0) && remaining < 60) {
-        height += vy
-        vy = (vy - 0.08) * 0.98
-        remaining++
-    }
+    val strikeY = checkNotNull(target).boundingBox.maxY + reach - p.eyeHeight
+    val remaining = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(0..60)
+        .takeWhile { it.pos.y > strikeY || it.deltaMovement.y > 0 }
+        .count().coerceAtMost(60)
     val swordDelay: Double = 20 / p.getInventory().getItem(heldSlot).attackSpeed
     val emptyDelay: Double = 20 / ItemStack.EMPTY.attackSpeed
     if (

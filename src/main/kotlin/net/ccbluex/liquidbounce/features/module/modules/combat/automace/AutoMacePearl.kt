@@ -7,9 +7,20 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.minecraft.world.entity.LivingEntity
+import net.ccbluex.liquidbounce.utils.aiming.RotationManager
+import net.ccbluex.liquidbounce.utils.entity.fallingPlayer
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
@@ -23,28 +34,8 @@ internal fun ModuleAutoMace.pearl(p: LocalPlayer): Int {
     return if (pearlBoost || highAltitude) availablePearl(p) else -1
 }
 
-private fun ModuleAutoMace.remainingAirTicks(p: LocalPlayer): Int {
-    val feet: Vec3 = p.position()
-    val floor =
-        p.level()
-            .clip(
-                ClipContext(
-                    feet,
-                    feet.add(0.0, -48.0, 0.0),
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    p,
-                )
-            )
-    val ground: Double =
-        if (floor.getType() == HitResult.Type.BLOCK) {
-            floor.getLocation().y
-        } else {
-            checkNotNull(target).getY()
-        }
-    val landing = landing(Vec3.ZERO, p.getDeltaMovement(), feet.y - ground, 0)
-    return if (landing == null) 37 else landing.age
-}
+private fun remainingAirTicks(p: LocalPlayer): Int =
+    p.fallingPlayer(RotationManager.movementYaw).findCollision(36)?.let { it.tick + 1 } ?: 37
 
 internal fun ModuleAutoMace.wantsAirPearl(p: LocalPlayer, gap: Double): Boolean {
     return gap > (if (spear(p) >= 0) 9 else 5) && pearl(p) >= 0 && charge(p) >= 0
@@ -70,7 +61,7 @@ internal suspend fun ModuleAutoMace.tryAirPearl(p: LocalPlayer, reach: Double): 
     if (
         vy > 0.06 &&
             !highAltitude &&
-            remaining - Math.ceil((vy - 0.06) / 0.08) >= Math.max(21.0, Math.ceil(gap / 1.3) + 4)
+            remaining - Math.ceil((vy - 0.06) / LivingEntity.DEFAULT_BASE_GRAVITY) >= Math.max(21.0, Math.ceil(gap / 1.3) + 4)
     ) {
         return false
     }

@@ -7,9 +7,18 @@
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.client.SilentHotbar
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
 import net.ccbluex.liquidbounce.utils.inventory.InventoryAction
 import net.ccbluex.liquidbounce.utils.inventory.InventoryItemSlot
@@ -42,7 +51,7 @@ internal suspend fun ModuleAutoMace.withItem(
     if (fromInventory) swap(slot, equippedSlot)
     try {
         if (p.inventory.selectedSlot != previous) return false
-        select(p, equippedSlot)
+        if (!select(p, equippedSlot)) return false
         return action()
     } finally {
         if (p.inventory.selectedSlot == equippedSlot) select(p, previous)
@@ -50,9 +59,11 @@ internal suspend fun ModuleAutoMace.withItem(
     }
 }
 
-internal fun ModuleAutoMace.select(p: LocalPlayer, slot: Int) {
+internal fun ModuleAutoMace.select(p: LocalPlayer, slot: Int): Boolean {
+    if (!Inventory.isHotbarSlot(slot) || !SilentHotbar.selectSlotSilently(this, slot, 2)) return false
     p.inventory.selectedSlot = slot
     checkNotNull(mc.gameMode).ensureHasSentCarriedItem()
+    return true
 }
 
 context(plan: InventoryPlan)

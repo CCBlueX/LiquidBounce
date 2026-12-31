@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.minecraft.world.entity.LivingEntity
 import net.ccbluex.liquidbounce.deeplearn.models.BundledDenseModel
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
@@ -25,7 +26,6 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** Evaluates the bundled 26.3 flight models. The caller still checks world collisions. */
 internal object AutoMaceFlightModels {
     const val GLIDE_PITCH = -45f
     const val GLIDE_TICKS = 4
@@ -34,9 +34,13 @@ internal object AutoMaceFlightModels {
     private val glide = BundledDenseModel("automace/glide", 3, 6)
     private val lunge = BundledDenseModel("automace/lunge", 9, 9)
 
-    /** Returns learned hit probability with a geometric fallback outside the training range. */
+    fun preload() {
+        intercept.preload()
+        glide.preload()
+        lunge.preload()
+    }
+
     fun interceptionChance(start: Vec3, step: Vec3, half: Double, spread: Double, prior: Double): Double {
-        // The hitbox is cubic. Reflect negative motion and order the axes by segment length.
         val input = FloatArray(8)
         input[0] = reflected(start.x, step.x, half)
         input[1] = reflected(start.y, step.y, half)
@@ -56,7 +60,6 @@ internal object AutoMaceFlightModels {
 
     data class GlideForecast(val displacement: Vec3, val velocity: Vec3)
 
-    /** Four unobstructed ticks at [GLIDE_PITCH] with normal gravity. */
     fun glideForecast(velocity: Vec3, yaw: Float): GlideForecast? {
         val forward = Vec3.directionFromRotation(0f, yaw)
         val right = Vec3(forward.z, 0.0, -forward.x)
@@ -68,7 +71,6 @@ internal object AutoMaceFlightModels {
         return GlideForecast(displacement, endVelocity)
     }
 
-    /** Four ticks of Lunge in air above a clear floor, with the model's correction to the geometric path. */
     fun lungeDisplacement(velocity: Vec3, yaw: Float, pitch: Float, level: Int, height: Double): Vec3? {
         if (height < 0.35 || level !in 1..3 || pitch !in -28f..79f || velocity.y !in -0.55..0.75) return null
         val forward = Vec3.directionFromRotation(0f, yaw)
@@ -94,7 +96,7 @@ internal object AutoMaceFlightModels {
         var rise = 0.0
         repeat(4) {
             rise += vy
-            vy = (vy - .08) * .98
+            vy = (vy - LivingEntity.DEFAULT_BASE_GRAVITY) * LivingEntity.BASE_VERTICAL_AIR_DRAG
         }
         return right.scale(sideways * travel).add(0.0, rise, 0.0)
             .add(forward.scale((longitudinal + .458 * level * cos(angle)) * travel))
