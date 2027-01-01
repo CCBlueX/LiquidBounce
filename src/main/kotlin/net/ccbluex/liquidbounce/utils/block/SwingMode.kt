@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.utils.block
 
 import net.ccbluex.liquidbounce.config.types.list.Tagged
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.client.isOlderThan26_3
 import net.ccbluex.liquidbounce.utils.client.network
 import net.ccbluex.liquidbounce.utils.client.player
 import net.minecraft.network.protocol.game.ServerboundPunchPacket
@@ -68,7 +69,7 @@ enum class SwingMode(
             player.swing(hand, animation, false)
         }
 
-        if (punch && serverSwing) {
+        if (punch && serverSwing && (this == HIDE_CLIENT || !isOlderThan26_3)) {
             network.send(ServerboundPunchPacket.INSTANCE)
         }
     }
