@@ -21,14 +21,13 @@ package net.ccbluex.liquidbounce.features.command.commands.module
 import com.mojang.brigadier.CommandDispatcher
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
-import net.ccbluex.liquidbounce.features.command.arguments.MultiSelectArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.ModuleArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
 import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.features.command.brigadier.register
 import net.ccbluex.liquidbounce.features.command.preset.pagedList
 import net.ccbluex.liquidbounce.features.module.ClientModule
-import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoDisable
 import net.ccbluex.liquidbounce.utils.client.MessageMetadata
 import net.ccbluex.liquidbounce.utils.client.bold
@@ -79,7 +78,7 @@ object CommandAutoDisable : CommandRegistrar {
             literal("remove") {
                 argument(
                     "modules",
-                    MultiSelectArgumentType("Module", ModuleManager, predicate = { true }, nameOf = ClientModule::name),
+                    ModuleArgumentType.multi(),
                 ) { modules ->
                     exec { ctx ->
                         removeModules(ctx.get(modules))
@@ -90,7 +89,7 @@ object CommandAutoDisable : CommandRegistrar {
             literal("add") {
                 argument(
                     "modules",
-                    MultiSelectArgumentType("Module", ModuleManager, predicate = { true }, nameOf = ClientModule::name),
+                    ModuleArgumentType.multi(),
                 ) { modules ->
                     exec { ctx ->
                         addModules(ctx.get(modules))

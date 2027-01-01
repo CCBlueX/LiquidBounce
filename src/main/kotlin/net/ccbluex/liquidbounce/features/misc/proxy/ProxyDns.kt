@@ -27,7 +27,9 @@ import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress
 import net.minecraft.client.multiplayer.resolver.ServerAddress
 import net.minecraft.client.multiplayer.resolver.ServerAddressResolver
 import net.minecraft.client.multiplayer.resolver.ServerRedirectHandler
+import net.minecraft.network.QueryProperties
 import okhttp3.Request
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.Optional
 
@@ -50,10 +52,20 @@ object ProxyDns {
 
     @JvmStatic
     fun resolver(system: ServerAddressResolver) = ServerAddressResolver { address ->
-        if (ProxyManager.dnsProxy == null || !address.needsLookup) {
-            system.resolve(address)
-        } else {
-            Optional.of(UnresolvedServerAddress(InetSocketAddress.createUnresolved(address.host, address.port)))
+        when {
+            ProxyManager.dnsProxy == null || address.host.equals("localhost", ignoreCase = true) ->
+                system.resolve(address)
+            address.needsLookup ->
+                Optional.of(UnresolvedServerAddress(InetSocketAddress.createUnresolved(address.host, address.port)))
+            else -> {
+                val literal = InetAddresses.forString(address.host)
+                val named = if (literal.isLinkLocalAddress) {
+                    literal
+                } else {
+                    InetAddress.getByAddress(address.host, literal.address)
+                }
+                Optional.of(ResolvedServerAddress.from(InetSocketAddress(named, address.port)))
+            }
         }
     }
 
@@ -82,7 +94,7 @@ object ProxyDns {
 
         // priority weight port target, as JNDI hands it to vanilla
         val (_, _, port, target) = record["data"].asString.split(' ', limit = 4)
-        return ServerAddress(target, ServerAddress.parsePort(port))
+        return ServerAddress(target, ServerAddress.parsePort(port), QueryProperties.EMPTY)
     }
 
     private class UnresolvedServerAddress(private val address: InetSocketAddress) : ResolvedServerAddress {

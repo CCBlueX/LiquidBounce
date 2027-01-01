@@ -28,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(InputConstants.class)
 public abstract class MixinInputConstants {
     /**
-     * TODO(26.4): remove this after 26.4-snapshot-2
+     * TODO: remove this once Minecraft ships SDL 3.4.18 or newer
      */
     @ModifyReturnValue(method = "isKeyDown", at = @At("RETURN"))
     private static boolean recoveredRightShift(boolean original, int scanCode) {

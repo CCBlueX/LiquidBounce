@@ -29,7 +29,7 @@ class WebHudComponent(
     name: String,
     enabled: Boolean,
     alignment: Alignment,
-    tweaks: Array<HudComponentTweak> = emptyArray(),
+    tweaks: Set<HudComponentTweak> = [],
     val values: Array<JsonObject> = emptyArray(),
     description: String = "",
 ) : HudComponent(name, enabled, alignment, tweaks, description) {

@@ -101,9 +101,9 @@ private fun parseNetscapeLine(rawLine: String): BrowserCookie? {
     return BrowserCookie(
         domain = parts[0].trim(),
         path = parts[2].trim().ifEmpty { "/" },
-        secure = parts[3].trim().equals("TRUE", ignoreCase = true),
+        secure = parts[3].trim().toBoolean(),
         expires = parts[4].trim().toLongOrNull() ?: 0L,
-        hostOnly = !parts[1].trim().equals("TRUE", ignoreCase = true),
+        hostOnly = !parts[1].trim().toBoolean(),
         name = name,
         value = value,
     )

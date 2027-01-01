@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.commands.client.config
 
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.api.services.marketplace.MarketplaceApi
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
@@ -42,7 +42,7 @@ object ConfigSetCommand {
                 }
             }
             literal("description") {
-                argument("description", StringArgumentType.greedyString()) { description ->
+                argument("description", StringArgument.greedyString()) { description ->
                     execSuspend { ctx -> edit(description = ctx.get(description)) }
                 }
             }
@@ -50,7 +50,7 @@ object ConfigSetCommand {
                 // Comma-separated only: tag names can contain spaces.
                 optional(
                     "tags",
-                    StringArgumentType.greedyString(),
+                    StringArgument.greedyString(),
                     default = "",
                     suggests = tagListSuggestions
                 ) { tags ->
@@ -61,7 +61,7 @@ object ConfigSetCommand {
                 }
             }
             literal("servers") {
-                optional("servers", StringArgumentType.greedyString(), default = "") { servers ->
+                optional("servers", StringArgument.greedyString(), default = "") { servers ->
                     execSuspend { ctx ->
                         val list = ctx.get(servers).split(LIST_SEPARATOR).filter(String::isNotEmpty)
                         edit(details = MarketplaceApi.ItemDetails(targetServers = list))

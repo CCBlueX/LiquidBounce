@@ -68,8 +68,7 @@ data class ArmorParameter(val defensePoints: Float, val toughness: Float) {
     }
 }
 
-@JvmInline
-value class ArmorKitParameters private constructor(
+inline value class ArmorKitParameters private constructor(
     private val slots: Map<EquipmentSlot, ArmorParameter>
 ) {
     fun getParametersForSlot(slotType: EquipmentSlot) = this.slots[slotType]!!

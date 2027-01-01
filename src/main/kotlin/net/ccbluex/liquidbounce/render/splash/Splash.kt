@@ -275,7 +275,7 @@ object Splash {
             this.progress = this.progress.approach(maxOf(progress, this.progress), millis, PROGRESS_RATE)
         }
 
-        val started = System.nanoTime()
+        val started = Util.getNanos()
         try {
             timeline.advance(millis, active::playSound)
             active.draw(graphics, timeline.drawFrame, this.progress, alpha)
@@ -284,7 +284,7 @@ object Splash {
             return
         }
 
-        slowFrames = if (System.nanoTime() - started > SLOW_FRAME_NANOS) slowFrames + 1 else 0
+        slowFrames = if (Util.getNanos() - started > SLOW_FRAME_NANOS) slowFrames + 1 else 0
         if (slowFrames >= SLOW_FRAMES) {
             fail("The splash screen draws too slowly", null)
         }

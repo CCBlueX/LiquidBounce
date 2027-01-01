@@ -67,9 +67,7 @@ public final class XRayBlockRenderContext {
         }
 
         float alpha = BACKGROUND_ALPHA.get() / 255f;
-        for (int i = 0; i < 4; i++) {
-            quadInstance.setColor(i, ARGB.multiplyAlpha(quadInstance.getColor(i), alpha));
-        }
+        quadInstance.setColor(ARGB.multiplyAlpha(quadInstance.getColor(), alpha));
     }
 
     public static int applyAlpha(int color) {

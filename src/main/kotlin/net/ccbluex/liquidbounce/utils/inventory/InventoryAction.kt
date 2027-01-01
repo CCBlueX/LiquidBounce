@@ -270,7 +270,7 @@ sealed interface InventoryAction {
             return actions.all { action -> action.canPerformAction(inventoryConstraints) }
         }
 
-        fun requiresInventoryOpen() = actions.any { it is Click && it.screen == null }
+        fun requiresInventoryOpen() = actions.any { it.requiresPlayerInventoryOpen() }
 
         fun canContinue() = actions.all {
             if (it is Click) {

@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.config.autoconfig
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.LiquidBounce
@@ -117,21 +118,10 @@ object AutoConfig {
         return config.asJsonObject
     }
 
-    private fun JsonElement.depth(): Int {
-        var deepest = 0
-        val pending = ArrayDeque<Pair<JsonElement, Int>>()
-        pending.add(this to 0)
-        while (pending.isNotEmpty()) {
-            val (element, depth) = pending.removeLast()
-            val children = when {
-                element.isJsonObject -> element.asJsonObject.entrySet().map { it.value }
-                element.isJsonArray -> element.asJsonArray.toList()
-                else -> continue
-            }
-            deepest = maxOf(deepest, depth + 1)
-            children.forEach { pending.add(it to depth + 1) }
-        }
-        return deepest
+    private fun JsonElement.depth(): Int = when (this) {
+        is JsonObject -> if (isEmpty) 1 else 1 + asMap().values.maxOf { it.depth() }
+        is JsonArray -> if (isEmpty) 1 else 1 + maxOf { it.depth() }
+        else -> 0
     }
 
     private fun Reader.readLimited() = buildString {

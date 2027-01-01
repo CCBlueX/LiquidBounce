@@ -29,6 +29,7 @@ import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.render.copyFrom
 import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.texture.TextureResources
 import net.minecraft.util.Mth
 
 /**

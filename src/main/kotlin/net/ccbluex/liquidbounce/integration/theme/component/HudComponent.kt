@@ -35,7 +35,7 @@ abstract class HudComponent(
     name: String,
     enabled: Boolean,
     alignment: Alignment = Alignment.center(),
-    val tweaks: Array<HudComponentTweak> = emptyArray(),
+    val tweaks: Set<HudComponentTweak> = [],
     val componentDescription: String = "",
 ) : ToggleableValueGroup(parent = ModuleHud, name = name, enabled = enabled) {
 

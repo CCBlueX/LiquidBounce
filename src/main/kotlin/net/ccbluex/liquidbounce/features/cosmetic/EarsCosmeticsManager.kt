@@ -26,7 +26,8 @@ import net.ccbluex.liquidbounce.api.models.cosmetics.CosmeticCategory
 import net.ccbluex.liquidbounce.api.services.cosmetics.CosmeticApi
 import net.ccbluex.liquidbounce.utils.client.clientLogger
 import net.ccbluex.liquidbounce.utils.client.mc
-import net.ccbluex.liquidbounce.utils.render.registerTexture
+import net.ccbluex.liquidbounce.utils.kotlin.handleUnrecoverable
+import net.ccbluex.liquidbounce.utils.render.registerAndClose
 import net.minecraft.resources.Identifier
 import java.util.UUID
 
@@ -64,13 +65,13 @@ object EarsCosmeticsManager {
     private fun load(name: String) = ioScope.launch {
         val skin = runCatching {
             CosmeticApi.getEars(name).use { it.toSkinLayout() }
-        }.onFailure {
+        }.handleUnrecoverable().onFailure {
             logger.error("Failed to load ears $name", it)
         }.getOrNull() ?: return@launch
 
         mc.execute {
             val id = LiquidBounce.identifier("ears-${name.lowercase()}")
-            skin.registerTexture(id)
+            skin.registerAndClose(id)
             textures[name] = id
         }
     }

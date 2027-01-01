@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.render.splash
 
+import java.util.function.Consumer
+
 /**
  * Plays the marked segments of a splash animation: the marker `<phase>` once, then `<phase>-loop` for as
  * long as the phase lasts, or else its last frame.
@@ -85,7 +87,7 @@ class SplashTimeline(private val animation: LottieAnimation) {
     /**
      * Advances by [millis] of real time and reports every `sound:<name>` marker passed to [sound].
      */
-    fun advance(millis: Float, sound: (String) -> Unit) {
+    fun advance(millis: Float, sound: Consumer<String>) {
         switchIfDue()
 
         val speed = if (!looping && hurried) HURRY_SPEED else 1f
@@ -130,10 +132,10 @@ class SplashTimeline(private val animation: LottieAnimation) {
     }
 
     /** Fires the sound markers in `[from, to)`, so a marker on the end of a segment belongs to the next one. */
-    private fun fireSounds(from: Float, to: Float, sound: (String) -> Unit) {
+    private fun fireSounds(from: Float, to: Float, sound: Consumer<String>) {
         for (marker in animation.markers) {
-            if (marker.frame >= from && marker.frame < to && marker.name.startsWith(SOUND_PREFIX)) {
-                sound(marker.name.removePrefix(SOUND_PREFIX))
+            if (marker.frame in from..<to && marker.name.startsWith(SOUND_PREFIX)) {
+                sound.accept(marker.name.removePrefix(SOUND_PREFIX))
             }
         }
     }

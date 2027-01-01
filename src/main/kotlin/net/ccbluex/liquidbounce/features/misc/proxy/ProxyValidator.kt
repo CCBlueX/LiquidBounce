@@ -146,9 +146,8 @@ fun Proxy.check(success: (Proxy) -> Unit, failure: (Throwable) -> Unit) = runCat
     }
 
     clientConnection.initiateServerboundStatusConnection(
-        serverAddress.host,
-        serverAddress.port,
-        clientQueryPacketListener
+        serverAddress.createConnectionDetails(socketAddress),
+        clientQueryPacketListener,
     )
     clientConnection.send(ServerboundStatusRequestPacket.INSTANCE)
     logger.info("Sent query request via proxy [$host:$port]")

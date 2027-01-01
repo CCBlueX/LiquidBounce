@@ -37,7 +37,7 @@ import net.ccbluex.liquidbounce.utils.entity.withStrafe
 import net.ccbluex.liquidbounce.utils.math.sq
 import net.ccbluex.liquidbounce.utils.math.withLength
 import net.ccbluex.liquidbounce.utils.network.MovePacketType
-import net.minecraft.network.protocol.game.ClientboundExplodePacket
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.level.block.LiquidBlock
@@ -227,15 +227,14 @@ internal object FlyExplosion : Mode("Explosion") {
 
             waitTicks(1)
             strafeSince = startStrafe
-        } else if (packet is ClientboundExplodePacket) { // Check if explosion affects velocity
-            packet.playerKnockback.getOrNull()?.let { knockback ->
-                knockback.x = 0.0
-                knockback.y *= vertical
-                knockback.z = 0.0
+        } else if (packet is ClientboundAddEntityMotionPacket && packet.id == player.id) {
+            // Check if explosion affects velocity
+            packet.impulse.x = 0.0
+            packet.impulse.y *= vertical
+            packet.impulse.z = 0.0
 
-                waitTicks(1)
-                strafeSince = startStrafe
-            }
+            waitTicks(1)
+            strafeSince = startStrafe
         }
     }
 

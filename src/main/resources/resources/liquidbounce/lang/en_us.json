@@ -417,7 +417,6 @@
   "liquidbounce.commandManager.invalidBoolean": "\"%s\" is not a valid boolean for parameter \"%s\".",
   "liquidbounce.commandManager.invalidChoice": "\"%s\" is not a valid choice for parameter \"%s\".",
   "liquidbounce.commandManager.invalidEnchantLevel": "\"%s\" is not a valid enchantment level, use a positive number or \"%s\".",
-  "liquidbounce.commandManager.invalidMultiSelect": "\"%s\" contains no valid %s.",
   "liquidbounce.commandManager.invalidUsage": "Invalid usage of command \"%s\".",
   "liquidbounce.commandManager.noSuchModule": "Module \"%s\" was not found.",
   "liquidbounce.commandManager.noSuchPlayer": "Player \"%s\" was not found.",

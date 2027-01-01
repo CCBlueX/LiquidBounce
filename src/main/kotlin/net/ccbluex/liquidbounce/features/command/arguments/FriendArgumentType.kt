@@ -22,6 +22,7 @@ import com.mojang.brigadier.arguments.ArgumentType
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
+import net.ccbluex.liquidbounce.features.command.brigadier.suggestChoices
 import net.ccbluex.liquidbounce.features.misc.FriendManager
 import java.util.concurrent.CompletableFuture
 
@@ -38,19 +39,14 @@ object FriendArgumentType : ArgumentType<FriendManager.Friend> {
         val name = reader.readClientString()
 
         return FriendManager.friends.firstOrNull { it.name.equals(name, true) }
-            ?: throw CommandErrors.NOT_A_FRIEND.createWithContext(reader, name)
+            ?: throw CommandErrors.notAFriend(reader, name)
     }
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val prefix = builder.remaining
-
-        FriendManager.friends.filter { it.name.startsWith(prefix, true) }
-            .forEach { builder.suggest(it.name) }
-
-        return builder.buildFuture()
+        return builder.suggestChoices(FriendManager.friends, { it.name })
     }
 
     override fun getExamples(): Collection<String> = listOf("SenkJu")

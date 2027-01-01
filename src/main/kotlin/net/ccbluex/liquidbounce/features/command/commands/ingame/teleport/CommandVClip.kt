@@ -19,8 +19,8 @@
 package net.ccbluex.liquidbounce.features.command.commands.ingame.teleport
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.FloatArgumentType
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.FloatArgument
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
@@ -53,7 +53,7 @@ object CommandVClip : CommandRegistrar {
             requires { it.isIngame }
 
             literal("by") {
-                argument("distance", FloatArgumentType.floatArg()) { distance ->
+                argument("distance", FloatArgument.floatArg()) { distance ->
                     exec { ctx ->
                         clip(ctx.get(distance).toDouble())
                         1
@@ -63,7 +63,7 @@ object CommandVClip : CommandRegistrar {
             literal("smart") {
                 for (direction in Direction.Plane.VERTICAL) {
                     literal(direction.serializedName) {
-                        optional("max", IntegerArgumentType.integer(), default = 10) { max ->
+                        optional("max", IntegerArgument.integer(), default = 10) { max ->
                             exec { ctx ->
                                 smartClip(abs(ctx.get(max)), direction)
                                 1

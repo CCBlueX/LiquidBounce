@@ -25,6 +25,8 @@ import net.ccbluex.liquidbounce.integration.backend.browser.BrowserViewport
 import net.ccbluex.liquidbounce.integration.backend.input.InputAcceptor
 import net.ccbluex.liquidbounce.integration.task.TaskManager
 import net.ccbluex.liquidbounce.utils.kotlin.sortedInsert
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
 
 /**
  * Opens an external browser window.
@@ -40,11 +42,11 @@ import net.ccbluex.liquidbounce.utils.kotlin.sortedInsert
 class ExternalSystemBrowserBackend : BrowserBackend, EventListener {
 
     override val isInitialized = true
-    override var browsers = mutableListOf<ExternalSystemBrowser>()
+    override val browsers = mutableListOf<ExternalSystemBrowser>()
 
     @Suppress("ThrowingExceptionsWithoutMessageOrCause")
-    override fun makeDependenciesAvailable(taskManager: TaskManager, whenAvailable: () -> Unit) {
-        whenAvailable()
+    override fun makeDependenciesAvailable(taskManager: TaskManager): CompletionStage<*> {
+        return CompletableFuture.completedStage(null)
     }
 
     override fun start() = Unit

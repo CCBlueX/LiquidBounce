@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-LiquidBounce is a GPL-3.0 Fabric client mod for Minecraft 26.3. The client is Kotlin, Java is used for mixins, and the UI is
+LiquidBounce is a GPL-3.0 Fabric client mod for Minecraft 26.4.1. The client is Kotlin, Java is used for mixins, and the UI is
 a Svelte theme (`src-theme`) shown in an embedded browser. Add-ons compile against everything marked `@AddonApi`. The
 default branch is `main`; the edition is still named `nextgen` in `gradle.properties`.
 
@@ -309,7 +309,7 @@ internal object XLegit : Mode("Legit") {
 
 ## Runtime/Tooling Preferences
 
-- JDK 25, Kotlin 2.4.20, Gradle through `./gradlew` only (9.8.0), Fabric Loom.
+- JDK 25, Kotlin 2.5.0, Gradle through `./gradlew` only (9.9.4), Fabric Loom.
 - Node.js (CI uses 24) with npm and `src-theme/package-lock.json`. `processResources` depends on `npmInstallTheme`
   (`npm ci`) and `buildTheme`, so every Gradle build needs `node` and `npm` on the PATH. No other package manager.
 - The Gradle daemon takes a 4 GB heap (`gradle.properties`). On a small machine: `./gradlew -Dorg.gradle.jvmargs=-Xmx2g ...`.
@@ -332,9 +332,10 @@ internal object XLegit : Mode("Legit") {
 - The game test client starts without browser, theme, deep learning, chat, API requests and Discord; `-PgameTestFull`
   starts them. `-PgameTestServerOnly=Harness,Sprint` limits the run to those tests. The task stops after 30 minutes;
   logs and screenshots land in `build/run/clientGameTest/`.
-- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla`, `grim` and
-  `intave,mx`. Navigation game tests only run when the pull request touches navigation code. Pushes to `main` build
-  without tests and detekt.
+- CI on a pull request: `verify-pr` (`./gradlew build`) and `gametest` for `local`, `vanilla` and `grim`. Intave and MX
+  are only for tests aimed at them, never for a test Grim already runs: such a test adds a `gametest` entry of its own
+  that runs it alone (`-PgameTestServerOnly`). Navigation game tests only run when the pull request touches navigation
+  code. Pushes to `main` build without tests and detekt.
 - No coverage tooling and no coverage threshold.
 - Verify with the real thing before calling a change done: `./gradlew build`, its test, the game. Say what was not run.
 - A new CI job gets `timeout-minutes`, a task that starts the game a Gradle `timeout`.

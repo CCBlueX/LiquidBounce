@@ -26,6 +26,7 @@ import net.ccbluex.liquidbounce.event.events.PlayerFluidCollisionCheckEvent;
 import net.ccbluex.liquidbounce.features.module.modules.movement.ModuleNoPush;
 import net.ccbluex.liquidbounce.features.module.modules.movement.NoPushBy;
 import net.minecraft.client.Minecraft;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityFluidInteraction;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NullMarked;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -41,15 +43,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EntityFluidInteraction.class)
 public abstract class MixinEntityFluidInteraction {
 
-    @Inject(method = "applyCurrentTo", at = @At(value = "HEAD"), cancellable = true)
-    private void hookFluidMovement(TagKey<Fluid> fluid, Entity entity, double scale, CallbackInfo ci) {
+    @Shadow
+    public abstract boolean isInFluid(TagKey<Fluid> fluid);
+
+    /**
+     * All tracked currents are applied in one aggregated pass, so fluid current suppression is
+     * decided per fluid here instead of at each individual current application.
+     */
+    @Inject(method = "applyCurrentsTo", at = @At(value = "HEAD"), cancellable = true)
+    private void hookFluidMovement(Entity entity, CallbackInfo ci) {
         if (entity != Minecraft.getInstance().player) {
             return;
         }
 
-        var event = EventManager.INSTANCE.callEvent(new PlayerFluidCollisionCheckEvent(fluid));
+        if (this.isInFluid(FluidTags.WATER)
+            && EventManager.INSTANCE.callEvent(new PlayerFluidCollisionCheckEvent(FluidTags.WATER)).isCancelled()) {
+            ci.cancel();
+            return;
+        }
 
-        if (event.isCancelled()) {
+        if (this.isInFluid(FluidTags.LAVA)
+            && EventManager.INSTANCE.callEvent(new PlayerFluidCollisionCheckEvent(FluidTags.LAVA)).isCancelled()) {
             ci.cancel();
         }
     }

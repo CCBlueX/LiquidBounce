@@ -42,4 +42,16 @@ class ChatReceiveTypeGameTest : SingleplayerGameTest({
     }
 
     check(types.single() == ChatReceiveEvent.ChatType.GAME_MESSAGE) { "a server message arrived as $types" }
+
+    val messages = CopyOnWriteArrayList<String>()
+    listener.on(ChatReceiveEvent::class.java) { event ->
+        if (event.type == ChatReceiveEvent.ChatType.CHAT_MESSAGE) {
+            messages += event.message
+        }
+    }.use {
+        client { checkNotNull(it.player).connection.sendChat("hello") }
+        awaitClient("the chat message") { messages.isNotEmpty() }
+    }
+
+    check(messages.single() == "<$playerName> hello") { "a player's message arrived as $messages" }
 })

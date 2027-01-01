@@ -20,7 +20,7 @@ package net.ccbluex.liquidbounce.features.command.commands.translate
 
 import com.google.common.collect.Sets
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
 import net.ccbluex.liquidbounce.api.thirdparty.translator.TranslateLanguage
 import net.ccbluex.liquidbounce.api.thirdparty.translator.TranslationResult
@@ -51,7 +51,7 @@ object CommandTranslate : CommandRegistrar {
                     ClientStringArgumentType.word(),
                     suggestions(languageCodes.keys),
                 ) { targetLanguage ->
-                    argument("text", StringArgumentType.greedyString()) { text ->
+                    argument("text", StringArgument.greedyString()) { text ->
                         execSuspend { ctx ->
                             val source = ctx.get(sourceLanguage)
                             val target = ctx.get(targetLanguage)

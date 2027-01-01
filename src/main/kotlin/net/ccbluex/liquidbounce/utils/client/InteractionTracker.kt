@@ -61,6 +61,7 @@ object InteractionTracker : EventListener {
         when (val packet = it.packet) {
             is ServerboundPlayerActionPacket -> {
                 if (packet.action == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM ||
+                    packet.action == ServerboundPlayerActionPacket.Action.CANCEL_USE_ITEM ||
                     packet.action == ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND) {
                     currentInteraction = null
                 }

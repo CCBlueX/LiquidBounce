@@ -203,7 +203,7 @@ data class SubscribedItem(val name: String, val id: Int, val type: MarketplaceIt
                 part.deleteRecursively()
                 // TODO: Check checksum
                 request(MarketplaceApi.downloadRevision(id, revisionId), HttpMethod.GET, progressListener = progress)
-                    .use { response -> extractZip(response.body.byteStream(), part) }
+                    .use { response -> extractZip(response.body.byteStream(), part.toPath()) }
                 part.rename(unpacked)
             } finally {
                 part.deleteRecursively()

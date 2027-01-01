@@ -35,6 +35,7 @@ import com.mojang.authlib.services.response.ProfileAction
 import net.ccbluex.fastutil.enumSetOf
 import net.ccbluex.liquidbounce.utils.client.logger
 import net.ccbluex.liquidbounce.utils.kotlin.toUndashedString
+import net.minecraft.SharedConstants
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.URI
@@ -56,7 +57,7 @@ internal class AlteningSessionService(
     sessionServer: URI = URI(ALTENING_SESSION),
 ) : MinecraftServicesSessionService(discoveryService.servicesKeySet, Proxy.NO_PROXY, discoveryService) {
 
-    private val client = MinecraftClient.unauthenticated(Proxy.NO_PROXY)
+    private val client = MinecraftClient.unauthenticated(Proxy.NO_PROXY, SharedConstants.getCurrentVersion().id())
     private val joinUrl = sessionServer.resolve("/session/minecraft/join").toURL()
     private val verifyUrl = sessionServer.resolve("/session/minecraft/hasJoined").toURL()
     private val profileUrl = sessionServer.resolve("/session/minecraft/profile/")

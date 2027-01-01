@@ -179,7 +179,8 @@ class CheckScreenHandlerTypeValueGroup(
     private val filter by enumChoice("Filter", Filter.WHITELIST)
 
     fun isValid(screen: AbstractContainerScreen<*>): Boolean {
-        return !running || filter(screen.menu.typeOrNull, types)
+        val type = screen.menu.typeOrNull
+        return !running || filter(if (type === MenuType.JUKEBOX) MenuType.GENERIC_9x3 else type, types)
     }
 }
 

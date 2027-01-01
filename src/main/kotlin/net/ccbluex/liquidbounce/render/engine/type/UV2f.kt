@@ -20,8 +20,7 @@ package net.ccbluex.liquidbounce.render.engine.type
 
 import net.ccbluex.liquidbounce.utils.kotlin.FloatFloatValuePair
 
-@JvmInline
-value class UV2f private constructor(private val pair: FloatFloatValuePair) {
+inline value class UV2f private constructor(private val pair: FloatFloatValuePair) {
     val u: Float inline get() = component1()
     val v: Float inline get() = component2()
 

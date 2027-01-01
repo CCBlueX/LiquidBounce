@@ -27,7 +27,7 @@ import net.ccbluex.liquidbounce.features.module.modules.render.esp.modes.EspGlow
 import net.ccbluex.liquidbounce.render.effect.PostStyle
 import net.ccbluex.liquidbounce.render.effect.StyleChain
 import net.minecraft.client.gui.Hud
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.renderer.pipeline.RenderPipelines
 
 private val MOBS = listOf(
     Triple("creeper", -3.5, 7.5),
@@ -72,9 +72,11 @@ class EspGlowGameTest : SingleplayerGameTest({
                     add(StyleChain.FieldRows)
                     add(StyleChain.FieldColumns)
                 }
-                val pipelines = (RenderPipelines.requiredPipelines() + RenderPipelines.optionalPipelines())
+                val pipelines = RenderPipelines.staticPipelinesToPrecompile()
+                    .map { it.pipeline() }
                     .filter { it in ours }
                     .map { it.location }
+                    .toList()
                 val namespace = LiquidBounce.CLIENT_NAME.lowercase()
                 pipelines + client.shaderManager.availablePostEffects.toList().filter { it.namespace == namespace }
             }

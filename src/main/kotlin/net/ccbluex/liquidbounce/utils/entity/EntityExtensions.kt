@@ -34,6 +34,7 @@ import net.ccbluex.liquidbounce.utils.block.raycast
 import net.ccbluex.liquidbounce.utils.block.withoutShapeChanges
 import net.ccbluex.liquidbounce.utils.client.isBlocksAttacksExisting
 import net.ccbluex.liquidbounce.utils.client.isOlderThan1_21
+import net.ccbluex.liquidbounce.utils.client.isOlderThan26_4
 import net.ccbluex.liquidbounce.utils.client.isOlderThanOrEqual1_8
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.client.player
@@ -172,7 +173,7 @@ private fun LivingEntity.getBlockedDamage(source: DamageSource, damageAmount: Fl
         acos(sourceDirection.dot(viewVector))
     } ?: Math.PI
 
-    return blocksAttacks.resolveBlockedDamage(source, damageAmount, horizontalAngle)
+    return blocksAttacks.resolveBlockedDamage(source, damageAmount, horizontalAngle).orElse(0.0F)
 }
 
 val Entity.netherPosition: Vec3
@@ -201,8 +202,9 @@ val Entity.lag: Double
             return 0.0
         }
 
-        val sendDelay = if (this is Player) 0 else 1
-        return type.updateInterval() + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+        val interpolationTicks = if (this is Player) Player.INTERPOLATION_TICKS else type.updateInterval()
+        val sendDelay = if (this !is Player && isOlderThan26_4) 1 else 0
+        return interpolationTicks + sendDelay + player.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
     }
 
 /**

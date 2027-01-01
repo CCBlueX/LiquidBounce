@@ -19,7 +19,7 @@
 package net.ccbluex.liquidbounce.features.command.commands.ingame.creative
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.arguments.itemArgument
@@ -47,7 +47,7 @@ object CommandItemGive : CommandRegistrar {
         dispatcher.register("give") {
             requires { it.isIngame }
             argument("item", itemArgument()) { item ->
-                optional("amount", IntegerArgumentType.integer(1), default = null) { amount ->
+                optional("amount", IntegerArgument.integer(1), default = null) { amount ->
                     exec { ctx ->
                         giveItem(
                             ItemArgument.getItem(ctx, item.name)

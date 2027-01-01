@@ -37,12 +37,12 @@ public abstract class MixinSDLEventHandler {
     private final FileDrop fileDrop = new FileDrop();
 
     @Inject(method = "pollEvents", at = @At(value = "INVOKE", target = "Lorg/lwjgl/sdl/SDL_Event;type()I"))
-    private void hookFileDrop(CallbackInfo ci, @Local SDL_Event event) {
+    private void hookFileDrop(CallbackInfo ci, @Local(name = "event") SDL_Event event) {
         fileDrop.handle(event);
     }
 
     /**
-     * TODO(26.4): remove this after 26.4-snapshot-2
+     * TODO: remove this once Minecraft ships SDL 3.4.18 or newer
      */
     // Recover the raw scan code before Minecraft copies the native event into a KeyEvent.
     @Inject(method = "handleKeyEvent", at = @At("HEAD"))
@@ -54,7 +54,7 @@ public abstract class MixinSDLEventHandler {
 
     @Inject(method = "pollEvents", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/platform/Window;handleEvent(Lorg/lwjgl/sdl/SDL_Event;)V"))
-    private void clearShiftOnFocusLoss(CallbackInfo ci, @Local SDL_Event event) {
+    private void clearShiftOnFocusLoss(CallbackInfo ci, @Local(name = "event") SDL_Event event) {
         WindowsShiftCompatibility.windowEvent(event);
     }
 }

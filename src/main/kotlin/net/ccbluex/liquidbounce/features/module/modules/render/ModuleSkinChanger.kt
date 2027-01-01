@@ -53,7 +53,7 @@ import net.ccbluex.liquidbounce.utils.client.OkHttpUtils.asRequestBody
 import net.ccbluex.liquidbounce.utils.client.OkHttpUtils.toRequestBody
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
-import net.ccbluex.liquidbounce.utils.render.registerTexture
+import net.ccbluex.liquidbounce.utils.render.registerAndClose
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.core.ClientAsset
@@ -62,6 +62,7 @@ import net.minecraft.world.entity.player.PlayerModelType
 import net.minecraft.world.entity.player.PlayerSkin
 import okhttp3.MultipartBody
 import retrofit2.HttpException
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.CancellationException
 import java.util.function.Supplier
@@ -178,7 +179,7 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
         }
 
         object LocalFile : SkinProvider("File"), ClientAsset.Texture {
-            private val image = file("Image", supportedExtensions = ["png"])
+            val image = file("Image", supportedExtensions = ["png"])
 
             private val skinType by enumChoice("Model", ModelChoice.WIDE)
 
@@ -214,7 +215,7 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
                     }
 
                     withContext(Dispatchers.Main) {
-                        nativeImage.registerTexture(identifier)
+                        nativeImage.registerAndClose(identifier)
                     }
 
                     triggerUpload()
@@ -248,6 +249,9 @@ object ModuleSkinChanger : ClientModule("SkinChanger", ModuleCategories.RENDER) 
         }
 
     val skinTextures: Supplier<PlayerSkin>? get() = mode.activeMode.skinTextures
+
+    fun fileOf(texture: ClientAsset.Texture): File? =
+        SkinProvider.LocalFile.image.get().takeIf { texture === SkinProvider.LocalFile }
 
     @JvmStatic
     fun shouldApplyChanges(): Boolean =

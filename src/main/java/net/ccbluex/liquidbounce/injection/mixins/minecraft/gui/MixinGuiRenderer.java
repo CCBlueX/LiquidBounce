@@ -23,17 +23,18 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.ccbluex.liquidbounce.render.engine.BlurEffectRenderer;
 import net.ccbluex.liquidbounce.render.gui.GuiCircleLutAtlas;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -90,7 +91,7 @@ public abstract class MixinGuiRenderer {
     private void deferInvertingDraws(GuiRenderer instance, GuiRenderer.Draw draw, RenderPass renderPass,
                                      Operation<Void> original,
                                      @Local(argsOnly = true) GpuBufferSlice dynamicTransforms) {
-        if (BlurEffectRenderer.INSTANCE.isDrawingHudFramebuffer() && draw.pipeline() == RenderPipelines.CROSSHAIR) {
+        if (BlurEffectRenderer.INSTANCE.isDrawingHudFramebuffer() && draw.pipeline() == GuiPipeline.CROSSHAIR.pipeline()) {
             invertingDraws.add(draw);
             invertingDrawTransforms = dynamicTransforms;
             return;
@@ -116,6 +117,7 @@ public abstract class MixinGuiRenderer {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
             () -> "GUI inverting draws",
+            RenderPassLayouts.COLOR_DEPTH,
             target.getColorTextureView(),
             Optional.empty(),
             target.hasDepth() ? target.getDepthTextureView() : null,

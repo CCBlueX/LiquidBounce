@@ -19,7 +19,7 @@
 package net.ccbluex.liquidbounce.features.command.commands.ingame
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.get
@@ -31,7 +31,7 @@ object CommandSay : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("say") {
             requires { it.isIngame }
-            argument("message", StringArgumentType.greedyString()) { message ->
+            argument("message", StringArgument.greedyString()) { message ->
                 exec { ctx ->
                     network.sendChat(ctx.get(message))
                     1

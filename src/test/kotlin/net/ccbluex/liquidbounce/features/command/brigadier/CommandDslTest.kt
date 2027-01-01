@@ -20,8 +20,8 @@ package net.ccbluex.liquidbounce.features.command.brigadier
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.StringReader
-import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
 import com.mojang.brigadier.tree.LiteralCommandNode
 import net.ccbluex.liquidbounce.features.command.arguments.MultiTaggedArgumentType
 import net.ccbluex.liquidbounce.utils.input.InputBind
@@ -52,8 +52,8 @@ class CommandDslTest {
     @Test
     fun `required arguments expose typed handles`() {
         dispatcher.register("dslrequired") {
-            argument("first", StringArgumentType.word()) { first ->
-                argument("second", StringArgumentType.word()) { second ->
+            argument("first", StringArgument.word()) { first ->
+                argument("second", StringArgument.word()) { second ->
                     exec { ctx -> ctx.get(first).length + ctx.get(second).length }
                 }
             }
@@ -66,8 +66,8 @@ class CommandDslTest {
     fun `nullable optional argument supplies null when omitted`() {
         var observed: String? = "sentinel"
         dispatcher.register("dslnullable") {
-            argument("base", StringArgumentType.word()) { base ->
-                optional("suffix", StringArgumentType.word(), default = null) { suffix ->
+            argument("base", StringArgument.word()) { base ->
+                optional("suffix", StringArgument.word(), default = null) { suffix ->
                     exec { ctx ->
                         observed = ctx.get(suffix)
                         ctx.get(base).length
@@ -86,9 +86,9 @@ class CommandDslTest {
     fun `every omitted optional resolves to its declared default`() {
         var observed: Triple<String, Int, String?>? = null
         dispatcher.register("dsldefaults") {
-            argument("base", StringArgumentType.word()) { base ->
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
-                    optional("suffix", StringArgumentType.word(), default = null) { suffix ->
+            argument("base", StringArgument.word()) { base ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
+                    optional("suffix", StringArgument.word(), default = null) { suffix ->
                         exec { ctx ->
                             observed = Triple(ctx.get(base), ctx.get(page), ctx.get(suffix))
                             1
@@ -109,7 +109,7 @@ class CommandDslTest {
     @Test
     fun `all-optional chain executes at the literal`() {
         dispatcher.register("dslpage") {
-            optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+            optional("page", IntegerArgument.integer(1), default = 1) { page ->
                 exec { ctx -> ctx.get(page) }
             }
         }
@@ -131,7 +131,7 @@ class CommandDslTest {
     fun `chain without executor fails at declaration`() {
         assertFailsWith<IllegalStateException> {
             literal("dslmissingexec") {
-                argument("value", StringArgumentType.word()) { }
+                argument("value", StringArgument.word()) { }
             }
         }
     }
@@ -158,8 +158,8 @@ class CommandDslTest {
     fun `required argument cannot follow optional argument`() {
         assertFailsWith<IllegalStateException> {
             literal("dsloptionalrequired") {
-                optional("optional", StringArgumentType.word(), default = null) {
-                    argument("required", StringArgumentType.word()) {
+                optional("optional", StringArgument.word(), default = null) {
+                    argument("required", StringArgument.word()) {
                         exec { 1 }
                     }
                 }
@@ -171,8 +171,8 @@ class CommandDslTest {
     fun `greedy string must be the final argument`() {
         assertFailsWith<IllegalStateException> {
             literal("dslgreedyinvalid") {
-                argument("message", StringArgumentType.greedyString()) {
-                    argument("tail", StringArgumentType.word()) {
+                argument("message", StringArgument.greedyString()) {
+                    argument("tail", StringArgument.word()) {
                         exec { 1 }
                     }
                 }
@@ -181,7 +181,7 @@ class CommandDslTest {
 
         var observed: String? = null
         dispatcher.register("dslgreedy") {
-            argument("message", StringArgumentType.greedyString()) { message ->
+            argument("message", StringArgument.greedyString()) { message ->
                 exec { ctx -> observed = ctx.get(message); 1 }
             }
         }
@@ -192,15 +192,11 @@ class CommandDslTest {
 
     @Test
     fun `greedy multi tagged argument must be final`() {
-        val type = MultiTaggedArgumentType(
-            "modifiers",
-            InputBind.Modifier.entries,
-            InputBind.Modifier::tag,
-        )
+        val type = MultiTaggedArgumentType<InputBind.Modifier>()
         assertFailsWith<IllegalStateException> {
             literal("dslmultiinvalid") {
                 argument("modifiers", type) {
-                    argument("tail", StringArgumentType.word()) {
+                    argument("tail", StringArgument.word()) {
                         exec { 1 }
                     }
                 }
@@ -220,7 +216,7 @@ class CommandDslTest {
     fun `chain declares exactly one final executor`() {
         assertFailsWith<IllegalStateException> {
             literal("dslmultipleexec") {
-                argument("value", StringArgumentType.word()) {
+                argument("value", StringArgument.word()) {
                     exec { 1 }
                     exec { 2 }
                 }
@@ -228,9 +224,9 @@ class CommandDslTest {
         }
         assertFailsWith<IllegalStateException> {
             literal("dslnonfinalexec") {
-                argument("value", StringArgumentType.word()) {
+                argument("value", StringArgument.word()) {
                     exec { 1 }
-                    optional("tail", StringArgumentType.word(), default = null) {
+                    optional("tail", StringArgument.word(), default = null) {
                         exec { 2 }
                     }
                 }
@@ -253,7 +249,7 @@ class CommandDslTest {
         assertFailsWith<IllegalStateException> {
             literal("dsldirectoptional") {
                 exec { 1 }
-                optional("value", StringArgumentType.word(), default = null) {
+                optional("value", StringArgument.word(), default = null) {
                     exec { 2 }
                 }
             }
@@ -264,10 +260,10 @@ class CommandDslTest {
     fun `literal rejects multiple all-optional chains`() {
         assertFailsWith<IllegalStateException> {
             literal("dslmultipleoptional") {
-                optional("first", StringArgumentType.word(), default = null) {
+                optional("first", StringArgument.word(), default = null) {
                     exec { 1 }
                 }
-                optional("second", StringArgumentType.word(), default = null) {
+                optional("second", StringArgument.word(), default = null) {
                     exec { 2 }
                 }
             }
@@ -278,7 +274,7 @@ class CommandDslTest {
     fun `literal direct executor may coexist with required chain`() {
         dispatcher.register("dsldirectrequired") {
             exec { 1 }
-            argument("value", StringArgumentType.word()) {
+            argument("value", StringArgument.word()) {
                 exec { 2 }
             }
         }
@@ -294,7 +290,7 @@ class CommandDslTest {
                 exec { 1 }
             }
             literal("list") {
-                optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+                optional("page", IntegerArgument.integer(1), default = 1) { page ->
                     exec { ctx -> ctx.get(page) }
                 }
             }
@@ -309,7 +305,7 @@ class CommandDslTest {
     fun `argument continuation is materialized once`() {
         var declarations = 0
         dispatcher.register("dslonce") {
-            argument("value", StringArgumentType.word()) { value ->
+            argument("value", StringArgument.word()) { value ->
                 declarations++
                 exec { ctx -> ctx.get(value).length }
             }
@@ -323,8 +319,8 @@ class CommandDslTest {
     @Test
     fun `optional prefixes reuse one native executor`() {
         val root = dispatcher.register("dslexecutorreuse") {
-            optional("first", StringArgumentType.word(), default = null) {
-                optional("second", StringArgumentType.word(), default = null) {
+            optional("first", StringArgument.word(), default = null) {
+                optional("second", StringArgument.word(), default = null) {
                     exec { 1 }
                 }
             }
@@ -347,7 +343,7 @@ class CommandDslTest {
                     1
                 }
             }
-            argument("name", StringArgumentType.word()) {
+            argument("name", StringArgument.word()) {
                 exec {
                     chain = (t("added").contents as TranslatableContents).key
                     1
@@ -364,7 +360,7 @@ class CommandDslTest {
     @Test
     fun `alias of optional chain receives the provided argument`() {
         dispatcher.register("dslaliasopt", aliases = listOf("dao")) {
-            optional("page", StringArgumentType.word(), default = null) { page ->
+            optional("page", StringArgument.word(), default = null) { page ->
                 exec { ctx -> ctx.get(page)?.length ?: 0 }
             }
         }
@@ -394,7 +390,7 @@ class CommandDslTest {
     fun `nested literal aliases redirect to the target`() {
         dispatcher.register("dsllocal") {
             literal("save", aliases = listOf("create")) {
-                argument("name", StringArgumentType.word()) { name ->
+                argument("name", StringArgument.word()) { name ->
                     exec { ctx -> ctx.get(name).length }
                 }
             }
@@ -412,7 +408,7 @@ class CommandDslTest {
     @Test
     fun `root register aliases share the command tree`() {
         dispatcher.register("dslrootalias", aliases = listOf("dra")) {
-            argument("name", StringArgumentType.word()) { name ->
+            argument("name", StringArgument.word()) { name ->
                 exec { ctx -> ctx.get(name).length }
             }
         }

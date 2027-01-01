@@ -25,13 +25,12 @@ import net.ccbluex.liquidbounce.api.core.HttpMethod
 import net.ccbluex.liquidbounce.config.autoconfig.AutoConfig
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.arguments.ClientStringArgumentType
-import net.ccbluex.liquidbounce.features.command.arguments.MultiSelectArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.ModuleArgumentType
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdI18n
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
 import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.features.marketplace.autoconfig.ConfigTracker
 import net.ccbluex.liquidbounce.features.module.ClientModule
-import net.ccbluex.liquidbounce.features.module.ModuleManager
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.regular
 import net.ccbluex.liquidbounce.utils.client.variable
@@ -43,12 +42,7 @@ object ConfigLoadCommand {
             argument("config", ClientStringArgumentType.string(), suggests = configSuggestions) { config ->
                 optional(
                     "modules",
-                    MultiSelectArgumentType(
-                        "Module",
-                        ModuleManager,
-                        predicate = { true },
-                        nameOf = ClientModule::name
-                    ),
+                    ModuleArgumentType.multi(),
                     default = null,
                 ) { modules ->
                     execSuspend { ctx ->

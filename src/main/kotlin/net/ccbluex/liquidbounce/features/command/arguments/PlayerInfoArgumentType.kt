@@ -26,7 +26,7 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.ccbluex.liquidbounce.utils.client.NullableBypass.mc
 import net.minecraft.client.multiplayer.PlayerInfo
-import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.commands.suggestions.SuggestionContext
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -41,15 +41,15 @@ object PlayerInfoArgumentType : ArgumentType<PlayerInfo> {
     override fun parse(reader: StringReader): PlayerInfo {
         val name = reader.readClientString()
         return mc()?.connection?.onlinePlayers?.firstOrNull { it.profile.name.equals(name, true) }
-            ?: throw CommandErrors.NO_SUCH_PLAYER.createWithContext(reader, name)
+            ?: throw CommandErrors.noSuchPlayer(reader, name)
     }
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val names = (context.source as? SharedSuggestionProvider)?.onlinePlayerNames ?: emptyList()
-        return SharedSuggestionProvider.suggest(names, builder)
+        val names = (context.source as? SuggestionContext)?.onlinePlayerNames() ?: emptyList()
+        return SuggestionContext.suggest(names, builder)
     }
 
     override fun getExamples(): Collection<String> = listOf("SenkJu")

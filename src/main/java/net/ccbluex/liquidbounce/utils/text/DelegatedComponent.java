@@ -26,6 +26,7 @@ import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Unit;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -69,8 +70,28 @@ public interface DelegatedComponent extends Component, Supplier<Component> {
     }
 
     @Override
-    default <T> Optional<T> visit(StyledContentConsumer<T> acceptor, Style style) {
-        return get().visit(acceptor, style);
+    default <T> Optional<T> visitUnbounded(StyledContentConsumer<T> acceptor, Style style) {
+        return get().visitUnbounded(acceptor, style);
+    }
+
+    @Override
+    default <T> Optional<T> visit(ContentConsumer<T> output, T terminator) {
+        return get().visit(output, terminator);
+    }
+
+    @Override
+    default void visitWithoutResult(ContentConsumer<Unit> output) {
+        get().visitWithoutResult(output);
+    }
+
+    @Override
+    default <T> Optional<T> visit(StyledContentConsumer<T> output, T terminator, Style parentStyle) {
+        return get().visit(output, terminator, parentStyle);
+    }
+
+    @Override
+    default void visitWithoutResult(StyledContentConsumer<Unit> output, Style parentStyle) {
+        get().visitWithoutResult(output, parentStyle);
     }
 
     @Override
@@ -79,23 +100,8 @@ public interface DelegatedComponent extends Component, Supplier<Component> {
     }
 
     @Override
-    default <T> Optional<T> visit(ContentConsumer<T> acceptor) {
-        return get().visit(acceptor);
-    }
-
-    @Override
-    default List<Component> toFlatList() {
-        return get().toFlatList();
-    }
-
-    @Override
-    default List<Component> toFlatList(Style style) {
-        return get().toFlatList(style);
-    }
-
-    @Override
-    default boolean contains(Component other) {
-        return get().contains(other);
+    default <T> Optional<T> visitUnbounded(ContentConsumer<T> acceptor) {
+        return get().visitUnbounded(acceptor);
     }
 
     @Override

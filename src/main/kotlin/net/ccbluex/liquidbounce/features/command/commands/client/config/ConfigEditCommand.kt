@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.commands.client.config
 
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
 import net.ccbluex.liquidbounce.features.command.brigadier.get
@@ -44,7 +44,7 @@ object ConfigEditCommand {
 
     private fun CmdLiteralScope.update() {
         literal("update") {
-            optional("changelog", StringArgumentType.greedyString(), default = null) { changelog ->
+            optional("changelog", StringArgument.greedyString(), default = null) { changelog ->
                 execSuspend { ctx ->
                     val session = requireEditableTracked()
                     if (ConfigTracker.state != ConfigTracker.State.EDITING) {

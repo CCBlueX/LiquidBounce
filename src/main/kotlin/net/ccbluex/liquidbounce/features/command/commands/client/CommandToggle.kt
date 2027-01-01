@@ -38,7 +38,7 @@ import net.ccbluex.liquidbounce.utils.client.variable
 object CommandToggle : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("toggle", aliases = listOf("t")) {
-            argument("module", ModuleArgumentType("module")) { module ->
+            argument("module", ModuleArgumentType()) { module ->
                 exec { ctx ->
                     val toggledModule: ClientModule = ctx.get(module)
 

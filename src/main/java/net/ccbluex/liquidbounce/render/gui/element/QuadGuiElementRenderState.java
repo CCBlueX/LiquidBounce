@@ -19,16 +19,15 @@
 
 package net.ccbluex.liquidbounce.render.gui.element;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.RenderPipelines;
 import org.joml.Matrix3x2f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Float version of {@link net.minecraft.client.gui.render.state.ColoredRectangleRenderState}
+ * Float version of {@link net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState}
  */
 public record QuadGuiElementRenderState(
     float x0,
@@ -50,8 +49,8 @@ public record QuadGuiElementRenderState(
     }
 
     @Override
-    public RenderPipeline pipeline() {
-        return RenderPipelines.GUI;
+    public GuiPipeline pipeline() {
+        return GuiPipeline.DEFAULT;
     }
 
     @Override

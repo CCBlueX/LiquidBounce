@@ -28,7 +28,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.buffers.Std140SizeCalculator
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.renderpearl.api.device.GpuDevice
@@ -45,8 +45,10 @@ import net.ccbluex.liquidbounce.utils.client.gpuDevice
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.io.ensurePngOrConvertJpeg
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.texture.AbstractTexture
-import net.minecraft.client.renderer.texture.DynamicTexture
+import net.minecraft.client.renderer.texture.ExternalTextureProvider
+import net.minecraft.client.renderer.texture.TextureHandle
+import net.minecraft.client.renderer.texture.TextureManager
+import net.minecraft.client.renderer.texture.TextureResources
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
 import net.minecraft.util.Util
@@ -156,7 +158,7 @@ fun NativeImage.createGpuTexture(
 
     if (upload) {
         try {
-            gpuDevice.createCommandEncoder().writeToTexture(texture, this)
+            this.writeToGpuTexture(gpuDevice.createCommandEncoder(), texture)
         } catch (throwable: Throwable) {
             texture.close()
             throw throwable
@@ -207,10 +209,13 @@ inline fun GpuTexture.copyTo(
     width: Int = getWidth(mipLevel),
     height: Int = getHeight(mipLevel),
     callback: Runnable = Runnables.doNothing(),
-) = gpuDevice.createCommandEncoder().copyTextureToBuffer(
-    this, destination, offset, callback, mipLevel,
-    x, y, width, height,
-)
+) {
+    gpuDevice.createCommandEncoder().copyTextureToBuffer(
+        this, destination, offset, mipLevel,
+        x, y, width, height,
+    )
+    RenderSystem.queueFencedTask(callback)
+}
 
 fun GpuTexture.asyncCopyTo(
     destination: GpuBuffer,
@@ -445,13 +450,21 @@ private fun copyArgbRows(
     }
 }
 
+private val registeredTextures = hashMapOf<Identifier, TextureResources>()
+
 /**
  * Should be called from main thread.
  */
-fun NativeImage.registerTexture(identifier: Identifier): AbstractTexture {
-    val texture = asTexture(identifier::toString)
-    mc.textureManager.register(identifier, texture)
+fun NativeImage.registerAndClose(identifier: Identifier): TextureResources {
+    val texture = uploadAndClose(identifier::toString)
+    mc.textureManager.registerProvider(identifier, ExternalTextureProvider(texture))
+    registeredTextures.put(identifier, texture)?.close()
     return texture
+}
+
+fun TextureManager.releaseAndClose(identifier: Identifier) {
+    release(identifier)
+    registeredTextures.remove(identifier)?.close()
 }
 
 /**
@@ -471,19 +484,12 @@ fun BufferedSource.readNativeImage(): NativeImage =
 fun File.readNativeImage(): NativeImage =
     this.source().buffer().readNativeImage()
 
-inline fun NativeImage.asTexture(
-    name: String = "Texture NativeImage@${this.hashCode().toString(16)} (${this.width}x${this.height})",
-): AbstractTexture = DynamicTexture(Suppliers.ofInstance(name), this)
+fun NativeImage.uploadAndClose(label: String) = uploadAndClose(Suppliers.ofInstance(label))
 
-@JvmOverloads
-fun NativeImage.asTexture(
-    nameSupplier: Supplier<String> = Supplier {
-        "Texture NativeImage@${this.hashCode().toString(16)} (${this.width}x${this.height})"
-    },
-): AbstractTexture = DynamicTexture(nameSupplier, this)
+fun NativeImage.uploadAndClose(label: Supplier<String>) = use { TextureResources.from2dImage(label, it) }
 
-val AbstractTexture.textureSetup: TextureSetup
-    get() = TextureSetup.singleTexture(textureView, sampler)
+val TextureHandle.textureSetup: TextureSetup
+    get() = TextureSetup.singleTexture(textureView(), sampler())
 
 inline fun GpuTextureView.asTextureSetup(sampler: GpuSampler): TextureSetup =
     TextureSetup.singleTexture(this, sampler)
@@ -493,8 +499,7 @@ inline fun ByteBuffer.toGpuBuffer(
     usage: @GpuBuffer.Usage Int,
 ): GpuBuffer = gpuDevice.createBuffer(labelGetter, usage, this)
 
-@JvmInline
-value class KStd140SizeCalculator(val j: Std140SizeCalculator) {
+inline value class KStd140SizeCalculator(val j: Std140SizeCalculator) {
     inline val float: Unit
         get() {
             j.putFloat()

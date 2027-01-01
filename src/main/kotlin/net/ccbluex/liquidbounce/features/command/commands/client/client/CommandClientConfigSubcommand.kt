@@ -53,8 +53,7 @@ object CommandClientConfigSubcommand {
             ModuleManager.modulesConfig
         )
 
-    private val configArg = MultiSelectArgumentType(
-        "Config", ConfigSystem.configs, predicate = { true }, nameOf = Config::name)
+    private val configArg = MultiSelectArgumentType(ConfigSystem.configs, Config::name)
 
     fun CmdLiteralScope.config() {
         literal("config") {

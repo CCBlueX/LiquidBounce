@@ -23,6 +23,7 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
+import net.ccbluex.liquidbounce.features.command.brigadier.suggestChoices
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -58,7 +59,7 @@ object EnchantLevelArgumentType : ArgumentType<EnchantLevel> {
 
         val level = sourceText.toIntOrNull()
         if (level == null || level < 1) {
-            throw CommandErrors.INVALID_ENCHANT_LEVEL.createWithContext(reader, listOf(sourceText, MAX_KEYWORD))
+            throw CommandErrors.invalidEnchantLevel(reader, sourceText, MAX_KEYWORD)
         }
 
         return EnchantLevel.Explicit(level)
@@ -70,11 +71,7 @@ object EnchantLevelArgumentType : ArgumentType<EnchantLevel> {
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        builder.suggest(MAX_KEYWORD)
-        for (level in 1..5) {
-            builder.suggest(level.toString())
-        }
-        return builder.buildFuture()
+        return builder.suggestChoices(EXAMPLES, { it })
     }
 
 }

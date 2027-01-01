@@ -51,16 +51,16 @@ import net.ccbluex.liquidbounce.utils.input.unbind
 object CommandBind : CommandRegistrar {
     override fun register(dispatcher: CommandDispatcher<ClientCommandSource>) {
         dispatcher.register("bind") {
-            argument("module", ModuleArgumentType("module")) { module ->
+            argument("module", ModuleArgumentType()) { module ->
                 argument("key", ClientStringArgumentType.word(), suggestions(availableInputKeys)) { key ->
                     optional(
                         "action",
-                        TaggedArgumentType<InputBind.BindAction>("action"),
+                        TaggedArgumentType<InputBind.BindAction>(),
                         default = null,
                     ) { action ->
                         optional(
                             "modifiers",
-                            MultiTaggedArgumentType("modifiers", InputBind.Modifier.entries, InputBind.Modifier::tag),
+                            MultiTaggedArgumentType<InputBind.Modifier>(),
                             default = null,
                         ) { modifiers ->
                             exec { ctx ->

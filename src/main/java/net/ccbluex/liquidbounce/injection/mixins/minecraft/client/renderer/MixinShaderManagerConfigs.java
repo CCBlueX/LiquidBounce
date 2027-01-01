@@ -19,11 +19,14 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.client.renderer;
 
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import net.ccbluex.liquidbounce.LiquidBounce;
 import net.ccbluex.liquidbounce.render.ClientShaders;
+import net.ccbluex.liquidbounce.render.ClientShadersKt;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -44,6 +47,11 @@ public abstract class MixinShaderManagerConfigs {
         if (isClientShader(id)) {
             cir.setReturnValue(ClientShaders.Source.getShader(id, type));
         }
+    }
+
+    @ModifyReturnValue(method = "getShader", at = @At("RETURN"))
+    private @Nullable String keepTerrainFogOpacity(@Nullable String original, Identifier id, ShaderType type) {
+        return original == null ? null : ClientShadersKt.withTerrainFogOpacity(original, id);
     }
 
     @Inject(method = "getInclude", at = @At("HEAD"), cancellable = true)

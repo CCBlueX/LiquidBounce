@@ -374,7 +374,7 @@ object ModuleChams : ClientModule("Chams", ModuleCategories.RENDER) {
                 pass.draw(3, 1, 0, 0)
             }
             chain.get()?.process(silhouette, mc.gameRenderer.resourcePool)
-            silhouette.blitAndBlendToTexture(sceneColor, sceneDepth)
+            silhouette.blitAndBlendToTexture(sceneColor)
         }
 
         override fun disable() {

@@ -21,6 +21,8 @@ package net.ccbluex.liquidbounce.gametest.server
 import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.ServerGameTest
 import net.ccbluex.gametest.harness.action.awaitServer
+import net.ccbluex.liquidbounce.additions.xpos
+import net.ccbluex.liquidbounce.additions.ypos
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.render.ModuleBetterInventory

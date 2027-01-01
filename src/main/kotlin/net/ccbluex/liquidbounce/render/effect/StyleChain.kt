@@ -23,7 +23,7 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.pipeline.UniformType
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
@@ -32,10 +32,12 @@ import net.ccbluex.liquidbounce.render.ClientUniformDefine
 import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.math.toRadians
 import net.ccbluex.liquidbounce.utils.render.writeStd140
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import net.minecraft.client.renderer.PostChain
 import net.minecraft.client.renderer.PostChainConfig
 import net.minecraft.client.renderer.PostPass
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.renderer.RenderPassLayouts
+import net.minecraft.client.renderer.pipeline.RenderPipelines
 import net.minecraft.client.renderer.UniformValue
 import net.minecraft.resources.Identifier
 import org.joml.Vector4f
@@ -124,7 +126,7 @@ class StyleChain(
         val FieldColumns = pipeline(ClientShaders.Fragment.EffectColumns)
 
         fun compiles(style: PostStyle) = arrayOf(FieldRows, FieldColumns, style.pipeline).all {
-            RenderSystem.getCompiledPipelineNullable(it) != null
+            RenderSystem.getCompiledPipelineNullable(it, RenderPassLayouts.COLOR_ONLY.subpass(0)) != null
         }
 
         internal fun postChain(
@@ -194,7 +196,8 @@ class StyleChain(
          * [usesView] the `EffectView` block as well.
          */
         fun pipeline(shader: Identifier, usesView: Boolean = false): RenderPipeline = pipelines.getOrPut(shader) {
-            RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+            RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                 .withLocation(shader)
                 .withVertexShader(ClientShaders.Vertex.ScreenQuad)
                 .withFragmentShader(shader)

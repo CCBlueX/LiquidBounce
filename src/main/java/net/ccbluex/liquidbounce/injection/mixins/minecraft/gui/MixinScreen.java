@@ -98,7 +98,7 @@ public abstract class MixinScreen implements ScreenAddition {
     }
 
     @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-    private void renderBackgroundTexture(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void renderBackgroundTexture(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (this.minecraft != null && this.minecraft.level == null && !SelfDestruct.INSTANCE.isDestructed()) {
             if (!LiquidBounce.INSTANCE.isInitialized()) {
                 return;
@@ -108,7 +108,8 @@ public abstract class MixinScreen implements ScreenAddition {
                 return;
             }
 
-            if (ThemeManager.INSTANCE.drawBackground(context, width, height, mouseX, mouseY, delta)) {
+            if (ThemeManager.INSTANCE.drawBackground(context, width, height,
+                    context.mouseX(), context.mouseY(), context.partialTicks())) {
                 ci.cancel();
             }
         }

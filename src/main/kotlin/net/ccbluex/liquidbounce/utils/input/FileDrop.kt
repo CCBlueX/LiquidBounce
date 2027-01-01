@@ -22,11 +22,12 @@ package net.ccbluex.liquidbounce.utils.input
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.FileDropEvent
 import net.ccbluex.liquidbounce.utils.client.mc
+import net.ccbluex.liquidbounce.utils.kotlin.drainToList
 import org.lwjgl.sdl.SDLEvents
 import org.lwjgl.sdl.SDL_Event
 
 class FileDrop {
-    private val paths = mutableListOf<String>()
+    private val paths = ArrayList<String>()
 
     fun handle(event: SDL_Event) {
         when (event.type()) {
@@ -36,8 +37,7 @@ class FileDrop {
                 if (paths.isEmpty()) {
                     return
                 }
-                val drop = FileDropEvent(paths.toList(), event.drop().x().toDouble(), event.drop().y().toDouble())
-                paths.clear()
+                val drop = FileDropEvent(paths.drainToList(), event.drop().x().toDouble(), event.drop().y().toDouble())
                 mc.execute { EventManager.callEvent(drop) }
             }
         }

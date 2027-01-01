@@ -18,7 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.command.preset
 
-import com.mojang.brigadier.arguments.IntegerArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
 import net.ccbluex.liquidbounce.features.command.CommandExecutor
 import net.ccbluex.liquidbounce.features.command.CommandManager
 import net.ccbluex.liquidbounce.features.command.brigadier.CmdLiteralScope
@@ -173,7 +173,7 @@ fun <T> CmdLiteralScope.pagedQuery(
         }
     }
 
-    optional("page", IntegerArgumentType.integer(1), default = 1) { page ->
+    optional("page", IntegerArgument.integer(1), default = 1) { page ->
         exec { ctx ->
             sendPage(ctx.get(page))
             1

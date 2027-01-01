@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinServerStatusPinger {
 
     @Inject(method = "pingServer", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/network/Connection;initiateServerboundStatusConnection(Ljava/lang/String;ILnet/minecraft/network/protocol/status/ClientStatusPacketListener;)V"))
+            target = "Lnet/minecraft/network/Connection;initiateServerboundStatusConnection(Lnet/minecraft/network/ServerConnectionDetails;Lnet/minecraft/network/protocol/status/ClientStatusPacketListener;)V"))
     private void onStartPing(ServerData data, Runnable onPersistentDataChange, Runnable onPongResponse,
                              EventLoopGroupHolder eventLoopGroupHolder, CallbackInfo ci) {
         EventManager.INSTANCE.callEvent(new ServerPingedEvent(data));

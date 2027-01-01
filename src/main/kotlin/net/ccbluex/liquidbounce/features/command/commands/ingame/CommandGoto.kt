@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.features.command.commands.ingame
 import com.mojang.brigadier.CommandDispatcher
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.arguments.Vec3ArgumentType
+import net.ccbluex.liquidbounce.features.command.arguments.getPosition
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.register
 import net.ccbluex.liquidbounce.features.module.modules.player.ModuleAutoWalk
@@ -37,7 +38,7 @@ object CommandGoto : CommandRegistrar {
             requires { it.isIngame }
             argument("pos", Vec3ArgumentType()) { pos ->
                 exec { ctx ->
-                    ModuleAutoWalk.goTo(Vec3ArgumentType.getPosition(ctx, pos.name))
+                    ModuleAutoWalk.goTo(ctx.getPosition(pos))
                     1
                 }
             }

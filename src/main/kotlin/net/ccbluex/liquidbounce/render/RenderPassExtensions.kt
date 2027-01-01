@@ -22,16 +22,18 @@
 package net.ccbluex.liquidbounce.render
 
 import com.mojang.renderpearl.api.pipeline.IndexType
+import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.renderpearl.api.commands.RenderPass
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.ccbluex.liquidbounce.LiquidBounce
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
 import net.ccbluex.liquidbounce.utils.client.gpuDevice
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import org.joml.Vector4f
@@ -40,17 +42,17 @@ import java.util.Optional
 import java.util.OptionalDouble
 import java.util.function.Supplier
 
-inline fun RenderPass.setPipeline(pipeline: RenderPipeline) {
-    setPipeline(RenderSystem.getCompiledPipeline(pipeline))
+inline fun RenderPass.setPipeline(pipeline: RenderPipeline, subpass: RenderPassLayout.Subpass = activeSubpass()) {
+    setPipeline(RenderSystem.getCompiledPipeline(pipeline, subpass))
 }
 
 @JvmName("setTextureUniforms")
-inline fun RenderPass.setUniforms(textures: Map<String, AbstractTexture?>) =
+inline fun RenderPass.setUniforms(textures: Map<String, TextureHandle?>) =
     textures.forEach { setUniform(it.key, it.value) }
 
 @JvmName("setTextureUniform")
-inline fun RenderPass.setUniform(name: String, texture: AbstractTexture?) =
-    setUniform(name, texture?.textureView, texture?.sampler)
+inline fun RenderPass.setUniform(name: String, texture: TextureHandle?) =
+    setUniform(name, texture?.textureView(), texture?.sampler())
 
 @JvmName("unsetTextureUniform")
 inline fun RenderPass.unsetUniform(name: String) =
@@ -133,7 +135,7 @@ fun RenderTarget.createRenderPass(
     clearColor: Optional<Vector4fc> = Optional.empty(),
     clearDepth: OptionalDouble = OptionalDouble.empty(),
     useDepthAttachment: Boolean = true,
-    renderArea: RenderPass.RenderArea = RenderArea(this.colorTextureView!!),
+    renderArea: RenderPass.RenderArea = RenderPass.RenderArea(this.colorTextureView!!),
 ): RenderPass = newRenderPass(
     labelGetter,
     colorAttachment = this.colorTextureView!!,
@@ -151,12 +153,36 @@ fun GpuTextureView.createRenderPass(
     labelGetter: Supplier<String> = RENDER_PASS_DEFAULT_LABEL,
     clearColor: Optional<Vector4fc> = Optional.empty(),
     depthAttachment: GpuTextureView? = null,
+    renderArea: RenderPass.RenderArea = RenderPass.RenderArea(this),
 ): RenderPass = newRenderPass(
     labelGetter,
     colorAttachment = this,
     clearColor,
     depthAttachment,
+    renderArea = renderArea,
 )
+
+/** This should only be accessed from render thread */
+private val RENDER_PASS_LAYOUTS = HashMap<Pair<GpuFormat, GpuFormat?>, RenderPassLayout>()
+
+/**
+ * Derives the layout from the attachments of the pass.
+ *
+ * Every attachment format has to match the layout declaration, otherwise
+ * [com.mojang.renderpearl.api.commands.RenderPassDescriptor.Builder] rejects the pass.
+ */
+private fun renderPassLayout(colorAttachment: GpuTextureView, depthAttachment: GpuTextureView?): RenderPassLayout {
+    val colorFormat = colorAttachment.texture().format
+    val depthFormat = depthAttachment?.texture()?.format
+
+    return RENDER_PASS_LAYOUTS.computeIfAbsent(colorFormat to depthFormat) { (color, depth) ->
+        if (depth == null) {
+            RenderPassLayout.simple("LiquidBounce Color Only", color)
+        } else {
+            RenderPassLayout.simple("LiquidBounce Color + Depth", color, depth)
+        }
+    }
+}
 
 @Suppress("NOTHING_TO_INLINE")
 private inline fun newRenderPass(
@@ -165,16 +191,13 @@ private inline fun newRenderPass(
     clearColor: Optional<Vector4fc> = Optional.empty(),
     depthAttachment: GpuTextureView? = null,
     clearDepth: OptionalDouble = OptionalDouble.empty(),
-    renderArea: RenderPass.RenderArea = RenderArea(colorAttachment),
+    renderArea: RenderPass.RenderArea = RenderPass.RenderArea(colorAttachment),
 ): RenderPass = gpuDevice.createCommandEncoder().createRenderPass(
     labelGetter,
+    renderPassLayout(colorAttachment, depthAttachment),
     colorAttachment,
     clearColor,
     depthAttachment,
     clearDepth,
     renderArea,
 )
-
-// TODO(26.4): replace with RenderArea's <init> since 26.4
-@Suppress("FunctionNaming")
-fun RenderArea(texture: GpuTextureView) = RenderPass.RenderArea(0, 0, texture.getWidth(0), texture.getHeight(0))

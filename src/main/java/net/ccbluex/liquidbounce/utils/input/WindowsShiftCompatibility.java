@@ -29,7 +29,7 @@ import org.lwjgl.sdl.SDL_Event;
 import org.slf4j.LoggerFactory;
 
 /**
- * TODO(26.4): remove this after 26.4-snapshot-2
+ * TODO: remove this once Minecraft ships SDL 3.4.18 or newer
  * Backports SDL's Windows E0 36 right Shift mapping (MC-311424).
  */
 public final class WindowsShiftCompatibility {

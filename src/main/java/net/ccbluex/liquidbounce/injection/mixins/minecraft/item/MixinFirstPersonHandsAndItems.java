@@ -80,7 +80,7 @@ public abstract class MixinFirstPersonHandsAndItems {
     }
 
     @Inject(
-        method = "swingArm",
+        method = "swingArmWithItem",
         at = @At("HEAD"),
         cancellable = true
     )

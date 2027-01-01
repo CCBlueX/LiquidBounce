@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TODO(26.4): remove this after 26.4-snapshot-2
+ * TODO: remove this once Minecraft ships SDL 3.4.18 or newer
  */
 class WindowsShiftCompatibilityTest {
     private static final int WINDOW = 42;

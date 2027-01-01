@@ -21,8 +21,8 @@ package net.ccbluex.liquidbounce.features.command
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.StringReader
 import com.mojang.brigadier.arguments.ArgumentType
-import com.mojang.brigadier.arguments.IntegerArgumentType
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.arguments.CommandErrors
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.argument
@@ -79,7 +79,7 @@ class CommandParseFailureTest {
         dispatcher.register(
             literal("stack")
                 .then(
-                    argument("amount", IntegerArgumentType.integer(1))
+                    argument("amount", IntegerArgument.integer(1))
                         .executes { 1 }
                 )
         )
@@ -119,7 +119,7 @@ class CommandParseFailureTest {
     fun `alias usage lists the redirect target's subcommands`() {
         dispatcher.register("usagechat", aliases = listOf("usagec")) {
             literal("msg") {
-                argument("user", StringArgumentType.word()) {
+                argument("user", StringArgument.word()) {
                     exec { 1 }
                 }
             }
@@ -140,7 +140,7 @@ class CommandParseFailureTest {
     private object RejectingArgumentType : ArgumentType<String> {
         override fun parse(reader: StringReader): String {
             val token = reader.readString()
-            throw CommandErrors.INVALID_CHOICE.createWithContext(reader, listOf(token, "value"))
+            throw CommandErrors.invalidChoice(reader, token, "value")
         }
     }
 }

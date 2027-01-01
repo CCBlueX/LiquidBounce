@@ -32,7 +32,6 @@ import net.minecraft.client.renderer.fog.FogData
 import net.minecraft.client.renderer.state.LightmapRenderState
 import org.joml.Vector3fc
 import org.joml.Vector4f
-import org.joml.Vector4fc
 
 /**
  * CustomAmbience module
@@ -87,7 +86,7 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
             fogData.cloudEnd = this.cloudEnd
         }
 
-        fun modifyClearColor(original: Vector4fc): Vector4fc {
+        fun modifyClearColor(original: Vector4f): Vector4f {
             if (!this.running || backgroundColor.a == 0) {
                 return original
             }
@@ -167,7 +166,10 @@ object ModuleCustomAmbience : ClientModule("CustomAmbience", ModuleCategories.RE
     fun modifyFogData(fogData: FogData) = FogValueGroup.modifyFogData(fogData)
 
     @JvmStatic
-    fun modifyClearColor(original: Vector4fc) = FogValueGroup.modifyClearColor(original)
+    fun modifyClearColor(original: Vector4f) = FogValueGroup.modifyClearColor(original)
+
+    @JvmStatic
+    fun modifyImprovedFog(original: Boolean) = original && !FogValueGroup.running
 
     @JvmStatic
     fun applyCustomLightmap(texture: GpuTexture, renderState: LightmapRenderState) =

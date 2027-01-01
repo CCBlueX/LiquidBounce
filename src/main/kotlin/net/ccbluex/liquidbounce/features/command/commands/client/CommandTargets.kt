@@ -57,7 +57,7 @@ object CommandTargets : CommandRegistrar {
         targets: TargetsValueGroup,
         subcommand: String,
     ) {
-        argument(name, TaggedArgumentType<Targets>(name) { it in targets.choices }) { category ->
+        argument(name, TaggedArgumentType<Targets> { it in targets.choices }) { category ->
             exec { ctx ->
                 val entry = ctx.get(category)
 

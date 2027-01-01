@@ -18,6 +18,8 @@
  */
 package net.ccbluex.liquidbounce.features.command.arguments
 
+import com.mojang.brigadier.StringReader
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import net.ccbluex.liquidbounce.lang.translation
 
@@ -30,55 +32,67 @@ import net.ccbluex.liquidbounce.lang.translation
  */
 object CommandErrors {
 
-    /** First `%s` = rejected value, second `%s` = parameter name. */
-    @JvmField
-    val INVALID_CHOICE = DynamicCommandExceptionType { args ->
-        val (value, parameter) = args as List<*>
+    private val INVALID_CHOICE = DynamicCommandExceptionType { args ->
+        val [value, parameter] = args as List<*>
         translation("liquidbounce.commandManager.invalidChoice", value, parameter)
     }
 
     /** First `%s` = rejected value, second `%s` = parameter name. */
-    @JvmField
-    val INVALID_BOOLEAN = DynamicCommandExceptionType { args ->
-        val (value, parameter) = args as List<*>
+    fun invalidChoice(reader: StringReader, value: String, parameter: String): CommandSyntaxException =
+        INVALID_CHOICE.createWithContext(reader, listOf(value, parameter))
+
+    private val INVALID_BOOLEAN = DynamicCommandExceptionType { args ->
+        val [value, parameter] = args as List<*>
         translation("liquidbounce.commandManager.invalidBoolean", value, parameter)
     }
 
-    /** First `%s` = rejected value, second `%s` = type name. */
-    @JvmField
-    val INVALID_MULTI_SELECT = DynamicCommandExceptionType { args ->
-        val (value, typeName) = args as List<*>
-        translation("liquidbounce.commandManager.invalidMultiSelect", value, typeName)
-    }
+    /** First `%s` = rejected value, second `%s` = parameter name. */
+    fun invalidBoolean(reader: StringReader, value: String, parameter: String): CommandSyntaxException =
+        INVALID_BOOLEAN.createWithContext(reader, listOf(value, parameter))
 
-    /** `%s` = parameter name. */
-    @JvmField
-    val EMPTY_MULTI_SELECT = DynamicCommandExceptionType { parameter ->
+    private val EMPTY_MULTI_SELECT = DynamicCommandExceptionType { parameter ->
         translation("liquidbounce.commandManager.emptyMultiSelect", parameter)
     }
 
-    /** `%s` = rejected module name. */
-    @JvmField
-    val NO_SUCH_MODULE = DynamicCommandExceptionType { name ->
+    /** `%s` = parameter name. */
+    fun emptyMultiSelect(reader: StringReader, parameter: String): CommandSyntaxException =
+        EMPTY_MULTI_SELECT.createWithContext(reader, parameter)
+
+    private val NO_SUCH_MODULE = DynamicCommandExceptionType { name ->
         translation("liquidbounce.commandManager.noSuchModule", name)
     }
 
-    /** `%s` = rejected player name. */
-    @JvmField
-    val NO_SUCH_PLAYER = DynamicCommandExceptionType { name ->
+    /** `%s` = rejected module name. */
+    fun noSuchModule(reader: StringReader, name: String): CommandSyntaxException =
+        NO_SUCH_MODULE.createWithContext(reader, name)
+
+    private val NO_SUCH_PLAYER = DynamicCommandExceptionType { name ->
         translation("liquidbounce.commandManager.noSuchPlayer", name)
     }
 
-    /** `%s` = rejected friend name. */
-    @JvmField
-    val NOT_A_FRIEND = DynamicCommandExceptionType { name ->
+    /** `%s` = rejected player name. */
+    fun noSuchPlayer(reader: StringReader, name: String): CommandSyntaxException =
+        NO_SUCH_PLAYER.createWithContext(reader, name)
+
+    private val NOT_A_FRIEND = DynamicCommandExceptionType { name ->
         translation("liquidbounce.commandManager.notAFriend", name)
     }
 
-    /** First `%s` = rejected value, second `%s` = the `max` keyword. */
-    @JvmField
-    val INVALID_ENCHANT_LEVEL = DynamicCommandExceptionType { args ->
-        val (value, maxKeyword) = args as List<*>
+    /** `%s` = rejected friend name. */
+    fun notAFriend(reader: StringReader, name: String): CommandSyntaxException =
+        NOT_A_FRIEND.createWithContext(reader, name)
+
+    private val INVALID_ENCHANT_LEVEL = DynamicCommandExceptionType { args ->
+        val [value, maxKeyword] = args as List<*>
         translation("liquidbounce.commandManager.invalidEnchantLevel", value, maxKeyword)
     }
+
+    /** First `%s` = rejected value, second `%s` = the `max` keyword. */
+    fun invalidEnchantLevel(
+        reader: StringReader,
+        value: String,
+        maxKeyword: String,
+    ): CommandSyntaxException =
+        INVALID_ENCHANT_LEVEL.createWithContext(reader, listOf(value, maxKeyword))
+
 }

@@ -36,12 +36,12 @@ class BrowserSelectionScreen(
 
     private val names = backends.map(BrowserBackendProvider::name)
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
         extractSplash(graphics, null)
 
         val alpha = ((age - 200f) / 400f).coerceIn(0f, 1f)
         extractCenteredText(graphics, title.string, contentTop, alpha * 0.6f)
-        extractOptions(graphics, names, contentTop + LIST_OFFSET, alpha, mouseX, mouseY)
+        extractOptions(graphics, names, contentTop + LIST_OFFSET, alpha, graphics.mouseX(), graphics.mouseY())
     }
 
     override fun pickOption(index: Int) {

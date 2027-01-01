@@ -269,6 +269,17 @@ public enum VfpCompatibility {
         }
     }
 
+    public boolean isOlderThan26_4() {
+        try {
+            var version = ViaFabricPlus.api().targetVersion();
+
+            return version.olderThan(ProtocolVersion.v26_4);
+        } catch (Throwable throwable) {
+            LiquidBounce.INSTANCE.getLogger().error("Failed to check if 26.4", throwable);
+            return false;
+        }
+    }
+
     public boolean isOlderThanOrEqual1_11_1() {
         try {
             var version = ViaFabricPlus.api().targetVersion();

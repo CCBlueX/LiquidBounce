@@ -334,7 +334,6 @@
   "liquidbounce.commandManager.exceptionOccurred": "无法执行命令。%s: %s",
   "liquidbounce.commandManager.invalidBoolean": "\"%s\" 不是参数 \"%s\" 的有效布尔值。",
   "liquidbounce.commandManager.invalidChoice": "\"%s\" 不是参数 \"%s\" 的有效选项。",
-  "liquidbounce.commandManager.invalidMultiSelect": "\"%s\" 中没有有效的%s。",
   "liquidbounce.commandManager.invalidUsage": "错误的命令用法 \"%s\"。",
   "liquidbounce.commandManager.noSuchModule": "没有找到模块 \"%s\"。",
   "liquidbounce.commandManager.noSuchPlayer": "没有找到玩家 \"%s\"。",

@@ -19,7 +19,7 @@
 package net.ccbluex.liquidbounce.features.command.commands.ingame.creative
 
 import com.mojang.brigadier.CommandDispatcher
-import com.mojang.brigadier.arguments.StringArgumentType
+import net.minecraft.commands.arguments.StringArgument
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.CommandRegistrar
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
@@ -50,7 +50,7 @@ object CommandItemRename : CommandRegistrar {
                 // Omitting the name resets the custom name.
                 rename("")
             }
-            argument("name", StringArgumentType.greedyString()) { name ->
+            argument("name", StringArgument.greedyString()) { name ->
                 exec { ctx ->
                     rename(ctx.get(name))
                 }

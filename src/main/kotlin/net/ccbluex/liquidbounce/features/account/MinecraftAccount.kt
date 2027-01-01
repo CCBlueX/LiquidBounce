@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.config.gson.util.boolean
 import net.ccbluex.liquidbounce.config.gson.util.obj
 import net.ccbluex.liquidbounce.config.gson.util.string
 import net.lenni0451.commons.httpclient.exceptions.HttpRequestException
+import net.minecraft.SharedConstants
 import net.raphimc.minecraftauth.msa.exception.MsaRequestException
 import java.net.Proxy
 import java.util.Optional
@@ -46,7 +47,8 @@ val clientIdentifier: String = UUID.randomUUID().toString()
  * authenticates against Mojang rather than built per login.
  */
 private val mojangAuthentication by lazy {
-    MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY, true, MinecraftServicesEnvironment.PROD.environment)
+    MinecraftServicesDiscoveryService.create(Proxy.NO_PROXY, true, MinecraftServicesEnvironment.PROD.environment,
+        SharedConstants.getCurrentVersion().id())
 }
 
 /**

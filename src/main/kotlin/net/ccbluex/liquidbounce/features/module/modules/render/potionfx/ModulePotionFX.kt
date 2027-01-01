@@ -26,7 +26,7 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.render.potionfx.modes.PotionFXLingering
 import net.ccbluex.liquidbounce.features.module.modules.render.potionfx.modes.PotionFXPlayers
 import net.ccbluex.liquidbounce.features.module.modules.render.potionfx.modes.PotionFXSplash
-import net.ccbluex.liquidbounce.utils.render.asTexture
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
 
 object ModulePotionFX : ClientModule("PotionFX", ModuleCategories.RENDER) {
@@ -38,7 +38,7 @@ object ModulePotionFX : ClientModule("PotionFX", ModuleCategories.RENDER) {
     }
 
     val glow = LiquidBounce.resource("particles/glow.png")
-        .readNativeImage().asTexture { "PotionFX Image glow" }
+        .readNativeImage().uploadAndClose { "PotionFX Image glow" }
 
     @Suppress("unused")
     enum class PresetTexture(override val tag: String, val path: String) : TextureMode.Builtin.Preset {
@@ -49,7 +49,7 @@ object ModulePotionFX : ClientModule("PotionFX", ModuleCategories.RENDER) {
 
         override val texture by lazy {
             LiquidBounce.resource(this.path)
-                .readNativeImage().asTexture { "PotionFX Image $tag" }
+                .readNativeImage().uploadAndClose { "PotionFX Image $tag" }
         }
     }
 
@@ -62,7 +62,7 @@ object ModulePotionFX : ClientModule("PotionFX", ModuleCategories.RENDER) {
 
         override val texture by lazy {
             LiquidBounce.resource(this.path)
-                .readNativeImage().asTexture { "PotionFX Image $tag" }
+                .readNativeImage().uploadAndClose { "PotionFX Image $tag" }
         }
     }
 }

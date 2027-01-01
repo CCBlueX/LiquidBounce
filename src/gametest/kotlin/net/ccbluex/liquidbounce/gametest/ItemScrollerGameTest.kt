@@ -25,7 +25,6 @@ import net.ccbluex.gametest.harness.action.awaitServer
 import net.ccbluex.liquidbounce.features.module.modules.misc.ModuleItemScroller
 import net.ccbluex.liquidbounce.gametest.harness.enable
 import net.ccbluex.liquidbounce.gametest.restoring
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.world.item.Items
 
@@ -69,13 +68,4 @@ private val itemScroller: GameTestScope.() -> Unit = {
         awaitServer("items entity $playerName hotbar.0 minecraft:iron_ingot")
         awaitServer("items entity $playerName hotbar.1 minecraft:gold_ingot")
     }
-}
-
-private fun GameTestScope.slotCenter(menuSlot: Int): Pair<Double, Double> = client { mc ->
-    val screen = mc.gui.screen() as AbstractContainerScreen<*>
-    val slot = screen.menu.slots[menuSlot]
-    val window = mc.window
-    val x = (screen.leftPos + slot.x + 8.0) * window.screenWidth / window.guiScaledWidth
-    val y = (screen.topPos + slot.y + 8.0) * window.screenHeight / window.guiScaledHeight
-    x to y
 }

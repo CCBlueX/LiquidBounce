@@ -19,12 +19,11 @@
 
 package net.ccbluex.liquidbounce.injection.mixins.minecraft.gui;
 
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.ccbluex.liquidbounce.features.command.CommandManager;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,7 +42,7 @@ public abstract class MixinCommandSuggestions {
     @Shadow
     private CompletableFuture<Suggestions> pendingSuggestions;
     @Shadow
-    private ParseResults<SharedSuggestionProvider> currentParse;
+    private SuggestionBox.Result currentParse;
     @Shadow
     public abstract void showSuggestions(boolean narrateFirstSuggestion);
 

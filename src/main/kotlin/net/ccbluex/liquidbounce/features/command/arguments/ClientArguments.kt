@@ -26,15 +26,18 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.ccbluex.liquidbounce.features.command.CommandException
 import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
+import net.ccbluex.liquidbounce.features.command.brigadier.CmdArg
+import net.ccbluex.liquidbounce.features.command.brigadier.get
 import net.ccbluex.liquidbounce.lang.translation
-import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.Commands
-import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.commands.arguments.ResourceArgument
 import net.minecraft.commands.arguments.coordinates.Coordinates
 import net.minecraft.commands.arguments.coordinates.LocalCoordinates
+import net.minecraft.commands.arguments.coordinates.WorldCoordinate
 import net.minecraft.commands.arguments.coordinates.WorldCoordinates
 import net.minecraft.commands.arguments.item.ItemArgument
+import net.minecraft.commands.arguments.item.ItemInput
+import net.minecraft.commands.suggestions.SuggestionContext
 import net.minecraft.core.Holder
 import net.minecraft.core.Registry
 import net.minecraft.resources.ResourceKey
@@ -42,37 +45,33 @@ import net.minecraft.world.phys.Vec3
 import java.util.concurrent.CompletableFuture
 
 /**
- * The build context shared by the registry-backed argument factories ([itemArgument],
- * [resourceArgument]): the joined world's registry access plus the connection's feature
- * flags, falling back to static vanilla values when no server connection exists (main
- * menu, unit tests). Rebuilt on every command-tree rebuild, which [CommandManager]
- * triggers on world changes.
- */
-private fun clientCommandBuildContext(): CommandBuildContext =
-    CommandBuildContext.simple(ClientCommandSource.commandBuildContext(), ClientCommandSource.enabledFeatures())
-
-/**
- * Creates the vanilla [ItemArgument] bound to the current world's registry access,
- * accepting exactly what `/give` does (`id`, `minecraft:id`, `[id|components]`).
+ * Creates the vanilla [ItemArgument], accepting exactly what `/give` does
+ * (`id`, `minecraft:id`, `[id|components]`).
  *
- * Falls back to the static vanilla registry lookup and default feature flags when no
- * world is loaded.
+ * The registry lookup used to resolve the item comes from the parse context, which
+ * [ClientCommandSource] supplies.
  */
-fun itemArgument(): ItemArgument = ItemArgument.item(clientCommandBuildContext())
+fun itemArgument(): ArgumentType<ItemInput> = ItemArgument.item()
 
 /**
  * Creates the vanilla [ResourceArgument] for the registry identified by [key],
  * parsing to a type-safe [Holder.Reference] with vanilla errors and suggestions.
+ *
+ * Vanilla erases the registry's element type in the returned [ArgumentType] because the
+ * element is resolved through the parse context rather than the argument; the cast
+ * restores it for callers.
  */
+@Suppress("UNCHECKED_CAST")
 fun <T : Any> resourceArgument(
     key: ResourceKey<out Registry<T>>,
-): ResourceArgument<T> = ResourceArgument.resource(clientCommandBuildContext(), key)
+): ArgumentType<Holder.Reference<T>> =
+    ResourceArgument.resource(key) as ArgumentType<Holder.Reference<T>>
 
 /**
- * Client shell over the vanilla coordinate parsing ([WorldCoordinates.parseDouble] /
- * [LocalCoordinates.parse]). Only position resolution differs from vanilla: the vanilla
- * getters require a server-side [net.minecraft.commands.CommandSourceStack], so
- * [getPosition] resolves against the local player instead.
+ * Client shell over the vanilla coordinate parsing ([Coordinates.parseXYZ]). Only
+ * position resolution differs from vanilla: the vanilla getters require a server-side
+ * [net.minecraft.commands.CommandSourceStack], so [getPosition] resolves against the
+ * local player instead.
  */
 class Vec3ArgumentType(
     private val centerCorrect: Boolean = true,
@@ -80,60 +79,56 @@ class Vec3ArgumentType(
 
     @Throws(CommandSyntaxException::class)
     override fun parse(reader: StringReader): Coordinates =
-        if (reader.canRead() && reader.peek() == '^') {
-            LocalCoordinates.parse(reader)
-        } else {
-            WorldCoordinates.parseDouble(reader, centerCorrect)
-        }
+        Coordinates.parseXYZ(
+            reader,
+            WorldCoordinate.doubleParser(centerCorrect),
+            WorldCoordinate.DOUBLE_PARSER_CORNER,
+        )
 
     override fun <S> listSuggestions(
         context: CommandContext<S>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        val source = context.source as? SharedSuggestionProvider
-        // Vanilla Vec3Argument delegates to SharedSuggestionProvider.getRelevantCoordinates /
-        // getAbsoluteCoordinates when the source implements it (ours does); the fallback list
-        // mirrors the vanilla default for foreign sources.
-        val coordinates = source?.relevantCoordinates
-            ?: listOf(
-                SharedSuggestionProvider.TextCoordinates.DEFAULT_LOCAL,
-                SharedSuggestionProvider.TextCoordinates.DEFAULT_GLOBAL,
-            )
-        return SharedSuggestionProvider.suggestCoordinates(
-            builder.remaining,
+        val source = context.source as? SuggestionContext ?: return Suggestions.empty()
+        val remainder = builder.remaining
+        val coordinates = if (remainder.isNotEmpty() && remainder[0] == '^') {
+            listOf(SuggestionContext.TextCoordinates.DEFAULT_LOCAL)
+        } else {
+            source.absoluteCoordinates()
+        }
+        return SuggestionContext.suggestCoordinates(
+            remainder,
             coordinates,
             builder,
             Commands.createValidator { value -> parse(StringReader(value)) },
         )
     }
 
-    override fun getExamples(): Collection<String> = EXAMPLES
+    override fun getExamples(): Collection<String> = exampleInputs
 
-    companion object {
-        private val EXAMPLES = listOf("0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5")
+    companion {
+        private val exampleInputs = listOf("0 0 0", "~ ~ ~", "^ ^ ^", "^1 ^ ^-5", "0.1 -0.5 .9", "~0.5 ~1 ~-5")
+    }
+}
 
-        /**
-         * Reads the resolved position for the parsed [name] argument. Relative (`~`)
-         * coordinates resolve against the player, local (`^`) against the look direction.
-         *
-         * Defaults to the vanilla `Vec3Argument.vec3()` behavior (`centerCorrect = true`),
-         * which centers integer block positions on x/z.
-         */
-        fun getPosition(context: CommandContext<ClientCommandSource>, name: String): Vec3 {
-            val coordinates = context.getArgument(name, Coordinates::class.java)
-            val player = ClientCommandSource.playerOrNull
-                ?: throw CommandException(translation("liquidbounce.commandManager.notIngame"))
-            return when (coordinates) {
-                is WorldCoordinates -> {
-                    val origin = player.position()
-                    Vec3(coordinates.x().get(origin.x), coordinates.y().get(origin.y), coordinates.z().get(origin.z))
-                }
-                is LocalCoordinates -> coordinates.apply(
-                    Vec3(coordinates.left(), coordinates.up(), coordinates.forwards()),
-                    player.rotationVector,
-                ).add(player.position())
-                else -> error("Unexpected Coordinates implementation: ${coordinates::class}")
-            }
-        }
+/**
+ * Reads the resolved position for the parsed [argument]. Relative (`~`)
+ * coordinates resolve against the player, local (`^`) against the look direction.
+ *
+ * Defaults to the vanilla `Vec3Argument.vec3()` behavior (`centerCorrect = true`),
+ * which centers integer block positions on x/z.
+ */
+fun CommandContext<ClientCommandSource>.getPosition(argument: CmdArg<Coordinates>): Vec3 {
+    val coordinates = get(argument)
+    val player = source.playerOrNull
+        ?: throw CommandException(translation("liquidbounce.commandManager.notIngame"))
+    val origin = player.position()
+    val rotation = player.rotationVector
+    return when (coordinates) {
+        is WorldCoordinates ->
+            Vec3(coordinates.x().get(origin.x), coordinates.y().get(origin.y), coordinates.z().get(origin.z))
+        is LocalCoordinates.XYZ -> coordinates.apply(origin, rotation)
+        is LocalCoordinates.XZ -> coordinates.apply(origin, rotation)
+        else -> error("Unexpected Coordinates implementation: ${coordinates.javaClass}")
     }
 }

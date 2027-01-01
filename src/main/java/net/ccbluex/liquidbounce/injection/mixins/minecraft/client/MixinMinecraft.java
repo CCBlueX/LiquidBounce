@@ -26,7 +26,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.Window;
-import net.ccbluex.agent.v26_3.fabric.ClientHooks;
+import net.ccbluex.agent.v26_4_1.fabric.ClientHooks;
 import net.ccbluex.liquidbounce.LiquidBounce;
 import net.ccbluex.liquidbounce.event.CoroutineTicker;
 import net.ccbluex.liquidbounce.event.EventManager;
@@ -78,6 +78,7 @@ import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -422,9 +423,7 @@ public abstract class MixinMinecraft {
     @ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z", ordinal = 0))
     private boolean injectMultiActionsAttackingWhileUsingAndEnforcedBlockingState(boolean isUsingItem) {
         if (isUsingItem) {
-            // A navigation eating or blocking keeps its use going without the key, as Minecraft Agent's own hook says
-            if (!this.options.keyUse.isDown() && !ClientHooks.keepsUsing()
-                && !(KillAuraAutoBlock.INSTANCE.getRunning() && KillAuraAutoBlock.INSTANCE.getEnforcedBlockingHand() != null)) {
+            if (!this.options.keyUse.isDown() && !keepsUsing()) {
                 this.gameMode.releaseUsingItem(this.player);
             }
 
@@ -437,6 +436,18 @@ public abstract class MixinMinecraft {
         }
 
         return false;
+    }
+
+    @WrapWithCondition(method = "pauseGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;cancelUsingItem()V"))
+    private boolean keepEnforcedUseWhilePaused(LocalPlayer player) {
+        return !keepsUsing();
+    }
+
+    @Unique
+    private static boolean keepsUsing() {
+        // A navigation eating or blocking keeps its use going without the key, as Minecraft Agent's own hook says
+        return ClientHooks.keepsUsing()
+            || KillAuraAutoBlock.INSTANCE.getRunning() && KillAuraAutoBlock.INSTANCE.getEnforcedBlockingHand() != null;
     }
 
     @WrapWithCondition(method = "tick", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;missTime:I", ordinal = 0, opcode = Opcodes.PUTFIELD))

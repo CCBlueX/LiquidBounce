@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.utils.io
 
 import it.unimi.dsi.fastutil.io.FastBufferedInputStream
 import org.apache.commons.compress.archivers.ArchiveInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
@@ -33,6 +34,7 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createDirectory
+import kotlin.io.path.inputStream
 import kotlin.io.path.outputStream
 import kotlin.io.path.readAttributes
 
@@ -83,7 +85,7 @@ private fun ArchiveInputStream<*>.extractTo(folder: Path) = use { ais ->
     val destDir = folder.createDirectories().toRealPath()
 
     for (entry in ais) {
-        if (entry is ZipArchiveEntry && entry.isUnixSymlink) {
+        if ((entry is ZipArchiveEntry && entry.isUnixSymlink) || (entry is TarArchiveEntry && entry.isSymbolicLink)) {
             throw SecurityException("Refusing symlink entry: ${entry.name}")
         }
 
@@ -116,23 +118,13 @@ private fun ArchiveInputStream<*>.extractTo(folder: Path) = use { ais ->
 /**
  * Extracts a ZIP archive from an [InputStream] to a specified [folder] and close it
  */
-fun extractZip(zipStream: InputStream, folder: File) = extractZip(zipStream, folder.toPath())
-
-/**
- * Extracts a ZIP archive from an [InputStream] to a specified [folder] and close it
- */
 fun extractZip(zipStream: InputStream, folder: Path) =
     ZipArchiveInputStream(zipStream).extractTo(folder)
 
 /**
  * Extracts a ZIP file to a specified [folder]
  */
-fun extractZip(zipFile: File, folder: File) = extractZip(zipFile, folder.toPath())
-
-/**
- * Extracts a ZIP file to a specified [folder]
- */
-fun extractZip(zipFile: File, folder: Path) = extractZip(FastBufferedInputStream(zipFile.inputStream()), folder)
+fun extractZip(zipFile: Path, folder: Path) = extractZip(FastBufferedInputStream(zipFile.inputStream()), folder)
 
 /**
  * Creates a ZIP file from multiple files (flatten)

@@ -27,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.additions.setPosition
+import net.ccbluex.liquidbounce.additions.xpos
+import net.ccbluex.liquidbounce.additions.ypos
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventListenerNotListeningException
 import net.ccbluex.liquidbounce.event.Guards

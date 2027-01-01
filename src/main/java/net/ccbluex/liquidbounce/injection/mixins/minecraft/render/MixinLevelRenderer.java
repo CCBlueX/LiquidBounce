@@ -39,17 +39,17 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.state.OptionsRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import org.joml.Vector4f;
-import org.joml.Vector4fc;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
@@ -61,6 +61,15 @@ public abstract class MixinLevelRenderer {
     @Final
     @Shadow
     private SubmitNodeStorage submitNodeStorage;
+
+    @Final
+    @Shadow
+    private OptionsRenderState optionsRenderState;
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void hookImprovedFog(CallbackInfo ci) {
+        this.optionsRenderState.improvedFog = ModuleCustomAmbience.modifyImprovedFog(this.optionsRenderState.improvedFog);
+    }
 
     @Inject(
         method = "render",
@@ -100,12 +109,11 @@ public abstract class MixinLevelRenderer {
         ModuleChams.INSTANCE.endCapture();
     }
 
-    @ModifyArg(
-        method = "lambda$render$0",
-        at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V"),
-        index = 1
+    @ModifyExpressionValue(
+        method = "lambda$addMainPass$0",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/fog/FogData;color:Lorg/joml/Vector4f;", opcode = Opcodes.GETFIELD)
     )
-    private Vector4fc customFogClearColor(Vector4fc original) {
+    private Vector4f customFogClearColor(Vector4f original) {
         return ModuleCustomAmbience.modifyClearColor(original);
     }
 
@@ -126,7 +134,7 @@ public abstract class MixinLevelRenderer {
             shift = At.Shift.BEFORE
         )
     )
-    private void scheduleChamsComposite(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice terrainFog, Vector4f fogColor, boolean shouldRenderSky, boolean consistentDepthRequired, CallbackInfo ci, @Local(name = "frame") FrameGraphBuilder frame) {
+    private void scheduleChamsComposite(GraphicsResourceAllocator resourceAllocator, boolean renderOutline, CameraRenderState cameraState, GpuBufferSlice fogBuffer, boolean consistentDepthRequired, CallbackInfo ci, @Local(name = "frame") FrameGraphBuilder frame) {
         FramePass pass = frame.addPass((LiquidBounce.CLIENT_NAME + ' ' + ModuleChams.INSTANCE.getName()).toLowerCase(Locale.ROOT));
         pass.disableCulling();
         pass.executes(() -> ModuleChams.INSTANCE.compositeIfNeeded(Minecraft.getInstance().gameRenderer.mainRenderTarget()));

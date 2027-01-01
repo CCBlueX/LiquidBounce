@@ -29,14 +29,16 @@ import java.util.concurrent.CopyOnWriteArrayList
 object QuickFixes {
 
     // Errors reach the handler from any thread
-    private val registry = CopyOnWriteArrayList<QuickFix>()
+    val entries: List<QuickFix>
+        field = CopyOnWriteArrayList<QuickFix>()
 
+    @JvmField
     val CLASS_NOT_FOUND = register(QuickFix(
         description = "Some class not found",
         testError = { it is ClassNotFoundException },
         whatYouNeed = Instructions(false) { _ ->
             arrayOf(
-                "Make sure you have all the libraries required by minecraft installed"
+                "Make sure you have all the libraries required by Minecraft installed"
             )
         },
         whatToDo = Instructions(false) {
@@ -53,6 +55,7 @@ object QuickFixes {
         }
     ))
 
+    @JvmField
     val BROWSER_IS_NOT_RESPONDING = QuickFix(
         description = "The browser is not responding",
         whatToDo = Instructions(true) {
@@ -65,6 +68,7 @@ object QuickFixes {
         }
     )
 
+    @JvmField
     val BROWSER_FAILED_TO_LOAD_UI = QuickFix(
         description = "The browser failed to load the UI.",
         whatToDo = Instructions(true) {
@@ -76,13 +80,11 @@ object QuickFixes {
         }
     )
 
-    val entries: List<QuickFix> get() = registry
-
     fun register(quickFix: QuickFix): QuickFix {
-        registry += quickFix
+        entries += quickFix
         return quickFix
     }
 
-    fun unregister(quickFix: QuickFix): Boolean = registry.remove(quickFix)
+    fun unregister(quickFix: QuickFix): Boolean = entries.remove(quickFix)
 
 }

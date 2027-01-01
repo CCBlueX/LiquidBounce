@@ -24,6 +24,7 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import net.ccbluex.fastutil.filterIsInstance
 import net.ccbluex.liquidbounce.features.command.KAsyncCommand
+import net.ccbluex.liquidbounce.features.command.arguments.withParameterName
 import net.ccbluex.liquidbounce.lang.translation
 import net.minecraft.network.chat.MutableComponent
 import java.util.function.Predicate
@@ -143,10 +144,10 @@ class CmdLiteralScope internal constructor(
      *
      * If [type] consumes the reader's entire remaining input (greedy, e.g.
      * [com.mojang.brigadier.arguments.StringArgumentType.greedyString]),
-     * it must be the last argument of the chain. The DSL only detects greediness for known types
-     * ([com.mojang.brigadier.arguments.StringArgumentType] and
-     * [net.ccbluex.liquidbounce.features.command.arguments.MultiTaggedArgumentType]);
-     * custom greedy argument types are not verified and silently produce an
+     * it must be the last argument of the chain. Greediness is detected for
+     * [com.mojang.brigadier.arguments.StringArgumentType] and
+     * [net.ccbluex.liquidbounce.features.command.arguments.ClientArgumentType] implementations
+     * that override `isGreedy`; other custom greedy types are not verified and silently produce an
      * unmatchable tree when placed before other arguments.
      */
     fun <T : Any> argument(
@@ -155,7 +156,7 @@ class CmdLiteralScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: CmdChainScope.ArgContinuation<T>,
     ) {
-        val handle = CmdArg<T>(name, type, NoArgumentDefault)
+        val handle = CmdArg<T>(name, type.withParameterName(name), NoArgumentDefault)
         addArgumentChain(handle, required = true, suggests = suggests, block = block)
     }
 
@@ -167,7 +168,7 @@ class CmdLiteralScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: CmdChainScope.ArgContinuation<T?>,
     ) {
-        val handle = CmdArg<T?>(name, type, default)
+        val handle = CmdArg<T?>(name, type.withParameterName(name), default)
         addArgumentChain(handle, required = false, suggests = suggests, block = block)
     }
 
@@ -179,7 +180,7 @@ class CmdLiteralScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: CmdChainScope.ArgContinuation<T>,
     ) {
-        val handle = CmdArg(name, type, default)
+        val handle = CmdArg(name, type.withParameterName(name), default)
         addArgumentChain(handle, required = false, suggests = suggests, block = block)
     }
 
@@ -271,7 +272,7 @@ class CmdChainScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: ArgContinuation<T>,
     ) {
-        val handle = CmdArg<T>(name, type, NoArgumentDefault)
+        val handle = CmdArg<T>(name, type.withParameterName(name), NoArgumentDefault)
         appendArgumentElement(elements, handle, required = true, suggests = suggests, path = path, block = block)
     }
 
@@ -286,7 +287,7 @@ class CmdChainScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: ArgContinuation<T?>,
     ) {
-        val handle = CmdArg<T?>(name, type, default)
+        val handle = CmdArg<T?>(name, type.withParameterName(name), default)
         appendArgumentElement(elements, handle, required = false, suggests = suggests, path = path, block = block)
     }
 
@@ -298,7 +299,7 @@ class CmdChainScope internal constructor(
         suggests: SuggestionProvider<ClientCommandSource>? = null,
         block: ArgContinuation<T>,
     ) {
-        val handle = CmdArg(name, type, default)
+        val handle = CmdArg(name, type.withParameterName(name), default)
         appendArgumentElement(elements, handle, required = false, suggests = suggests, path = path, block = block)
     }
 

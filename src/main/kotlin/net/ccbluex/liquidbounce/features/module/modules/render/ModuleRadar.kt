@@ -49,12 +49,12 @@ import net.ccbluex.liquidbounce.utils.entity.cameraDistance
 import net.ccbluex.liquidbounce.utils.entity.interpolateCurrentPosition
 import net.ccbluex.liquidbounce.utils.entity.simpleDisplayName
 import net.ccbluex.liquidbounce.utils.math.floorToInt
-import net.ccbluex.liquidbounce.utils.render.asTexture
+import net.ccbluex.liquidbounce.utils.render.uploadAndClose
 import net.ccbluex.liquidbounce.utils.render.readNativeImage
 import net.ccbluex.liquidbounce.utils.render.textureSetup
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.render.TextureSetup
-import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.TextureHandle
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
@@ -99,8 +99,9 @@ object ModuleRadar : ClientModule("Radar", ModuleCategories.RENDER, aliases = li
             override fun style() = TriangleIndicatorStyle(width, height, tailConcaveSize)
         }
 
-        class ImageMode(name: String, val texture: AbstractTexture) : PointerMode(name) {
-            constructor(name: String, nativeImage: NativeImage) : this(name, nativeImage.asTexture { "Radar $name" })
+        class ImageMode(name: String, texture: TextureHandle) : PointerMode(name) {
+            constructor(name: String, nativeImage: NativeImage) :
+                this(name, nativeImage.uploadAndClose { "Radar $name" })
 
             private val size by float("Size", 10f, 1f..100f)
 
