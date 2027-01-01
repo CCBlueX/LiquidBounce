@@ -564,7 +564,7 @@ object ConfigTracker : Config("MarketplaceConfig"), EventListener {
      */
     private fun snapshot(): Map<String, String> = buildMap {
         ConfigSystem.serializeValueGroup(ModuleManager.modulesConfig, publicGson)
-            .asJsonObject["value"].asJsonArray.forEach { module ->
+            .getAsJsonArray("value").forEach { module ->
                 this[module.asJsonObject["name"].asString] = sha256Hex(module.toString())
             }
         this[SPOOFERS] = sha256Hex(ConfigSystem.serializeValueGroup(SpooferManager, publicGson).toString())

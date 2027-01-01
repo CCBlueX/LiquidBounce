@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.utils.inventory.ViewedInventoryScreen
 import net.ccbluex.liquidbounce.utils.text.asPlainText
 import net.minecraft.ChatFormatting
 import net.minecraft.client.player.RemotePlayer
+import net.minecraft.util.Util
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.EquipmentSlot.MAINHAND
 import net.minecraft.world.entity.EquipmentSlot.OFFHAND
@@ -121,7 +122,7 @@ object ModuleInventoryTracker : ClientModule("InventoryTracker", ModuleCategorie
         if (mc.gui.screen() !is ViewedInventoryScreen) return@handler
         val player = CommandInvsee.viewedPlayer
         val timeStamp = inventoryMap[player]?.timeMap?.getLong(event.itemStack)?.takeIf { it != 0L } ?: return@handler
-        val lastSeen = System.currentTimeMillis() - timeStamp
+        val lastSeen = Util.getMillis() - timeStamp
         event.lore.add(
             "Last Seen: ${toMinutesSeconds(lastSeen)}".asPlainText(ChatFormatting.GRAY)
         )
@@ -151,7 +152,7 @@ private class TrackedInventory {
         items.removeIf { newItemStack.item == it.item && newItemStack.enchantments == it.enchantments }
         if (updatedSlot.type === HAND) {
             items.addFirst(newItemStack)
-            timeMap.put(newItemStack, System.currentTimeMillis())
+            timeMap.put(newItemStack, Util.getMillis())
 
             if (items.size > 36) {
                 items.removeLast()

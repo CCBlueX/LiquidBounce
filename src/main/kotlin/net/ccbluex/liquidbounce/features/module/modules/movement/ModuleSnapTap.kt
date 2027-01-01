@@ -25,6 +25,7 @@ import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.ClientModule
 import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
+import net.minecraft.util.Util
 
 /**
  * Snaptap module
@@ -43,10 +44,10 @@ object ModuleSnapTap : ClientModule("SnapTap", ModuleCategories.MOVEMENT, aliase
         fun onPress(positive: Boolean) {
             if (positive) {
                 holdingPositive = true
-                lastPositivePressTime = System.nanoTime()
+                lastPositivePressTime = Util.getNanos()
             } else {
                 holdingNegative = true
-                lastNegativePressTime = System.nanoTime()
+                lastNegativePressTime = Util.getNanos()
             }
         }
 

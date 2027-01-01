@@ -19,6 +19,7 @@
 package net.ccbluex.liquidbounce.render.utils
 
 import net.ccbluex.liquidbounce.render.engine.type.Color4b
+import net.minecraft.util.Util
 import java.awt.Color
 
 object ColorUtils {
@@ -41,7 +42,7 @@ object ColorUtils {
 @JvmOverloads
 fun rainbow(alpha: Float = 1f): Color4b {
     return Color4b.ofHSB(
-        hue = (System.nanoTime().toDouble() / 10_000_000_000.0).toFloat() % 1.0F,
+        hue = (Util.getNanos().toDouble() / 10_000_000_000.0).toFloat() % 1.0F,
         saturation = 1F,
         brightness = 1F,
         alpha = alpha,
