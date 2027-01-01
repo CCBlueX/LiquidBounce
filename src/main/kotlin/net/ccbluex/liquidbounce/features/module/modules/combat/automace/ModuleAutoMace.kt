@@ -19,8 +19,6 @@
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
 import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetSelector
 import net.ccbluex.liquidbounce.utils.client.SilentHotbar
@@ -329,16 +327,6 @@ object ModuleAutoMace : ClientModule("AutoMace", ModuleCategories.COMBAT) {
             if (staged.canRestore(p)) queueSwapRestore(p, staged.source, staged.hotbar)
         }
         if (original >= 0 && inventory.selectedSlot == heldSlot) select(p, original)
-    }
-
-    override fun prepareDeserialize(jsonObject: JsonObject) {
-        val settings = jsonObject.getAsJsonArray("value") ?: return
-        if (settings.any { it.asJsonObject["name"].asString == "Target" }) return
-        val customTargets = settings.firstOrNull { it.asJsonObject["name"].asString == "CustomTargets" } ?: return
-        settings.add(JsonObject().apply {
-            addProperty("name", "Target")
-            add("value", JsonArray().apply { add(customTargets.deepCopy()) })
-        })
     }
 
     override fun onDisabled() {

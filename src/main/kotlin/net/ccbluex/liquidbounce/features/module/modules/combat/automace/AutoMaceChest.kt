@@ -48,9 +48,7 @@ private fun chestSwap(source: Int): List<InventoryAction.Click> {
 }
 
 context(plan: InventoryPlan)
-internal suspend fun swapChest(source: Int) {
-    plan.perform(chestSwap(source))
-}
+internal suspend fun trySwapChest(source: Int): Boolean = plan.tryClicks(chestSwap(source))
 
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.prepareLaunchWings(p: LocalPlayer, glider: Boolean, gap: Double) {
@@ -63,29 +61,30 @@ context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.stageGlideChest(p: LocalPlayer, source: Int) {
     if (wingsStorage >= 0 || chestSource >= 0 || !usableWings(p.inventory.getItem(source))) return
     val spare = (0..<Inventory.SELECTION_SIZE).firstOrNull {
-        it != p.inventory.selectedSlot && !hasStagedProjectile(it) && p.inventory.getItem(it).isEmpty
+        it != p.inventory.selectedSlot && !isReservedHotbar(it) && p.inventory.getItem(it).isEmpty
     }
     if (spare == null) {
         equipGlideChest(p, source)
         return
     }
+    if (!trySwap(source, spare)) return
     wingsStorage = source
     wingsHotbar = spare
-    swap(source, spare)
 }
 
 context(_: InventoryPlan)
-internal suspend fun ModuleAutoMace.restoreChest(p: LocalPlayer) {
-    if (!stowedElytra.isEmpty) return
+internal suspend fun ModuleAutoMace.restoreChest(p: LocalPlayer): Boolean {
+    if (!stowedElytra.isEmpty) return true
     val unusedWings = startedWithElytra && phase == ModuleAutoMace.Phase.GLIDE_PREPARE
     if (!hasGlideChest(p) || unusedWings) {
         clearChestSwap()
-        return
+        return true
     }
     val wings = p.getItemBySlot(EquipmentSlot.CHEST).copy()
+    if (!trySwapChest(chestSource)) return false
     if (p.isFallFlying) p.stopFallFlying()
-    swapChest(chestSource)
     if (startedWithElytra) stowedElytra = wings else clearChestSwap()
+    return true
 }
 
 internal fun ModuleAutoMace.queueChestRestore(p: LocalPlayer?) {

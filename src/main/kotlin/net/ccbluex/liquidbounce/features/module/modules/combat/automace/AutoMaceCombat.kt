@@ -75,11 +75,11 @@ private suspend fun ModuleAutoMace.finishTracking(
     fall: Double,
     canHit: Boolean,
 ): Boolean {
-    val slot = if (autoSwap) prepareMace(p, fall) else heldSlot
+    val slot = if (autoSwap) mace(p, fall, hotbarOnly = true) else heldSlot
     val blocking = enemy.isBlocking && enemy.useItem.item == Items.SHIELD
     val axe =
         if (shieldSmash && blocking && Inventory.isHotbarSlot(slot) && p.inventory.getItem(slot).item == Items.MACE) {
-            prepareAxe(p, slot)
+            axeInHotbar(p)
         } else {
             -1
         }
@@ -131,7 +131,7 @@ internal fun ModuleAutoMace.breakShield(p: LocalPlayer, axe: Int, mace: Int) {
 
 context(plan: InventoryPlan)
 internal suspend fun ModuleAutoMace.attackMace(p: LocalPlayer, slot: Int): Boolean {
-    if (InventoryManager.isInventoryOpen || slot < 0 || !p.getInventory().getItem(slot).`is`(Items.MACE)) return false
+    if (InventoryManager.isInventoryOpen || !Inventory.isHotbarSlot(slot) || !p.getInventory().getItem(slot).`is`(Items.MACE)) return false
     healthBeforeHit = checkNotNull(target).getHealth() + checkNotNull(target).getAbsorptionAmount()
     val burst: Boolean = p.getInventory().getItem(slot).getEnchantment(Enchantments.WIND_BURST) > 0
     val swing: () -> Boolean = {
@@ -178,7 +178,7 @@ internal fun ModuleAutoMace.canStillSmash(p: LocalPlayer, reach: Double): Boolea
     val enemy = target ?: return false
     if (!p.hasLineOfSight(enemy)) return false
     val minimumY = enemy.y + p.eyeHeight
-    return PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(1..5)
+    return PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(2..6)
         .map { it.pos.add(0.0, p.eyeHeight.toDouble(), 0.0) }
         .takeWhile { it.y > minimumY }
         .any { enemy.boundingBox.distanceToSqr(it) < reach * reach }
@@ -191,7 +191,7 @@ internal fun ModuleAutoMace.prepareSmashHand(p: LocalPlayer, reach: Double, swor
     }
 
     val strikeY = checkNotNull(target).boundingBox.maxY + reach - p.eyeHeight
-    val remaining = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(0..60)
+    val remaining = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(1..61)
         .takeWhile { it.pos.y > strikeY || it.deltaMovement.y > 0 }
         .count().coerceAtMost(60)
     val swordDelay: Double = 20 / p.getInventory().getItem(heldSlot).attackSpeed

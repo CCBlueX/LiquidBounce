@@ -37,7 +37,7 @@ private fun ModuleAutoMace.planHighCatch(
     }
     val collision = p.fallingPlayer().findCollision(36) ?: return null
     val age = collision.tick + 1
-    val feet = PlayerSimulationCache.getSimulationForLocalPlayer().getSnapshotAt(age).pos
+    val feet = PlayerSimulationCache.getSimulationForLocalPlayer().getSnapshotAt(age + 1).pos
     val eye = feet.add(0.0, p.eyeHeight.toDouble(), 0.0).subtract(checkNotNull(pearlEye))
     return highCatch(checkNotNull(pearlVelocity), elapsed + age, eye)
 }

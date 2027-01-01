@@ -49,7 +49,7 @@ internal suspend fun ModuleAutoMace.findStartTarget(p: LocalPlayer): Boolean {
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.enterAirChase(p: LocalPlayer): Boolean {
     val slot = weapon(p)
-    if (slot < 0 || mace(p) < 0) return false
+    if (slot < 0 || mace(p, hotbarOnly = true) < 0) return false
     equip(p, slot)
     peakY = p.y + p.fallDistance
     enter(Phase.TRACK)
@@ -61,28 +61,35 @@ private suspend fun ModuleAutoMace.tryOpeningPearl(p: LocalPlayer): Boolean {
     if (!airPearlStrike || availablePearl(p) < 0 || mace(p) < 0) return false
     val enemy = targetSelector.targets().firstOrNull { elevated(p, it) && p.hasLineOfSight(it) }
     if (enemy == null) return false
-    if (p.onGround()) stageWindCharges(p)
+    if (p.onGround()) {
+        if (!stageMace(p) || InventoryManager.isInventoryOpen) return true
+        stageWindCharges(p)
+    }
     if (InventoryManager.isInventoryOpen) return true
     return throwAtTarget(p, enemy)
 }
 
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.prepareLaunch(p: LocalPlayer) {
-    val weaponSlot = weapon(p)
     val pearlSlot = pearl(p)
     val glider = wings(p) >= 0
     val spear = spear(p) >= 0
     val enemy = target
     val radius = if (spear || pearlSlot >= 0 || glider) maxOf(range, targetRange) else range
-    val hasGear = charge(p) >= 0 && weaponSlot >= 0 && mace(p) >= 0
+    val hasGear = charge(p) >= 0 && mace(p) >= 0
     if (
         !hasGear || !p.onGround() || ticks > 60 || enemy == null || !visibleInRange(p, enemy, radius)
     ) {
         reset(p)
         return
     }
+    if (!stageMace(p) || InventoryManager.isInventoryOpen) return
+    stageAxe(p)
+    if (InventoryManager.isInventoryOpen) return
     stageWindCharges(p)
     if (InventoryManager.isInventoryOpen) return
+    val weaponSlot = weapon(p)
+    if (weaponSlot < 0) return
     planLaunch(p, enemy, weaponSlot, pearlSlot, glider, spear)
 }
 

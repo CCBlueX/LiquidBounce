@@ -31,7 +31,7 @@ internal fun ModuleAutoMace.find(p: LocalPlayer, matches: (ItemStack) -> Boolean
     val selected: Int = p.getInventory().getSelectedSlot()
     if (matches(p.getInventory().getItem(selected))) return selected
     for (i in 0..<(if (inventory) Inventory.INVENTORY_SIZE else Inventory.SELECTION_SIZE)) {
-        if (matches(p.getInventory().getItem(i))) return i
+        if (!hasBorrowedFrom(i) && matches(p.getInventory().getItem(i))) return i
     }
     return -1
 }
@@ -58,14 +58,11 @@ internal suspend fun ModuleAutoMace.stageWindCharges(p: LocalPlayer) {
     stageProjectile(p, source)
 }
 
-internal fun ModuleAutoMace.mace(p: LocalPlayer): Int {
-    return mace(p, 0.0)
-}
-
-internal fun ModuleAutoMace.mace(p: LocalPlayer, fall: Double): Int {
+internal fun ModuleAutoMace.mace(p: LocalPlayer, fall: Double = 0.0, hotbarOnly: Boolean = false): Int {
     var best: Int = -1
     var score: Int = -1
-    for (i in 0..<(if (inventory) Inventory.INVENTORY_SIZE else Inventory.SELECTION_SIZE)) {
+    val limit = if (inventory && !hotbarOnly) Inventory.INVENTORY_SIZE else Inventory.SELECTION_SIZE
+    for (i in 0..<limit) {
         val stack: ItemStack = p.getInventory().getItem(i)
         if (!stack.`is`(Items.MACE)) continue
         var rating: Int =
@@ -79,63 +76,31 @@ internal fun ModuleAutoMace.mace(p: LocalPlayer, fall: Double): Int {
     return best
 }
 
-context(plan: InventoryPlan)
-internal suspend fun ModuleAutoMace.prepareAxe(p: LocalPlayer, mace: Int): Int {
-    val axe: Int = find(p, { stack -> stack.`is`(ItemTags.AXES) })
-    if (axe < Inventory.SELECTION_SIZE) return axe
-    if (axeSource >= 0) return -1
-    val fast: Int = fastHotbar(p, true)
-    var spare: Int = -1
-    for (i in Inventory.SELECTION_SIZE - 1 downTo 0) {
-        if (i == heldSlot || i == chargeSlot || i == mace || i == maceHotbar || i == fast || hasStagedProjectile(i)) {
-            continue
-        }
-        spare = i
-        if (p.getInventory().getItem(i).isEmpty()) break
-    }
-    if (spare < 0) return -1
-    swap(axe, spare)
+context(_: InventoryPlan)
+internal suspend fun ModuleAutoMace.stageMace(p: LocalPlayer): Boolean {
+    if (mace(p, hotbarOnly = true) >= 0) return true
+    val mace = mace(p)
+    if (mace < 0 || !p.onGround() || maceSource >= 0) return false
+    val hotbar = spareHotbar(p) ?: return false
+    if (!trySwap(mace, hotbar)) return false
+    maceSource = mace
+    maceHotbar = hotbar
+    return true
+}
+
+context(_: InventoryPlan)
+internal suspend fun ModuleAutoMace.stageAxe(p: LocalPlayer) {
+    if (!shieldSmash || !p.onGround() || axeSource >= 0) return
+    val axe = find(p) { it.`is`(ItemTags.AXES) }
+    if (axe < Inventory.SELECTION_SIZE) return
+    val hotbar = spareHotbar(p) ?: return
+    if (!trySwap(axe, hotbar)) return
     axeSource = axe
-    axeHotbar = spare
-    return spare
+    axeHotbar = hotbar
 }
 
-context(plan: InventoryPlan)
-internal suspend fun ModuleAutoMace.prepareMace(p: LocalPlayer, fall: Double): Int {
-    val slot: Int = mace(p, fall)
-    if (slot < Inventory.SELECTION_SIZE) return slot
-    if (maceSource >= 0) restoreMace(p)
-    var spare: Int = -1
-    for (i in 0..<Inventory.SELECTION_SIZE) {
-        val item: ItemStack = p.getInventory().getItem(i)
-        if (
-            i == heldSlot ||
-                i == chargeSlot ||
-                i == axeHotbar ||
-                hasStagedProjectile(i) ||
-                item.`is`(Items.MACE) ||
-                item.`is`(Items.WIND_CHARGE)
-        ) {
-            continue
-        }
-        spare = i
-        if (item.isEmpty()) break
-    }
-    if (spare < 0) return slot
-    swap(slot, spare)
-    maceSource = slot
-    maceHotbar = spare
-    return spare
-}
-
-context(plan: InventoryPlan)
-internal suspend fun ModuleAutoMace.restoreMace(p: LocalPlayer) {
-    if (canRestoreMace(p)) {
-        swap(maceSource, maceHotbar)
-    }
-    maceHotbar = -1
-    maceSource = maceHotbar
-}
+internal fun axeInHotbar(p: LocalPlayer): Int = (0..<Inventory.SELECTION_SIZE)
+    .firstOrNull { p.inventory.getItem(it).`is`(ItemTags.AXES) } ?: -1
 
 internal fun ModuleAutoMace.canRestoreMace(p: LocalPlayer): Boolean =
     maceSource >= 0 && p.inventory.getItem(maceHotbar).let { it.item == Items.MACE || it.isEmpty }

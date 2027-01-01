@@ -49,17 +49,16 @@ internal suspend fun ModuleAutoMace.withItem(
     if (InventoryManager.isInventoryOpen) return false
     val previous = p.inventory.selectedSlot
     val fromInventory = slot >= Inventory.SELECTION_SIZE
-    val reserved = setOf(previous, heldSlot, maceHotbar, axeHotbar, chestSource)
     val equippedSlot =
         if (fromInventory) {
             val candidates = (0..<Inventory.SELECTION_SIZE).filterNot {
-                it in reserved || hasStagedProjectile(it) || it == wingsHotbar
+                it == previous || isReservedHotbar(it)
             }
             candidates.firstOrNull { p.inventory.getItem(it).isEmpty } ?: candidates.firstOrNull() ?: return false
         } else {
             slot
         }
-    if (fromInventory) swap(slot, equippedSlot)
+    if (fromInventory && !trySwap(slot, equippedSlot)) return false
     try {
         if (fromInventory && InventoryManager.isInventoryOpen) {
             requires { mc.player === p && mc.gui.screen() == null }
@@ -82,8 +81,20 @@ internal fun ModuleAutoMace.select(p: LocalPlayer, slot: Int): Boolean {
 }
 
 context(plan: InventoryPlan)
-internal suspend fun swap(slot: Int, hotbar: Int) {
-    plan.perform(swapAction(storageSlot(slot), hotbar))
+internal suspend fun trySwap(slot: Int, hotbar: Int): Boolean =
+    plan.tryClicks(listOf(swapAction(storageSlot(slot), hotbar)))
+
+internal suspend fun InventoryPlan.tryClicks(clicks: List<InventoryAction.Click>): Boolean {
+    fun available() = clicks.all { it.canPerformAction(constraints) }
+    if (!available()) return false
+    var waiting = true
+    requires { !waiting || available() }
+    try {
+        perform(clicks)
+    } finally {
+        waiting = false
+    }
+    return true
 }
 
 internal fun queueSwapRestore(p: LocalPlayer, slot: Int, hotbar: Int) {
@@ -118,26 +129,30 @@ internal suspend fun ModuleAutoMace.stageProjectile(p: LocalPlayer, source: Int)
     if (!inventory || source !in Inventory.SELECTION_SIZE..<Inventory.INVENTORY_SIZE) return false
     val item = p.inventory.getItem(source)
     if (item.isEmpty || stagedProjectiles.any { it.item == item.item }) return false
-    val hotbar = projectileHotbar(p) ?: return false
+    val hotbar = spareHotbar(p) ?: return false
     val staged = AutoMaceStagedProjectile(source, hotbar, item.item, p.inventory.getItem(hotbar).copy())
-    swap(source, hotbar)
+    if (!trySwap(source, hotbar)) return false
     stagedProjectiles.add(staged)
     return true
 }
 
-private fun ModuleAutoMace.projectileHotbar(p: LocalPlayer): Int? {
-    val candidates = (0..<Inventory.SELECTION_SIZE).filter { slot ->
-        slot != p.inventory.selectedSlot && slot != heldSlot && slot != chargeSlot &&
-            slot != maceHotbar && slot != axeHotbar && slot != chestSource && !hasStagedProjectile(slot) &&
-            slot != wingsHotbar
+internal fun ModuleAutoMace.spareHotbar(p: LocalPlayer): Int? {
+    val candidates = (0..<Inventory.SELECTION_SIZE).filterNot {
+        it == p.inventory.selectedSlot || isReservedHotbar(it)
     }
     return candidates.firstOrNull { p.inventory.getItem(it).isEmpty }
         ?: candidates.firstOrNull { slot ->
             val item = p.inventory.getItem(slot)
             val essential = item.item == Items.WIND_CHARGE || item.item == Items.ENDER_PEARL ||
                 item.item == Items.MACE || item.item == Items.ELYTRA
-            !essential && !item.has(DataComponents.PIERCING_WEAPON) && !item.`is`(ItemTags.AXES)
+            !essential && !item.has(DataComponents.PIERCING_WEAPON) &&
+                !item.`is`(ItemTags.AXES) && !item.`is`(ItemTags.SWORDS)
         }
 }
 
-internal fun ModuleAutoMace.hasStagedProjectile(slot: Int): Boolean = stagedProjectiles.any { it.hotbar == slot }
+internal fun ModuleAutoMace.isReservedHotbar(slot: Int): Boolean =
+    slot == heldSlot || slot == chargeSlot || slot == maceHotbar || slot == axeHotbar ||
+        slot == chestSource || slot == wingsHotbar || stagedProjectiles.any { it.hotbar == slot }
+
+internal fun ModuleAutoMace.hasBorrowedFrom(slot: Int): Boolean =
+    slot == maceSource || slot == axeSource || slot == wingsStorage || stagedProjectiles.any { it.source == slot }

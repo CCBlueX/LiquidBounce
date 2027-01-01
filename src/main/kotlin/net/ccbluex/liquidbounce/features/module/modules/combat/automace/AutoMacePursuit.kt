@@ -77,30 +77,28 @@ internal suspend fun ModuleAutoMace.prepareGlide(p: LocalPlayer, reach: Double):
     }
     val source: Int = wings(p)
     if (source < 0 || !stowedElytra.isEmpty) return false
+    if (!equipGlideChest(p, source)) return false
     glideUsed = true
     releaseHand(p)
     enter(Phase.GLIDE_PREPARE)
-    equipGlideChest(p, source)
     return true
 }
 
 context(_: InventoryPlan)
-internal suspend fun ModuleAutoMace.equipGlideChest(p: LocalPlayer, source: Int) {
-    if (chestSource >= 0) return
-    val wearing: Boolean = usableWings(p.getItemBySlot(EquipmentSlot.CHEST))
+internal suspend fun ModuleAutoMace.equipGlideChest(p: LocalPlayer, source: Int): Boolean {
+    if (chestSource >= 0) return true
+    val chest = p.getItemBySlot(EquipmentSlot.CHEST)
+    val wearing = usableWings(chest)
+    val original = if (wearing) p.inventory.getItem(source).copy() else chest.copy()
+    if (!wearing && !trySwapChest(source)) return false
     chestSource = source
     startedWithElytra = wearing
-    savedChest =
-        (if (wearing) {
-                p.getInventory().getItem(source)
-            } else {
-                p.getItemBySlot(EquipmentSlot.CHEST)
-            })
-            .copy()
-    if (!wearing) swapChest(source)
+    savedChest = original
+    return true
 }
 
 private fun ModuleAutoMace.startGlide(p: LocalPlayer, look: Rotation) {
+    if (InventoryManager.isInventoryOpen || !p.inventoryMenu.carried.isEmpty) return
     if (!usableWings(p.getItemBySlot(EquipmentSlot.CHEST)) ||
         RotationManager.actualServerRotation.directionAngleTo(look) > 0.5f || !p.tryToStartFallFlying()) {
         return
@@ -159,7 +157,7 @@ internal suspend fun ModuleAutoMace.tryLunge(p: LocalPlayer, reach: Double): Boo
 private fun ModuleAutoMace.lungeRotation(p: LocalPlayer, delta: Vec3, level: Int): Rotation? {
     val motion = p.deltaMovement
     val exitY = p.y + minOf(0.0, delta.y + 2)
-    val time = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(0..23)
+    val time = PlayerSimulationCache.getSimulationForLocalPlayer().simulateBetween(1..24)
         .takeWhile { it.pos.y > exitY }
         .count()
     val travel = (1 - Math.pow(0.91, maxOf(4, time).toDouble())) / 0.09

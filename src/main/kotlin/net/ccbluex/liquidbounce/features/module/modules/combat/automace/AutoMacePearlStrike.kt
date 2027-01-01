@@ -39,7 +39,7 @@ internal fun ModuleAutoMace.elevated(p: LocalPlayer, e: LivingEntity): Boolean {
 
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.throwAtTarget(p: LocalPlayer, enemy: LivingEntity): Boolean {
-    if (availablePearl(p) < 0 || !p.hasLineOfSight(enemy)) return false
+    if (availablePearl(p) < 0 || mace(p, hotbarOnly = true) < 0 || !p.hasLineOfSight(enemy)) return false
     val inherited = movement(p)
     val plan = pearlStrikePlan(p, enemy, inherited) ?: return false
     val slot = availablePearl(p)
@@ -49,7 +49,7 @@ internal suspend fun ModuleAutoMace.throwAtTarget(p: LocalPlayer, enemy: LivingE
     releaseHand(p)
     val fast = fastStrikeSlot(p)
     if (heldSlot < 0) {
-        equip(p, if (fast >= 0) fast else mace(p))
+        equip(p, if (fast >= 0) fast else mace(p, hotbarOnly = true))
     } else if (fast in 0..<Inventory.SELECTION_SIZE) {
         chargeSlot = fast
         select(p, fast)
@@ -147,7 +147,7 @@ internal suspend fun ModuleAutoMace.finishPearlStrike(p: LocalPlayer) {
             .move(reportedPosition(checkNotNull(target)).subtract(checkNotNull(target).position()))
     aimForStrike(reach, p.eyePosition, box)
     if (canStrike(p, reach, box)) {
-        val slot: Int = if (autoSwap) prepareMace(p, 0.0) else heldSlot
+        val slot: Int = if (autoSwap) mace(p, hotbarOnly = true) else heldSlot
         if (!InventoryManager.isInventoryOpen && !attackMace(p, slot)) reset(p)
     }
 }

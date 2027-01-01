@@ -49,6 +49,8 @@
       "net.ccbluex.liquidbounce.gametest.server.AutoMaceShieldSmashGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoMaceEdgeClutchGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoMaceInventoryRestoreGameTest",
+      "net.ccbluex.liquidbounce.gametest.server.AutoMaceBlockedSwapGameTest",
+      "net.ccbluex.liquidbounce.gametest.server.AutoMaceGlideInventoryGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoMaceWindStorageGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoMaceChestRestoreGameTest",
       "net.ccbluex.liquidbounce.gametest.server.AutoWindChargeGameTest",

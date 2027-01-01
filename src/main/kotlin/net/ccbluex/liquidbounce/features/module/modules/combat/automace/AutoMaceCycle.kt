@@ -70,11 +70,13 @@ private suspend fun ModuleAutoMace.updatePreparation(p: LocalPlayer): Boolean {
     if (phase == Phase.GLIDE_PREPARE) return finishGlidePreparation(p)
     if (phase == Phase.GLIDE) {
         val gliding = continueGlide(p)
-        if (!gliding) {
-            restoreChest(p)
-            enter(Phase.TRACK)
+        if (gliding) return true
+        if (!restoreChest(p)) {
+            if (p.onGround()) reset(p)
+            return true
         }
-        return gliding
+        enter(Phase.TRACK)
+        return false
     }
     if (phase == Phase.READY && !findStartTarget(p)) return true
     when (phase) {
@@ -93,7 +95,10 @@ private suspend fun ModuleAutoMace.finishGlidePreparation(p: LocalPlayer): Boole
     val enemy = target
     peakY = maxOf(peakY, p.y)
     if (enemy != null && canOpenWings(p, enemy)) return true
-    restoreChest(p)
+    if (!restoreChest(p)) {
+        if (p.onGround()) reset(p)
+        return true
+    }
     enter(Phase.TRACK)
     return false
 }

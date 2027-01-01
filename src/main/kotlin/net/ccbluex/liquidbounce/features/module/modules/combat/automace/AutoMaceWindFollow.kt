@@ -153,8 +153,8 @@ private fun ModuleAutoMace.waitForBetterShot(
     if (directPearl || abs(shot.age - checkNotNull(flight).tick) > 2) return false
     val forecast = PlayerSimulationCache.getSimulationForLocalPlayer()
     return (1..4).any { later ->
-        val frame = forecast.getSnapshotAt(later)
-        val previous = forecast.getSnapshotAt(later - 1)
+        val frame = forecast.getSnapshotAt(later + 1)
+        val previous = forecast.getSnapshotAt(later)
         val futureOrigin = origin.add(frame.pos.subtract(p.position()))
         val inherited = frame.pos.subtract(previous.pos)
         val future = intercept(velocity, elapsed + later, futureOrigin, inherited, neuralProjectile)

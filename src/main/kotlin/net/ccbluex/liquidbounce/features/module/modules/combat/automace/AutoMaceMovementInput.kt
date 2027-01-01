@@ -20,6 +20,7 @@ package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
 import net.ccbluex.liquidbounce.event.events.MovementInputEvent
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
+import net.ccbluex.liquidbounce.utils.inventory.InventoryRequirements
 import net.ccbluex.liquidbounce.utils.movement.DirectionalInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.LivingEntity
@@ -57,6 +58,7 @@ private fun ModuleAutoMace.shouldMove(p: LocalPlayer, enemy: LivingEntity): Bool
         ticks - arrivalTick <= ModuleAutoMace.PEARL_STRIKE_WINDOW &&
         inRange(p, enemy, p.entityInteractionRange() + 1.5, false)
     Phase.AIM, Phase.LAUNCH -> !boostPending && wings(p) >= 0 &&
+        (phase != Phase.AIM || InventoryRequirements.NO_MOVEMENT !in inventoryConstraints.requirements) &&
         enemy.position().subtract(p.position()).horizontalDistance() > 6
     else -> false
 }

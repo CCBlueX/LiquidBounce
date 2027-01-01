@@ -32,7 +32,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.Enchantments
 
 internal fun ModuleAutoMace.weapon(p: LocalPlayer): Int {
-    if (!autoSwap) return mace(p)
+    if (!autoSwap) return mace(p, hotbarOnly = true)
     val sword: Int = find(p, { s -> s.`is`(ItemTags.SWORDS) })
     if (sword >= 0) return sword
     val fast: Int = fastHotbar(p)
@@ -40,7 +40,7 @@ internal fun ModuleAutoMace.weapon(p: LocalPlayer): Int {
     val item: Int = find(p, ModuleAutoMace::fastItem)
     if (item >= 0) return item
     val spare: Int = find(p, { it.isEmpty })
-    return if (spare >= 0) spare else mace(p)
+    return if (spare >= 0) spare else mace(p, hotbarOnly = true)
 }
 
 internal fun ModuleAutoMace.fastItem(item: ItemStack): Boolean {
@@ -68,12 +68,16 @@ internal fun ModuleAutoMace.fastHotbar(p: LocalPlayer, preferFood: Boolean): Int
 
 context(plan: InventoryPlan)
 internal suspend fun ModuleAutoMace.equip(p: LocalPlayer, weapon: Int) {
-    original = p.getInventory().getSelectedSlot()
-    heldSlot = if (weapon < Inventory.SELECTION_SIZE) weapon else original
+    original = p.inventory.selectedSlot
+    heldSlot = if (Inventory.isHotbarSlot(weapon)) weapon else original
     if (weapon >= Inventory.SELECTION_SIZE) {
-        borrowed = weapon
-        borrowedWeapon = p.getInventory().getItem(weapon).copy()
-        swap(borrowed, heldSlot)
+        val stack = p.inventory.getItem(weapon).copy()
+        if (trySwap(weapon, heldSlot)) {
+            borrowed = weapon
+            borrowedWeapon = stack
+        } else {
+            heldSlot = fastHotbar(p).takeIf(Inventory::isHotbarSlot) ?: mace(p, hotbarOnly = true)
+        }
     }
 
     if (!p.onGround() && weapon != original && autoSwap) {
