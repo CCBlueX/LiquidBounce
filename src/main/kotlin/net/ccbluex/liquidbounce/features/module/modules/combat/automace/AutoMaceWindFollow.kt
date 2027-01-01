@@ -104,7 +104,7 @@ private suspend fun ModuleAutoMace.waitOrLaunchBoost(
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.followPearl(p: LocalPlayer, elapsed: Int): Boolean {
     observePearl(p, elapsed)
-    val slot = charge(p)
+    val slot = charge(p, hotbarOnly = true)
     if (slot < 0 || elapsed <= 2 || !(if (highFlight) highAltitude else pearlBoost)) return false
     val eye = checkNotNull(pearlEye)
     val velocity = checkNotNull(pearlVelocity)

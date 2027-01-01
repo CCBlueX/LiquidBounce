@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.block.SwingMode
@@ -77,11 +78,12 @@ private suspend fun ModuleAutoMace.finishTracking(
     val slot = if (autoSwap) prepareMace(p, fall) else heldSlot
     val blocking = enemy.isBlocking && enemy.useItem.item == Items.SHIELD
     val axe =
-        if (shieldSmash && blocking && slot >= 0 && p.inventory.getItem(slot).item == Items.MACE) {
+        if (shieldSmash && blocking && Inventory.isHotbarSlot(slot) && p.inventory.getItem(slot).item == Items.MACE) {
             prepareAxe(p, slot)
         } else {
             -1
         }
+    if (InventoryManager.isInventoryOpen) return true
     val ready = canHit && !p.onGround()
     if (axe >= 0) {
         if (trackShield(p, axe, slot, reach, ready)) return true
@@ -114,33 +116,22 @@ private suspend fun ModuleAutoMace.trackShield(
     return false
 }
 
-context(plan: InventoryPlan)
-internal suspend fun ModuleAutoMace.breakShield(p: LocalPlayer, axe: Int, initialMace: Int) {
-    var mace = initialMace
-
+internal fun ModuleAutoMace.breakShield(p: LocalPlayer, axe: Int, mace: Int) {
     if (!select(p, axe)) return
     chargeSlot = -1
-    if (!attackEntity(checkNotNull(target), SwingMode.DO_NOT_HIDE)) {
+    if (!attackEntity(checkNotNull(target), SwingMode.DO_NOT_HIDE) || !select(p, mace)) {
         select(p, heldSlot)
         enter(Phase.RECOVER)
         return
     }
-    if (mace >= Inventory.SELECTION_SIZE) {
-
-        maceSource = mace
-        maceHotbar = (heldSlot + 1) % Inventory.SELECTION_SIZE
-        if (maceHotbar == axeHotbar) maceHotbar = (maceHotbar + 1) % Inventory.SELECTION_SIZE
-        swap(maceSource, maceHotbar)
-        mace = maceHotbar
-    }
     chargeSlot = mace
-    select(p, mace)
     enter(Phase.SHIELD_SMASH)
 }
 
+
 context(plan: InventoryPlan)
 internal suspend fun ModuleAutoMace.attackMace(p: LocalPlayer, slot: Int): Boolean {
-    if (slot < 0 || !p.getInventory().getItem(slot).`is`(Items.MACE)) return false
+    if (InventoryManager.isInventoryOpen || slot < 0 || !p.getInventory().getItem(slot).`is`(Items.MACE)) return false
     healthBeforeHit = checkNotNull(target).getHealth() + checkNotNull(target).getAbsorptionAmount()
     val burst: Boolean = p.getInventory().getItem(slot).getEnchantment(Enchantments.WIND_BURST) > 0
     val swing: () -> Boolean = {
@@ -169,19 +160,9 @@ internal fun ModuleAutoMace.selectNextTarget(p: LocalPlayer) {
             Math.min(radius, if (spear(p) >= 0) 18.0 else 8.0)
         }
     val previous = target
-    target =
-        p.level()
-            .getEntitiesOfClass(
-                LivingEntity::class.java,
-                p.getBoundingBox().inflate(pursuit, 50.0, pursuit),
-                { e ->
-                    e !== previous &&
-                        valid(e) &&
-                        inRange(p, e, pursuit, true) &&
-                        p.hasLineOfSight(e)
-                },
-            )
-            .minByOrNull(p::distanceToSqr)
+    target = targetSelector.targets().firstOrNull {
+        it !== previous && inRange(p, it, pursuit, true) && p.hasLineOfSight(it)
+    }
     if (
         target == null &&
             previous != null &&

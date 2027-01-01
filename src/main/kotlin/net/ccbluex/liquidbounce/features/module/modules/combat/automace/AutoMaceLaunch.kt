@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.aiming.RotationManager
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
@@ -33,15 +34,9 @@ internal suspend fun ModuleAutoMace.findStartTarget(p: LocalPlayer): Boolean {
     val ready = if (onGround) charge(p) >= 0 && hasLaunchSpace(p, 4.0) else canChase
     if (!ready) return false
     val radius = if (canChase || pearl(p) >= 0) maxOf(targetRange, range) else range
-    target =
-        p.level()
-            .getEntitiesOfClass(
-                LivingEntity::class.java,
-                p.boundingBox.inflate(radius, maxOf(32.0, radius), radius),
-            ) { enemy ->
-                valid(enemy) && inRange(p, enemy, radius, !onGround) && p.hasLineOfSight(enemy)
-            }
-            .minByOrNull(p::distanceToSqr)
+    target = targetSelector.targets().firstOrNull { enemy ->
+        inRange(p, enemy, radius, !onGround) && p.hasLineOfSight(enemy)
+    }
     if (target == null) return false
     return if (onGround) {
         enter(Phase.AIM)
@@ -64,13 +59,11 @@ private suspend fun ModuleAutoMace.enterAirChase(p: LocalPlayer): Boolean {
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.tryOpeningPearl(p: LocalPlayer): Boolean {
     if (!airPearlStrike || availablePearl(p) < 0 || mace(p) < 0) return false
-    val enemy =
-        p.level()
-            .getEntitiesOfClass(LivingEntity::class.java, p.boundingBox.inflate(targetRange)) {
-                valid(it) && elevated(p, it) && p.hasLineOfSight(it)
-            }
-            .minByOrNull(p::distanceToSqr)
-    return enemy != null && throwAtTarget(p, enemy)
+    val enemy = targetSelector.targets().firstOrNull { elevated(p, it) && p.hasLineOfSight(it) }
+    if (enemy == null) return false
+    if (p.onGround()) stageWindCharges(p)
+    if (InventoryManager.isInventoryOpen) return true
+    return throwAtTarget(p, enemy)
 }
 
 context(_: InventoryPlan)
@@ -88,6 +81,8 @@ internal suspend fun ModuleAutoMace.prepareLaunch(p: LocalPlayer) {
         reset(p)
         return
     }
+    stageWindCharges(p)
+    if (InventoryManager.isInventoryOpen) return
     planLaunch(p, enemy, weaponSlot, pearlSlot, glider, spear)
 }
 
@@ -152,10 +147,12 @@ private suspend fun ModuleAutoMace.preparePearlLaunch(
 
 context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.launchWindCharge(p: LocalPlayer, weaponSlot: Int) {
+    if (InventoryManager.isInventoryOpen) return
     val down = Rotation(p.yRot, 90.0f).normalize()
     if (!aimProjectile(down)) return
     if (heldSlot < 0) equip(p, weaponSlot)
-    val slot = charge(p)
+    if (InventoryManager.isInventoryOpen) return
+    val slot = charge(p, hotbarOnly = true)
     if (slot < 0 || !useProjectile(p, slot, RotationManager.actualServerRotation)) {
         reset(p)
         return

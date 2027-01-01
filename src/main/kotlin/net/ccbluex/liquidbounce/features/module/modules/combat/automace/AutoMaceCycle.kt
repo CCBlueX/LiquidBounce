@@ -18,6 +18,10 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
+import kotlin.math.ceil
+import net.minecraft.SharedConstants
+import net.ccbluex.liquidbounce.utils.entity.ping
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
 import net.minecraft.client.player.LocalPlayer
@@ -30,6 +34,7 @@ internal suspend fun ModuleAutoMace.tick() {
         reset(p)
         return
     }
+    if (InventoryManager.isInventoryOpen) return
     ticks++
     isAimingProjectile = false
     isAimingClutch = false
@@ -41,7 +46,7 @@ internal suspend fun ModuleAutoMace.tick() {
     peakY = maxOf(peakY, p.y)
     retargetAfterBurst(p)
     if (phase == Phase.TRACK && trackTarget(p)) return
-    if (phase == Phase.RECOVER) protect(p)
+    if (phase == Phase.RECOVER || !p.onGround() && waitingForBurst(p)) protect(p)
 }
 
 private fun ModuleAutoMace.canContinue(p: LocalPlayer): Boolean {
@@ -139,12 +144,16 @@ private suspend fun ModuleAutoMace.updateApproach(p: LocalPlayer): Boolean {
 }
 
 private fun ModuleAutoMace.landedOrTimedOut(p: LocalPlayer): Boolean {
-    val pendingBurst = burstHit && (phase == Phase.HIT || phase == Phase.LAND) && ticks <= 4
+    val pendingBurst = waitingForBurst(p)
     if (p.onGround() && pendingBurst && p.deltaMovement.y <= 0.1) return true
     val finished = (p.onGround() && !pendingBurst) || ticks > 100
     if (finished) reset(p)
     return finished
 }
+
+private fun ModuleAutoMace.waitingForBurst(p: LocalPlayer): Boolean =
+    burstHit && chain && (phase == Phase.HIT || phase == Phase.LAND) &&
+        ticks <= 4 + ceil(p.ping / SharedConstants.MILLIS_PER_TICK.toDouble()).toInt().coerceIn(0, 20)
 
 private fun ModuleAutoMace.advanceAfterHit(p: LocalPlayer) {
     if (p.deltaMovement.y > 0.1) {
@@ -155,7 +164,7 @@ private fun ModuleAutoMace.advanceAfterHit(p: LocalPlayer) {
         glideUsed = false
         if (rebound) selectNextTarget(p)
         enter(if (rebound && target != null) Phase.TRACK else Phase.RECOVER)
-    } else if (phase == Phase.HIT && ticks >= 3) {
+    } else if (phase == Phase.HIT && ticks >= 3 && !waitingForBurst(p)) {
         val enemy = target
         val damaged = enemy != null && enemy.health + enemy.absorptionAmount < healthBeforeHit
         enter(if (damaged) Phase.LAND else Phase.RECOVER)

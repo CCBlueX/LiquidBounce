@@ -18,24 +18,20 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
+import net.ccbluex.liquidbounce.utils.entity.lag
+import net.minecraft.SharedConstants
+import net.ccbluex.liquidbounce.utils.entity.ping
+import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.ModuleAutoMace.Phase
 import net.ccbluex.liquidbounce.utils.inventory.InventoryPlan
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.player.Inventory
-import net.minecraft.core.Direction.Axis
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-
-internal data class AutoMacePearlTargetSample(
-    val entity: LivingEntity,
-    val position: Vec3,
-    val tick: Int,
-    val observedUpdate: Boolean,
-    val velocity: Vec3?,
-)
 
 internal fun ModuleAutoMace.elevated(p: LocalPlayer, e: LivingEntity): Boolean {
     return !e.onGround() && e.getY() > p.getY() && p.distanceToSqr(e) <= targetRange * targetRange
@@ -44,12 +40,8 @@ internal fun ModuleAutoMace.elevated(p: LocalPlayer, e: LivingEntity): Boolean {
 context(_: InventoryPlan)
 internal suspend fun ModuleAutoMace.throwAtTarget(p: LocalPlayer, enemy: LivingEntity): Boolean {
     if (availablePearl(p) < 0 || !p.hasLineOfSight(enemy)) return false
-    val reported = reportedPosition(enemy)
-    val gravity = if (hasBallisticMotion(enemy)) enemy.gravity else 0.0
-    val velocity = if (enemy is Player) samplePearlTarget(p, enemy, reported, gravity) else enemy.deltaMovement
-    if (velocity == null) return true
     val inherited = movement(p)
-    val plan = pearlStrikePlan(p, enemy, reported, velocity, inherited, gravity) ?: return false
+    val plan = pearlStrikePlan(p, enemy, inherited) ?: return false
     val slot = availablePearl(p)
     if (slot < 0 || !launchPearl(p, slot, plan, inherited, Phase.STRIKE_PEARL)) return false
     target = enemy
@@ -71,35 +63,32 @@ private fun ModuleAutoMace.fastStrikeSlot(p: LocalPlayer): Int {
     return if (fast >= 0) fast else find(p, ModuleAutoMace::fastItem)
 }
 
-private fun ModuleAutoMace.pearlStrikePlan(
-    p: LocalPlayer,
-    enemy: LivingEntity,
-    reported: Vec3,
-    velocity: Vec3,
-    inherited: Vec3,
-    gravity: Double,
-): AutoMaceFlightPlan? {
+private fun pearlStrikePlan(p: LocalPlayer, enemy: LivingEntity, inherited: Vec3): AutoMaceFlightPlan? {
     val eye = p.eyePosition
-    val box = enemy.boundingBox.move(reported.subtract(enemy.position()).subtract(eye))
-    val latency = p.connection.getPlayerInfo(p.uuid)?.latency ?: 0
-    val sampleAge = if (enemy is Player && velocity.lengthSqr() > 0) {
-        (p.tickCount - checkNotNull(pearlTargetSample).tick).coerceIn(0, 2)
-    } else {
-        0
+    val baseBox = enemy.boundingBox.move(enemy.position().reverse().subtract(eye))
+    val reach = p.entityInteractionRange()
+    val eyeHeight = p.eyeHeight.toDouble()
+    val pingTicks = p.ping / SharedConstants.MILLIS_PER_TICK.toDouble()
+    if (enemy is Player) {
+        val forecast = PlayerSimulationCache.getSimulationForOtherPlayers(enemy)
+        val lead = 2 + enemy.lag.toInt().coerceIn(0, 12)
+        return directHit(inherited, lead, eyeHeight, reach) { age ->
+            baseBox.move(forecast.getSnapshotAt(age).pos)
+        }
     }
-    val leadTicks = 2 + Math.round(latency / 50f).coerceIn(0, 3) + sampleAge
+    val box = baseBox.move(reportedPosition(enemy))
+    val gravity = if (hasBallisticMotion(enemy)) enemy.gravity else 0.0
     return directHit(
-        initialTarget = AutoMaceFlightPlan.TargetStep(box, velocity),
+        initialTarget = AutoMaceFlightPlan.TargetStep(box, enemy.deltaMovement),
         inherited = inherited,
-        leadTicks = leadTicks,
-        eyeHeight = p.eyeHeight.toDouble(),
-        reach = p.entityInteractionRange(),
+        leadTicks = 2 + Math.round(pingTicks).toInt().coerceIn(0, 3),
+        eyeHeight = eyeHeight,
+        reach = reach,
         advance = { predictStrikeTarget(enemy, eye, gravity, it) },
     )
 }
 
 private fun hasBallisticMotion(enemy: LivingEntity): Boolean {
-    if (enemy is Player && enemy.abilities.flying) return false
     return !enemy.isNoGravity && !enemy.isFallFlying && !enemy.isInLiquid && !enemy.isPassenger
 }
 
@@ -116,52 +105,21 @@ private fun predictStrikeTarget(
         if (moved.z == step.motion.z) moved.z else 0.0,
     )
     val fallSpeed = (motion.y - gravity) * LivingEntity.BASE_VERTICAL_AIR_DRAG
-    val next = when {
-        !hasBallisticMotion(enemy) -> motion
-        enemy is Player -> motion.with(Axis.Y, fallSpeed)
-        else -> Vec3(
-            motion.x * LivingEntity.BASE_HORIZONTAL_AIR_DRAG,
-            fallSpeed,
-            motion.z * LivingEntity.BASE_HORIZONTAL_AIR_DRAG,
-        )
+    val next = if (hasBallisticMotion(enemy)) {
+        Vec3(motion.x * LivingEntity.BASE_HORIZONTAL_AIR_DRAG, fallSpeed, motion.z * LivingEntity.BASE_HORIZONTAL_AIR_DRAG)
+    } else {
+        motion
     }
     return AutoMaceFlightPlan.TargetStep(step.box.move(moved), next)
 }
 
-internal fun ModuleAutoMace.reportedPosition(enemy: LivingEntity): Vec3 {
+private fun reportedPosition(enemy: LivingEntity): Vec3 {
     val interpolation = enemy.getInterpolation().target()
     return if (enemy.isInterpolating() && interpolation != null) {
         interpolation.position()
     } else {
         enemy.position()
     }
-}
-
-internal fun ModuleAutoMace.samplePearlTarget(
-    p: LocalPlayer,
-    enemy: LivingEntity,
-    reported: Vec3,
-    gravity: Double,
-): Vec3? {
-    val previous = pearlTargetSample
-    val now: Int = p.tickCount
-    if (previous == null || previous.entity != enemy || now - previous.tick > 6) {
-        pearlTargetSample = AutoMacePearlTargetSample(enemy, reported, now, false, null)
-        return null
-    }
-    val age: Int = now - previous.tick
-    if (reported.equals(previous.position)) {
-
-        if (age < 4) return previous.velocity
-        return Vec3.ZERO
-    }
-    val change: Vec3 = reported.subtract(previous.position)
-    var velocity: Vec3? = null
-    if (previous.observedUpdate && age > 0 && change.lengthSqr() <= 9 * age * age) {
-        velocity = velocityAfterSample(change, age, gravity)
-    }
-    pearlTargetSample = AutoMacePearlTargetSample(enemy, reported, now, true, velocity)
-    return velocity
 }
 
 context(plan: InventoryPlan)
@@ -190,6 +148,6 @@ internal suspend fun ModuleAutoMace.finishPearlStrike(p: LocalPlayer) {
     aimForStrike(reach, p.eyePosition, box)
     if (canStrike(p, reach, box)) {
         val slot: Int = if (autoSwap) prepareMace(p, 0.0) else heldSlot
-        if (!attackMace(p, slot)) reset(p)
+        if (!InventoryManager.isInventoryOpen && !attackMace(p, slot)) reset(p)
     }
 }

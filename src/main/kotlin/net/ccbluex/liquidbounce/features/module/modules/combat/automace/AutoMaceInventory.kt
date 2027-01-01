@@ -36,13 +36,26 @@ internal fun ModuleAutoMace.find(p: LocalPlayer, matches: (ItemStack) -> Boolean
     return -1
 }
 
-internal fun ModuleAutoMace.charge(p: LocalPlayer): Int {
+internal fun ModuleAutoMace.charge(p: LocalPlayer, hotbarOnly: Boolean = false): Int {
     if (p.getCooldowns().isOnCooldown(Items.WIND_CHARGE.getDefaultInstance())) return -1
     return if (p.getOffhandItem().`is`(Items.WIND_CHARGE)) {
         Inventory.SLOT_OFFHAND
     } else {
-        find(p, { s -> s.`is`(Items.WIND_CHARGE) })
+        (0..<(if (hotbarOnly || !inventory) Inventory.SELECTION_SIZE else Inventory.INVENTORY_SIZE))
+            .firstOrNull { p.inventory.getItem(it).item == Items.WIND_CHARGE } ?: -1
     }
+}
+
+context(_: InventoryPlan)
+internal suspend fun ModuleAutoMace.stageWindCharges(p: LocalPlayer) {
+    if (!inventory) return
+    val ready = (0..<Inventory.SELECTION_SIZE).sumOf { slot ->
+        p.inventory.getItem(slot).takeIf { it.item == Items.WIND_CHARGE }?.count ?: 0
+    } + (if (p.offhandItem.item == Items.WIND_CHARGE) p.offhandItem.count else 0)
+    if (ready >= 2) return
+    val source = (Inventory.SELECTION_SIZE..<Inventory.INVENTORY_SIZE)
+        .firstOrNull { p.inventory.getItem(it).item == Items.WIND_CHARGE } ?: return
+    stageProjectile(p, source)
 }
 
 internal fun ModuleAutoMace.mace(p: LocalPlayer): Int {
@@ -74,7 +87,9 @@ internal suspend fun ModuleAutoMace.prepareAxe(p: LocalPlayer, mace: Int): Int {
     val fast: Int = fastHotbar(p, true)
     var spare: Int = -1
     for (i in Inventory.SELECTION_SIZE - 1 downTo 0) {
-        if (i == heldSlot || i == chargeSlot || i == mace || i == maceHotbar || i == fast) continue
+        if (i == heldSlot || i == chargeSlot || i == mace || i == maceHotbar || i == fast || hasStagedProjectile(i)) {
+            continue
+        }
         spare = i
         if (p.getInventory().getItem(i).isEmpty()) break
     }
@@ -97,6 +112,7 @@ internal suspend fun ModuleAutoMace.prepareMace(p: LocalPlayer, fall: Double): I
             i == heldSlot ||
                 i == chargeSlot ||
                 i == axeHotbar ||
+                hasStagedProjectile(i) ||
                 item.`is`(Items.MACE) ||
                 item.`is`(Items.WIND_CHARGE)
         ) {

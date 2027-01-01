@@ -18,6 +18,7 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.combat.automace
 
+import net.ccbluex.liquidbounce.utils.inventory.InventoryManager
 import kotlin.math.ceil
 import net.ccbluex.liquidbounce.utils.math.getNearestPoint
 import net.minecraft.world.phys.shapes.CollisionContext
@@ -191,10 +192,12 @@ private suspend fun ModuleAutoMace.executeLunge(
     val piercing = item.get(DataComponents.PIERCING_WEAPON)
     if (piercing != null) {
         val animation = item.attackAnimation
-        withItem(p, slot) {
+        val used = withItem(p, slot) {
+            if (RotationManager.actualServerRotation.directionAngleTo(rotation) > 8) return@withItem false
             checkNotNull(mc.gameMode).piercingAttack(animation, piercing)
             true
         }
+        if (!used) return false
         nextStab = p.tickCount + 5
     }
     return piercing != null
@@ -202,8 +205,9 @@ private suspend fun ModuleAutoMace.executeLunge(
 
 context(plan: InventoryPlan)
 internal suspend fun ModuleAutoMace.protect(p: LocalPlayer) {
+    if (InventoryManager.isInventoryOpen) return
     if (protectedFall || !clutch || p.getDeltaMovement().y >= 0 || p.fallDistance < 2) return
-    val slot: Int = charge(p)
+    val slot: Int = charge(p, hotbarOnly = true)
     if (slot < 0) return
     val collision = p.fallingPlayer(RotationManager.movementYaw).findCollision(16) ?: return
     val block = collision.pos ?: return
@@ -235,6 +239,6 @@ internal suspend fun ModuleAutoMace.protect(p: LocalPlayer) {
         useProjectile(p, slot, RotationManager.actualServerRotation)
     ) {
         protectedFall = true
-        enter(Phase.RECOVER)
+        if (phase != Phase.HIT && phase != Phase.LAND) enter(Phase.RECOVER)
     }
 }

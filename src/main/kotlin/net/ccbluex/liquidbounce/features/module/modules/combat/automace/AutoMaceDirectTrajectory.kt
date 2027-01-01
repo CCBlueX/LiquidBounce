@@ -22,23 +22,8 @@ import java.util.function.UnaryOperator
 import kotlin.jvm.optionals.getOrNull
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.PearlImpact
 import net.ccbluex.liquidbounce.features.module.modules.combat.automace.AutoMaceFlightPlan.TargetStep
-import net.minecraft.core.Direction.Axis
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-
-internal fun velocityAfterSample(displacement: Vec3, ticks: Int, gravity: Double): Vec3 {
-    val average: Vec3 = displacement.scale(1.0 / ticks)
-    if (gravity == 0.0) return average
-
-    val drag: Double = 0.98f.toDouble()
-    val decay: Double = Math.pow(drag, (ticks).toDouble())
-    val sum: Double = (1 - decay) / (1 - drag)
-    val terminal: Double = gravity * drag / (1 - drag)
-    return average.with(
-        Axis.Y,
-        (displacement.y + ticks * terminal) / sum * decay - terminal,
-    )
-}
 
 internal fun directHit(
     initialTarget: TargetStep,
@@ -49,14 +34,26 @@ internal fun directHit(
     advance: UnaryOperator<TargetStep>,
 ): AutoMaceFlightPlan? {
     var target = initialTarget
-    val boxes = arrayListOf(target.box)
+    return directHit(inherited, leadTicks, eyeHeight, reach) { age ->
+        if (age > 0) target = advance.apply(target)
+        target.box
+    }
+}
+
+internal fun directHit(
+    inherited: Vec3,
+    leadTicks: Int,
+    eyeHeight: Double,
+    reach: Double,
+    targetBox: (Int) -> AABB,
+): AutoMaceFlightPlan? {
+    val boxes = arrayListOf(targetBox(0))
     var best: AutoMaceFlightPlan.Candidate? = null
     var firstIntercept = 50
     for (tick in 1..50) {
         if (tick > firstIntercept + 2) break
         while (boxes.size <= leadTicks + tick + 3) {
-            target = advance.apply(target)
-            boxes.add(target.box)
+            boxes.add(targetBox(boxes.size))
         }
         val candidate = directHitAtTick(boxes, inherited, leadTicks, tick, eyeHeight, reach) ?: continue
         firstIntercept = minOf(firstIntercept, tick)

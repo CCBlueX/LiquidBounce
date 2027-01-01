@@ -63,7 +63,7 @@ context(_: InventoryPlan)
 private suspend fun ModuleAutoMace.stageGlideChest(p: LocalPlayer, source: Int) {
     if (wingsStorage >= 0 || chestSource >= 0 || !usableWings(p.inventory.getItem(source))) return
     val spare = (0..<Inventory.SELECTION_SIZE).firstOrNull {
-        it != p.inventory.selectedSlot && p.inventory.getItem(it).isEmpty
+        it != p.inventory.selectedSlot && !hasStagedProjectile(it) && p.inventory.getItem(it).isEmpty
     }
     if (spare == null) {
         equipGlideChest(p, source)
@@ -127,7 +127,7 @@ private fun ModuleAutoMace.hasGlideChest(p: LocalPlayer): Boolean =
 private fun ModuleAutoMace.hasStowedWings(p: LocalPlayer): Boolean =
     chestSource >= 0 && !stowedElytra.isEmpty &&
         ItemStack.isSameItem(stowedElytra, p.inventory.getItem(chestSource)) &&
-        ItemStack.isSameItemSameComponents(savedChest, p.getItemBySlot(EquipmentSlot.CHEST))
+        ItemStack.isSameItem(savedChest, p.getItemBySlot(EquipmentSlot.CHEST))
 
 private fun ModuleAutoMace.clearChestSwap() {
     chestSource = -1

@@ -66,9 +66,9 @@ internal fun ModuleAutoMace.canStrike(p: LocalPlayer, reach: Double, box: AABB):
 }
 
 internal fun ModuleAutoMace.aim(rotation: Rotation) =
-    rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3)
+    rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3, considerInventory = true)
 
 internal fun ModuleAutoMace.aimProjectile(rotation: Rotation) =
-    rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3, tolerance = 0.5f).let {
+    rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_3, considerInventory = true, tolerance = 0.5f).let {
         it.isMetByServer && it.isMetBy(RotationManager.actualServerRotation)
     }
