@@ -32,6 +32,7 @@ import net.ccbluex.liquidbounce.utils.math.fma
 import net.ccbluex.liquidbounce.utils.math.iterator
 import net.ccbluex.liquidbounce.utils.math.minus
 import net.ccbluex.liquidbounce.utils.math.rangeTo
+import net.minecraft.client.player.KeyboardInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
@@ -87,27 +88,34 @@ fun inputFrameYaw(): Float {
     return if (strict && RotationManager.currentRotation != null) RotationManager.movementYaw else player.yRot
 }
 
-/** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
-fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
+@JvmOverloads
+fun DirectionalInput.transformed(yaw: Float = player.yRot): DirectionalInput {
     val rotation = RotationManager.currentRotation
     if (rotation == null || RotationManager.activeRotationTarget?.movementCorrection != MovementCorrection.SILENT) {
-        return DirectionalInput(forward.toFloat(), strafe.toFloat())
+        return this
     }
 
+    val delta = ((yaw - rotation.yaw) * Mth.DEG_TO_RAD).toDouble()
+    val x = KeyboardInput.calculateImpulse(left, right)
+    val z = KeyboardInput.calculateImpulse(forwards, backwards)
+    val turnedX = x * Mth.cos(delta) - z * Mth.sin(delta)
+    val turnedZ = z * Mth.cos(delta) + x * Mth.sin(delta)
+    return DirectionalInput(turnedZ.roundToInt().toFloat(), turnedX.roundToInt().toFloat())
+}
+
+/** Keys that move [forward] and [strafe] relative to [RotationManager.movementYaw]. */
+fun getDirectionalInputForMovementYaw(forward: Int, strafe: Int, frameYaw: Float): DirectionalInput {
+    val wanted = DirectionalInput(forward.toFloat(), strafe.toFloat())
     // Silent correction reads the keys relative to the camera at frameYaw and turns them onto the rotation.
-    val delta = (frameYaw - rotation.yaw) * Mth.DEG_TO_RAD
-    val cos = Mth.cos(delta.toDouble())
-    val sin = Mth.sin(delta.toDouble())
     for (z in -1..1) {
         for (x in -1..1) {
-            val turnedX = (x * cos - z * sin).roundToInt()
-            val turnedZ = (z * cos + x * sin).roundToInt()
-            if (turnedX == strafe && turnedZ == forward) {
-                return DirectionalInput(z.toFloat(), x.toFloat())
+            val keys = DirectionalInput(z.toFloat(), x.toFloat())
+            if (keys.transformed(frameYaw) == wanted) {
+                return keys
             }
         }
     }
-    return DirectionalInput(forward.toFloat(), strafe.toFloat())
+    return wanted
 }
 
 fun findEdgeCollision(
