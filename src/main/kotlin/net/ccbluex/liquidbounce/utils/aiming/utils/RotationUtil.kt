@@ -45,6 +45,11 @@ fun LocalPlayer.setRotation(rotation: Rotation) {
 
 fun LocalPlayer.withFixedYaw(rotation: Rotation) = rotation.yaw + angleDifference(yRot, rotation.yaw)
 
+internal operator fun Rotation.plus(delta: RotationDelta) = Rotation(
+    yaw = yaw + delta.deltaYaw,
+    pitch = (pitch + delta.deltaPitch).coerceIn(-90f, 90f),
+)
+
 object RotationUtil {
 
     private const val MOUSE_TURN_SCALE_FLOAT = 0.15f
@@ -102,14 +107,8 @@ object RotationUtil {
         return RotationDelta(deltaYaw, deltaPitch)
     }
 
-    fun applyMouseTurnDelta(rotation: Rotation, cursorDeltaX: Double, cursorDeltaY: Double): Rotation {
-        val delta = mouseTurnDelta(cursorDeltaX, cursorDeltaY)
-
-        return Rotation(
-            yaw = rotation.yaw + delta.deltaYaw,
-            pitch = (rotation.pitch + delta.deltaPitch).coerceIn(-90f, 90f)
-        )
-    }
+    fun applyMouseTurnDelta(rotation: Rotation, cursorDeltaX: Double, cursorDeltaY: Double): Rotation =
+        rotation + mouseTurnDelta(cursorDeltaX, cursorDeltaY)
 
     /**
      * How well the cross-hair points at [entity], as the cosine of the smallest angle between the

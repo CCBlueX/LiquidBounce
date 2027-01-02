@@ -22,15 +22,16 @@ package net.ccbluex.liquidbounce.utils.aiming
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.features.addon.AddonApi
+import net.ccbluex.liquidbounce.utils.aiming.aim.AccelerationAim
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
 import net.ccbluex.liquidbounce.utils.aiming.aim.AimGoal
+import net.ccbluex.liquidbounce.utils.aiming.aim.ConstantAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.CurveAim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAiAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.Surface
 import net.ccbluex.liquidbounce.utils.aiming.features.MovementCorrection
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AccelerationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.AiAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
-import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.LinearAngleSmooth
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.SigmoidAngleSmooth
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
 import net.minecraft.world.entity.Entity
@@ -46,15 +47,16 @@ open class RotationsValueGroup(
 ) : ValueGroup("Rotations") {
 
     internal val angleSmooth = modes<Aim>(owner, "AngleSmooth", 0) {
-        val linearAngleSmooth = LinearAngleSmooth(it)
+        val constantAim = ConstantAim(it)
         val interpolationAngleSmooth = if (combatSpecific) InterpolationAngleSmooth(it) else null
 
         listOfNotNull(
-            linearAngleSmooth,
+            constantAim,
+            AccelerationAim(it),
+            CurveAim(it),
             SigmoidAngleSmooth(it),
             interpolationAngleSmooth,
-            AccelerationAngleSmooth(it),
-            if (combatSpecific) AiAngleSmooth(it, interpolationAngleSmooth ?: linearAngleSmooth) else null
+            if (combatSpecific) HumanAiAim(it, interpolationAngleSmooth ?: constantAim) else null
         ).toTypedArray()
     }
 

@@ -1,0 +1,140 @@
+/*
+ * This file is part of LiquidBounce (https://github.com/CCBlueX/LiquidBounce)
+ *
+ * Copyright (c) 2015 - 2026 CCBlueX
+ *
+ * LiquidBounce is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * LiquidBounce is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with LiquidBounce. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.ccbluex.liquidbounce.utils.aiming.aim
+
+import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
+import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.aiming.data.RotationDelta
+import net.ccbluex.liquidbounce.utils.aiming.utils.RotationUtil
+import net.ccbluex.liquidbounce.utils.aiming.utils.plus
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.withSign
+
+private const val MAX_TURNS = 80
+
+abstract class SpeedAim(
+    name: String,
+    parent: ModeValueGroup<*>,
+    aliases: List<String>,
+    limits: SpeedAim.(direction: String) -> Limits,
+) : Aim(name, parent, aliases) {
+
+    fun interface Limits {
+        fun pace(isSlowest: Boolean): Pace
+    }
+
+    fun interface Pace {
+        fun step(rest: Float, length: Float, progress: Float, velocity: Float): Float
+    }
+
+    private val horizontal = limits("Horizontal")
+    private val vertical = limits("Vertical")
+
+    private var turn: Turn? = null
+
+    fun along(rest: Float, length: Float, speed: Float) =
+        min(abs(rest), abs(rest) / length * speed).withSign(rest)
+
+    private inner class Turn(
+        val origin: Rotation,
+        val yaw: Pace,
+        val pitch: Pace,
+        var velocity: RotationDelta,
+    ) {
+        var from = origin
+        var view = origin
+        var whole = 0f
+        var isDone = false
+
+        fun isOver(goal: AimGoal): Boolean {
+            val rest = view.rotationDeltaTo(goal.rotation)
+            return isDone && (abs(rest.deltaYaw) > goal.width / 2 || abs(rest.deltaPitch) > goal.height / 2)
+        }
+
+        fun whole(view: Rotation, goal: Rotation, whole: Float) = max(
+            whole,
+            max(origin.rotationDeltaLengthTo(goal), view.rotationDeltaLengthTo(goal)),
+        )
+
+        fun isAt(view: Rotation) =
+            view == this.view || view.isRotationDeltaCloseTo(this.view, RotationUtil.gcd.toFloat())
+
+        fun wasAt(view: Rotation) = view.isRotationDeltaCloseTo(from, 1e-3f)
+
+        fun step(view: Rotation, goal: Rotation, velocity: RotationDelta, whole: Float): RotationDelta {
+            val rest = view.rotationDeltaTo(goal)
+            val length = rest.length()
+            if (length == 0f) {
+                return rest
+            }
+
+            val progress = 1f - length / whole
+            return RotationDelta(
+                yaw.step(rest.deltaYaw, length, progress, velocity.deltaYaw),
+                pitch.step(rest.deltaPitch, length, progress, velocity.deltaPitch),
+            )
+        }
+
+        fun turnsOnto(from: Rotation, goal: Rotation): Int {
+            var view = from
+            var last = velocity
+            var whole = whole
+            repeat(MAX_TURNS) { turns ->
+                if (view.isRotationDeltaCloseTo(goal)) {
+                    return turns
+                }
+
+                whole = whole(view, goal, whole)
+                last = step(view, goal, last, whole)
+                view += last
+            }
+            return MAX_TURNS
+        }
+    }
+
+    private fun begin(view: Rotation, last: Turn?, isSlowest: Boolean) =
+        Turn(view, horizontal.pace(isSlowest), vertical.pace(isSlowest), last?.velocity ?: RotationDelta(0f, 0f))
+
+    override fun turn(view: Rotation, goal: AimGoal, isFresh: Boolean): RotationDelta {
+        val last = turn?.takeIf { !isFresh && it.isAt(view) }
+        val turn = last?.takeUnless { it.isOver(goal) } ?: begin(view, last, false).also { this.turn = it }
+
+        turn.whole = turn.whole(view, goal.rotation, turn.whole)
+        val step = turn.step(view, goal.rotation, turn.velocity, turn.whole)
+        turn.from = view
+        turn.view = view + step
+        turn.velocity = step
+        turn.isDone = turn.view.rotationDeltaLengthTo(goal.rotation) < 1e-3f
+        return step
+    }
+
+    override fun ticksToReach(from: Rotation, goal: AimGoal): Int {
+        val turn = turn
+        if (turn != null && from != turn.view && turn.wasAt(from)) {
+            return turn.turnsOnto(turn.view, goal.rotation)
+        }
+
+        val last = turn?.takeIf { it.isAt(from) }
+        val next = last?.takeUnless { it.isOver(goal) } ?: begin(from, last, true)
+        return max(0, next.turnsOnto(from, goal.rotation) - 1)
+    }
+
+}
