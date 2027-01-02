@@ -19,23 +19,12 @@
 
 package net.ccbluex.liquidbounce.gametest
 
-import com.mojang.authlib.GameProfile
-import net.ccbluex.gametest.harness.GameTestScope
 import net.ccbluex.gametest.harness.SingleplayerGameTest
-import net.ccbluex.gametest.harness.action.give
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow.AutoBowAutoShootFeature
 import net.ccbluex.liquidbounce.gametest.harness.configure
 import net.ccbluex.liquidbounce.gametest.harness.enable
-import net.ccbluex.liquidbounce.utils.client.player
-import net.ccbluex.liquidbounce.utils.client.world
-import net.fabricmc.fabric.api.entity.FakePlayer
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
-import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.damagesource.DamageSource
-import net.minecraft.world.level.GameType
 import net.minecraft.world.phys.Vec3
-import java.util.UUID
 
 class AutoBowReleaseGameTest : SingleplayerGameTest({
     context.restoring(ModuleAutoBow) {
@@ -59,7 +48,7 @@ class AutoBowReleaseGameTest : SingleplayerGameTest({
             check((1..3).any { shootsHusk(Vec3(-2.0, y, 8.5), speed = 0.1) }) {
                 "three arrows missed the husk gliding past 8 blocks away"
             }
-            check(shootsHoveringPlayer(Vec3(0.5, y + 4.0, 10.5))) {
+            check(shootsPlayer({ Vec3(0.5, y + 4.0, 10.5) }) > 0) {
                 "three arrows missed the player hovering 10 blocks away"
             }
         } finally {
@@ -67,29 +56,3 @@ class AutoBowReleaseGameTest : SingleplayerGameTest({
         }
     }
 })
-
-private fun GameTestScope.shootsHoveringPlayer(pos: Vec3): Boolean {
-    fun target() = world.players().find { it != player }
-
-    run("clear $playerName")
-    run("kill @e[type=husk]")
-    val server = client { checkNotNull(it.singleplayerServer) }
-    server.execute {
-        val level = server.overworld()
-        val target = object : FakePlayer(level, GameProfile(UUID.randomUUID(), "Hovering")) {
-            override fun isInvulnerableTo(level: ServerLevel, source: DamageSource) = false
-        }
-        target.setGameMode(GameType.SURVIVAL)
-        target.snapTo(pos)
-        server.playerList.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(listOf(target)))
-        level.addNewPlayer(target)
-    }
-    awaitClient("the hovering player") { target() != null }
-    give("minecraft:bow")
-    give("minecraft:arrow", 3)
-
-    return (1..120).any {
-        ticks(1)
-        client { target()?.let { it.health < it.maxHealth } == true }
-    }
-}

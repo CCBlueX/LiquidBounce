@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.utils.client
 
 import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.PacketEvent
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.movement.noslow.modes.blocking.NoSlowBlock.player
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
@@ -40,7 +41,13 @@ object InteractionTracker : EventListener {
 
     var currentInteraction: Interaction? = null
         private set
+    private var interactionSince = 0
     private var doNotHandle = false
+
+    internal val ticksUsingItem: Int
+        get() = currentInteraction?.let { player.tickCount - interactionSince }
+            ?.takeIf { it - player.ticksUsingItem in 0..10 }
+            ?: player.ticksUsingItem
 
     internal inline fun untracked(block: () -> Unit) {
         doNotHandle = true
@@ -50,6 +57,11 @@ object InteractionTracker : EventListener {
             logger.error("An error occurred while executing untracked block in NoSlow", it)
         }
         doNotHandle = false
+    }
+
+    @Suppress("unused")
+    private val worldChangeHandler = handler<WorldChangeEvent> {
+        currentInteraction = null
     }
 
     @Suppress("unused")
@@ -69,9 +81,11 @@ object InteractionTracker : EventListener {
             is ServerboundUseItemPacket -> {
                 val action = player.getItemInHand(packet.hand).useAnimation
 
-                currentInteraction = when (action) {
-                    ItemUseAnimation.NONE -> null
-                    else -> Interaction(packet.hand, action)
+                if (action == ItemUseAnimation.NONE) {
+                    currentInteraction = null
+                } else if (currentInteraction?.hand != packet.hand || currentInteraction?.action != action) {
+                    currentInteraction = Interaction(packet.hand, action)
+                    interactionSince = player.tickCount
                 }
             }
 
