@@ -23,7 +23,7 @@ import com.google.gson.JsonElement
 import net.ccbluex.liquidbounce.config.ConfigSystem
 import net.ccbluex.liquidbounce.config.autoconfig.AutoConfig
 import net.ccbluex.liquidbounce.config.gson.stategies.Exclude
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import org.lwjgl.sdl.SDLDialog.SDL_ShowOpenFileDialog
 import org.lwjgl.sdl.SDLDialog.SDL_ShowOpenFolderDialog
 import org.lwjgl.sdl.SDLDialog.SDL_ShowSaveFileDialog
@@ -115,7 +115,7 @@ enum class FileDialogMode(
     };
 
     val title: String
-        get() = LanguageManager.getLanguage()?.getOrDefault(translationKey, fallbackTitle) ?: fallbackTitle
+        get() = TranslationManager.getLanguage().getOrDefault(translationKey, fallbackTitle)
 
     abstract fun selectFiles(extensions: Iterable<String>?): CompletionStage<List<String>>
 

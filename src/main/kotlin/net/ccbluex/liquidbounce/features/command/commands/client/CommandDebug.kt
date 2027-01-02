@@ -36,7 +36,7 @@ import net.ccbluex.liquidbounce.features.command.brigadier.ClientCommandSource
 import net.ccbluex.liquidbounce.features.command.brigadier.register
 import net.ccbluex.liquidbounce.features.global.GlobalSettingsTarget
 import net.ccbluex.liquidbounce.features.module.ModuleManager
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import net.ccbluex.liquidbounce.features.addon.AddonManager
 import net.ccbluex.liquidbounce.utils.client.chat
 import net.ccbluex.liquidbounce.utils.client.mc
@@ -146,7 +146,7 @@ object CommandDebug : CommandRegistrar {
 
         add("language", JsonObject().apply {
             addProperty("language", mc.languageManager.selected)
-            addProperty("clientLanguage", LanguageManager.clientLanguage.tag)
+            addProperty("clientLanguage", TranslationManager.clientLanguage.tag)
         })
 
         add("server", JsonObject().apply {

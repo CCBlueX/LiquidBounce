@@ -79,7 +79,7 @@ import net.ccbluex.liquidbounce.integration.screen.ScreenManager
 import net.ccbluex.liquidbounce.integration.task.TaskManager
 import net.ccbluex.liquidbounce.integration.task.TaskProgressScreen
 import net.ccbluex.liquidbounce.integration.theme.ThemeManager
-import net.ccbluex.liquidbounce.lang.LanguageManager
+import net.ccbluex.liquidbounce.lang.TranslationManager
 import net.ccbluex.liquidbounce.lang.translation
 import net.ccbluex.liquidbounce.render.FontManager
 import net.ccbluex.liquidbounce.render.HAS_AMD_VEGA_APU
@@ -373,7 +373,7 @@ object LiquidBounce : EventListener {
         supervisorScope {
             launch {
                 // Load translations
-                LanguageManager.loadDefault()
+                TranslationManager.loadDefault()
             }
             if (!ApiConfig.isSkipping) {
                 launch {

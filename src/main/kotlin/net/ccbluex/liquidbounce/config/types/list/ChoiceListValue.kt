@@ -43,7 +43,8 @@ class ChoiceListValue<T : Tagged>(
     }
 
     @Exclude @ProtocolExclude
-    private val choiceByName = choices.makeLookupTable()
+    @Volatile
+    private var choiceByName = choices.makeLookupTable()
 
     override fun deserializeFrom(gson: Gson, element: JsonElement) {
         val name = element.asString
@@ -52,10 +53,12 @@ class ChoiceListValue<T : Tagged>(
     }
 
     override fun setByString(string: String) {
-        val newValue = choiceByName[string] ?: throw IllegalArgumentException(
-            "ChoiceListValue `${this.name}` has no option named $string" +
-                " (available options are ${this.choices.joinToString { it.tag }})"
-        )
+        val newValue = choiceByName[string]
+            ?: choices.makeLookupTable().also { choiceByName = it }[string]
+            ?: throw IllegalArgumentException(
+                "ChoiceListValue `${this.name}` has no option named $string" +
+                    " (available options are ${this.choices.joinToString { it.tag }})"
+            )
 
         set(newValue)
     }

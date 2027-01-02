@@ -23,5 +23,5 @@ import net.minecraft.network.chat.contents.TranslatableContents
 
 // Here [args] is NullMarked but actually nullable, safe cast
 @Suppress("UNCHECKED_CAST")
-class LanguageText(key: String, args: Array<out Any?>) :
+class ClientTranslatableContents(key: String, args: Array<out Any?>) :
     TranslatableContents(key, null, args as Array<out Any>)
