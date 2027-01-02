@@ -225,12 +225,11 @@ internal object XLegit : Mode("Legit") {
 - Also forbidden: `LinkedList`, `Stack`, `Vector`, `Hashtable`, `measureTimeMillis`, `GL11.glBindTexture`.
 - Import classes instead of writing qualified names; alias on a clash.
 - Every `.kt` and `.java` file starts with the GPL header (copy it from a neighbour, current year).
-- No comments in new code: no `//`, no block comment and no KDoc, in Kotlin, Java, tests, the theme and workflows
-  alike. Where something seems to need one, leave it out and say so in a review comment on that line of the pull
-  request; a maintainer decides. A comment the change only moves or edits stays, and a directive
-  (`<!-- svelte-ignore ... -->`) is not a comment.
-- The exception is KDoc on a bypass: `@anticheat`, `@anticheatVersion`, `@testedOn`, `@note`. `@author` sparingly, no
-  other tags.
+- Comment only what the code cannot show: a reason, a quirk of the game or a server, an order that matters. One or two
+  lines, as `//` or KDoc. No comment that repeats the code or a name, no banners, no change history, no KDoc on
+  everything.
+- KDoc tags are for a bypass: `@anticheat`, `@anticheatVersion`, `@testedOn`, `@note`. `@author` sparingly, no other
+  tags.
 - A value Minecraft defines comes from Minecraft, never from a literal or a constant of our own:
   `LivingEntity.BASE_JUMP_POWER` and not `0.42`, `LivingEntity.DEFAULT_BASE_GRAVITY`, `Inventory.SELECTION_SIZE`,
   `EntityEvent.DEATH`, `Mth.DEG_TO_RAD`. What depends on the player is read from the player (`player.jumpPower`,
