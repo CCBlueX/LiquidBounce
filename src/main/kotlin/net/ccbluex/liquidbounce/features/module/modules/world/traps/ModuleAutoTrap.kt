@@ -18,7 +18,9 @@
  */
 package net.ccbluex.liquidbounce.features.module.modules.world.traps
 
+import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.event.tickHandler
 import net.ccbluex.liquidbounce.event.waitTicks
@@ -64,20 +66,27 @@ object ModuleAutoTrap : ClientModule("AutoTrap", ModuleCategories.WORLD, aliases
 
     private var pendingCombatWaitTicks = 0
 
+    @Suppress("unused")
+    private val worldChangeHandler = object : EventListener {}.handler<WorldChangeEvent> {
+        resetState()
+    }
+
     override fun onEnabled() {
+        timeout = false
         resetState()
     }
 
     override fun onDisabled() {
+        timeout = false
         resetState()
         SilentHotbar.resetSlot(this)
     }
 
     private fun resetState() {
-        timeout = false
         currentPlan = null
         pendingCombatWaitTicks = 0
         targetTracker.reset()
+        TrapPlayerSimulation.clear()
     }
 
     @Suppress("unused")

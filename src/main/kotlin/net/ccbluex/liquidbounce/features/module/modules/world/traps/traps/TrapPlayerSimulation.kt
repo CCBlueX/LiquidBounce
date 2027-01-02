@@ -37,6 +37,10 @@ object TrapPlayerSimulation {
 
     private const val SIMULATION_DISTANCE: Double = 10.0
 
+    internal fun clear() {
+        predictedPlayerStatesCache.clear()
+    }
+
     fun runSimulations(enemies: List<LivingEntity>) {
         val seenPlayers = ReferenceOpenHashSet<Player>()
 
