@@ -19,8 +19,14 @@
 
 package net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.autobow
 
+import net.ccbluex.agent.simulation.PositionExtrapolation
+import net.ccbluex.agent.skills.shoot.Archer
+import net.ccbluex.agent.skills.shoot.Clearance
+import net.ccbluex.agent.v26_3.toAgent
+import net.ccbluex.agent.v26_3.toMinecraft
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
 import net.ccbluex.liquidbounce.event.events.RotationUpdateEvent
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
 import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.features.module.modules.combat.aimbot.ModuleAutoBow
 import net.ccbluex.liquidbounce.utils.aiming.RotationsValueGroup
@@ -29,20 +35,20 @@ import net.ccbluex.liquidbounce.utils.aiming.projectiles.SituationalProjectileAn
 import net.ccbluex.liquidbounce.utils.client.InteractionTracker
 import net.ccbluex.liquidbounce.utils.combat.TargetPriority
 import net.ccbluex.liquidbounce.utils.combat.TargetTracker
-import net.ccbluex.liquidbounce.utils.entity.PlayerSimulationCache
-import net.ccbluex.liquidbounce.utils.entity.getEyePositionAt
 import net.ccbluex.liquidbounce.utils.entity.handItems
 import net.ccbluex.liquidbounce.utils.entity.usingItemOrNull
+import net.ccbluex.liquidbounce.utils.kotlin.EventPriorityConvention
 import net.ccbluex.liquidbounce.utils.kotlin.Priority
+import net.ccbluex.liquidbounce.utils.navigation.LocalPlayerBody
 import net.ccbluex.liquidbounce.utils.render.TargetRenderer
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
 import net.ccbluex.liquidbounce.utils.render.trajectory.TrajectoryInfo
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TridentItem
-import net.minecraft.world.phys.Vec3
 import java.util.UUID
 
 private const val SHOOTABLE_TARGET_DISTANCE = 38.0
@@ -56,6 +62,8 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     const val AIM_DELAY = 1
 
     val targetTracker = TargetTracker(TargetPriority.DISTANCE)
+    private val body = LocalPlayerBody(this)
+    internal val archer = Archer(body)
     private val rotations = RotationsValueGroup(this)
     private val throughWalls by boolean("ThroughWalls", true)
 
@@ -63,7 +71,22 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         tree(targetTracker)
         tree(rotations)
         tree(AutoBowPrediction)
+        tree(AutoBowAiPrediction)
         tree(TargetRenderer(AutoBowAimbotFeature, targetTracker))
+    }
+
+    @Suppress("unused")
+    private val archerHandler = handler<RotationUpdateEvent>(priority = EventPriorityConvention.FIRST_PRIORITY) {
+        when {
+            AutoBowPrediction.running -> archer.tick()
+            AutoBowAiPrediction.running -> archer.tick(emptyList())
+            else -> archer.clear()
+        }
+    }
+
+    @Suppress("unused")
+    private val worldChangeHandler = handler<WorldChangeEvent> {
+        archer.clear()
     }
 
     @Suppress("unused")
@@ -81,10 +104,11 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
             return@handler
         }
 
-        val rotation = if (throughWalls && activeItem is BowItem && AutoBowPrediction.running) {
-            selectBestPredictedTarget(activeStack, previousTargetId) ?: targetTracker.select { enemy ->
-                rotationTo(enemy, activeStack, AIM_DELAY, AutoBowClearMode.ANY)
-            }
+        val useClearPriority = throughWalls && activeItem is BowItem &&
+            (AutoBowPrediction.running || AutoBowAiPrediction.running)
+        val rotation = if (useClearPriority) {
+            selectBestPredictedTarget(activeStack, previousTargetId)
+                ?: selectFallbackBowTarget(activeStack)
         } else {
             targetTracker.select { enemy -> rotationTo(enemy, activeStack, AIM_DELAY) }
         } ?: return@handler
@@ -92,65 +116,45 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
         rotations.rotateTo(rotation, Priority.IMPORTANT_FOR_USAGE_1, considerInventory = true)
     }
 
-    private class TargetChoice(
-        val enemy: LivingEntity,
-        val dist: Double,
-        val candidate: AutoBowAimCandidate,
-    )
+    private class PredictedAim(val rotation: Rotation, val hitChance: Double)
+
+    private class TargetChoice(val enemy: LivingEntity, val dist: Double, val aim: PredictedAim)
+
+    private fun selectFallbackBowTarget(activeStack: ItemStack): Rotation? =
+        if (AutoBowAiPrediction.running) {
+            targetTracker.select { enemy -> rotationTo(enemy, activeStack, AIM_DELAY, Clearance.CLEAR) }
+                ?: targetTracker.select { enemy -> rotationTo(enemy, activeStack, AIM_DELAY, Clearance.ANY) }
+        } else {
+            targetTracker.select { enemy -> rotationTo(enemy, activeStack, AIM_DELAY, Clearance.ANY) }
+        }
 
     private fun selectBestPredictedTarget(stack: ItemStack, previousTargetId: UUID?): Rotation? {
-        val trajectoryInfo = bowTrajectoryInfo(stack, AIM_DELAY) ?: return null
-        val sourcePos = bowSourcePos(AIM_DELAY)
-        val nearClear = ArrayList<TargetChoice>(4)
-        val farClear = ArrayList<TargetChoice>(2)
+        val near = ArrayList<TargetChoice>(4)
+        val far = ArrayList<TargetChoice>(2)
         for (enemy in targetTracker.targets()) {
             val dist = enemy.distanceTo(player).toDouble()
-            val outOfRange = dist > FAR_OPEN_TARGET_DISTANCE ||
-                (dist > SHOOTABLE_TARGET_DISTANCE && nearClear.isNotEmpty())
-            if (!AutoBowPrediction.canPredict(enemy) || outOfRange) {
+            if (dist > FAR_OPEN_TARGET_DISTANCE || dist > SHOOTABLE_TARGET_DISTANCE && near.isNotEmpty()) {
                 continue
             }
-            val candidate = AutoBowPrediction.aimCandidate(
-                target = enemy,
-                delay = AIM_DELAY,
-                trajectoryInfo = trajectoryInfo,
-                sourcePos = sourcePos,
-                clearMode = AutoBowClearMode.FULL_CLEAR,
-            ) ?: continue
+            val aim = predictedAim(enemy, stack, AIM_DELAY, Clearance.WIDE) ?: continue
             if (dist <= SHOOTABLE_TARGET_DISTANCE) {
-                nearClear.add(TargetChoice(enemy, dist, candidate))
-            } else if (candidate.hitProbability >= 0.64) {
-                farClear.add(TargetChoice(enemy, dist, candidate))
+                near.add(TargetChoice(enemy, dist, aim))
+            } else if (aim.hitChance >= 0.64) {
+                far.add(TargetChoice(enemy, dist, aim))
             }
         }
-        val pool = nearClear.ifEmpty { farClear }.ifEmpty {
-            collectRawClearTargets(trajectoryInfo, sourcePos)
-        }
+        val pool = near.ifEmpty { far }.ifEmpty { clearTargets(stack) }
         val picked = pickTargetChoice(pool, previousTargetId) ?: return null
         targetTracker.target = picked.enemy
-        return picked.candidate.rotation
+        return picked.aim.rotation
     }
 
-    private fun collectRawClearTargets(
-        trajectoryInfo: TrajectoryInfo,
-        sourcePos: Vec3,
-    ): List<TargetChoice> {
-        val rawClear = ArrayList<TargetChoice>(2)
-        for (enemy in targetTracker.targets()) {
-            val dist = enemy.distanceTo(player).toDouble()
-            if (!AutoBowPrediction.canPredict(enemy) || dist > SHOOTABLE_TARGET_DISTANCE) {
-                continue
-            }
-            val candidate = AutoBowPrediction.aimCandidate(
-                target = enemy,
-                delay = AIM_DELAY,
-                trajectoryInfo = trajectoryInfo,
-                sourcePos = sourcePos,
-                clearMode = AutoBowClearMode.RAW_CLEAR,
-            ) ?: continue
-            rawClear.add(TargetChoice(enemy, dist, candidate))
+    private fun clearTargets(stack: ItemStack): List<TargetChoice> = targetTracker.targets().mapNotNull { enemy ->
+        val dist = enemy.distanceTo(player).toDouble()
+        if (dist > SHOOTABLE_TARGET_DISTANCE) {
+            return@mapNotNull null
         }
-        return rawClear
+        predictedAim(enemy, stack, AIM_DELAY, Clearance.CLEAR)?.let { TargetChoice(enemy, dist, it) }
     }
 
     private fun pickTargetChoice(
@@ -171,61 +175,73 @@ object AutoBowAimbotFeature : ToggleableValueGroup(ModuleAutoBow, "BowAimbot", t
     }
 
     fun rotationTo(enemy: LivingEntity, stack: ItemStack, delay: Int): Rotation? =
-        rotationTo(enemy, stack, delay, AutoBowClearMode.ANY)
+        rotationTo(enemy, stack, delay, Clearance.ANY)
 
-    internal fun bowTrajectoryInfo(stack: ItemStack, delay: Int): TrajectoryInfo? = when (stack.item) {
-        is BowItem -> {
-            val trackerTicks = InteractionTracker.ticksUsingItem
-            val trackerLead = (trackerTicks - player.ticksUsingItem).coerceIn(0, 2)
-            val baseTicks = trackerTicks + delay
-            val useTicks = if (delay > 0 && AutoBowAutoShootFeature.enabled) {
-                maxOf(baseTicks, AutoBowAutoShootFeature.minReleaseChargeTicks + trackerLead)
-            } else {
-                baseTicks
-            }
-            TrajectoryInfo.bowWithUsageDuration(useTicks)
+    private fun rotationTo(enemy: LivingEntity, stack: ItemStack, delay: Int, clearance: Clearance): Rotation? {
+        val allowed = if (throughWalls) clearance else Clearance.CLEAR
+        val isPredicted = AutoBowAiPrediction.targetMotion(enemy) != null || AutoBowPrediction.canPredict(enemy)
+        if (stack.item is BowItem && isPredicted) {
+            return predictedAim(enemy, stack, delay, allowed)?.rotation
         }
-        else -> HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, stack, true)?.trajectoryInfo
+        val motion = AutoBowPrediction.motion(enemy, delay)
+        return calculatedRotation(enemy, stack, delay, allowed) { ticks -> motion.getPositionInTicks(ticks + 0.5) }
     }
 
-    private fun bowSourcePos(delay: Int): Vec3 {
-        val ownPos = PlayerSimulationCache.extrapolate(player, delay).getPositionInTicks(0.0)
-        return player.getEyePositionAt(ownPos).subtract(0.0, 0.1, 0.0)
+    private fun predictedAim(enemy: LivingEntity, stack: ItemStack, delay: Int, clearance: Clearance): PredictedAim? {
+        val mixture = AutoBowAiPrediction.mixture(enemy)
+        if (mixture == null && AutoBowAiPrediction.targetMotion(enemy) != null) {
+            return calculatedRotation(enemy, stack, delay, clearance, motion = AutoBowAiPrediction.motion(enemy, delay))
+                ?.let { PredictedAim(it, 1.0) }
+        }
+        if (enemy !is Player) {
+            return null
+        }
+        return archer.aimAt(
+            target = enemy.toAgent(),
+            drawTicks = drawTicks(delay),
+            clearance = clearance,
+            delay = delay,
+            mixture = mixture,
+        )?.let { PredictedAim(Rotation(it.rotation.yRot, it.rotation.xRot), it.hitChance) }
     }
 
-    private fun rotationTo(
+    private fun calculatedRotation(
         enemy: LivingEntity,
         stack: ItemStack,
         delay: Int,
-        clearMode: AutoBowClearMode,
+        clearance: Clearance,
+        motion: PositionExtrapolation,
     ): Rotation? {
-        val trajectoryInfo = bowTrajectoryInfo(stack, delay) ?: return null
-        val ownPos = PlayerSimulationCache.extrapolate(player, delay).getPositionInTicks(0.0)
-        val eyePos = player.getEyePositionAt(ownPos)
-
-        if (stack.item is BowItem && AutoBowPrediction.running && AutoBowPrediction.canPredict(enemy)) {
-            val mode = if (throughWalls) clearMode else AutoBowClearMode.RAW_CLEAR
-            return AutoBowPrediction.aimRotation(
-                target = enemy,
-                delay = delay,
-                trajectoryInfo = trajectoryInfo,
-                sourcePos = eyePos.subtract(0.0, 0.1, 0.0),
-                clearMode = mode,
-            )
-        }
-
-        val calculator = if (throughWalls) {
+        val calculator = if (clearance == Clearance.ANY) {
             SituationalProjectileAngleCalculator
         } else {
             SituationalProjectileAngleCalculator.VerifyHitResult(enemy)
         }
-        val motion = AutoBowPrediction.motion(enemy, delay)
         return calculator.calculateAngleFor(
-            trajectoryInfo,
-            sourcePos = eyePos,
-            targetPosFunction = { ticks -> motion.getPositionInTicks(ticks + 0.5) },
-            targetShape = enemy.dimensions
+            trajectoryInfo(stack, delay) ?: return null,
+            sourcePos = body.eyePositionInTicks(delay).toMinecraft(),
+            targetPosFunction = motion,
+            targetShape = enemy.dimensions,
         )
+    }
+
+    private fun trajectoryInfo(stack: ItemStack, delay: Int): TrajectoryInfo? = if (stack.item is BowItem) {
+        TrajectoryInfo.bowWithUsageDuration(drawTicks(delay))
+    } else {
+        HeldItemTrajectoryResolver.resolveHeldItemPrimaryShot(player, stack, true)?.trajectoryInfo
+    }
+
+    internal fun drawTicks(delay: Int): Int {
+        val drawTicks = InteractionTracker.ticksUsingItem + delay
+        if (delay == 0 || !AutoBowAutoShootFeature.enabled) {
+            return drawTicks
+        }
+        val lead = (InteractionTracker.ticksUsingItem - player.ticksUsingItem).coerceIn(0, 2)
+        return maxOf(drawTicks, AutoBowAutoShootFeature.minReleaseChargeTicks + lead)
+    }
+
+    override fun onDisabled() {
+        archer.clear()
     }
 
 }

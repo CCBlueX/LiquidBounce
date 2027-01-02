@@ -37,6 +37,7 @@ import net.ccbluex.liquidbounce.utils.math.geometry.Line
 import net.ccbluex.liquidbounce.utils.render.trajectory.HeldItemTrajectoryResolver
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BowItem
 import net.minecraft.world.item.CrossbowItem
 import net.minecraft.world.item.ItemStack
@@ -45,9 +46,6 @@ import net.minecraft.world.item.TridentItem
 object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot", true) {
 
     private val charged by int("Charged", 15, 3..20, suffix = "ticks")
-
-    internal val chargedTicks: Int
-        get() = charged
 
     internal val minReleaseChargeTicks: Int
         get() = (charged + chargedRandom.start.toInt()).coerceIn(3, 20)
@@ -130,7 +128,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
 
             if (hypotheticalHit == null ||
                 !AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(hypotheticalHit) ||
-                !AutoBowPrediction.shouldShoot(hypotheticalHit)
+                !shouldShootTarget(hypotheticalHit)
             ) {
                 return@handler
             }
@@ -139,7 +137,7 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
             val hittingRotation = AutoBowAimbotFeature.rotationTo(target, usingItemStack, 0) ?: return@handler
 
             if (RotationManager.serverRotation.directionAngleTo(hittingRotation) > aimThreshold ||
-                !AutoBowPrediction.shouldShoot(target)
+                !shouldShootTarget(target)
             ) {
                 return@handler
             }
@@ -210,12 +208,32 @@ object AutoBowAutoShootFeature : ToggleableValueGroup(ModuleAutoBow, "AutoShoot"
     private fun projectileEntityHitMargin(tickCount: Int) =
         ((tickCount - 2) / 20.0F).coerceIn(0.0F, 0.3F)
 
+    private fun shouldShootTarget(target: Entity): Boolean {
+        if (player.useItem.item !is BowItem || target !is Player) {
+            return true
+        }
+        val motion = AutoBowAiPrediction.targetMotion(target)?.motion
+        if (motion?.shouldShoot == false) {
+            return false
+        }
+        val mixture = AutoBowAiPrediction.mixture(target)
+        if (mixture == null && (motion != null || !AutoBowPrediction.canPredict(target))) {
+            return true
+        }
+        return AutoBowAimbotFeature.archer.shouldShoot(
+            target = target.toAgent(),
+            drawTicks = AutoBowAimbotFeature.drawTicks(0),
+            overdrawnTicks = (player.ticksUsingItem - charged).coerceAtLeast(0),
+            mixture = mixture,
+        )
+    }
+
     private fun findAndBuildSimulatedEntities(): List<Pair<Entity, PositionExtrapolation>> {
         return world.entitiesForRendering().filter { entity ->
             AutoBowAimbotFeature.targetTracker.customTargets.shouldAttack(entity) &&
                 Line(player.eyePosition, player.rotation.directionVector)
                     .distanceToSqr(entity.position()) < 10.0 * 10.0
-        }.map { entity -> Pair(entity, AutoBowPrediction.motion(entity, 0)) }
+        }.map { entity -> Pair(entity, AutoBowAiPrediction.motion(entity, 0)) }
     }
 
     private inline val ItemStack.isChargedCrossbow

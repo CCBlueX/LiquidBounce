@@ -153,6 +153,10 @@ fun BlockPos.getCenterDistanceSquaredEyes() = this.distToCenterSqr(player.eyePos
 val BlockState.isBed: Boolean
     get() = block is BedBlock
 
+@Suppress("DEPRECATION")
+val BlockState.isReplacedByPlacing: Boolean
+    get() = isAir || liquid()
+
 val TypedInstance<Block>.isAnyChest: Boolean
     get() = this.`is`(Blocks.CHEST)
         || this.`is`(Blocks.TRAPPED_CHEST)
