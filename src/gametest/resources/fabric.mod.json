@@ -38,6 +38,7 @@
       "net.ccbluex.liquidbounce.gametest.EspGlowGameTest",
       "net.ccbluex.liquidbounce.gametest.PlayerSimulationGameTest",
       "net.ccbluex.liquidbounce.gametest.TargetStrafeGameTest",
+      "net.ccbluex.liquidbounce.gametest.SpeedYawOffsetBoatGameTest",
       "net.ccbluex.liquidbounce.gametest.RotationGameTest",
       "net.ccbluex.liquidbounce.gametest.EasyPearlGameTest",
       "net.ccbluex.liquidbounce.gametest.server.HarnessGameTest",
