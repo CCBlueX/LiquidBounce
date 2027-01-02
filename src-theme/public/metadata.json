@@ -51,7 +51,8 @@
     "Image",
     "Text",
     "KeyBinds",
-    "ClosedCaptions"
+    "ClosedCaptions",
+    "TpAuraHud"
   ],
   "fonts": [
     "Inter-Black.ttf",

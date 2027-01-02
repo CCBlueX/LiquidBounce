@@ -105,7 +105,7 @@ open class TargetSelector(
 
     private val range = rangeValue.register(this)
     private val fov by float("FOV", 180f, 0f..180f)
-    private val hurtTime by int("HurtTime", 10, 0..10)
+    val hurtTime by int("HurtTime", 10, 0..10)
 
     private val priority by multiEnumChoice(
         name = "Priority",
@@ -148,10 +148,12 @@ open class TargetSelector(
         return entities
     }
 
-    open fun validate(entity: LivingEntity) =
+    open fun validate(entity: LivingEntity) = validate(entity, checkHurtTime = true)
+
+    open fun validate(entity: LivingEntity, checkHurtTime: Boolean) =
         entity !== player
             && !entity.isRemoved
-            && entity.hurtTime <= hurtTime
+            && (!checkHurtTime || entity.hurtTime <= hurtTime)
             && validateRange(entity)
             && customTargets.shouldAttack(entity)
             && isInFov(entity)
