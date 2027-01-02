@@ -24,17 +24,27 @@ import net.ccbluex.liquidbounce.features.spoofer.SpooferClient;
 import net.ccbluex.liquidbounce.utils.text.PlainText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ClientHandshakePacketListenerImpl.class)
 public abstract class MixinClientHandshakePacketListenerImplMixin {
 
+    @Shadow
+    @Final
+    private Connection connection;
+
     @ModifyExpressionValue(method = "handleLoginFinished", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ClientBrandRetriever;getClientModName()Ljava/lang/String;", remap = false))
     private String getClientModName(String original) {
+        if (this.connection.isMemoryConnection()) {
+            return original;
+        }
         return SpooferClient.INSTANCE.clientBrand(original);
     }
 

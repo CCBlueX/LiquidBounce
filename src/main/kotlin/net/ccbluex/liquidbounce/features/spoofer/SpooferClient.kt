@@ -21,6 +21,10 @@ package net.ccbluex.liquidbounce.features.spoofer
 import net.ccbluex.liquidbounce.config.types.group.Mode
 import net.ccbluex.liquidbounce.config.types.group.ModeValueGroup
 import net.ccbluex.liquidbounce.config.types.group.ToggleableValueGroup
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket
+import net.minecraft.network.protocol.common.custom.BrandPayload
+import net.minecraft.server.packs.repository.KnownPack
 
 @Suppress("SpellCheckingInspection")
 object SpooferClient : ToggleableValueGroup(name = "ClientSpoofer", enabled = false) {
@@ -35,7 +39,18 @@ object SpooferClient : ToggleableValueGroup(name = "ClientSpoofer", enabled = fa
     override val running: Boolean
         get() = this.enabled
 
+    private val isVanillaSpoofing: Boolean
+        get() = running && mode.activeMode == Vanilla
+
     fun clientBrand(brand: String) = if (running) mode.activeMode.getBrand() else brand
+
+    fun filterKnownPacks(knownPacks: List<KnownPack>): List<KnownPack> =
+        if (isVanillaSpoofing) knownPacks.filter(KnownPack::isVanilla) else knownPacks
+
+    fun shouldDropOutgoingPacket(packet: Packet<*>): Boolean =
+        isVanillaSpoofing &&
+            packet is ServerboundCustomPayloadPacket &&
+            packet.payload.type().id != BrandPayload.TYPE.id
 
     private object Vanilla : SpoofMode("Vanilla") {
         override fun getBrand(): String = "vanilla"
