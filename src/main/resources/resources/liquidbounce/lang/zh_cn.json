@@ -662,7 +662,6 @@
   "liquidbounce.module.reach.description": "允许你触及更远的距离。",
   "liquidbounce.module.replenish.description": "自动用物品栏中的物品填充快捷栏，使物品数量保持设定的阈值。",
   "liquidbounce.module.reportHelper.description": "自动开始举报并为您确认。",
-  "liquidbounce.module.resetVL.description": "在有缺陷的反作弊上重置玩家的违规行为。",
   "liquidbounce.module.resourceSpoof.description": "假装接受服务器资源包。",
   "liquidbounce.module.reverseStep.description": "使你更快地下降。",
   "liquidbounce.module.richPresence.description": "在你的Discord用户状态中显示客户端信息。",
