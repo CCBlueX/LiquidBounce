@@ -338,7 +338,7 @@ fun attackEntity(entity: Entity, swing: SwingMode, keepSprint: Boolean = false):
                     this.magicCrit(entity)
                 }
 
-                if (ModuleCriticals.wouldDoCriticalHit(true)) {
+                if (entity is LivingEntity && ModuleCriticals.wouldDoCriticalHit()) {
                     world.playSound(
                         null, x, y, z, SoundEvents.PLAYER_ATTACK_CRIT,
                         soundSource, 1.0f, 1.0f

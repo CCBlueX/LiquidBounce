@@ -28,6 +28,7 @@ import net.ccbluex.liquidbounce.event.tickUntil
 import net.ccbluex.liquidbounce.event.waitTicks
 import net.ccbluex.liquidbounce.features.module.modules.combat.ModuleAutoWeapon
 import net.ccbluex.liquidbounce.features.module.modules.combat.criticals.ModuleCriticals.CriticalsSelectionMode
+import net.ccbluex.liquidbounce.injection.mixins.minecraft.client.MinecraftAccessor
 import net.ccbluex.liquidbounce.utils.clicking.Clicker
 import net.ccbluex.liquidbounce.utils.clicking.pressForGame
 import net.ccbluex.liquidbounce.utils.client.interaction
@@ -56,6 +57,10 @@ class CrosshairAttacker<T>(
     val isAttacking: Boolean
         get() = wantsToAttack() && weapon.matchesAny(player.mainHandItem)
 
+    fun updateCrosshair() {
+        (mc as MinecraftAccessor).callPick(1.0f)
+    }
+
     @Suppress("unused")
     private val sprintHandler = parent.handler<SprintEvent> { event ->
         if (event.source == SprintEvent.Source.MOVEMENT_TICK || event.source == SprintEvent.Source.INPUT) {
@@ -80,7 +85,7 @@ class CrosshairAttacker<T>(
         if (crosshairTarget is EntityHitResult) {
             ModuleAutoWeapon.onTarget(crosshairTarget.entity)
 
-            if (!criticalsSelectionMode.isCriticalHit()) {
+            if (!criticalsSelectionMode.isCriticalHit(crosshairTarget.entity)) {
                 return true
             }
         }

@@ -44,6 +44,8 @@ object ModuleTriggerBot : ClientModule("TriggerBot", ModuleCategories.COMBAT) {
 
     @Suppress("unused")
     private val tickHandler = tickHandler {
+        attacker.updateCrosshair()
+
         if (attacker.isAttacking) {
             attacker.attack()
         }

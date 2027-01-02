@@ -264,7 +264,9 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
                 }
 
                 // Attack enemy
-                attackEntity(target, SwingMode.DO_NOT_HIDE, keepSprint && !shouldBlockSprinting)
+                val stopSprinting = !ModuleElytraTarget.running &&
+                    criticalsSelectionMode.shouldStopSprinting(clicker, target, clickTick = 0)
+                attackEntity(target, SwingMode.DO_NOT_HIDE, keepSprint && !stopSprinting)
                 range.update()
                 KillAuraNotifyWhenFail.failedHitsIncrement = 0
                 KillAuraAutoBlock.hasBlockedSinceAttack = false
@@ -391,7 +393,7 @@ object ModuleKillAura : ClientModule("KillAura", ModuleCategories.COMBAT) {
             return false
         }
 
-        val criticalHitAllowed = target == null || player.isFallFlying || criticalsSelectionMode.isCriticalHit()
+        val criticalHitAllowed = target == null || player.isFallFlying || criticalsSelectionMode.isCriticalHit(target)
         if (!criticalHitAllowed) {
             return false
         }

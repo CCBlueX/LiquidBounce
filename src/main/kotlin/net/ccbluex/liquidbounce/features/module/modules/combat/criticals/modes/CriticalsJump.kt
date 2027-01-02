@@ -148,8 +148,7 @@ object CriticalsJump : Mode("Jump") {
 
         // If player is rising (in jump) or starting a jump on ground
         val initialMotionY = if (onGround) height.toDouble() else player.deltaMovement.y
-        val gravity = 0.08
-        val ticksTillFall = (initialMotionY / gravity).toFloat()
+        val ticksTillFall = (initialMotionY / player.gravity).toFloat()
         val ticksTillCrit = nextPossibleCrit.coerceAtLeast(ticksTillFall)
 
         ModuleCriticals.debugParameter("timeToCrit") { ticksTillCrit }
@@ -183,7 +182,7 @@ object CriticalsJump : Mode("Jump") {
             return false
         }
 
-        val ticksTillFall = initialMotion / LivingEntity.DEFAULT_BASE_GRAVITY.toFloat()
+        val ticksTillFall = initialMotion / player.gravity.toFloat()
         val nextPossibleCrit = calculateTicksUntilNextCrit()
 
         var ticksTillNextOnGround = player.fallingPlayer(
