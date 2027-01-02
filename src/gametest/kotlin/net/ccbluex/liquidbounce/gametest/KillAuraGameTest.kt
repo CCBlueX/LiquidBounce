@@ -68,6 +68,7 @@ class KillAuraGameTest : SingleplayerGameTest({
             check(clicks.get() == 0) { "KillAura clicked the husk through the wall ${clicks.get()} times" }
         }
 
+        configure(ModuleKillAura.clicker, "Technique" to "Butterfly")
         fill(wall.west(), wall.east().above(2), "minecraft:air")
         awaitServer("entity @e[type=minecraft:husk,nbt=!{Health:20f}]")
     }

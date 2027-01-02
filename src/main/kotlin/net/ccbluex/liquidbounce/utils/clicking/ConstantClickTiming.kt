@@ -22,6 +22,9 @@ import it.unimi.dsi.fastutil.longs.LongList
 import java.util.Random
 import kotlin.math.roundToLong
 
+/**
+ * Evenly spaced at the top of the CPS range, for anticheats that only look at the time since the last attack.
+ */
 object ConstantClickTiming : ClickTiming {
 
     override fun nextInterval(recent: LongList, comboMs: Long, cps: IntRange, random: Random) =
