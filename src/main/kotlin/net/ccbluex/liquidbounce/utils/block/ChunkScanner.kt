@@ -68,9 +68,15 @@ object ChunkScanner : EventListener, MinecraftShortcuts {
             error("Subscriber ${newSubscriber.debugName} already registered")
         }
 
-        val world = mc.level ?: return
-        if (this.loadedChunks.isEmpty()) return
+        val chunks = loadedChunks()
+        if (chunks.isEmpty()) return
 
+        UpdateRequest.NewSubscriber(newSubscriber, chunks)
+            .runAsync()
+    }
+
+    internal fun loadedChunks(): List<LevelChunk> {
+        val world = mc.level ?: return emptyList()
         val chunkArray = this.loadedChunks.mapToArray { longChunkPos ->
             world.getChunk(
                 ChunkPos.getX(longChunkPos),
@@ -79,10 +85,7 @@ object ChunkScanner : EventListener, MinecraftShortcuts {
         }
         val chunks = ObjectArrayList.wrap(chunkArray)
         chunks.removeIf(Predicate(LevelChunk::isEmpty))
-        if (chunks.isEmpty) return
-
-        UpdateRequest.NewSubscriber(newSubscriber, chunks)
-            .runAsync()
+        return chunks
     }
 
     fun unsubscribe(oldSubscriber: BlockChangeSubscriber) {

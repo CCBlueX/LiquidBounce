@@ -23,14 +23,22 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet
 import net.ccbluex.fastutil.component1
 import net.ccbluex.fastutil.component2
 import net.ccbluex.fastutil.fastIterator
+import net.ccbluex.liquidbounce.event.EventListener
 import net.ccbluex.liquidbounce.event.EventManager
 import net.ccbluex.liquidbounce.event.events.BedStateChangeEvent
+import net.ccbluex.liquidbounce.event.events.BlockChangeEvent
+import net.ccbluex.liquidbounce.event.events.ChunkDeltaUpdateEvent
+import net.ccbluex.liquidbounce.event.events.ChunkLoadEvent
+import net.ccbluex.liquidbounce.event.events.ChunkUnloadEvent
+import net.ccbluex.liquidbounce.event.events.WorldChangeEvent
+import net.ccbluex.liquidbounce.event.handler
 import net.ccbluex.liquidbounce.utils.block.AbstractBlockLocationTracker
 import net.ccbluex.liquidbounce.utils.block.ChunkScanner
 import net.ccbluex.liquidbounce.utils.block.immutable
 import net.ccbluex.liquidbounce.utils.block.isBed
 import net.ccbluex.liquidbounce.utils.block.searchBedLayer
 import net.ccbluex.liquidbounce.utils.block.state
+import net.ccbluex.liquidbounce.utils.client.mc
 import net.ccbluex.liquidbounce.utils.kotlin.unmodifiable
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.block.BedBlock
@@ -42,30 +50,63 @@ import net.minecraft.world.phys.Vec3
 import java.util.function.Predicate
 
 object BedBlockTracker : AbstractBlockLocationTracker.BlockPos2State<BedState>(), Predicate<BlockState> {
+    private val listener = object : EventListener {
+        override val running: Boolean get() = maxLayers > 0
+    }
+
     private var maxLayers: Int = 0
 
     private val subscribers = ReferenceOpenHashSet<Subscriber>()
 
-    private val CACHE = ThreadLocal.withInitial(BlockPos::MutableBlockPos)
-
-    internal fun triggerRescan() {
-        val newMaxLayers = if (subscribers.isEmpty()) 0 else subscribers.maxOf { it.maxLayers }
-        if (newMaxLayers == maxLayers) {
-            return
-        }
-        maxLayers = newMaxLayers
-        ChunkScanner.unsubscribe(this)
-        if (newMaxLayers > 0) {
-            ChunkScanner.subscribe(this)
+    @Suppress("unused")
+    private val chunkLoadHandler = listener.handler<ChunkLoadEvent> { event ->
+        val chunk = mc.level?.getChunk(event.x, event.z) ?: return@handler
+        if (!chunk.isEmpty) {
+            clearChunk(chunk.pos)
+            updateBedsAround(chunk)
+            chunkUpdate(chunk)
         }
     }
 
-    fun subscribe(subscriber: Subscriber) {
+    @Suppress("unused")
+    private val chunkUnloadHandler = listener.handler<ChunkUnloadEvent> { event ->
+        clearChunk(event.pos)
+    }
+
+    @Suppress("unused")
+    private val worldChangeHandler = listener.handler<WorldChangeEvent> {
+        clearAllChunks()
+    }
+
+    @Suppress("unused")
+    private val blockChangeHandler = listener.handler<BlockChangeEvent> { event ->
+        val pos = event.blockPos
+        recordBlock(pos, pos.state ?: return@handler, cleared = false)
+    }
+
+    @Suppress("unused")
+    private val chunkDeltaHandler = listener.handler<ChunkDeltaUpdateEvent> { event ->
+        event.packet.runUpdates { pos, state -> recordBlock(pos, state, cleared = false) }
+    }
+
+    internal fun triggerRescan() = mc.execute {
+        val newMaxLayers = if (subscribers.isEmpty()) 0 else subscribers.maxOf { it.maxLayers }
+        if (newMaxLayers == maxLayers) {
+            return@execute
+        }
+        maxLayers = newMaxLayers
+        clearAllChunks()
+        if (newMaxLayers > 0) {
+            ChunkScanner.loadedChunks().forEach(::chunkUpdate)
+        }
+    }
+
+    fun subscribe(subscriber: Subscriber) = mc.execute {
         subscribers += subscriber
         triggerRescan()
     }
 
-    fun unsubscribe(subscriber: Subscriber) {
+    fun unsubscribe(subscriber: Subscriber) = mc.execute {
         subscribers -= subscriber
         triggerRescan()
     }
@@ -73,7 +114,7 @@ object BedBlockTracker : AbstractBlockLocationTracker.BlockPos2State<BedState>()
     private fun BlockPos.getBedSurroundingBlocks(blockState: BlockState): List<SurroundingBlock> {
         val layers = Array<Reference2IntOpenHashMap<Block>>(maxLayers) { Reference2IntOpenHashMap() }
 
-        val pos = CACHE.get()
+        val pos = BlockPos.MutableBlockPos()
         for ((layer, longValue) in searchBedLayer(blockState, maxLayers)) {
             val state = pos.set(longValue).state
 
@@ -113,9 +154,6 @@ object BedBlockTracker : AbstractBlockLocationTracker.BlockPos2State<BedState>()
         return BedState(bedBlock, this.immutable, renderPos, getBedSurroundingBlocks(headState))
     }
 
-    override val shouldCallRecordBlockOnChunkUpdate: Boolean
-        get() = false
-
     /**
      * [net.minecraft.world.level.chunk.ChunkAccess.findBlocks] filters whole sections through
      * [net.minecraft.world.level.chunk.LevelChunkSection.maybeHas] before touching any block.
@@ -124,8 +162,6 @@ object BedBlockTracker : AbstractBlockLocationTracker.BlockPos2State<BedState>()
         chunk.findBlocks(this) { pos, state ->
             getStateFor(pos, state)?.let { track(pos, it) }
         }
-
-        updateBedsAround(chunk)
     }
 
     /**
