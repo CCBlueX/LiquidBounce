@@ -21,6 +21,7 @@ package net.ccbluex.liquidbounce.integration.theme
 
 import com.google.gson.JsonObject
 import com.mojang.blaze3d.platform.NativeImage
+import com.mojang.blaze3d.systems.RenderSystem
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.ccbluex.liquidbounce.api.core.apiRetrofit
+import net.ccbluex.liquidbounce.api.core.renderScope
 import net.ccbluex.liquidbounce.config.types.group.ValueGroup
 import net.ccbluex.liquidbounce.config.types.group.json
 import net.ccbluex.liquidbounce.config.types.list.Tagged
@@ -318,12 +320,15 @@ class Theme private constructor(
 
     var backgroundShader: ThemeBackground? = null
         private set
+    @Volatile
+    private var retired = false
     private val shaderMutex = Mutex()
     var backgroundImage: ThemeBackground? = null
         private set
     private val imageMutex = Mutex()
 
     suspend fun compileShader(): Boolean = shaderMutex.withLock {
+        if (retired) return false
         if (backgroundShader != null) {
             return true
         }
@@ -354,6 +359,7 @@ class Theme private constructor(
     }
 
     suspend fun loadBackgroundImage(): Boolean = imageMutex.withLock {
+        if (retired) return false
         if (backgroundImage != null) {
             return true
         }
@@ -402,6 +408,17 @@ class Theme private constructor(
 
     override fun onFinished(futures: List<*>) {
         logger.info("Reloaded theme '${metadata.name}'.")
+    }
+
+    internal fun retire() {
+        retired = true
+        renderScope.launch {
+            shaderMutex.withLock {
+                imageMutex.withLock {
+                    RenderSystem.queueFencedTask { close() }
+                }
+            }
+        }
     }
 
     override fun close() {
