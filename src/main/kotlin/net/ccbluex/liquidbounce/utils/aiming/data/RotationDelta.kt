@@ -30,4 +30,10 @@ data class RotationDelta(val deltaYaw: Float, val deltaPitch: Float) {
     fun length() = Mth.length(deltaYaw, deltaPitch)
     fun lengthSqr() = Mth.lengthSquared(deltaYaw, deltaPitch)
     fun toVec2f() = Vec2(deltaYaw, deltaPitch)
+
+    internal operator fun plus(other: RotationDelta) =
+        RotationDelta(deltaYaw + other.deltaYaw, deltaPitch + other.deltaPitch)
+
+    internal operator fun minus(other: RotationDelta) =
+        RotationDelta(deltaYaw - other.deltaYaw, deltaPitch - other.deltaPitch)
 }

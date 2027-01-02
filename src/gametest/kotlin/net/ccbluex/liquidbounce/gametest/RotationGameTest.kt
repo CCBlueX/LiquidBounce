@@ -59,7 +59,8 @@ class RotationGameTest : SingleplayerGameTest({
 
     handsTheViewBack()
     asksUntilTheAnswerIsYes()
-    looksUntilTheServerHasTheView()
+    looksUntilTheServerHasTheView(pitch = 60f)
+    looksWhileRiding()
     meetsTheSolversOwnAim()
 })
 
@@ -98,17 +99,29 @@ private fun GameTestScope.asksUntilTheAnswerIsYes() {
     check(client { asked } == 3) { "the request was asked $asked times" }
 }
 
-private fun GameTestScope.looksUntilTheServerHasTheView() {
+private fun GameTestScope.looksUntilTheServerHasTheView(pitch: Float) {
     val rotations = RotationsValueGroup(Asker)
     val seen = AtomicReference<Rotation>()
     client {
         Asker.eventListenerScope.launch {
-            tickUntil { rotations.rotateTo(pitch = 60f, priority = Priority.NORMAL, tolerance = 1f).isMetByServer }
+            tickUntil { rotations.rotateTo(pitch = pitch, priority = Priority.NORMAL, tolerance = 1f).isMetByServer }
             seen.set(RotationManager.serverRotation)
         }
     }
     awaitClient("the server to have the view") { seen.get() != null }
-    check(abs(seen.get().pitch - 60f) <= 1f) { "the wait went on at $seen" }
+    check(abs(seen.get().pitch - pitch) <= 1f) { "the wait went on at $seen" }
+}
+
+private fun GameTestScope.looksWhileRiding() {
+    run("summon horse 0.5 ${origin.y} 0.5 {Tame:1b,Silent:1b,Tags:[\"mount\"]}")
+    run("ride $playerName mount @e[tag=mount,limit=1]")
+    awaitClient("the player to ride") { player.isPassenger }
+    try {
+        looksUntilTheServerHasTheView(pitch = -60f)
+    } finally {
+        run("kill @e[tag=mount]")
+        run("tp $playerName 0.5 ${origin.y} 0.5 0 0")
+    }
 }
 
 private fun GameTestScope.meetsTheSolversOwnAim() {

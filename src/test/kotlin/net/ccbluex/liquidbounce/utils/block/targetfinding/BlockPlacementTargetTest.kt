@@ -20,6 +20,7 @@
 package net.ccbluex.liquidbounce.utils.block.targetfinding
 
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
+import net.ccbluex.liquidbounce.utils.math.geometry.AlignedFace
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.phys.BlockHitResult
@@ -36,7 +37,7 @@ class BlockPlacementTargetTest {
         BlockPos(4, 4, 6),
         Direction.UP,
         Vec3(4.5, 6.0, 6.5),
-        minPlacementY = 6.0,
+        AlignedFace(Vec3(4.0, 6.0, 6.0), Vec3(5.0, 6.0, 7.0)),
         Rotation(0f, 0f),
     )
 
@@ -50,7 +51,7 @@ class BlockPlacementTargetTest {
 
     @Test
     fun `accepts a hit rounding below the box boundary`() {
-        val roundedDown = placementTarget.minPlacementY - 1.0E-9
+        val roundedDown = placementTarget.face.from.y - 1.0E-9
 
         assertTrue(placementTarget.doesCrosshairTargetMatchRequirements(hit(Vec3(4.5, roundedDown, 6.5))))
     }

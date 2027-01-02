@@ -141,7 +141,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
             val currentGoal = this.getCurrentGoal()
             if (currentGoal == null || !shouldPrepareMlgAction(
                     currentGoal.collisionTick,
-                    rotations.calculateTicks(currentGoal.plan.placementTarget.rotation),
+                    rotations.ticksToHold(currentGoal.plan.placementTarget.rotation),
                     currentGoal.requiresSneak,
                     player.isShiftKeyDown,
                 )
@@ -156,6 +156,7 @@ internal object NoFallMLG : NoFallMode("MLG") {
                 currentGoal.plan.placementTarget.rotation,
                 Priority.IMPORTANT_FOR_PLAYER_LIFE,
                 considerInventory = true,
+                surface = currentGoal.plan.placementTarget.surface,
             ) { going ->
                 if (canPlace) {
                     PostRotationExecutor.useItem(ModuleNoFall) { executePlacement(currentGoal, going) }

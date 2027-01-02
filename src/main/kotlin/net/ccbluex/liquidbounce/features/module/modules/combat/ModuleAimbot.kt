@@ -30,6 +30,7 @@ import net.ccbluex.liquidbounce.features.module.ModuleCategories
 import net.ccbluex.liquidbounce.features.module.modules.combat.killaura.KillAuraRequirements
 import net.ccbluex.liquidbounce.utils.aiming.RotationTarget
 import net.ccbluex.liquidbounce.utils.aiming.aim.Aim
+import net.ccbluex.liquidbounce.utils.aiming.aim.HumanAim
 import net.ccbluex.liquidbounce.utils.aiming.data.Rotation
 import net.ccbluex.liquidbounce.utils.aiming.data.RotationWithVector
 import net.ccbluex.liquidbounce.utils.aiming.features.processors.anglesmooth.impl.InterpolationAngleSmooth
@@ -110,7 +111,8 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
         arrayOf(
             InterpolationAngleSmooth(it),
             SigmoidAngleSmooth(it),
-            LinearAngleSmooth(it)
+            LinearAngleSmooth(it),
+            HumanAim(it),
         )
     }
 
@@ -123,6 +125,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     @Suppress("unused", "ComplexCondition")
     private val tickHandler = handler<RotationUpdateEvent> { _ ->
+        lookAt(1f)
         playerRotation = player.rotation
 
         if (!requirementsMet) {
@@ -151,18 +154,7 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
 
     @Suppress("unused")
     private val renderHandler = handler<WorldRenderEvent> { event ->
-        val partialTicks = event.partialTicks
-
-        if (IgnoreOpened.SCREEN !in ignores && mc.gui.screen() != null) {
-            return@handler
-        }
-
-        if (IgnoreOpened.CONTAINER !in ignores && (InventoryManager.isInventoryOpen ||
-                mc.gui.screen() is AbstractContainerScreen<*>)) {
-            return@handler
-        }
-
-        lookAt(partialTicks)
+        lookAt(Timer.timerSpeed * event.partialTicks)
     }
 
     @Suppress("unused")
@@ -180,13 +172,22 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     }
 
     /**
-     * Looks at the target rotation, with interpolation based on the timer speed and partial ticks to make it smooth.
+     * Looks at the target rotation, with [share] of the way done to make it smooth.
      */
-    private fun lookAt(partialTicks: Float) {
+    private fun lookAt(share: Float) {
         val playerRotation = playerRotation ?: return
         val targetRotation = targetRotation ?: return
-        val timerSpeed = Timer.timerSpeed
-        val interpolatedRotation = playerRotation.interpolateTo(targetRotation, timerSpeed * partialTicks)
+
+        if (IgnoreOpened.SCREEN !in ignores && mc.gui.screen() != null) {
+            return
+        }
+
+        if (IgnoreOpened.CONTAINER !in ignores && (InventoryManager.isInventoryOpen ||
+                mc.gui.screen() is AbstractContainerScreen<*>)) {
+            return
+        }
+
+        val interpolatedRotation = playerRotation.interpolateTo(targetRotation, share)
 
         player.setRotation(
             Rotation(
@@ -199,7 +200,10 @@ object ModuleAimbot : ClientModule("Aimbot", ModuleCategories.COMBAT, aliases = 
     private fun findNextTargetRotation(): Pair<Entity, RotationWithVector>? {
         for (entity in targets()) {
             val rotation = pointTracker.findRotation(
-                entity, targetTracker.maxRange, wallRange, keep = player.rotation.takeIf { lazyRotation }
+                entity,
+                targetTracker.maxRange,
+                wallRange,
+                keep = player.rotation.takeIf { lazyRotation && angleSmooth.activeMode !is HumanAim },
             ) ?: continue
 
             targetTracker.target = entity as? LivingEntity
