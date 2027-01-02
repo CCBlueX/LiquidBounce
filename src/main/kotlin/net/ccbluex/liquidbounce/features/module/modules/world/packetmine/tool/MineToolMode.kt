@@ -24,6 +24,7 @@ import net.ccbluex.liquidbounce.features.module.MinecraftShortcuts
 import net.ccbluex.liquidbounce.features.module.modules.world.ModuleAutoTool
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.MineTarget
 import net.ccbluex.liquidbounce.features.module.modules.world.packetmine.ModulePacketMine
+import net.ccbluex.liquidbounce.utils.block.breakProgressPerTick
 import net.ccbluex.liquidbounce.utils.client.player
 import net.ccbluex.liquidbounce.utils.client.world
 import net.ccbluex.liquidbounce.utils.inventory.HotbarItemSlot
@@ -49,13 +50,8 @@ sealed class MineToolMode(
 
     open fun getSwitchingMethod() = SwitchMethod.NORMAL
 
-    fun getBlockBreakingDelta(pos: BlockPos, state: BlockState, itemStack: ItemStack?): Float {
-        if (switchesNever || itemStack == null) {
-            return state.getDestroyProgress(player, world, pos)
-        }
-
-        return getDestroyProgress(pos, state, itemStack)
-    }
+    fun getBlockBreakingDelta(pos: BlockPos, state: BlockState, itemStack: ItemStack?): Float =
+        state.breakProgressPerTick(pos, if (switchesNever) null else itemStack)
 
     fun getSlot(state: BlockState): HotbarItemSlot? {
         if (switchesNever) {
@@ -70,56 +66,4 @@ sealed class MineToolMode(
 
 }
 
-/* tweaked minecraft code start */
 
-/**
- * @see net.minecraft.world.level.block.state.BlockBehaviour.getDestroyProgress
- */
-private fun getDestroyProgress(pos: BlockPos, state: BlockState, stack: ItemStack): Float {
-    val hardness = state.getDestroySpeed(world, pos)
-    if (hardness == -1f) {
-        return 0f
-    }
-
-    val suitableMultiplier = if (!state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state)) 30 else 100
-    return getDestroySpeed(player, state, stack) / hardness / suitableMultiplier
-}
-
-/**
- * @see net.minecraft.world.entity.player.Player.getDestroySpeed
- */
-private fun getDestroySpeed(player: Player, state: BlockState, stack: ItemStack): Float {
-    var speed = stack.getDestroySpeed(state)
-
-    if (speed > 1f) {
-        speed += player.getAttributeValue(Attributes.MINING_EFFICIENCY).toFloat()
-    }
-
-    if (MobEffectUtil.hasDigSpeed(player)) {
-        speed *= 1f + (MobEffectUtil.getDigSpeedAmplification(player) + 1).toFloat() * 0.2f
-    }
-
-    if (player.hasEffect(MobEffects.MINING_FATIGUE)) {
-        val miningFatigueMultiplier = when (player.getEffect(MobEffects.MINING_FATIGUE)!!.amplifier) {
-            0 -> 0.3f
-            1 -> 0.09f
-            2 -> 0.0027f
-            else -> 8.1E-4f
-        }
-
-        speed *= miningFatigueMultiplier
-    }
-
-    speed *= player.getAttributeValue(Attributes.BLOCK_BREAK_SPEED).toFloat()
-    if (player.isEyeInFluid(FluidTags.WATER)) {
-        speed *= player.getAttribute(Attributes.SUBMERGED_MINING_SPEED)!!.value.toFloat()
-    }
-
-    if (!player.onGround()) {
-        speed /= 5f
-    }
-
-    return speed
-}
-
-/* tweaked minecraft code end */
