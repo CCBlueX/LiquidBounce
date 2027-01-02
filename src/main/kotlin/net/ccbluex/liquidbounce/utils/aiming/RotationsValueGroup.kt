@@ -139,4 +139,6 @@ open class RotationsValueGroup(
     fun calculateTicks(rotation: Rotation) = aim
         .ticksToReach(RotationManager.actualServerRotation, AimGoal(rotation))
 
+    internal fun calculateTicks(from: Rotation, to: Rotation) = aim.ticksToReach(from, AimGoal(to))
+
 }
